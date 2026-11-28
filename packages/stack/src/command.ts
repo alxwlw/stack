@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
-import type { CanonPackage } from './canon-package.ts';
 import { assertKnownGroups, canonFor, type CanonSource, readCanonSource } from './canon.ts';
+import type { CanonPackage } from './canon-package.ts';
 import { checkRepo, syncRepo } from './check.ts';
 import { readStackConfig, StackConfigError } from './config.ts';
 import type { GuardrailRunner } from './guardrails-port.ts';

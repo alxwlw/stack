@@ -23,8 +23,8 @@ import {
 	toolJson,
 } from './testkit.ts';
 import { checkDir, initRepo, syncDir } from './testkit-acceptance.ts';
-import { ACME_SEEDS, ACME_SETTINGS, acmeSource, TEST_SEEDS } from './testkit-sources.ts';
 import { OWNER_CANON } from './testkit-owner.ts';
+import { ACME_SEEDS, ACME_SETTINGS, acmeSource, TEST_SEEDS } from './testkit-sources.ts';
 
 // Тексты находок заданы планом и записаны литералами, не через константы модуля.
 const M1 =
