@@ -110,3 +110,12 @@ test('нарушение package.json — обычная Error, не StackConfig
 	expect(caught).toBeInstanceOf(Error);
 	expect(caught).not.toBeInstanceOf(StackConfigError);
 });
+
+test.each(['toString', 'constructor'])(
+	'bin: команда %s не находится среди унаследованных свойств объекта',
+	(command) => {
+		expect(() => read(TEST_PACKAGE_JSON, { ...BASE, command })).toThrow(
+			`canon package: "bin" has no "${command}" command, which "command" in the canon settings names`,
+		);
+	},
+);

@@ -49,7 +49,7 @@ A set of catalog entries that pin each other exactly and must move together: thi
 _Avoid_: group (a **Group** is a slice switched on through `with`), package family
 
 **Pin**:
-A tool version fixed in the consumer's `.prototools` (node, pnpm and the other proto-managed tools); the canon's own pins are in `canon/files/prototools`, and `loadCanon` returns them as `Canon.pins` (`node` and `pnpm` are required).
+A tool version fixed in the consumer's `.prototools` (node, pnpm and the other proto-managed tools); the canon's own pins are in `canon/files/prototools`, and `canonFor` returns them as `Canon.pins` (`node` and `pnpm` are required).
 _Avoid_: lock, freeze
 
 **Pin copy**:
