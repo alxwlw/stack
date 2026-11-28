@@ -123,7 +123,11 @@ test('порядок проверки — RULE_NAMES, затем группы, �
 	expect(() => pinCanon({ ...NO_PINS, rules, groups: ['guardrails'] })).toThrow(
 		NEEDS('"rules.engines-node"', 'node'),
 	);
-	const profiles = { ...NO_PINS, profiles: ['infra', 'node'], groups: ['guardrails'] };
+	const profiles: CanonSettings = {
+		...NO_PINS,
+		profiles: ['infra', 'node'],
+		groups: ['guardrails'],
+	};
 	expect(() => pinCanon(profiles)).toThrow(NEEDS('"groups" offers "guardrails", which', 'infra'));
 });
 
