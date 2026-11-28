@@ -143,6 +143,23 @@ export const ACME_PACKAGE_JSON = {
 	dependencies: { ...ACME_MANIFEST.dependencies, 'acme-engine': '3.0.0' },
 };
 
+// Файлы канона acme: записи манифеста с содержимым. .prototools нет, пинов канон не даёт.
+export const ACME_FILES: CanonSource['entries'] = [
+	{
+		src: 'files/editorconfig',
+		dest: '.editorconfig',
+		appliesTo: ['web', 'chain'],
+		content: 'root = true\n\n[*]\nindent_style = tab\n',
+	},
+	{
+		src: 'files/oxlintrc.json',
+		dest: '.oxlintrc.json',
+		appliesTo: ['web'],
+		strategy: 'create-if-absent',
+		content: '{ "extends": ["./node_modules/@acme/lint/web.jsonc"] }\n',
+	},
+];
+
 export function testSource(over: Partial<CanonSource> = {}): CanonSource {
 	return {
 		settings: TEST_SETTINGS,

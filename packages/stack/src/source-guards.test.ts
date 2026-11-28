@@ -97,6 +97,25 @@ test('сквозных запусков cli.ts вне блока проводн�
 	expect(Object.values(launches).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(15);
 });
 
+// Запуски входа acme процессом дороги: они живут в одном файле и их немного.
+test('запуски входа acme — только в acme.test.ts, не больше восьми', () => {
+	const launches: Record<string, number> = {};
+	const aliased: string[] = [];
+	for (const f of new Bun.Glob('*.test.ts').scanSync(import.meta.dir)) {
+		if (f === 'source-guards.test.ts') continue;
+		const text = readFileSync(join(import.meta.dir, f), 'utf8');
+		// Псевдоним при импорте прячет запуск от счёта: красный тест называет файл-нарушитель.
+		if (/\brunAcme\s+as\b/.test(text)) aliased.push(f);
+		// Список импорта — не запуск.
+		const body = text.replace(/^import[\s\S]*?;\n/gm, '');
+		const n = body.match(/\brunAcme\(/g)?.length ?? 0;
+		if (n > 0) launches[f] = n;
+	}
+	expect(aliased).toStrictEqual([]);
+	expect(Object.keys(launches)).toStrictEqual(['acme.test.ts']);
+	expect(Object.values(launches).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(8);
+});
+
 // Имена канона владельца живут в его настройках, не в исходниках движка (спецификация, «Чего нельзя допустить»).
 const ENGINE_SOURCES = readdirSync(import.meta.dir).filter(
 	(f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && !f.startsWith('testkit'),

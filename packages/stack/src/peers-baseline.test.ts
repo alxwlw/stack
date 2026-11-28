@@ -8,6 +8,12 @@ import { peersBaseline, type PeersBaselineResult } from './peers-baseline.ts';
 import { repoDir, testCanon } from './testkit.ts';
 import { ACME_SETTINGS } from './testkit-sources.ts';
 
+// Чужой канон, который группу peers предлагает: без неё peers-baseline отказывает на уровне канона.
+const ACME_WITH_PEERS_GROUP = {
+	...ACME_SETTINGS,
+	groups: [...ACME_SETTINGS.groups, 'peers' as const],
+};
+
 const CANON = testCanon({ rules: ['peers'] });
 const FILE = '.stack-peers-baseline.json';
 
@@ -255,14 +261,14 @@ test('файл с отступом в два пробела — после lower
 });
 
 test('чужой канон: сообщения называют его команду и файл настроек', () => {
-	const acme = testCanon({ settings: ACME_SETTINGS });
+	const acme = testCanon({ settings: ACME_WITH_PEERS_GROUP });
 	const p = port(pnpmRun(A));
 	expect(peersBaseline(repo(), acme, 'lower', p.read)).toStrictEqual({
 		code: 2,
 		out: [],
 		err: ['peers-baseline needs "peers" in "with" of .acme.jsonc'],
 	});
-	const withPeers = testCanon({ rules: ['peers'], settings: ACME_SETTINGS });
+	const withPeers = testCanon({ rules: ['peers'], settings: ACME_WITH_PEERS_GROUP });
 	expect(peersBaseline(repo(), withPeers, 'lower', p.read).err).toStrictEqual([
 		'no .acme-peers-baseline.json: run acme peers-baseline --init',
 	]);
@@ -270,7 +276,7 @@ test('чужой канон: сообщения называют его кома
 });
 
 test('чужой канон: файл baseline — по имени его команды; .stack-peers-baseline.json — обычный файл', () => {
-	const acme = testCanon({ rules: ['peers'], settings: ACME_SETTINGS });
+	const acme = testCanon({ rules: ['peers'], settings: ACME_WITH_PEERS_GROUP });
 	const ACME_FILE = '.acme-peers-baseline.json';
 	const p = port(pnpmRun(A));
 	const dir = repoDir({
