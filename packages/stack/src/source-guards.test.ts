@@ -201,11 +201,16 @@ const PINS_TOOL_FRAGMENTS = [
 	"'node-version': 'node'",
 	"image[1] === 'node' ? 'node' : 'bun'",
 ];
+// Места, где `node` — пин инструмента из .prototools, а не профиль: таблица RULE_PINS и два чтения пина.
+const TOOL_FRAGMENTS: Record<string, string[]> = {
+	'toolchain-pins.ts': PINS_TOOL_FRAGMENTS,
+	'rule-settings.ts': ["['node']"],
+	'deps.ts': ["pinOf(canon.pins, 'node')", "pinOf(canon.pins, 'node')"],
+};
 const readForProfiles = (file: string): string => {
 	let text = readFileSync(join(import.meta.dir, file), 'utf8');
-	if (file !== 'toolchain-pins.ts') return text;
-	for (const frag of PINS_TOOL_FRAGMENTS) {
-		if (!text.includes(frag)) throw new Error(`toolchain-pins.ts: нет фрагмента ${frag}`);
+	for (const frag of TOOL_FRAGMENTS[file] ?? []) {
+		if (!text.includes(frag)) throw new Error(`${file}: нет фрагмента ${frag}`);
 		text = text.replace(frag, '');
 	}
 	return text;

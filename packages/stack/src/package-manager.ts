@@ -1,4 +1,4 @@
-import type { Canon } from './canon.ts';
+import { type Canon, pinOf } from './canon.ts';
 import type { Drift } from './findings.ts';
 import type { Repo } from './repo.ts';
 
@@ -9,8 +9,8 @@ export function planPackageManager(repo: Repo, canon: Canon): Drift[] {
 	const current = repo.packages.get('package.json')?.packageManager;
 	if (typeof current !== 'string' || !current.startsWith('pnpm@')) return [];
 	// `pnpm@11.15.0+sha512.…` — хэш относится к той же версии, сравниваем только её.
-	if (current.slice('pnpm@'.length).split('+')[0] === canon.pins.pnpm) return [];
-	const want = `pnpm@${canon.pins.pnpm}`;
+	if (current.slice('pnpm@'.length).split('+')[0] === pinOf(canon.pins, 'pnpm')) return [];
+	const want = `pnpm@${pinOf(canon.pins, 'pnpm')}`;
 	return [
 		{
 			code: 'package-manager',

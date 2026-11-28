@@ -1,4 +1,4 @@
-import type { Canon } from './canon.ts';
+import { type Canon, pinOf } from './canon.ts';
 import type { Finding } from './findings.ts';
 import { DEPENDABOT_CONFIGS, type Repo, WORKSPACE_FILE } from './repo.ts';
 
@@ -33,12 +33,12 @@ export function checkInlineVersions(repo: Repo, canon: Canon): Finding[] {
 export function checkEnginesNode(repo: Repo, canon: Canon): Finding[] {
 	const range = (repo.packages.get('package.json')?.engines as { node?: string } | undefined)?.node;
 	if (!range) return [];
-	if (Bun.semver.satisfies(canon.pins.node, range)) return [];
+	if (Bun.semver.satisfies(pinOf(canon.pins, 'node'), range)) return [];
 	return [
 		{
 			code: 'engines-node',
 			target: 'package.json:engines.node',
-			message: `"${range}" doesn't cover the canon pin ${canon.pins.node} — proto will rewrite .prototools from engines`,
+			message: `"${range}" doesn't cover the canon pin ${pinOf(canon.pins, 'node')} — proto will rewrite .prototools from engines`,
 		},
 	];
 }

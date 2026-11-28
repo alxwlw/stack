@@ -2,7 +2,14 @@
 import type { CanonSource } from './canon.ts';
 import type { CanonSettings } from './canon-settings.ts';
 import type { StackManifest } from './own-packages.ts';
-import { RULE_NAMES, type RuleName, type RuleSettings, type SeedSpec } from './rule-settings.ts';
+import {
+	GROUP_PINS,
+	RULE_NAMES,
+	RULE_PINS,
+	type RuleName,
+	type RuleSettings,
+	type SeedSpec,
+} from './rule-settings.ts';
 
 // Пресет владельца: на нём строятся и TEST_SETTINGS, и репозитории testkit.ts.
 export const TEST_RENOVATE_PRESET = 'github>alxwlw/stack//renovate/canon.json5#v1';
@@ -69,6 +76,17 @@ export function rulesOnly(...names: RuleName[]): RuleSettings {
 }
 export function rulesWithout(...names: RuleName[]): RuleSettings {
 	return rulesOnly(...RULE_NAMES.filter((n) => !names.includes(n)));
+}
+
+// Настройки без правил и групп, которым нужны пины: такой канон законен и без записи .prototools.
+export function pinFree(settings: CanonSettings): CanonSettings {
+	return {
+		...settings,
+		rules: Object.fromEntries(
+			Object.entries(settings.rules).filter(([name]) => RULE_PINS[name as RuleName] === null),
+		),
+		groups: settings.groups.filter((g) => GROUP_PINS[g] === null),
+	};
 }
 
 // Чужой канон: доказывает, что настройки действуют.
@@ -143,7 +161,8 @@ export function testSource(over: Partial<CanonSource> = {}): CanonSource {
 	};
 }
 
-// Чужой канон целиком: настройки и манифест acme, одна запись .prototools для web и chain.
+// Чужой канон целиком: настройки и манифест acme, одна запись .prototools для web и chain. Пинов node и pnpm в ней нет:
+// правила acme их не требуют.
 export function acmeSource(over: Partial<CanonSource> = {}): CanonSource {
 	return {
 		settings: ACME_SETTINGS,
@@ -152,7 +171,7 @@ export function acmeSource(over: Partial<CanonSource> = {}): CanonSource {
 				src: 'files/prototools',
 				dest: '.prototools',
 				appliesTo: ['web', 'chain'],
-				content: 'node = "25.4.1"\npnpm = "10.99.0"\n',
+				content: 'bun = "1.3.0"\n',
 			},
 		],
 		catalogs: { dev: {} },

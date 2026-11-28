@@ -23,6 +23,7 @@ import {
 	ACME_PACKAGE_JSON,
 	ACME_SETTINGS,
 	acmeSource,
+	pinFree,
 	rulesWithout,
 	TEST_PACKAGE_JSON,
 	TEST_SETTINGS,
@@ -160,29 +161,6 @@ test('canonFor: таблицы и нестроковые значения .proto
 	expect(canonFor(source, cfg()).pins).toEqual({ node: '1.2.3', pnpm: '4.5.6' });
 });
 
-test('canonFor: в каноне .prototools нет пина pnpm — ошибка', () => {
-	expect(() => canonFor(withPrototools('node = "26.8.1"\n'), cfg())).toThrow(
-		'canon .prototools has no pnpm pin',
-	);
-});
-
-test('canonFor: в манифесте нет .prototools для профиля — ошибка', () => {
-	const source = fixtureSource();
-	const noPrototools = {
-		...source,
-		entries: source.entries.filter((e) => e.dest !== '.prototools'),
-	};
-	expect(() => canonFor(noPrototools, cfg())).toThrow(
-		'canon manifest has no .prototools entry for profile node',
-	);
-});
-
-test('canonFor: в каноне .prototools нет пина node — ошибка', () => {
-	expect(() => canonFor(withPrototools('pnpm = "11.15.0"\n'), cfg())).toThrow(
-		'canon .prototools has no node pin',
-	);
-});
-
 // Граница с диском: записи манифеста по порядку и содержимое файла.
 test('readCanonSource на настоящем canon/: все записи манифеста с содержимым файла', () => {
 	const manifest = JSON.parse(readFileSync(join(OWNER_CANON.dir, 'manifest.json'), 'utf8')) as {
@@ -199,10 +177,9 @@ test('readCanonSource на настоящем canon/: все записи ман
 // Литеральный canon/ на диске: manifest из записей, каталог только dev, два src-файла.
 const literalCanon = (files: unknown): string =>
 	repoDir({
-		'settings.json': JSON.stringify({
-			...TEST_SETTINGS,
-			rules: rulesWithout('canon-not-extended'),
-		}),
+		'settings.json': JSON.stringify(
+			pinFree({ ...TEST_SETTINGS, rules: rulesWithout('canon-not-extended') }),
+		),
 		'manifest.json': JSON.stringify({ files }),
 		'catalogs.json': '{ "dev": {} }',
 		'files/a': 'A',
@@ -753,10 +730,9 @@ describe('связки canon/bundles.json в каталогах канона', (
 
 const acmeDir = (files: unknown): string =>
 	repoDir({
-		'settings.json': JSON.stringify({
-			...ACME_SETTINGS,
-			rules: rulesWithout('canon-not-extended'),
-		}),
+		'settings.json': JSON.stringify(
+			pinFree({ ...ACME_SETTINGS, rules: rulesWithout('canon-not-extended') }),
+		),
 		'manifest.json': JSON.stringify({ files }),
 		'catalogs.json': '{ "dev": {} }',
 		'files/a': 'A',

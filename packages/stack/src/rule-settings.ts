@@ -70,6 +70,29 @@ export const RULE_NAMES = [
 ] as const satisfies readonly FindingCode[];
 export type RuleName = (typeof RULE_NAMES)[number];
 
+// Что правилу нужно от .prototools канона: null — ничего; [] — запись манифеста, которая пишет .prototools;
+// непустой список — и эту запись с названными пинами (engines-node: node). Полна по RuleName: правило без записи не компилируется.
+export const RULE_PINS: { readonly [K in RuleName]: readonly string[] | null } = {
+	'release-age-exclude': null,
+	'package-manager': ['pnpm'],
+	'inline-version': null,
+	'engines-node': ['node'],
+	'renovate-preset': null,
+	'dependabot-config': null,
+	'canon-not-extended': null,
+	'moon-toolchain-version': [],
+	'moon-v1-toolchain': null,
+	'moon-default-branch': null,
+	'toolchain-pin': [],
+};
+
+// То же для групп правил. guardrails — []: инструменты группы ищутся по .prototools, который пишет канон.
+export const GROUP_PINS: { readonly [K in RuleGroup]: readonly string[] | null } = {
+	peers: null,
+	'repo-rules': null,
+	guardrails: [],
+};
+
 // Имя пакета npm: со scope или без; тем же образцом canon-settings.ts проверяет ownPackages.
 export const PACKAGE_NAME = /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 
