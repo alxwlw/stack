@@ -259,9 +259,9 @@ describe('stack repo-rules', () => {
 		expect(r.err).not.toContain('unknown command');
 	});
 
-	test('cli.ts берёт repo-rules по имени пакета, не по пути в соседний каталог', () => {
+	test('main.ts берёт repo-rules по имени пакета, не по пути в соседний каталог', () => {
 		const imports = new Bun.Transpiler({ loader: 'ts' })
-			.scanImports(readFileSync(CLI, 'utf8').replace(/^#!.*\n/, ''))
+			.scanImports(readFileSync(join(import.meta.dir, 'main.ts'), 'utf8').replace(/^#!.*\n/, ''))
 			.map((i) => i.path);
 		expect(imports).toContain('@alxwlw/repo-rules');
 		expect(imports.filter((p) => p.includes('repo-rules/'))).toStrictEqual([]);

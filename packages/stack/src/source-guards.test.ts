@@ -14,6 +14,8 @@ const NO_PROCESS = [
 	'repo-rules-port.ts',
 	'sync-pr-port.ts',
 	'guardrails-port.ts',
+	'cli.ts',
+	'canon-package.ts',
 ];
 
 // Любое упоминание процесса: окружение, argv и выход, в том числе через Bun.env и деструктуризацию.
@@ -37,8 +39,8 @@ test.each([
 });
 
 // Порт печати входа пишет через console: запись в поток обрывает вывод при немедленном выходе (128 КиБ).
-test('cli.ts после проводника печатает только через console.log и console.error', () => {
-	const text = readFileSync(join(import.meta.dir, 'cli.ts'), 'utf8');
+test('main.ts после проводника печатает только через console.log и console.error', () => {
+	const text = readFileSync(join(import.meta.dir, 'main.ts'), 'utf8');
 	const entry = text.slice(text.indexOf('const print'));
 	expect(entry).toContain('console.log(');
 	expect(entry).toContain('console.error(');
@@ -53,6 +55,19 @@ test.each(['fs.writeSync(1, s)', 'Bun.stdout.writer()', 'process.stdout.write(s)
 		expect(line.match(STREAM_WRITE)).not.toBeNull();
 	},
 );
+
+// Вход — два оператора: всё остальное, включая чтение процесса, делает обёртка main.ts.
+test('cli.ts — вход в две строки: импорт обёртки и вызов со своим каталогом', () => {
+	const lines = readFileSync(join(import.meta.dir, 'cli.ts'), 'utf8')
+		.split('\n')
+		.filter((l) => l.trim() !== '');
+	expect(lines).toStrictEqual([
+		'#!/usr/bin/env bun',
+		"import { main } from './main.ts';",
+		"await main(new URL('..', import.meta.url));",
+	]);
+	expect(lines).toHaveLength(3);
+});
 
 // Строка 5 приёмки: сквозных запусков cli.ts мало и они в двух файлах; остальное идёт в процессе.
 test('сквозных запусков cli.ts вне блока проводника — не больше пятнадцати, в двух файлах', () => {
@@ -221,5 +236,47 @@ test.each(['node_modules', 'pins.node', "from 'node:fs'", 'engines.node'])(
 	'сторож профилей не ловит: %s',
 	(sample) => {
 		expect(profileHits(sample, 'node')).toStrictEqual([]);
+	},
+);
+
+// Своё место на диске знает только вход: движок получает каталог канона параметром.
+const OWN_PLACE =
+	/import\.meta\.(?:url|dirname|dir|filename|path)\b|\b__dirname\b|\b__filename\b|\bcanonDir\b/;
+// Файлы движка рядом с ним (не канон): их место на диске — исходник самого движка.
+const OWN_FILE_FRAGMENTS: Record<string, string[]> = {
+	'guardrails-markdownlint.ts': [
+		"new URL('./markdownlint-run.ts', import.meta.url)",
+		"new URL('./markdownlint-run.bunfig.toml', import.meta.url)",
+	],
+};
+const readWithoutOwnFiles = (file: string): string => {
+	let text = readFileSync(join(import.meta.dir, file), 'utf8');
+	for (const frag of OWN_FILE_FRAGMENTS[file] ?? []) {
+		if (!text.includes(frag)) throw new Error(`${file}: нет фрагмента ${frag}`);
+		text = text.replace(frag, '');
+	}
+	return text;
+};
+
+test.each(ENGINE_SOURCES.filter((f) => f !== 'cli.ts'))(
+	'%s не знает своего места на диске',
+	(file) => {
+		expect(readWithoutOwnFiles(file).match(new RegExp(OWN_PLACE, 'g')) ?? []).toStrictEqual([]);
+	},
+);
+
+test.each([
+	"join(dirname(fileURLToPath(import.meta.url)), '..', 'canon')",
+	'import.meta.dir',
+	`${['canon', 'Dir'].join('')}()`,
+	'__dirname',
+])('сторож своего места ловит: %s', (sample) => {
+	expect(OWN_PLACE.test(sample)).toBe(true);
+});
+
+test.each(["import.meta.resolve('markdownlint-cli2')", 'import.meta.main', 'OWNER_CANON.dir'])(
+	'сторож своего места не ловит: %s',
+	(sample) => {
+		expect(OWN_PLACE.test(sample)).toBe(false);
 	},
 );
