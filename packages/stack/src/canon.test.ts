@@ -6,14 +6,7 @@ import { describe, expect, spyOn, test } from 'bun:test';
 import { parse as parseJsonc } from 'jsonc-parser';
 import { parse as parseYaml } from 'yaml';
 
-import {
-	canonDir,
-	canonFor,
-	type CanonSource,
-	knownGroups,
-	loadCanon,
-	readCanonSource,
-} from './canon.ts';
+import { canonFor, type CanonSource, knownGroups, readCanonSource } from './canon.ts';
 import { type Profile, type StackConfig, StackConfigError } from './config.ts';
 import { RENOVATE_CONFIGS } from './repo.ts';
 import { RULE_NAMES } from './rule-settings.ts';
@@ -25,7 +18,15 @@ import {
 	parseBundles,
 	repoDir,
 } from './testkit.ts';
-import { ACME_SETTINGS, acmeSource, rulesWithout, TEST_SETTINGS } from './testkit-sources.ts';
+import { loadCanon, OWNER_CANON } from './testkit-owner.ts';
+import {
+	ACME_PACKAGE_JSON,
+	ACME_SETTINGS,
+	acmeSource,
+	rulesWithout,
+	TEST_PACKAGE_JSON,
+	TEST_SETTINGS,
+} from './testkit-sources.ts';
 
 // Не канон-файл: README лежит рядом с пакетом, а не в canon/.
 const README_PATH = join(import.meta.dir, '..', '..', '..', 'README.md');
@@ -184,14 +185,14 @@ test('canonFor: в каноне .prototools нет пина node — ошибк�
 
 // Граница с диском: записи манифеста по порядку и содержимое файла.
 test('readCanonSource на настоящем canon/: все записи манифеста с содержимым файла', () => {
-	const manifest = JSON.parse(readFileSync(join(canonDir(), 'manifest.json'), 'utf8')) as {
+	const manifest = JSON.parse(readFileSync(join(OWNER_CANON.dir, 'manifest.json'), 'utf8')) as {
 		files: { src: string }[];
 	};
-	const { entries } = readCanonSource();
+	const { entries } = readCanonSource(OWNER_CANON);
 	expect(entries).toHaveLength(manifest.files.length);
 	expect(entries.map((e) => e.src)).toEqual(manifest.files.map((f) => f.src));
 	expect(entries.find((e) => e.src === 'files/prototools')?.content).toBe(
-		readFileSync(join(canonDir(), 'files', 'prototools'), 'utf8'),
+		readFileSync(join(OWNER_CANON.dir, 'files', 'prototools'), 'utf8'),
 	);
 });
 
@@ -216,15 +217,16 @@ const entry = (over: Record<string, unknown> = {}): Record<string, unknown> => (
 });
 
 test('readCanonSource: литеральный manifest без нарушений читается', () => {
-	const { entries } = readCanonSource(
-		literalCanon([
+	const { entries } = readCanonSource({
+		dir: literalCanon([
 			entry(),
 			// Один dest в разных Profile — законно: у профиля своя версия файла.
 			entry({ src: 'files/b', appliesTo: ['contracts', 'infra'] }),
 			entry({ dest: 'seed.txt', strategy: 'create-if-absent', satisfiedBy: ['seed.json'] }),
 			entry({ dest: 'v.txt', strategy: 'verbatim', group: 'g' }),
 		]),
-	);
+		manifest: TEST_PACKAGE_JSON,
+	});
 	expect(entries.map((e) => [e.dest, e.content])).toEqual([
 		['a.txt', 'A'],
 		['a.txt', 'B'],
@@ -302,7 +304,9 @@ const badManifests: [string, unknown, RegExp][] = [
 ];
 
 test.each(badManifests)('readCanonSource отклоняет manifest: %s', (_name, files, message) => {
-	expect(() => readCanonSource(literalCanon(files))).toThrow(message);
+	expect(() => readCanonSource({ dir: literalCanon(files), manifest: TEST_PACKAGE_JSON })).toThrow(
+		message,
+	);
 });
 
 test('readCanonSource: засев называет dest, которого не пишет ни одна запись манифеста', () => {
@@ -318,7 +322,7 @@ test('readCanonSource: засев называет dest, которого не �
 		'catalogs.json': '{ "dev": {} }',
 		'files/a': 'A',
 	});
-	expect(() => readCanonSource(dir)).toThrow(
+	expect(() => readCanonSource({ dir, manifest: TEST_PACKAGE_JSON })).toThrow(
 		'canon settings: "rules.canon-not-extended.seeds" names ".nope.json", which no manifest entry writes',
 	);
 });
@@ -329,7 +333,9 @@ test('manifest.json с текстом null — files не массив', () => {
 		'manifest.json': 'null',
 		'catalogs.json': '{ "dev": {} }',
 	});
-	expect(() => readCanonSource(dir)).toThrow(/^canon manifest: "files" must be an array$/);
+	expect(() => readCanonSource({ dir, manifest: TEST_PACKAGE_JSON })).toThrow(
+		/^canon manifest: "files" must be an array$/,
+	);
 });
 
 test('нарушение manifest — обычная ошибка, не StackConfigError, и раньше чтения src', () => {
@@ -337,7 +343,7 @@ test('нарушение manifest — обычная ошибка, не StackCon
 	const dir = literalCanon([entry({ src: 'files/missing', appliesTo: ['nod'] })]);
 	let error: unknown;
 	try {
-		readCanonSource(dir);
+		readCanonSource({ dir, manifest: TEST_PACKAGE_JSON });
 	} catch (caught) {
 		error = caught;
 	}
@@ -390,7 +396,7 @@ test('канон markdownlint: опция gitignore указывает на .mar
 // Шов репо-локальных игноров: cli2 читает .markdownlintignore через опцию gitignore, файл
 // засевается один раз (create-if-absent) и дальше принадлежит репо.
 test('канон засевает .markdownlintignore как create-if-absent в каждом профиле', () => {
-	const source = readCanonSource();
+	const source = readCanonSource(OWNER_CANON);
 	for (const profile of OWNER_SOURCE.settings.profiles) {
 		const entry = canonFor(source, {
 			profile,
@@ -404,7 +410,7 @@ test('канон засевает .markdownlintignore как create-if-absent в
 // Renovate — единственный бот канона: dependabot.yml не засевается никому, а группа renovate
 // осталась допустимым значением для старых .stack.jsonc и ничего не меняет.
 test('canonFor: dependabot.yml не засевается; with renovate не меняет набор файлов', () => {
-	const source = readCanonSource();
+	const source = readCanonSource(OWNER_CANON);
 	for (const profile of OWNER_SOURCE.settings.profiles) {
 		const plain = canonFor(source, { profile, with: [], exceptions: [] }).files.map((f) => f.dest);
 		expect(plain).not.toContain('.github/dependabot.yml');
@@ -416,7 +422,7 @@ test('canonFor: dependabot.yml не засевается; with renovate не м�
 });
 
 test('канон Renovate: workflow и засев конфига — в каждом профиле', () => {
-	const source = readCanonSource();
+	const source = readCanonSource(OWNER_CANON);
 	for (const profile of OWNER_SOURCE.settings.profiles) {
 		const files = canonFor(source, { profile, with: [], exceptions: [] }).files;
 		const wf = files.find((f) => f.dest === '.github/workflows/renovate.yml');
@@ -459,7 +465,7 @@ test.each(['knip', 'libs'])(
 	(name) => {
 		let error: unknown;
 		try {
-			readCanonSource(deprecatedDir(name));
+			readCanonSource({ dir: deprecatedDir(name), manifest: TEST_PACKAGE_JSON });
 		} catch (caught) {
 			error = caught;
 		}
@@ -518,7 +524,7 @@ test('canonFor: чужой канон предлагает свои группы
 });
 
 test('группа правила peers: известна, попадает в Canon.rules, файлов и каталогов не добавляет', () => {
-	const source = readCanonSource();
+	const source = readCanonSource(OWNER_CANON);
 	expect(knownGroups(source)).toContain('peers');
 	for (const profile of OWNER_SOURCE.settings.profiles) {
 		const plain = canonFor(source, { profile, with: [], exceptions: [] });
@@ -532,7 +538,7 @@ test('группа правила peers: известна, попадает в C
 
 test('группы правил в Canon.rules идут в порядке RULE_GROUPS, каким бы ни был порядок with', () => {
 	const cfg = { profile: 'node' as const, with: ['guardrails', 'peers'], exceptions: [] };
-	expect(canonFor(readCanonSource(), cfg).rules).toStrictEqual(['peers', 'guardrails']);
+	expect(canonFor(readCanonSource(OWNER_CANON), cfg).rules).toStrictEqual(['peers', 'guardrails']);
 });
 
 // Строки таблицы «Group» в README: имя группы (текст между обратными кавычками первой ячейки) → вторая ячейка.
@@ -551,12 +557,12 @@ function readmeGroupRows(): Map<string, string> {
 }
 
 test('README: таблица групп перечисляет ровно группы канона', () => {
-	expect([...readmeGroupRows().keys()].sort()).toEqual(knownGroups(readCanonSource()));
+	expect([...readmeGroupRows().keys()].sort()).toEqual(knownGroups(readCanonSource(OWNER_CANON)));
 });
 
 // «Seeds» в README обещает засев: файл принадлежит репозиторию, sync его не перезаписывает.
 test('README: группа «Seeds …» засевает все свои файлы, группа «Syncs …» синхронизирует хотя бы один дословно', () => {
-	const manifest = readCanonSource().entries;
+	const manifest = readCanonSource(OWNER_CANON).entries;
 	const broken: string[] = [];
 	for (const [group, adds] of readmeGroupRows()) {
 		const strategies = manifest
@@ -575,7 +581,7 @@ test('README: группа «Seeds …» засевает все свои фай
 const MOON_TASKS = ['typescript', 'oxlint', 'oxfmt', 'bun-test'];
 
 test('moon-tasks: четыре файла задач синхронизируются дословно, stack.yml — засев', () => {
-	const group = readCanonSource().entries.filter((f) => f.group === 'moon-tasks');
+	const group = readCanonSource(OWNER_CANON).entries.filter((f) => f.group === 'moon-tasks');
 	for (const name of MOON_TASKS) {
 		const entry = group.find((f) => f.dest === `.moon/tasks/${name}.yml`);
 		expect(entry?.strategy ?? 'verbatim').toBe('verbatim');
@@ -685,7 +691,7 @@ test.each(badBundles)('parseBundles отклоняет: %s', (_what, data, needl
 // Связки: пакеты, которые пинят друг друга точно и поднимаются одной веткой Renovate (Bundle в GLOSSARY).
 // Состав выводится из каталога по шаблону: новая запись под шаблон связки проверяется без правки данных и тестов.
 const bundles = canonBundles();
-const catalogs = readCanonSource().catalogs;
+const catalogs = readCanonSource(OWNER_CANON).catalogs;
 const bundleNames = Object.keys(bundles);
 
 describe('связки canon/bundles.json в каталогах канона', () => {
@@ -758,13 +764,20 @@ const acmeDir = (files: unknown): string =>
 
 test('appliesTo манифеста проверяется по профилям настроек', () => {
 	const a = (appliesTo: string[]) => ({ src: 'files/a', dest: 'a', appliesTo });
-	expect(readCanonSource(acmeDir([a(['web'])])).entries).toHaveLength(1);
-	expect(() => readCanonSource(acmeDir([a(['node'])]))).toThrow(
+	expect(
+		readCanonSource({ dir: acmeDir([a(['web'])]), manifest: ACME_PACKAGE_JSON }).entries,
+	).toHaveLength(1);
+	expect(() =>
+		readCanonSource({ dir: acmeDir([a(['node'])]), manifest: ACME_PACKAGE_JSON }),
+	).toThrow(
 		'canon manifest: entry 0 (a): "appliesTo" has "node": expected each of web, chain at most once',
 	);
-	expect(() => readCanonSource(acmeDir([a(['chain']), a(['web', 'chain'])]))).toThrow(
-		'canon manifest: dest "a" is listed twice for profile chain',
-	);
+	expect(() =>
+		readCanonSource({
+			dir: acmeDir([a(['chain']), a(['web', 'chain'])]),
+			manifest: ACME_PACKAGE_JSON,
+		}),
+	).toThrow('canon manifest: dest "a" is listed twice for profile chain');
 });
 
 test('канон владельца включает все правила, пресет Renovate — с тегом мажора', () => {

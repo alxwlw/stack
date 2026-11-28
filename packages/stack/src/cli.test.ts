@@ -4,11 +4,9 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { loadCanon } from './canon.ts';
 import { checkRepo } from './check.ts';
 import { readStackConfig } from './config.ts';
 import { checkOutput } from './output.ts';
-import { ownVersion } from './own-packages.ts';
 import {
 	BARE,
 	CLI,
@@ -20,6 +18,7 @@ import {
 	runCli,
 	spawnIn,
 } from './testkit.ts';
+import { loadCanon } from './testkit-owner.ts';
 
 test('вход: argv доходит до функции команды, код возвращается, каналы не перепутаны', async () => {
 	const dir = repoDir(BARE);
@@ -250,7 +249,7 @@ describe('stack repo-rules', () => {
 				'export const main = (_a, _e, out) => (out("0.0.1"), 0);\nexport const run = main;\n',
 		});
 		const r = await spawnIn(['bun', CLI, 'repo-rules', '--version'], dir);
-		expect(r).toStrictEqual({ code: 0, out: `${ownVersion()}\n`, err: '' });
+		expect(r).toStrictEqual({ code: 0, out: `${OWNER_SOURCE.manifest.version}\n`, err: '' });
 	});
 
 	test('repo-rules не первым аргументом — код 2 с подсказкой', async () => {

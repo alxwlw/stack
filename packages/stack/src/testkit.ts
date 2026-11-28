@@ -13,7 +13,8 @@ import { dirname, join } from 'node:path';
 
 import { parse as parseYaml, stringify } from 'yaml';
 
-import { type Canon, canonDir, canonFor, type CanonSource, readCanonSource } from './canon.ts';
+import { type Canon, canonFor, type CanonSource, readCanonSource } from './canon.ts';
+import type { CanonPackage } from './canon-package.ts';
 import type { SyncPrTexts } from './canon-settings.ts';
 import { type CommandPorts, type ExitCode, runCommand } from './command.ts';
 import type { Profile } from './config.ts';
@@ -36,6 +37,7 @@ import {
 	syncPr,
 	type SyncPrOptions,
 } from './sync-pr.ts';
+import { OWNER_CANON } from './testkit-owner.ts';
 import { TEST_SETTINGS } from './testkit-sources.ts';
 
 // Тест со своим TMPDIR: перечисление временных каталогов видит только каталоги этого теста, а не
@@ -134,7 +136,7 @@ snapshots:
 `;
 
 // Настоящий канон, прочитанный один раз на загрузку модуля.
-export const OWNER_SOURCE: CanonSource = readCanonSource();
+export const OWNER_SOURCE: CanonSource = readCanonSource(OWNER_CANON);
 
 // Содержимое канон-файла по его dest, как его видит loadCanon: все группы включены. Тесты, сверяющие
 // канон с корнем репозитория или с самим собой, берут файл здесь, а не по пути в canon/files.
@@ -207,7 +209,10 @@ export function parseBundles(text: string, file: string): Record<string, Bundle>
 
 // Связки читают только тесты, в Canon они не попадают (решение 11 индекса).
 export function canonBundles(): Record<string, Bundle> {
-	return parseBundles(readFileSync(join(canonDir(), 'bundles.json'), 'utf8'), 'canon/bundles.json');
+	return parseBundles(
+		readFileSync(join(OWNER_CANON.dir, 'bundles.json'), 'utf8'),
+		'canon/bundles.json',
+	);
 }
 
 export function matchesAny(patterns: readonly string[], name: string): boolean {
@@ -718,7 +723,7 @@ export function fakeCommandPorts(over: Partial<CommandPorts> = {}): {
 export async function runStack(
 	args: string[],
 	dir: string,
-	opts: { env?: Record<string, string>; ports?: Partial<CommandPorts> } = {},
+	opts: { env?: Record<string, string>; ports?: Partial<CommandPorts>; canon?: CanonPackage } = {},
 ): Promise<{
 	code: ExitCode;
 	out: string;
@@ -728,7 +733,10 @@ export async function runStack(
 	github: ReturnType<typeof fakeGitHub>;
 }> {
 	const { ports, lines, journal, github } = fakeCommandPorts(opts.ports);
-	const code = await runCommand({ argv: args, env: opts.env ?? {}, cwd: dir }, ports);
+	const code = await runCommand(
+		{ argv: args, env: opts.env ?? {}, cwd: dir, canon: opts.canon ?? OWNER_CANON },
+		ports,
+	);
 	return { code, ...channels(lines), lines, journal, github };
 }
 

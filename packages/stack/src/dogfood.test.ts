@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { loadCanon, readCanonSource } from './canon.ts';
+import { readCanonSource } from './canon.ts';
 import { loadRepo } from './repo.ts';
 import { canonFile } from './testkit.ts';
+import { loadCanon, OWNER_CANON } from './testkit-owner.ts';
 import { planToolchainPins } from './toolchain-pins-rule.ts';
 
 // Репозиторий канона сознательно не вызывает `stack sync` на себе (его каталог dev называет
@@ -42,7 +43,7 @@ test('корневой pnpm-workspace.yaml catalogs.dev — версии инс�
 	};
 	const rootDev = root.catalogs?.dev ?? {};
 	expect(Object.keys(rootDev).length).toBeGreaterThan(0);
-	const canonDev = readCanonSource().catalogs.dev ?? {};
+	const canonDev = readCanonSource(OWNER_CANON).catalogs.dev ?? {};
 	for (const [name, version] of Object.entries(rootDev)) {
 		const expected: string | undefined = canonDev[name];
 		expect(expected).toBeDefined();

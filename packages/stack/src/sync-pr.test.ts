@@ -12,7 +12,6 @@ import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { ownVersion } from './own-packages.ts';
 import type { PeerEntry, PeersReader } from './peers.ts';
 import { type NewPr, prBody, SYNC_PR_WAIT } from './sync-pr.ts';
 import {
@@ -602,9 +601,9 @@ describe('syncPr', () => {
 			{ served: (name) => (name === '@alxwlw/repo-rules' ? 'unlisted' : 'served') },
 		);
 		expect(r.code).toBe(1);
-		expect(r.err.at(-1)).toContain(`@alxwlw/repo-rules@${ownVersion()}`);
+		expect(r.err.at(-1)).toContain(`@alxwlw/repo-rules@${OWNER_SOURCE.manifest.version}`);
 		expect(r.journal.every((l) => l.startsWith('served '))).toBe(true);
-		expect(r.journal).toContain(`served @alxwlw/repo-rules@${ownVersion()}`);
+		expect(r.journal).toContain(`served @alxwlw/repo-rules@${OWNER_SOURCE.manifest.version}`);
 	});
 
 	test('ошибка .stack.jsonc — код 2, ничего не запускается', async () => {

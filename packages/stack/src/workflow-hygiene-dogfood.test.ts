@@ -8,6 +8,7 @@ import { parse as parseYaml } from 'yaml';
 import { readCanonSource } from './canon.ts';
 import { protoBin, ROOT, runTool } from './testkit.ts';
 import { checkWorkflowHygiene, WORKFLOW_FILE } from './workflow-hygiene.ts';
+import { OWNER_CANON } from './testkit-owner.ts';
 
 // Правило гигиены (permissions, concurrency, timeout-minutes) видит один файл. Согласованность вызывающего
 // и вызываемого reusable не видит ни оно, ни actionlint: право, которого вызывающий не даёт, делает workflow
@@ -30,7 +31,7 @@ const own = new Map(
 		.toSorted()
 		.map((p) => [p, readFileSync(join(ROOT, p), 'utf8')] as const),
 );
-const canonEntries = readCanonSource().entries.filter((e) => WORKFLOW_FILE.test(e.dest));
+const canonEntries = readCanonSource(OWNER_CANON).entries.filter((e) => WORKFLOW_FILE.test(e.dest));
 const ownWf = (name: string): Workflow =>
 	parseYaml(own.get(`${WORKFLOWS}${name}`) ?? '') as Workflow;
 

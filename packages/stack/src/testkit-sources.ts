@@ -111,6 +111,20 @@ export const ACME_MANIFEST: StackManifest = {
 	dependencies: { '@acme/utils': '3.0.0', 'left-pad': '^1.3.0' },
 };
 
+// package.json пакетов канона для тестов: команда в bin совпадает с `command` настроек.
+export const TEST_PACKAGE_JSON = {
+	name: '@alxwlw/stack',
+	version: '0.0.0',
+	bin: { stack: 'src/cli.ts' },
+};
+
+export const ACME_PACKAGE_JSON = {
+	name: '@acme/canon',
+	version: '3.0.0',
+	bin: { acme: 'src/cli.ts' },
+	dependencies: { ...ACME_MANIFEST.dependencies, 'acme-engine': '3.0.0' },
+};
+
 export function testSource(over: Partial<CanonSource> = {}): CanonSource {
 	return {
 		settings: TEST_SETTINGS,

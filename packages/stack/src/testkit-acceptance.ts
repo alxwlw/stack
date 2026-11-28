@@ -3,7 +3,7 @@
 // предел 800 строк; здесь только то, что берут тесты приёмки Guardrails, peers и команд.
 import { rmSync } from 'node:fs';
 
-import { assertKnownGroups, loadCanon } from './canon.ts';
+import { assertKnownGroups } from './canon.ts';
 import { checkRepo, syncRepo } from './check.ts';
 import { type Profile, readStackConfig } from './config.ts';
 import { spawnRunner } from './guardrails-port.ts';
@@ -13,6 +13,7 @@ import { peersBaseline, type PeersBaselineMode } from './peers-baseline.ts';
 import { pnpmPeers } from './peers-port.ts';
 import { inProcessRepoRules } from './repo-rules-port.ts';
 import { BARE, channels, git, gitRepo, OWNER_SOURCE, testEnv } from './testkit.ts';
+import { loadCanon } from './testkit-owner.ts';
 
 // Приёмка ниже команды: те же функции, что зовёт обработчик, на боевых adapter. StackConfigError они
 // не ловят — случаи с кодом 2 идут через runStack.

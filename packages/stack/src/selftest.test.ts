@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { canonDir, loadCanon, readCanonSource, selectEntries } from './canon.ts';
+import { readCanonSource, selectEntries } from './canon.ts';
 import { checkRepo, planRepo, syncRepo, type SyncResult } from './check.ts';
 import { readStackConfig, type StackConfig } from './config.ts';
 import { OWNER_SOURCE } from './testkit.ts';
+import { loadCanon, OWNER_CANON } from './testkit-owner.ts';
 
 const FIXTURES = join(import.meta.dir, '..', '..', '..', 'fixtures');
 
@@ -44,7 +45,7 @@ function listFiles(dir: string): string[] {
 
 test('fixtures/ хранит только семя: ни один файл фикстуры не совпадает ни с одним канон-файлом', () => {
 	// Без опоры на профиль, with и dest манифеста: ловится и копия под чужим именем.
-	const canonRoot = join(canonDir(), 'files');
+	const canonRoot = join(OWNER_CANON.dir, 'files');
 	const canonContents = new Set(
 		listFiles(canonRoot).map((f) => readFileSync(join(canonRoot, f), 'utf8')),
 	);
@@ -73,7 +74,7 @@ test('фикстуры вместе получают каждый файл фа�
 		p,
 		cfg: readStackConfig(join(FIXTURES, p), OWNER_SOURCE.settings),
 	}));
-	const source = readCanonSource();
+	const source = readCanonSource(OWNER_CANON);
 	const received = new Set(cfgs.flatMap(({ cfg }) => selectEntries(source, cfg).map((f) => f.src)));
 	expect(
 		source.entries

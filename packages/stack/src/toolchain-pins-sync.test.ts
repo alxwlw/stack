@@ -3,11 +3,11 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { loadCanon } from './canon.ts';
 import { syncRepo } from './check.ts';
 import { readSnapshot } from './repo.ts';
 import { BARE, repoDir, testCanon } from './testkit.ts';
 import { checkDir, initRepo, syncDir } from './testkit-acceptance.ts';
+import { loadCanon } from './testkit-owner.ts';
 
 const PINS = { node: '26.13.1', pnpm: '12.21.0', bun: '1.4.4', proto: '0.64.0' };
 const canon = testCanon({ pins: PINS });

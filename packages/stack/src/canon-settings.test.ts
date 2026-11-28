@@ -4,7 +4,7 @@ import { canonFor, readCanonSource } from './canon.ts';
 import { checkSettings, syncPrText } from './canon-settings.ts';
 import { StackConfigError } from './config.ts';
 import { repoDir } from './testkit.ts';
-import { ACME_SETTINGS, TEST_SETTINGS, testSource } from './testkit-sources.ts';
+import { ACME_PACKAGE_JSON, ACME_SETTINGS, TEST_SETTINGS, testSource } from './testkit-sources.ts';
 
 const valid = (): Record<string, unknown> => ({ ...structuredClone(ACME_SETTINGS) });
 // Манифест пишет .oxlintrc.json — засев чужого канона называет его, и без записи настройки не читаются.
@@ -127,17 +127,22 @@ test('подстановка идёт в один проход: вставлен
 });
 
 test('readCanonSource отдаёт настройки каталога, canonFor переносит их в Canon', () => {
-	expect(readCanonSource(dirWith(JSON.stringify(ACME_SETTINGS))).settings).toStrictEqual(
-		ACME_SETTINGS,
-	);
+	expect(
+		readCanonSource({
+			dir: dirWith(JSON.stringify(ACME_SETTINGS)),
+			manifest: ACME_PACKAGE_JSON,
+		}).settings,
+	).toStrictEqual(ACME_SETTINGS);
 	expect(canonFor(testSource(), { profile: 'node', with: [], exceptions: [] }).settings).toBe(
 		TEST_SETTINGS,
 	);
 });
 
 test('нет settings.json или он не JSON — ошибка называет файл', () => {
-	expect(() => readCanonSource(dirWith(null))).toThrow(/settings\.json/);
-	expect(() => readCanonSource(dirWith('{ nope'))).toThrow(
+	expect(() => readCanonSource({ dir: dirWith(null), manifest: ACME_PACKAGE_JSON })).toThrow(
+		/settings\.json/,
+	);
+	expect(() => readCanonSource({ dir: dirWith('{ nope'), manifest: ACME_PACKAGE_JSON })).toThrow(
 		'canon settings: settings.json does not parse as JSON',
 	);
 });
@@ -145,7 +150,7 @@ test('нет settings.json или он не JSON — ошибка называе
 test('нарушение настроек — ошибка пакета, не StackConfigError', () => {
 	let caught: unknown;
 	try {
-		readCanonSource(dirWith('{}'));
+		readCanonSource({ dir: dirWith('{}'), manifest: ACME_PACKAGE_JSON });
 	} catch (error) {
 		caught = error;
 	}

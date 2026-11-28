@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { ownVersion } from './own-packages.ts';
 import { inProcessRepoRules } from './repo-rules-port.ts';
+import { OWNER_SOURCE } from './testkit.ts';
 
 const imports = (file: string, kind?: string): string[] =>
 	new Bun.Transpiler({ loader: 'ts' })
@@ -23,7 +23,7 @@ const sources = (test: boolean): string[] =>
 test('inProcessRepoRules: настоящий repo-rules в процессе, вывод — строками в ответе', () => {
 	expect(inProcessRepoRules(['--version'], {})).toStrictEqual({
 		code: 0,
-		out: ownVersion(),
+		out: OWNER_SOURCE.manifest.version,
 		err: '',
 	});
 });

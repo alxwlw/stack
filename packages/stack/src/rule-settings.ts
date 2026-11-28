@@ -40,6 +40,7 @@ export function checkDeprecatedGroups(
 	if (!isRecord(raw)) return bad('"deprecatedGroups" must be an object of group name → reason');
 	const out: [string, string][] = [];
 	for (const [name, reason] of Object.entries(raw)) {
+		if (name === '') bad('"deprecatedGroups" has an empty group name');
 		if (typeof reason !== 'string' || reason === '') {
 			bad(`"deprecatedGroups.${name}" must be a non-empty string`);
 		}

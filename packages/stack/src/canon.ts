@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
+import { type CanonPackage, checkCanonManifest } from './canon-package.ts';
 import { type CanonSettings, checkSettings } from './canon-settings.ts';
 import { type Profile, type StackConfig, StackConfigError } from './config.ts';
-import { ownManifest, ownPackages, type StackManifest } from './own-packages.ts';
+import { ownPackages, type StackManifest } from './own-packages.ts';
 import type { Wanted } from './registry.ts';
 import { RULE_GROUPS, type RuleGroup } from './rule-settings.ts';
 
@@ -138,10 +138,6 @@ export type Pins = {
 	readonly [tool: string]: string;
 };
 
-export function canonDir(): string {
-	return join(dirname(fileURLToPath(import.meta.url)), '..', 'canon');
-}
-
 // Файловые и каталожные группы канона; устаревшие и предлагаемые группы правил — в его настройках.
 export interface CanonGroups {
 	files: string[];
@@ -155,7 +151,7 @@ export interface CanonSource {
 	entries: readonly (CanonFile & { content: string })[];
 	catalogs: CanonCatalogs;
 	groups: CanonGroups;
-	/** package.json самого stack: его зависимости — свои пакеты, пришедшие транзитивно. */
+	/** package.json пакета канона: его зависимости — свои пакеты, пришедшие транзитивно. */
 	manifest: StackManifest;
 }
 
@@ -173,11 +169,12 @@ function readSettings(dir: string): CanonSettings {
 	return checkSettings(raw);
 }
 
-// Единственное место, где canon/ и package.json пакета читаются с диска: manifest.json, settings.json и
-// catalogs.json по разу, каждый src по разу, package.json пакета один раз (не зависит от dir).
+// Единственное место, где canon/ читается с диска: manifest.json, settings.json и catalogs.json по разу,
+// каждый src по разу; package.json пакета канона приходит разобранным в pkg.manifest и проверяется последним.
 // Имена групп: файловые — поле group манифеста, каталожные — ключи catalogs.json кроме dev; устаревшие и
 // предлагаемые группы правил — `deprecatedGroups` и `groups` настроек.
-export function readCanonSource(dir: string = canonDir()): CanonSource {
+export function readCanonSource(pkg: CanonPackage): CanonSource {
+	const dir = pkg.dir;
 	const settings = readSettings(dir);
 	const manifest = checkManifest(
 		JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')),
@@ -207,7 +204,13 @@ export function readCanonSource(dir: string = canonDir()): CanonSource {
 			);
 		}
 	}
-	return { settings, entries, catalogs, groups, manifest: ownManifest() };
+	return {
+		settings,
+		entries,
+		catalogs,
+		groups,
+		manifest: checkCanonManifest(pkg.manifest, settings, catalogs.dev),
+	};
 }
 
 // Все имена, допустимые в `with`: файловые, каталожные, устаревшие и группы правил — без повторов,
@@ -274,10 +277,6 @@ export function canonFor(source: CanonSource, cfg: StackConfig): Canon {
 		rules,
 		ownPackages: ownPackages(source.catalogs.dev, source.manifest, source.settings.ownPackages),
 	};
-}
-
-export function loadCanon(cfg: StackConfig, dir: string = canonDir()): Canon {
-	return canonFor(readCanonSource(dir), cfg);
 }
 
 // Строковые значения верхнего уровня .prototools; таблица [plugins] и нестроковые значения — не пины.

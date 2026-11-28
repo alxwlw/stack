@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
+import type { CanonPackage } from './canon-package.ts';
 import { assertKnownGroups, canonFor, type CanonSource, readCanonSource } from './canon.ts';
 import { checkRepo, syncRepo } from './check.ts';
 import { readStackConfig, StackConfigError } from './config.ts';
 import type { GuardrailRunner } from './guardrails-port.ts';
 import { initConfig } from './init.ts';
 import { checkOutput, type Print, printLines, syncOutput } from './output.ts';
-import { ownVersion } from './own-packages.ts';
 import type { PeersReader } from './peers.ts';
 import { peersBaseline } from './peers-baseline.ts';
 import type { Registry } from './registry.ts';
@@ -23,6 +23,7 @@ export interface CommandInput {
 	argv: readonly string[]; // без имени программы
 	env: NodeJS.ProcessEnv;
 	cwd: string; // корень репозитория, когда --repo не дан
+	canon: CanonPackage; // пакет канона: каталог canon/ и его package.json
 }
 
 export interface CommandPorts {
@@ -140,7 +141,7 @@ export const COMMANDS: Record<'init' | 'sync' | 'check' | 'sync-pr' | 'peers-bas
 			return syncPr(
 				{
 					repoRoot,
-					version: ownVersion(),
+					version: source.manifest.version,
 					base: flags.base,
 					appSlug,
 					install: !flags['no-install'],
@@ -177,7 +178,7 @@ export const COMMANDS: Record<'init' | 'sync' | 'check' | 'sync-pr' | 'peers-bas
  *  и StackConfigError — строка в err и код 2; прочее вылетает. */
 export async function runCommand(input: CommandInput, ports: CommandPorts): Promise<ExitCode> {
 	try {
-		const source = readCanonSource();
+		const source = readCanonSource(input.canon);
 		const { positionals } = parse(input.argv, FLAGS);
 		if (positionals.includes(PASS_THROUGH)) {
 			usage(

@@ -33,6 +33,12 @@ test.each([
 	expect(() => checkDeprecatedGroups(raw, ['peers'])).toThrow(`canon settings: ${text}`);
 });
 
+test('deprecatedGroups: пустое имя группы — ошибка', () => {
+	expect(() => checkDeprecatedGroups({ '': 'x' }, [])).toThrow(
+		'canon settings: "deprecatedGroups" has an empty group name',
+	);
+});
+
 test('rules: включённые правила с параметрами как есть, пустой объект законен', () => {
 	const raw = { 'inline-version': {}, 'renovate-preset': { preset: 'github>acme/canon#v3' } };
 	expect(checkRules(raw)).toStrictEqual(raw);

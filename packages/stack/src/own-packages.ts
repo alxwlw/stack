@@ -1,23 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import type { Wanted } from './registry.ts';
 
 export interface StackManifest {
 	name: string;
 	version: string;
 	dependencies?: Record<string, string>;
-}
-
-// package.json пакета: он лежит рядом с src/, как canon/ (canonDir()).
-export function ownManifest(): StackManifest {
-	const path = join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
-	return JSON.parse(readFileSync(path, 'utf8')) as StackManifest;
-}
-
-export function ownVersion(): string {
-	return ownManifest().version;
 }
 
 // Образец, кончающийся на `/`, — префикс имени (scope); любой другой — точное имя.

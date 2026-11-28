@@ -4,20 +4,23 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { type CommandContext, COMMANDS, PASS_THROUGH } from './command.ts';
-import { ownVersion } from './own-packages.ts';
 import {
 	BARE,
 	fakeCommandPorts,
 	gitRepo,
 	isolateGitConfig,
 	NODE_PKG,
+	OWNER_SOURCE,
 	PR_URL,
 	repoDir,
 	repoRulesRun,
 	runStack,
 	UNMET_PEER_LOCK,
 } from './testkit.ts';
+import { OWNER_CANON } from './testkit-owner.ts';
 import { acmeSource, testSource } from './testkit-sources.ts';
+
+const OWNER_MANIFEST_JSON = OWNER_CANON.manifest as Record<string, unknown>;
 
 // Функция команды на подставных портах: argv, флаги, проводка портов, печать и коды выхода — без процесса.
 describe('runCommand', () => {
@@ -195,12 +198,35 @@ describe('runCommand', () => {
 		expect(r.code, r.err).toBe(0);
 		expect(r.journal).toContain(`github ${dir}`);
 		expect(r.journal).toContain('proto install');
-		expect(r.journal).toContain(`pnpm run stack:post-sync|VERSION=${ownVersion()}`);
+		expect(r.journal).toContain(
+			`pnpm run stack:post-sync|VERSION=${OWNER_SOURCE.manifest.version}`,
+		);
 		expect(
 			r.journal.filter((l) => l.startsWith('pnpm install') || l.startsWith('served ')),
 		).toStrictEqual([]);
 		expect(r.github.created.map((pr) => pr.base)).toStrictEqual(['staging']);
 		expect(r.out).toContain(`opened PR ${PR_URL}\n`);
+	});
+
+	test('sync-pr: версия — из package.json пакета канона во входе', async () => {
+		const { dir } = gitRepo({ '.stack.jsonc': NODE, 'package.json': NODE_PKG });
+		const r = await runStack(['sync-pr', '--base', 'staging', '--no-install'], dir, {
+			env: TOKEN_ENV,
+			canon: { dir: OWNER_CANON.dir, manifest: { ...OWNER_MANIFEST_JSON, version: '9.9.9' } },
+		});
+		expect(r.code, r.err).toBe(0);
+		expect(r.github.created.map((pr) => pr.title)).toStrictEqual(['chore(stack): канон 9.9.9']);
+	});
+
+	test('init: $schema — из имени пакета канона во входе', async () => {
+		const dir = repoDir({});
+		const r = await runStack(['init', '--profile', 'node'], dir, {
+			canon: { dir: OWNER_CANON.dir, manifest: { ...OWNER_MANIFEST_JSON, name: '@alxwlw/other' } },
+		});
+		expect(r.code, r.err).toBe(0);
+		expect(readFileSync(join(dir, '.stack.jsonc'), 'utf8')).toContain(
+			'"$schema": "./node_modules/@alxwlw/other/schema.json"',
+		);
 	});
 
 	test('sync-pr: порты реестра, peers и repo-rules доходят до syncPr', async () => {

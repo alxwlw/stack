@@ -24,6 +24,7 @@ import {
 } from './testkit.ts';
 import { checkDir, initRepo, syncDir } from './testkit-acceptance.ts';
 import { ACME_SEEDS, ACME_SETTINGS, acmeSource, TEST_SEEDS } from './testkit-sources.ts';
+import { OWNER_CANON } from './testkit-owner.ts';
 
 // Тексты находок заданы планом и записаны литералами, не через константы модуля.
 const M1 =
@@ -370,7 +371,7 @@ test('канон без засева — проверки нет, что бы н
 });
 
 test('ключи таблицы — засевы настоящего канона; GITLEAKS_CANON — его verbatim-файл', () => {
-	const source = readCanonSource();
+	const source = readCanonSource(OWNER_CANON);
 	const expected: Record<string, string[]> = {
 		node: ['.gitleaks.toml', '.oxlintrc.json', 'tsconfig.options.json'],
 		contracts: ['.gitleaks.toml', '.oxlintrc.json', 'tsconfig.options.json'],

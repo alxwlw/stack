@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 
-import { loadCanon } from './canon.ts';
 import { check, plan } from './check.ts';
 import { OWNER_SOURCE, testCanon, testRepo } from './testkit.ts';
 import { pinCopies, pinSiteKind } from './toolchain-pins.ts';
 import { planToolchainPins } from './toolchain-pins-rule.ts';
+import { loadCanon } from './testkit-owner.ts';
 
 const PINS = { node: '26.13.1', pnpm: '12.21.0', bun: '1.4.4', proto: '0.64.0' };
 const canon = testCanon({ pins: PINS });

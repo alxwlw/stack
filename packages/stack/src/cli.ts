@@ -1,6 +1,9 @@
 #!/usr/bin/env bun
+import { fileURLToPath } from 'node:url';
+
 import { main as repoRulesMain } from '@alxwlw/repo-rules';
 
+import { readCanonPackage } from './canon-package.ts';
 import { runCommand } from './command.ts';
 import { ghGitHub } from './gh.ts';
 import { spawnRunner } from './guardrails-port.ts';
@@ -47,7 +50,12 @@ const print: Print = (stream, line) => (stream === 'out' ? console.log(line) : c
 const env = process.env;
 process.exit(
 	await runCommand(
-		{ argv: Bun.argv.slice(2), env, cwd: process.cwd() },
+		{
+			argv: Bun.argv.slice(2),
+			env,
+			cwd: process.cwd(),
+			canon: readCanonPackage(fileURLToPath(new URL('..', import.meta.url))),
+		},
 		{
 			print,
 			peers: pnpmPeers(env),
