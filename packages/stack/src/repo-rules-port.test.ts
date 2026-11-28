@@ -28,7 +28,7 @@ test('inProcessRepoRules: настоящий repo-rules в процессе, в�
 	});
 });
 
-test('@alxwlw/repo-rules берут ровно два файла — вход и adapter, оба по имени пакета', () => {
+test('@alxwlw/repo-rules берут ровно два файла — обёртка процесса и adapter, оба по имени пакета', () => {
 	const importers = sources(false).filter((f) => imports(f).includes('@alxwlw/repo-rules'));
 	expect(importers).toStrictEqual(['main.ts', 'repo-rules-port.ts']);
 	for (const f of importers) {

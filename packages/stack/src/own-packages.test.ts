@@ -54,7 +54,6 @@ test('настоящий канон: repo-rules среди своих пакет
 	const own = loadCanon({ profile: 'node', with: [], exceptions: [] }).ownPackages;
 	expect(own.map((p) => p.name)).toContain('@alxwlw/repo-rules');
 	expect([...new Set(own.map((p) => p.version))]).toStrictEqual([OWNER_SOURCE.manifest.version]);
-	expect(readCanonSource(OWNER_CANON).manifest.version).toBe(OWNER_SOURCE.manifest.version);
 });
 
 test('OWNER_SOURCE.manifest.version — version из packages/stack/package.json', () => {

@@ -109,6 +109,15 @@ test('engines-node без пина node, package-manager без пина pnpm �
 	);
 });
 
+test('пин есть, но пуст — как отсутствующий: та же ошибка с именем пина', () => {
+	const settings = { ...NO_PINS, rules: { ...NO_PINS.rules, 'engines-node': {} } };
+	expect(() =>
+		pinCanon(settings, [{ appliesTo: ALL, content: 'node = ""\npnpm = "11.15.0"\n' }]),
+	).toThrow(
+		`canon settings: "rules.engines-node" needs the "node" pin, and the canon's .prototools for profile "node" has none`,
+	);
+});
+
 test('.prototools без node и pnpm законен, пока их не требует ни одно правило', () => {
 	const moon = {
 		...NO_PINS,

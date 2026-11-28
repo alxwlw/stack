@@ -118,7 +118,7 @@ function checkManifest(raw: unknown, known: readonly string[]): CanonFile[] {
 export type CanonCatalogs = Record<string, Record<string, string>>;
 
 // Канон одного прогона как значение: уже отфильтрован под профиль и группы, содержимое файлов
-// прочитано, пины node и pnpm вычислены. Правила и план принимают его и не знают, где лежит каталог.
+// прочитано, пины — из .prototools канона, если он его пишет. Правила и план принимают его и не знают, где лежит каталог.
 export interface Canon {
 	/** Имена и тексты канона: профили, файл настроек, команда, образцы своих пакетов, тексты sync-PR, группы правил (`groups`, `deprecatedGroups`) и включённые правила с параметрами (`rules`). */
 	settings: CanonSettings;
@@ -200,7 +200,7 @@ function checkPins(settings: CanonSettings, entries: CanonSource['entries']): vo
 			}
 			const have = parsePins(entry.content);
 			for (const pin of pins) {
-				if (!Object.hasOwn(have, pin)) {
+				if (!Object.hasOwn(have, pin) || have[pin] === '') {
 					throw new Error(
 						`canon settings: ${key} needs the ${JSON.stringify(pin)} pin, and the canon's .prototools for profile "${profile}" has none`,
 					);
@@ -297,8 +297,8 @@ export function canonFor(source: CanonSource, cfg: StackConfig): Canon {
 	const catalogs = Object.fromEntries(
 		groups.filter((g) => g in all).map((g) => [g, all[g] as Record<string, string>]),
 	);
-	// Единственное место, где канон-файл читается как данные, а не копируется: пины нужны правилам
-	// engines-node и package-manager и одинаковы во всех профилях; канон без .prototools пинов не имеет.
+	// Пины — из записи .prototools, выбранной под профиль; что они есть там, где их требуют правила
+	// (RULE_PINS, GROUP_PINS), проверил readCanonSource. Канон без .prototools пинов не имеет.
 	const prototools = files.find((f) => f.dest === '.prototools');
 	const pins = prototools ? parsePins(prototools.content) : {};
 	// Группа правил включена, если канон её предлагает и потребитель назвал в with.

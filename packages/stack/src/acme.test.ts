@@ -38,13 +38,13 @@ function filesOf(dir: string, sub = ''): string[] {
 test('канон acme: init → sync → check через свой вход, с группой repo-rules', () => {
 	const { dir } = gitRepo({ 'package.json': '{ "name": "app" }\n' });
 	const outputs: string[] = [];
-	const run = (args: string[]) => {
-		const r = runAcme(args, dir);
+	// Результат запуска попадает в сводку для проверки имён владельца; сам запуск — прямой вызов runAcme.
+	const keep = <R extends { out: string; err: string }>(r: R): R => {
 		outputs.push(r.out, r.err);
 		return r;
 	};
 
-	const init = run(['init', '--profile', 'web', '--with', 'repo-rules']);
+	const init = keep(runAcme(['init', '--profile', 'web', '--with', 'repo-rules'], dir));
 	expect(init.code, init.err).toBe(0);
 	expect(existsSync(join(dir, '.acme.jsonc'))).toBe(true);
 	expect(existsSync(join(dir, '.stack.jsonc'))).toBe(false);
@@ -53,11 +53,11 @@ test('канон acme: init → sync → check через свой вход, с 
 	expect(config).toContain('"profile": "web"');
 	expect(config).toContain('"repo-rules"');
 
-	const drift = run(['check']);
+	const drift = keep(runAcme(['check'], dir));
 	expect(drift.code).toBe(1);
 	expect(drift.err).toContain('acme sync');
 
-	const sync = run(['sync']);
+	const sync = keep(runAcme(['sync'], dir));
 	expect(sync.code, sync.err).toBe(0);
 	const editorconfig = ACME_FILES.find((f) => f.dest === '.editorconfig');
 	expect(readFileSync(join(dir, '.editorconfig'), 'utf8')).toBe(
@@ -68,24 +68,24 @@ test('канон acme: init → sync → check через свой вход, с 
 	git(dir, 'add', '-A');
 	git(dir, 'commit', '-m', 'canon');
 	git(dir, 'push', 'origin', 'main');
-	const baseline = run(['repo-rules', 'baseline', '--init']);
+	const baseline = keep(runAcme(['repo-rules', 'baseline', '--init'], dir));
 	expect(baseline.code, baseline.err).toBe(0);
 	git(dir, 'add', '-A');
 	git(dir, 'commit', '-m', 'baseline');
 
-	const clean = run(['check']);
+	const clean = keep(runAcme(['check'], dir));
 	expect(clean.code, clean.err).toBe(0);
 	expect(clean.out).toContain('canon: no drift');
 
 	writeFileSync(join(dir, 'a.test.ts'), "test.only('x', () => {});\n");
 	git(dir, 'add', '-A');
 	git(dir, 'commit', '-m', 'only');
-	const violation = run(['check']);
+	const violation = keep(runAcme(['check'], dir));
 	expect(violation.code).toBe(1);
 	expect(violation.err).toContain('repo-rules-violation');
 	expect(violation.err).toContain('acme sync does not fix these');
 
-	const first = run(['check', 'repo-rules']);
+	const first = keep(runAcme(['check', 'repo-rules'], dir));
 	expect(first.code).toBe(2);
 	expect(first.err).toContain(
 		'repo-rules takes its own arguments and must come first: acme repo-rules [-C <dir>] <command>',
