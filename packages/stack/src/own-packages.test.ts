@@ -3,9 +3,10 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { loadCanon, readCanonSource } from './canon.ts';
-import { isOwnPackage, ownPackages, ownVersion } from './own-packages.ts';
+import { readCanonSource } from './canon.ts';
+import { isOwnPackage, ownPackages } from './own-packages.ts';
 import { OWNER_SOURCE } from './testkit.ts';
+import { loadCanon, OWNER_CANON } from './testkit-owner.ts';
 import { ACME_MANIFEST, ACME_SETTINGS, TEST_SETTINGS } from './testkit-sources.ts';
 
 const manifest = {
@@ -52,16 +53,15 @@ test('ownPackages: нет каталога dev, нет dependencies', () => {
 test('настоящий канон: repo-rules среди своих пакетов, все они в версии stack', () => {
 	const own = loadCanon({ profile: 'node', with: [], exceptions: [] }).ownPackages;
 	expect(own.map((p) => p.name)).toContain('@alxwlw/repo-rules');
-	expect([...new Set(own.map((p) => p.version))]).toStrictEqual([ownVersion()]);
-	expect(readCanonSource().manifest.version).toBe(ownVersion());
+	expect([...new Set(own.map((p) => p.version))]).toStrictEqual([OWNER_SOURCE.manifest.version]);
 });
 
-test('ownVersion — version из packages/stack/package.json', () => {
+test('OWNER_SOURCE.manifest.version — version из packages/stack/package.json', () => {
 	const pkg = JSON.parse(readFileSync(join(import.meta.dir, '..', 'package.json'), 'utf8')) as {
 		version: string;
 	};
-	expect(ownVersion()).toBe(pkg.version);
-	expect(ownVersion()).toMatch(/^\d+\.\d+\.\d+/);
+	expect(OWNER_SOURCE.manifest.version).toBe(pkg.version);
+	expect(OWNER_SOURCE.manifest.version).toMatch(/^\d+\.\d+\.\d+/);
 });
 
 test.each([...OWNER_SOURCE.settings.profiles])(
@@ -69,7 +69,7 @@ test.each([...OWNER_SOURCE.settings.profiles])(
 	(profile) => {
 		const base = loadCanon({ profile: 'node', with: [], exceptions: [] }).ownPackages;
 		expect(base.length).toBeGreaterThan(0);
-		const source = readCanonSource();
+		const source = readCanonSource(OWNER_CANON);
 		const withAll = [...source.groups.catalogs, ...source.settings.groups];
 		expect(withAll.length).toBeGreaterThan(0);
 		expect(loadCanon({ profile, with: [], exceptions: [] }).ownPackages).toStrictEqual(base);

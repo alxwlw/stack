@@ -7,7 +7,7 @@ The vocabulary of the toolchain canon and its `stack` CLI: what a repo adopts, w
 ### Canon and consumers
 
 **Canon**:
-The one shared set of toolchain files and pinned dependency versions, shipped inside `@alxwlw/stack`. Read from disk once per run, in `runCommand` (`packages/stack/src/command.ts`), by `readCanonSource` (`packages/stack/src/canon.ts`); each command then narrows that value per repo with `canonFor`, the pure step of profile and `with` selection, group check and pins; its sources are `packages/stack/canon/`.
+The one shared set of toolchain files and pinned dependency versions, shipped inside `@alxwlw/stack`. Read from disk once per run, in `runCommand` (`packages/stack/src/command.ts`), by `readCanonSource` (`packages/stack/src/canon.ts`) from the canon package the command input carries (`readCanonPackage`, `packages/stack/src/canon-package.ts`: the package's `canon/` directory and its `package.json`); each command then narrows that value per repo with `canonFor`, the pure step of profile and `with` selection, group check and pins; its sources are `packages/stack/canon/`.
 _Avoid_: template, boilerplate, preset
 
 **Consumer**:
@@ -19,7 +19,7 @@ The kind of repository a consumer declares, one of the names the canon lists in 
 _Avoid_: preset, flavour, template
 
 **Group**:
-A named opt-in slice of the canon, switched on through `with` in `.stack.jsonc`. There are four kinds: a **file group** (the `group` field of a manifest entry), a **catalog group** (a key of `canon/catalogs.json` other than `dev`, which every consumer gets), a **rule group** (switches on a rule of `stack check` rather than a file or a catalog: the canon offers them in `groups` of its settings, from the names `RULE_GROUPS` in `packages/stack/src/rule-settings.ts` knows, enabled ones in `Canon.rules`; the owner's canon offers three: `peers`, `repo-rules` and `guardrails`) and a **deprecated group** (accepted for old configs, enables nothing; `deprecatedGroups` of the canon's settings names it with the reason the schema prints). File and catalog group names come from `readCanonSource().groups` in `packages/stack/src/canon.ts`; `knownGroups` takes all four kinds from the source. A rule group is one function of the run context and its port that returns findings and notes (`RuleGroupModule` in `packages/stack/src/rule-group.ts`); `checkRepo` walks the enabled ones through `RULE_GROUP_MODULES` (`packages/stack/src/check.ts`), keyed by `RULE_GROUPS`, so a name without an entry does not compile.
+A named opt-in slice of the canon, switched on through `with` in `.stack.jsonc`. There are four kinds: a **file group** (the `group` field of a manifest entry), a **catalog group** (a key of `canon/catalogs.json` other than `dev`, which every consumer gets), a **rule group** (switches on a rule of `stack check` rather than a file or a catalog: the canon offers them in `groups` of its settings, from the names `RULE_GROUPS` in `packages/stack/src/rule-settings.ts` knows, enabled ones in `Canon.rules`; the owner's canon offers three: `peers`, `repo-rules` and `guardrails`) and a **deprecated group** (accepted for old configs, enables nothing; `deprecatedGroups` of the canon's settings names it with the reason the schema prints). File and catalog group names come from `CanonSource.groups` in `packages/stack/src/canon.ts`; `knownGroups` takes all four kinds from the source. A rule group is one function of the run context and its port that returns findings and notes (`RuleGroupModule` in `packages/stack/src/rule-group.ts`); `checkRepo` walks the enabled ones through `RULE_GROUP_MODULES` (`packages/stack/src/check.ts`), keyed by `RULE_GROUPS`, so a name without an entry does not compile.
 _Avoid_: feature, module, flag
 
 **Rule**:
@@ -49,7 +49,7 @@ A set of catalog entries that pin each other exactly and must move together: thi
 _Avoid_: group (a **Group** is a slice switched on through `with`), package family
 
 **Pin**:
-A tool version fixed in the consumer's `.prototools` (node, pnpm and the other proto-managed tools); the canon's own pins are in `canon/files/prototools`, and `loadCanon` returns them as `Canon.pins` (`node` and `pnpm` are required).
+A tool version fixed in the consumer's `.prototools` (node, pnpm and the other proto-managed tools); the canon's own pins are in `canon/files/prototools`, and `canonFor` returns them as `Canon.pins`. A canon whose manifest writes no `.prototools` has no pins and cannot enable a rule or offer a group that needs them: `RULE_PINS` and `GROUP_PINS` in `packages/stack/src/rule-settings.ts` name what each needs (`engines-node` needs `node`, `package-manager` needs `pnpm`), and `readCanonSource` checks it for every profile.
 _Avoid_: lock, freeze
 
 **Pin copy**:

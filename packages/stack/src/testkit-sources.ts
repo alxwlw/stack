@@ -2,7 +2,14 @@
 import type { CanonSource } from './canon.ts';
 import type { CanonSettings } from './canon-settings.ts';
 import type { StackManifest } from './own-packages.ts';
-import { RULE_NAMES, type RuleName, type RuleSettings, type SeedSpec } from './rule-settings.ts';
+import {
+	GROUP_PINS,
+	RULE_NAMES,
+	RULE_PINS,
+	type RuleName,
+	type RuleSettings,
+	type SeedSpec,
+} from './rule-settings.ts';
 
 // Пресет владельца: на нём строятся и TEST_SETTINGS, и репозитории testkit.ts.
 export const TEST_RENOVATE_PRESET = 'github>alxwlw/stack//renovate/canon.json5#v1';
@@ -71,6 +78,17 @@ export function rulesWithout(...names: RuleName[]): RuleSettings {
 	return rulesOnly(...RULE_NAMES.filter((n) => !names.includes(n)));
 }
 
+// Настройки без правил и групп, которым нужны пины: такой канон законен и без записи .prototools.
+export function pinFree(settings: CanonSettings): CanonSettings {
+	return {
+		...settings,
+		rules: Object.fromEntries(
+			Object.entries(settings.rules).filter(([name]) => RULE_PINS[name as RuleName] === null),
+		),
+		groups: settings.groups.filter((g) => GROUP_PINS[g] === null),
+	};
+}
+
 // Чужой канон: доказывает, что настройки действуют.
 export const ACME_SETTINGS: CanonSettings = {
 	profiles: ['web', 'chain'],
@@ -111,6 +129,37 @@ export const ACME_MANIFEST: StackManifest = {
 	dependencies: { '@acme/utils': '3.0.0', 'left-pad': '^1.3.0' },
 };
 
+// package.json пакетов канона для тестов: команда в bin совпадает с `command` настроек.
+export const TEST_PACKAGE_JSON = {
+	name: '@alxwlw/stack',
+	version: '0.0.0',
+	bin: { stack: 'src/cli.ts' },
+};
+
+export const ACME_PACKAGE_JSON = {
+	name: '@acme/canon',
+	version: '3.0.0',
+	bin: { acme: 'src/cli.ts' },
+	dependencies: { ...ACME_MANIFEST.dependencies, 'acme-engine': '3.0.0' },
+};
+
+// Файлы канона acme: записи манифеста с содержимым. .prototools нет, пинов канон не даёт.
+export const ACME_FILES: CanonSource['entries'] = [
+	{
+		src: 'files/editorconfig',
+		dest: '.editorconfig',
+		appliesTo: ['web', 'chain'],
+		content: 'root = true\n\n[*]\nindent_style = tab\n',
+	},
+	{
+		src: 'files/oxlintrc.json',
+		dest: '.oxlintrc.json',
+		appliesTo: ['web'],
+		strategy: 'create-if-absent',
+		content: '{ "extends": ["./node_modules/@acme/lint/web.jsonc"] }\n',
+	},
+];
+
 export function testSource(over: Partial<CanonSource> = {}): CanonSource {
 	return {
 		settings: TEST_SETTINGS,
@@ -129,7 +178,8 @@ export function testSource(over: Partial<CanonSource> = {}): CanonSource {
 	};
 }
 
-// Чужой канон целиком: настройки и манифест acme, одна запись .prototools для web и chain.
+// Чужой канон целиком: настройки и манифест acme, одна запись .prototools для web и chain. Пинов node и pnpm в ней нет:
+// правила acme их не требуют.
 export function acmeSource(over: Partial<CanonSource> = {}): CanonSource {
 	return {
 		settings: ACME_SETTINGS,
@@ -138,7 +188,7 @@ export function acmeSource(over: Partial<CanonSource> = {}): CanonSource {
 				src: 'files/prototools',
 				dest: '.prototools',
 				appliesTo: ['web', 'chain'],
-				content: 'node = "25.4.1"\npnpm = "10.99.0"\n',
+				content: 'bun = "1.3.0"\n',
 			},
 		],
 		catalogs: { dev: {} },

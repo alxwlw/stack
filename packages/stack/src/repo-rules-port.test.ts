@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { ownVersion } from './own-packages.ts';
 import { inProcessRepoRules } from './repo-rules-port.ts';
+import { OWNER_SOURCE } from './testkit.ts';
 
 const imports = (file: string, kind?: string): string[] =>
 	new Bun.Transpiler({ loader: 'ts' })
@@ -23,14 +23,14 @@ const sources = (test: boolean): string[] =>
 test('inProcessRepoRules: настоящий repo-rules в процессе, вывод — строками в ответе', () => {
 	expect(inProcessRepoRules(['--version'], {})).toStrictEqual({
 		code: 0,
-		out: ownVersion(),
+		out: OWNER_SOURCE.manifest.version,
 		err: '',
 	});
 });
 
-test('@alxwlw/repo-rules берут ровно два файла — вход и adapter, оба по имени пакета', () => {
+test('@alxwlw/repo-rules берут ровно два файла — обёртка процесса и adapter, оба по имени пакета', () => {
 	const importers = sources(false).filter((f) => imports(f).includes('@alxwlw/repo-rules'));
-	expect(importers).toStrictEqual(['cli.ts', 'repo-rules-port.ts']);
+	expect(importers).toStrictEqual(['main.ts', 'repo-rules-port.ts']);
 	for (const f of importers) {
 		expect(imports(f).filter((p) => p.includes('repo-rules/'))).toStrictEqual([]);
 	}

@@ -3,12 +3,12 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
-import { loadCanon } from './canon.ts';
 import { syncRepo } from './check.ts';
 import { readStackConfig } from './config.ts';
 import { initConfig } from './init.ts';
 import { MOON_WORKSPACE } from './repo.ts';
 import { git, gitRepo, isolateGitConfig, OWNER_SOURCE, protoBin, runTool } from './testkit.ts';
+import { loadCanon } from './testkit-owner.ts';
 
 let restore: () => void;
 beforeAll(() => {

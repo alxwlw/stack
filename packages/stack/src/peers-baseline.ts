@@ -36,6 +36,12 @@ export function peersBaseline(
 	read: PeersReader,
 ): PeersBaselineResult {
 	const dropFixed = mode === 'drop-fixed';
+	// Канон без группы peers: baseline ему не принадлежит, об этом говорит канон, а не конфигурация.
+	if (!canon.settings.groups.includes('peers')) {
+		return dropFixed
+			? quiet()
+			: failed(2, 'peers-baseline is not available: the canon does not offer the "peers" group');
+	}
 	if (!canon.rules.includes('peers')) {
 		return dropFixed
 			? quiet()

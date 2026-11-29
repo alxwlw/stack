@@ -7,6 +7,7 @@ import { parse as parseYaml } from 'yaml';
 import { DISPATCH_WORKFLOW, dispatchRequest } from '../../../scripts/rollout.ts';
 import { readCanonSource } from './canon.ts';
 import { canonFile, OWNER_SOURCE } from './testkit.ts';
+import { OWNER_CANON } from './testkit-owner.ts';
 
 // Вызов reusable workflow стека должен укладываться в on.workflow_call цели: иначе у потребителя
 // workflow падает при запуске. Таблицу вызовов строит обход файлов (корень + канон-файлы), а не список
@@ -146,7 +147,9 @@ function callProblems(call: Call, contract: Contract): string[] {
 
 const rootFiles = [...new Bun.Glob(`${WORKFLOWS}*.yml`).scanSync({ cwd: ROOT })].toSorted();
 const rootCalls = rootFiles.flatMap((f) => callsOf(f, readFileSync(join(ROOT, f), 'utf8')));
-const canonEntries = readCanonSource().entries.filter((e) => e.dest.startsWith(WORKFLOWS));
+const canonEntries = readCanonSource(OWNER_CANON).entries.filter((e) =>
+	e.dest.startsWith(WORKFLOWS),
+);
 const canonCalls = canonEntries.flatMap((e) => callsOf(`canon:${e.src}`, e.content));
 const calls = [...rootCalls, ...canonCalls];
 

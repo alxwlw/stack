@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
+import { type CanonPackage, checkCanonManifest } from './canon-package.ts';
 import { type CanonSettings, checkSettings } from './canon-settings.ts';
 import { type Profile, type StackConfig, StackConfigError } from './config.ts';
-import { ownManifest, ownPackages, type StackManifest } from './own-packages.ts';
+import { ownPackages, type StackManifest } from './own-packages.ts';
 import type { Wanted } from './registry.ts';
-import { RULE_GROUPS, type RuleGroup } from './rule-settings.ts';
+import { GROUP_PINS, RULE_GROUPS, RULE_NAMES, RULE_PINS, type RuleGroup } from './rule-settings.ts';
 
 export const SYNC_STRATEGIES = ['verbatim', 'create-if-absent'] as const;
 export type SyncStrategy = (typeof SYNC_STRATEGIES)[number];
@@ -118,7 +118,7 @@ function checkManifest(raw: unknown, known: readonly string[]): CanonFile[] {
 export type CanonCatalogs = Record<string, Record<string, string>>;
 
 // Канон одного прогона как значение: уже отфильтрован под профиль и группы, содержимое файлов
-// прочитано, пины node и pnpm вычислены. Правила и план принимают его и не знают, где лежит каталог.
+// прочитано, пины — из .prototools канона, если он его пишет. Правила и план принимают его и не знают, где лежит каталог.
 export interface Canon {
 	/** Имена и тексты канона: профили, файл настроек, команда, образцы своих пакетов, тексты sync-PR, группы правил (`groups`, `deprecatedGroups`) и включённые правила с параметрами (`rules`). */
 	settings: CanonSettings;
@@ -131,15 +131,15 @@ export interface Canon {
 	ownPackages: readonly Wanted[];
 }
 
-// Пины инструментов из .prototools канона: node и pnpm обязательны, прочие строки верхнего уровня допустимы.
-export type Pins = {
-	readonly node: string;
-	readonly pnpm: string;
-	readonly [tool: string]: string;
-};
+// Пины инструментов из .prototools канона; канон без этой записи пинов не имеет.
+export type Pins = Readonly<Record<string, string>>;
 
-export function canonDir(): string {
-	return join(dirname(fileURLToPath(import.meta.url)), '..', 'canon');
+// Пин, который правило обязано иметь: после проверки в readCanonSource его отсутствие недостижимо,
+// но читатель не должен молча сравнивать с undefined.
+export function pinOf(pins: Pins, tool: string): string {
+	const pin = pins[tool];
+	if (pin === undefined) throw new Error(`canon has no ${tool} pin`);
+	return pin;
 }
 
 // Файловые и каталожные группы канона; устаревшие и предлагаемые группы правил — в его настройках.
@@ -155,7 +155,7 @@ export interface CanonSource {
 	entries: readonly (CanonFile & { content: string })[];
 	catalogs: CanonCatalogs;
 	groups: CanonGroups;
-	/** package.json самого stack: его зависимости — свои пакеты, пришедшие транзитивно. */
+	/** package.json пакета канона: его зависимости — свои пакеты, пришедшие транзитивно. */
 	manifest: StackManifest;
 }
 
@@ -173,11 +173,49 @@ function readSettings(dir: string): CanonSettings {
 	return checkSettings(raw);
 }
 
-// Единственное место, где canon/ и package.json пакета читаются с диска: manifest.json, settings.json и
-// catalogs.json по разу, каждый src по разу, package.json пакета один раз (не зависит от dir).
+// Правило и группа с пинами требуют, чтобы в каждом профиле канон писал .prototools вне группы (иначе пины
+// зависели бы от with) и чтобы в нём были названные пины. Порядок: RULE_NAMES, затем RULE_GROUPS, профили —
+// по настройкам; первое нарушение — ошибка.
+function checkPins(settings: CanonSettings, entries: CanonSource['entries']): void {
+	const needs: [string, readonly string[]][] = [];
+	for (const name of RULE_NAMES) {
+		const pins = RULE_PINS[name];
+		if (settings.rules[name] !== undefined && pins !== null) needs.push([`"rules.${name}"`, pins]);
+	}
+	for (const group of RULE_GROUPS) {
+		const pins = GROUP_PINS[group];
+		if (settings.groups.includes(group) && pins !== null) {
+			needs.push([`"groups" offers ${JSON.stringify(group)}, which`, pins]);
+		}
+	}
+	for (const [key, pins] of needs) {
+		for (const profile of settings.profiles) {
+			const entry = entries.find(
+				(e) => e.dest === '.prototools' && e.group == null && e.appliesTo.includes(profile),
+			);
+			if (!entry) {
+				throw new Error(
+					`canon settings: ${key} needs the pins of the canon's .prototools, and no manifest entry outside a group writes .prototools for profile "${profile}"`,
+				);
+			}
+			const have = parsePins(entry.content);
+			for (const pin of pins) {
+				if (!Object.hasOwn(have, pin) || have[pin] === '') {
+					throw new Error(
+						`canon settings: ${key} needs the ${JSON.stringify(pin)} pin, and the canon's .prototools for profile "${profile}" has none`,
+					);
+				}
+			}
+		}
+	}
+}
+
+// Единственное место, где canon/ читается с диска: manifest.json, settings.json и catalogs.json по разу,
+// каждый src по разу; package.json пакета канона приходит разобранным в pkg.manifest и проверяется последним.
 // Имена групп: файловые — поле group манифеста, каталожные — ключи catalogs.json кроме dev; устаревшие и
 // предлагаемые группы правил — `deprecatedGroups` и `groups` настроек.
-export function readCanonSource(dir: string = canonDir()): CanonSource {
+export function readCanonSource(pkg: CanonPackage): CanonSource {
+	const dir = pkg.dir;
 	const settings = readSettings(dir);
 	const manifest = checkManifest(
 		JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')),
@@ -207,7 +245,14 @@ export function readCanonSource(dir: string = canonDir()): CanonSource {
 			);
 		}
 	}
-	return { settings, entries, catalogs, groups, manifest: ownManifest() };
+	checkPins(settings, entries);
+	return {
+		settings,
+		entries,
+		catalogs,
+		groups,
+		manifest: checkCanonManifest(pkg.manifest, settings, catalogs.dev),
+	};
 }
 
 // Все имена, допустимые в `with`: файловые, каталожные, устаревшие и группы правил — без повторов,
@@ -252,16 +297,10 @@ export function canonFor(source: CanonSource, cfg: StackConfig): Canon {
 	const catalogs = Object.fromEntries(
 		groups.filter((g) => g in all).map((g) => [g, all[g] as Record<string, string>]),
 	);
-	// Единственное место, где канон-файл читается как данные, а не копируется: пин node нужен
-	// правилу engines-node и пин pnpm — правилу package-manager, они одинаковы во всех профилях.
+	// Пины — из записи .prototools, выбранной под профиль; что они есть там, где их требуют правила
+	// (RULE_PINS, GROUP_PINS), проверил readCanonSource. Канон без .prototools пинов не имеет.
 	const prototools = files.find((f) => f.dest === '.prototools');
-	if (!prototools) {
-		throw new Error('canon manifest has no .prototools entry for profile ' + cfg.profile);
-	}
-	const { node, pnpm, ...rest } = parsePins(prototools.content);
-	if (!node) throw new Error('canon .prototools has no node pin');
-	// Пин pnpm нужен правилу package-manager: поле packageManager — второй источник версии pnpm.
-	if (!pnpm) throw new Error('canon .prototools has no pnpm pin');
+	const pins = prototools ? parsePins(prototools.content) : {};
 	// Группа правил включена, если канон её предлагает и потребитель назвал в with.
 	const rules = RULE_GROUPS.filter(
 		(g) => source.settings.groups.includes(g) && cfg.with.includes(g),
@@ -270,14 +309,10 @@ export function canonFor(source: CanonSource, cfg: StackConfig): Canon {
 		settings: source.settings,
 		files,
 		catalogs,
-		pins: { ...rest, node, pnpm },
+		pins,
 		rules,
 		ownPackages: ownPackages(source.catalogs.dev, source.manifest, source.settings.ownPackages),
 	};
-}
-
-export function loadCanon(cfg: StackConfig, dir: string = canonDir()): Canon {
-	return canonFor(readCanonSource(dir), cfg);
 }
 
 // Строковые значения верхнего уровня .prototools; таблица [plugins] и нестроковые значения — не пины.
