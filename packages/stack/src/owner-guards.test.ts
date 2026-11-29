@@ -237,6 +237,7 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 		'join(import.meta.dir, file)',
 		"join(dirname(fileURLToPath(import.meta.url)), '..', 'canon')",
 		"'import.meta.dir'",
+		"'__dirname'",
 		"import.meta.resolve('markdownlint-cli2')",
 		"'import.meta.main'",
 	],
@@ -282,10 +283,10 @@ const withoutFragments = (
 };
 
 const IMPORT_OWNER =
-	/\b(?:from|import)\s*\(?\s*(['"`])(\.\/(?:testkit-owner[\w.-]*|owner-[\w.-]*|cli\.ts))\1/g;
+	/\b(?:from|import|require)\s*\(?\s*(['"`])(\.\/(?:testkit-owner[\w.-]*|owner-[\w.-]*|cli\.ts))\1/g;
 const OWNER_TEXT =
 	/packages\/stack|(['"`])packages\1\s*[,+]\s*(['"`])stack\2|(['"`])packages\/\3\s*\+\s*(['"`])stack\4|\bfixtures\b|\bcanonDir\b/g;
-const IMPORT_META = /\bimport\.meta(?:\.\w+)?/g;
+const IMPORT_META = /\bimport\.meta(?:\.\w+)?|\b__dirname\b|\b__filename\b/g;
 const OWNER_IMPORT_OK = /from '@alxwlw\/repo-rules'|import\('@alxwlw\/repo-rules'\)/g;
 
 // Нарушения файла стороны движка по проверкам (а)–(д) в этом порядке: «<проверка>: <фрагмент>».
@@ -367,6 +368,9 @@ test.each([
 	["const FIXTURES = 'fixtures';", ['text: fixtures']],
 	['canonDir()', ['text: canonDir']],
 	["join(import.meta.dir, '..', 'canon')", ['import.meta: import.meta.dir']],
+	["join(__dirname, '..', 'canon')", ['import.meta: __dirname']],
+	["readFileSync(__filename, 'utf8')", ['import.meta: __filename']],
+	["require('./testkit-owner.ts')", ['import: ./testkit-owner.ts']],
 	["profile: 'node'", ["profile: 'node'"]],
 	['profile: "node"', ['profile: "node"']],
 	['`--profile node`', ['profile: --profile node']],
