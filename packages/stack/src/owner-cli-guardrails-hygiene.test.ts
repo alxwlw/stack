@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { parsePins } from './canon.ts';
 import { git, isolateGitConfig, protoBin, ROOT } from './testkit.ts';
-import { checkDir, guardRepos, syncDir } from './testkit-acceptance.ts';
+import { checkDir, guardRepos, syncDir } from './testkit-owner-acceptance.ts';
 
 // Гигиена workflow в группе guardrails на настоящих инструментах: пиннутые actionlint и shellcheck.
 describe('гигиена workflow в check с группой guardrails на настоящих инструментах', () => {

@@ -5,7 +5,8 @@ import { expect, test } from 'bun:test';
 
 import { readStackConfig, StackConfigError } from './config.ts';
 import { initConfig } from './init.ts';
-import { OWNER_SOURCE, repoDir } from './testkit.ts';
+import { repoDir } from './testkit.ts';
+import { OWNER_SOURCE } from './testkit-owner.ts';
 import { acmeSource } from './testkit-sources.ts';
 
 test('создаёт .stack.jsonc, который читается обратно', () => {

@@ -4,7 +4,8 @@ import { expect, test } from 'bun:test';
 
 import { knownGroups } from './canon.ts';
 import { readStackConfig, StackConfigError, stackConfigSchema } from './config.ts';
-import { OWNER_SOURCE, repoDir, SCHEMA_PATH } from './testkit.ts';
+import { repoDir } from './testkit.ts';
+import { OWNER_SOURCE, SCHEMA_PATH } from './testkit-owner.ts';
 import { ACME_SETTINGS, TEST_SETTINGS } from './testkit-sources.ts';
 
 test('читает профиль, группы и исключения, не спотыкаясь о комментарии', () => {

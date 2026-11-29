@@ -15,7 +15,8 @@ import {
 	yamllintArgv,
 	yamllintConfig,
 } from './guardrails-yamllint.ts';
-import { canonFile, protoBin, repoDir, testEnv } from './testkit.ts';
+import { protoBin, repoDir, testEnv } from './testkit.ts';
+import { canonFile } from './testkit-owner.ts';
 
 const run = (out: string, over: Partial<GuardrailRun> = {}): GuardrailRun => ({
 	code: 0,

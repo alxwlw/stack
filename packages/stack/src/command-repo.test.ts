@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { parse as parseJsonc } from 'jsonc-parser';
 
 import { BARE, gitRepo, isolateGitConfig, repoDir, runStack, UNMET_PEER_LOCK } from './testkit.ts';
-import { initRepo, syncDir } from './testkit-acceptance.ts';
+import { initRepo, syncDir } from './testkit-owner-acceptance.ts';
 
 // Команды на каталоге: функция команды на подставных портах, файлы пишет настоящий код. Окружение —
 // только то, что тест передал; процесс cli.ts не запускается (сквозной набор — cli.test.ts).

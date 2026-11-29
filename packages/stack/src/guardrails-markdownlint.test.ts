@@ -14,7 +14,8 @@ import {
 	parseMarkdownlint,
 } from './guardrails-markdownlint.ts';
 import { type GuardrailRun, spawnRunner } from './guardrails-port.ts';
-import { canonFile, repoDir, testEnv } from './testkit.ts';
+import { repoDir, testEnv } from './testkit.ts';
+import { canonFile } from './testkit-owner.ts';
 
 const DEPENDENCY = (
 	JSON.parse(readFileSync(join(import.meta.dir, '..', 'package.json'), 'utf8')) as {

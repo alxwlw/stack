@@ -11,10 +11,8 @@ import { loadRepo } from './repo.ts';
 import { checkSeedExtends, GITLEAKS_CANON, seedCheck } from './seed-extends.ts';
 import {
 	BARE,
-	canonFile,
 	canonRepoFiles,
 	ioError,
-	OWNER_SOURCE,
 	protoBin,
 	repoDir,
 	runTool,
@@ -22,8 +20,8 @@ import {
 	testRepo,
 	toolJson,
 } from './testkit.ts';
-import { checkDir, initRepo, syncDir } from './testkit-acceptance.ts';
-import { OWNER_CANON } from './testkit-owner.ts';
+import { canonFile, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
+import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 import { ACME_SEEDS, ACME_SETTINGS, acmeSource, TEST_SEEDS } from './testkit-sources.ts';
 
 // Тексты находок заданы планом и записаны литералами, не через константы модуля.

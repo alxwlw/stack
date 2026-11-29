@@ -10,7 +10,6 @@ import { gitleaksDirArgv, gitleaksGitArgv } from './guardrails-gitleaks.ts';
 import { type GuardrailRun, type GuardrailsPort, spawnRunner } from './guardrails-port.ts';
 import { prBase } from './pr-base.ts';
 import {
-	canonFile,
 	git,
 	gitRepo,
 	isolateGitConfig,
@@ -21,6 +20,7 @@ import {
 	testEnv,
 	withPrivateTmpdir,
 } from './testkit.ts';
+import { canonFile } from './testkit-owner.ts';
 
 const NO_PR = prBase(undefined, {});
 

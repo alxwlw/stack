@@ -12,7 +12,6 @@ import { type GuardrailRun, type GuardrailsPort, spawnRunner } from './guardrail
 import { checkGuardrails, guardrailsNotes } from './guardrails-rule.ts';
 import type { PrBase } from './pr-base.ts';
 import {
-	canonFile,
 	git,
 	gitRepo,
 	isolateGitConfig,
@@ -22,6 +21,7 @@ import {
 	ROOT,
 	testEnv,
 } from './testkit.ts';
+import { canonFile } from './testkit-owner.ts';
 
 // 64 hex собираются во время выполнения, поэтому eth-правило канона не видит их в исходнике; в имени
 // нет слов key, secret, token, которые ищет generic-api-key из правил по умолчанию.

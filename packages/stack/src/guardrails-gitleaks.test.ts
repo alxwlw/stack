@@ -11,7 +11,6 @@ import {
 	parseGitleaks,
 } from './guardrails-gitleaks.ts';
 import {
-	canonFile,
 	git,
 	gitRepo,
 	isolateGitConfig,
@@ -21,6 +20,7 @@ import {
 	runTool,
 	withPrivateTmpdir,
 } from './testkit.ts';
+import { canonFile } from './testkit-owner.ts';
 
 // 64 hex собираются во время выполнения, поэтому eth-правило канона не видит их в исходнике; в имени
 // нет слов key, secret, token, которые ищет generic-api-key из правил по умолчанию.

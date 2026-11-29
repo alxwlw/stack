@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { OWNER_SOURCE } from './testkit.ts';
+import { OWNER_SOURCE } from './testkit-owner.ts';
 
 // Код функции команды и боевых портов получает окружение, cwd и argv параметрами: прочитанное из процесса
 // делает тест в процессе зависимым от места запуска (в GitHub Actions GITHUB_ACTIONS=true меняет группы).
@@ -91,8 +91,8 @@ test('сквозных запусков cli.ts вне блока проводн�
 	}
 	expect(aliased).toStrictEqual([]);
 	expect(Object.keys(launches).toSorted()).toStrictEqual([
-		'cli-guardrails-gitleaks.test.ts',
 		'cli.test.ts',
+		'owner-cli-guardrails-gitleaks.test.ts',
 	]);
 	expect(Object.values(launches).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(15);
 });

@@ -12,8 +12,8 @@ import { checkOutput, syncOutput } from './output.ts';
 import { peersBaseline, type PeersBaselineMode } from './peers-baseline.ts';
 import { pnpmPeers } from './peers-port.ts';
 import { inProcessRepoRules } from './repo-rules-port.ts';
-import { BARE, channels, git, gitRepo, OWNER_SOURCE, testEnv } from './testkit.ts';
-import { loadCanon } from './testkit-owner.ts';
+import { BARE, channels, git, gitRepo, testEnv } from './testkit.ts';
+import { loadCanon, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Приёмка ниже команды: те же функции, что зовёт обработчик, на боевых adapter. StackConfigError они
 // не ловят — случаи с кодом 2 идут через runStack.

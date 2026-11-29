@@ -4,7 +4,8 @@ import { canonFor, pinOf, readCanonSource } from './canon.ts';
 import type { CanonSettings } from './canon-settings.ts';
 import type { StackConfig } from './config.ts';
 import { GROUP_PINS, RULE_PINS } from './rule-settings.ts';
-import { OWNER_SOURCE, repoDir } from './testkit.ts';
+import { repoDir } from './testkit.ts';
+import { OWNER_SOURCE } from './testkit-owner.ts';
 import { pinFree, rulesWithout, TEST_PACKAGE_JSON, TEST_SETTINGS } from './testkit-sources.ts';
 
 interface Prototools {

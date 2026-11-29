@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 
 import { check } from './check.ts';
 import type { FindingCode } from './findings.ts';
-import { canonFile, testCanon, testRepo } from './testkit.ts';
+import { testCanon, testRepo } from './testkit.ts';
+import { canonFile } from './testkit-owner.ts';
 import { ACME_WITH_PRESET, TEST_RENOVATE_PRESET } from './testkit-sources.ts';
 
 // Пин node у testCanon нарочно не совпадает с реальным каноном (26.x): иначе тест engines-node

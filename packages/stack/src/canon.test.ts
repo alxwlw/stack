@@ -10,15 +10,15 @@ import { canonFor, type CanonSource, knownGroups, readCanonSource } from './cano
 import { type Profile, type StackConfig, StackConfigError } from './config.ts';
 import { RENOVATE_CONFIGS } from './repo.ts';
 import { RULE_NAMES } from './rule-settings.ts';
+import { matchesAny, repoDir } from './testkit.ts';
 import {
 	canonBundles,
 	canonFile,
-	matchesAny,
+	loadCanon,
+	OWNER_CANON,
 	OWNER_SOURCE,
 	parseBundles,
-	repoDir,
-} from './testkit.ts';
-import { loadCanon, OWNER_CANON } from './testkit-owner.ts';
+} from './testkit-owner.ts';
 import {
 	ACME_PACKAGE_JSON,
 	ACME_SETTINGS,
@@ -342,7 +342,7 @@ test('canonFile: несуществующий dest — ошибка с dest и �
 	);
 });
 
-// Поведение правил канона (keywords, allowlist) проверяет сам gitleaks — gitleaks.test.ts.
+// Поведение правил канона (keywords, allowlist) проверяет сам gitleaks — owner-gitleaks.test.ts.
 test('канон gitleaks: первая строка не обещает pre-commit', () => {
 	expect(canonFile('.gitleaks.canon.toml').split('\n')[0]).not.toContain('pre-commit');
 });
@@ -413,7 +413,7 @@ test('канон Renovate: workflow и засев конфига — в кажд
 	}
 });
 
-// Связка канон-файла workflow с reusable стека проверяется в workflow-calls.test.ts: там разбирается YAML.
+// Связка канон-файла workflow с reusable стека проверяется в owner-workflow-calls.test.ts: там разбирается YAML.
 test('канон Renovate: засев конфига подключает пресет стека @v1', () => {
 	const seed = canonFile('renovate.json5');
 	expect(seed).toContain("'github>alxwlw/stack//renovate/canon.json5#v1'");

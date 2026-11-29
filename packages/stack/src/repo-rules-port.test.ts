@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 
 import { inProcessRepoRules } from './repo-rules-port.ts';
-import { OWNER_SOURCE } from './testkit.ts';
+import { OWNER_SOURCE } from './testkit-owner.ts';
 
 const imports = (file: string, kind?: string): string[] =>
 	new Bun.Transpiler({ loader: 'ts' })

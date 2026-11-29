@@ -5,8 +5,7 @@ import { expect, test } from 'bun:test';
 
 import { readCanonSource } from './canon.ts';
 import { isOwnPackage, ownPackages } from './own-packages.ts';
-import { OWNER_SOURCE } from './testkit.ts';
-import { loadCanon, OWNER_CANON } from './testkit-owner.ts';
+import { loadCanon, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 import { ACME_MANIFEST, ACME_SETTINGS, TEST_SETTINGS } from './testkit-sources.ts';
 
 const manifest = {

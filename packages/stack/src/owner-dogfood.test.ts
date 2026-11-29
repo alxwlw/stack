@@ -6,8 +6,7 @@ import { parse as parseYaml } from 'yaml';
 
 import { readCanonSource } from './canon.ts';
 import { loadRepo } from './repo.ts';
-import { canonFile } from './testkit.ts';
-import { loadCanon, OWNER_CANON } from './testkit-owner.ts';
+import { canonFile, loadCanon, OWNER_CANON } from './testkit-owner.ts';
 import { planToolchainPins } from './toolchain-pins-rule.ts';
 
 // Репозиторий канона сознательно не вызывает `stack sync` на себе (его каталог dev называет

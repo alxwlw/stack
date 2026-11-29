@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { inProcessRepoRules } from './repo-rules-port.ts';
-import { git, gitRepo, HOOK, isolateGitConfig, NODE_PKG, runSyncPr, SERVED } from './testkit.ts';
+import { git, gitRepo, HOOK, isolateGitConfig, NODE_PKG, runSyncPr } from './testkit.ts';
+import { SERVED } from './testkit-owner.ts';
 
 let restore: () => void;
 beforeAll(() => {

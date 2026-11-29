@@ -22,14 +22,13 @@ import {
 	isolateGitConfig,
 	NODE_PKG,
 	opts,
-	OWNER_SOURCE,
 	PR_URL,
 	put,
 	repoDir,
 	run,
 	runSyncPr,
-	SERVED,
 } from './testkit.ts';
+import { OWNER_SOURCE, SERVED } from './testkit-owner.ts';
 import { ACME_SETTINGS, acmeSource, testSource } from './testkit-sources.ts';
 
 let restore: () => void;

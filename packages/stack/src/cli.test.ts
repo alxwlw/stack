@@ -7,18 +7,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { checkRepo } from './check.ts';
 import { readStackConfig } from './config.ts';
 import { checkOutput } from './output.ts';
-import {
-	BARE,
-	CLI,
-	fakeBin,
-	gitRepo,
-	isolateGitConfig,
-	OWNER_SOURCE,
-	repoDir,
-	runCli,
-	spawnIn,
-} from './testkit.ts';
-import { loadCanon } from './testkit-owner.ts';
+import { BARE, fakeBin, gitRepo, isolateGitConfig, repoDir, spawnIn } from './testkit.ts';
+import { CLI, loadCanon, OWNER_SOURCE, runCli } from './testkit-owner.ts';
 
 test('вход: argv доходит до функции команды, код возвращается, каналы не перепутаны', async () => {
 	const dir = repoDir(BARE);

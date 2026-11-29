@@ -10,14 +10,13 @@ import {
 	gitRepo,
 	isolateGitConfig,
 	NODE_PKG,
-	OWNER_SOURCE,
 	PR_URL,
 	repoDir,
 	repoRulesRun,
 	runStack,
 	UNMET_PEER_LOCK,
 } from './testkit.ts';
-import { OWNER_CANON } from './testkit-owner.ts';
+import { OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 import { acmeSource, testSource } from './testkit-sources.ts';
 
 const OWNER_MANIFEST_JSON = OWNER_CANON.manifest as Record<string, unknown>;

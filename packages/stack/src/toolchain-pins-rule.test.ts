@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 
 import { check, plan } from './check.ts';
-import { OWNER_SOURCE, testCanon, testRepo } from './testkit.ts';
-import { loadCanon } from './testkit-owner.ts';
+import { testCanon, testRepo } from './testkit.ts';
+import { loadCanon, OWNER_SOURCE } from './testkit-owner.ts';
 import { pinCopies, pinSiteKind } from './toolchain-pins.ts';
 import { planToolchainPins } from './toolchain-pins-rule.ts';
 

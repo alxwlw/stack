@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { parsePins } from './canon.ts';
 import { YAMLLINT_VERSION } from './guardrails-yamllint.ts';
 import { git, isolateGitConfig, protoBin, put, ROOT } from './testkit.ts';
-import { checkDir, guardRepos } from './testkit-acceptance.ts';
+import { checkDir, guardRepos } from './testkit-owner-acceptance.ts';
 
 // Приёмка группы guardrails на всех шести настоящих инструментах.
 describe('check с группой guardrails: на всех шести настоящих инструментах', () => {

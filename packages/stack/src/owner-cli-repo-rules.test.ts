@@ -10,13 +10,13 @@ import {
 	BARE,
 	git,
 	gitRepo,
-	historyStep as step,
 	isolateGitConfig,
 	repoDir,
 	shallowPrCheckout,
 	testEnv,
 } from './testkit.ts';
-import { checkDir, initRepo, syncDir } from './testkit-acceptance.ts';
+import { historyStep as step } from './testkit-owner.ts';
+import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 
 describe('check с группой repo-rules на настоящем repo-rules', () => {
 	const LOCAL = { GITHUB_ACTIONS: '', GITHUB_EVENT_NAME: '', GITHUB_BASE_REF: '' };

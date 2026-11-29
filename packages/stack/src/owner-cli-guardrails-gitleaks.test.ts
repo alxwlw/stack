@@ -4,17 +4,9 @@ import { basename, dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { parsePins } from './canon.ts';
-import {
-	CLI,
-	git,
-	historyStep,
-	isolateGitConfig,
-	protoBin,
-	put,
-	ROOT,
-	shallowPrCheckout,
-} from './testkit.ts';
-import { checkDir, guardRepos } from './testkit-acceptance.ts';
+import { git, isolateGitConfig, protoBin, put, ROOT, shallowPrCheckout } from './testkit.ts';
+import { CLI, historyStep } from './testkit-owner.ts';
+import { checkDir, guardRepos } from './testkit-owner-acceptance.ts';
 
 // Приёмка gitleaks группы guardrails на настоящих пиннутых бинарниках.
 describe('check с группой guardrails: gitleaks на настоящих инструментах', () => {
