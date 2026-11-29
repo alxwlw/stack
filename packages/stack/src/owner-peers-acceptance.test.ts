@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-import { BARE, fakeBin, protoBin, repoDir, UNMET_PEER_LOCK } from './testkit.ts';
+import { BARE, fakeBin, protoBin, repoDir, UNMET_PEER_LOCK } from '../../engine/src/testkit.ts';
 import { baselineDir, checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 
 // Приёмка группы peers на боевом adapter: pnpmPeers получает testEnv(env), pnpm — настоящий из пина

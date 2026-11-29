@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { readCanonSource, selectEntries } from './canon.ts';
-import { checkRepo, planRepo, syncRepo, type SyncResult } from './check.ts';
-import { readStackConfig, type StackConfig } from './config.ts';
+import { readCanonSource, selectEntries } from '../../engine/src/canon.ts';
+import { checkRepo, planRepo, syncRepo, type SyncResult } from '../../engine/src/check.ts';
+import { readStackConfig, type StackConfig } from '../../engine/src/config.ts';
 import { loadCanon, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 const FIXTURES = join(import.meta.dir, '..', '..', '..', 'fixtures');

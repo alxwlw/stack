@@ -63,7 +63,7 @@ jobs:
       # его же packument (свой пакет, например repo-rules), версия — значение зависимости. Источник
       # списка — манифест stack, шаг его не дублирует. Версия stack без таких зависимостей ждёт один
       # stack. @alxwlw/*-записи каталога dev ждёт сама команда (SYNC_PR_WAIT в
-      # packages/stack/src/sync-pr.ts) тем же числом попыток.
+      # packages/engine/src/sync-pr.ts) тем же числом попыток.
       # Опрашиваем ту же abbreviated-запись (URL и Accept), которую следом запросит bunx. Версия в
       # packument ещё не значит, что tarball отдаётся (rollout 1.12.0: tarball 404 при видимом
       # packument), поэтому ждём и tarball: HEAD на dist.tarball из packument, тот URL, который

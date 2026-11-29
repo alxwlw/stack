@@ -1,7 +1,16 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import type { PublishOptions } from './sync-pr.ts';
-import { botPr, fakeGitHub, git, gitRepo, isolateGitConfig, opts, PR_URL, put } from './testkit.ts';
+import type { PublishOptions } from '../../engine/src/sync-pr.ts';
+import {
+	botPr,
+	fakeGitHub,
+	git,
+	gitRepo,
+	isolateGitConfig,
+	opts,
+	PR_URL,
+	put,
+} from '../../engine/src/testkit.ts';
 import { publishOwner } from './testkit-owner-acceptance.ts';
 
 let restore: () => void;

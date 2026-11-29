@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test } from 'bun:test';
 
-import { knownGroups } from './canon.ts';
-import { stackConfigSchema } from './config.ts';
+import { knownGroups } from '../../engine/src/canon.ts';
+import { stackConfigSchema } from '../../engine/src/config.ts';
 import { OWNER_SOURCE, SCHEMA_PATH } from './testkit-owner.ts';
 
 // schema.json читает редактор по `$schema`, который пишет init; CLI его не читает. Файл — производный:

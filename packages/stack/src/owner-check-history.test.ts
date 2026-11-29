@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { git, gitRepo, isolateGitConfig, shallowPrCheckout } from './testkit.ts';
+import { git, gitRepo, isolateGitConfig, shallowPrCheckout } from '../../engine/src/testkit.ts';
 import { historyStep } from './testkit-owner.ts';
 
 // Шаг history из check.yml на PR-checkout: историю догружают обе группы, которым она нужна.

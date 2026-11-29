@@ -10,9 +10,7 @@
 		"stack": "src/cli.ts"
 	},
 	"files": [
-		"src",
-		"!src/**/*.test.ts",
-		"!src/testkit*.ts",
+		"src/cli.ts",
 		"canon",
 		"schema.json"
 	],
@@ -23,9 +21,11 @@
 	},
 	"dependencies": {
 		"@alxwlw/repo-rules": "1.19.0",
+		"@alxwlw/stack-engine": "1.19.0"
+	},
+	"devDependencies": {
 		"json5": "^2.2.3",
 		"jsonc-parser": "^3.3.1",
-		"markdownlint-cli2": "0.24.2",
 		"yaml": "^2.9.1"
 	}
 }

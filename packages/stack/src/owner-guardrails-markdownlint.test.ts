@@ -4,13 +4,16 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'bun:test';
 
-import { markdownlintCommand, parseMarkdownlint } from './guardrails-markdownlint.ts';
-import { spawnRunner } from './guardrails-port.ts';
-import { repoDir, testEnv } from './testkit.ts';
+import {
+	markdownlintCommand,
+	parseMarkdownlint,
+} from '../../engine/src/guardrails-markdownlint.ts';
+import { spawnRunner } from '../../engine/src/guardrails-port.ts';
+import { repoDir, testEnv } from '../../engine/src/testkit.ts';
 import { canonFile } from './testkit-owner.ts';
 
 const DEPENDENCY = (
-	JSON.parse(readFileSync(join(import.meta.dir, '..', 'package.json'), 'utf8')) as {
+	JSON.parse(readFileSync(join(import.meta.dir, '..', '..', 'engine', 'package.json'), 'utf8')) as {
 		dependencies: Record<string, string>;
 	}
 ).dependencies['markdownlint-cli2'];

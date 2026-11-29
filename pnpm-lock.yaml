@@ -237,6 +237,24 @@ importers:
         specifier: catalog:dev
         version: 7.1.0-beta
 
+  packages/engine:
+    dependencies:
+      '@alxwlw/repo-rules':
+        specifier: 1.19.0
+        version: link:../repo-rules
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
+      jsonc-parser:
+        specifier: ^3.3.1
+        version: 3.3.1
+      markdownlint-cli2:
+        specifier: 0.24.2
+        version: 0.24.2(supports-color@7.2.0)
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+
   packages/oxlint-config:
     dependencies:
       '@microsoft/tsdoc':
@@ -260,15 +278,16 @@ importers:
       '@alxwlw/repo-rules':
         specifier: 1.19.0
         version: link:../repo-rules
+      '@alxwlw/stack-engine':
+        specifier: 1.19.0
+        version: link:../engine
+    devDependencies:
       json5:
         specifier: ^2.2.3
         version: 2.2.3
       jsonc-parser:
         specifier: ^3.3.1
         version: 3.3.1
-      markdownlint-cli2:
-        specifier: 0.24.2
-        version: 0.24.2(supports-color@7.2.0)
       yaml:
         specifier: ^2.9.1
         version: 2.9.1

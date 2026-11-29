@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { type NewPr, prBody, SYNC_PR_WAIT } from './sync-pr.ts';
+import { type NewPr, prBody, SYNC_PR_WAIT } from '../../engine/src/sync-pr.ts';
 import {
 	fakeGitHub,
 	git,
@@ -22,7 +22,7 @@ import {
 	opts,
 	PR_URL,
 	put,
-} from './testkit.ts';
+} from '../../engine/src/testkit.ts';
 import { OWNER_SOURCE } from './testkit-owner.ts';
 import { publishOwner, runOwnerSyncPr } from './testkit-owner-acceptance.ts';
 

@@ -1,7 +1,7 @@
 packages:
   - packages/*
 
-# stack depends on repo-rules at its exact version: without this pnpm resolves it from the registry, which fails on a release branch.
+# Три связи workspace на точной версии (stack → engine, stack → repo-rules, engine → repo-rules): без этого pnpm берёт их из реестра, что падает на ветке релиза.
 linkWorkspacePackages: true
 
 catalogs:

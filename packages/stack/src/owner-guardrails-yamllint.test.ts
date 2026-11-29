@@ -4,9 +4,13 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { spawnRunner } from './guardrails-port.ts';
-import { parseYamllint, YAMLLINT_VERSION, yamllintArgv } from './guardrails-yamllint.ts';
-import { protoBin, repoDir, testEnv } from './testkit.ts';
+import { spawnRunner } from '../../engine/src/guardrails-port.ts';
+import {
+	parseYamllint,
+	YAMLLINT_VERSION,
+	yamllintArgv,
+} from '../../engine/src/guardrails-yamllint.ts';
+import { protoBin, repoDir, testEnv } from '../../engine/src/testkit.ts';
 import { canonFile } from './testkit-owner.ts';
 
 describe('настоящий uv и yamllint', () => {

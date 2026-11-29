@@ -1,4 +1,4 @@
 #!/usr/bin/env bun
-import { main } from './main.ts';
+import { main } from '@alxwlw/stack-engine';
 
 await main(new URL('..', import.meta.url));

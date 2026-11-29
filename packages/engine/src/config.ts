@@ -86,8 +86,8 @@ export function readStackConfig(repoRoot: string, settings: CanonSettings): Stac
 	};
 }
 
-// JSON Schema файла для редактора: строится из тех же констант, что читатель. packages/stack/schema.json
-// равен её результату (config.test.ts). Свойство без ключа в CONFIG_KEYS и ключ без свойства не проходят tsc.
+// JSON Schema файла для редактора: строится из тех же констант, что читатель. `schema.json` пакета канона владельца
+// равен её результату (тест — на стороне канона). Свойство без ключа в CONFIG_KEYS и ключ без свойства не проходят tsc.
 export function stackConfigSchema(
 	settings: CanonSettings,
 	groups: readonly string[],

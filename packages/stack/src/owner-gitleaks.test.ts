@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs';
 
 import { expect, test } from 'bun:test';
 
-import { protoBin, repoDir, runTool, toolJson } from './testkit.ts';
+import { protoBin, repoDir, runTool, toolJson } from '../../engine/src/testkit.ts';
 import { canonFile } from './testkit-owner.ts';
 
 // 64 hex собираются во время выполнения, поэтому eth-правило канона не видит их в исходнике; в имени

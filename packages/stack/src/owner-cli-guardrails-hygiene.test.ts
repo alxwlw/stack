@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { parsePins } from './canon.ts';
-import { git, isolateGitConfig, protoBin, ROOT } from './testkit.ts';
+import { parsePins } from '../../engine/src/canon.ts';
+import { git, isolateGitConfig, protoBin, ROOT } from '../../engine/src/testkit.ts';
 import { checkDir, guardRepos, syncDir } from './testkit-owner-acceptance.ts';
 
 // Гигиена workflow в группе guardrails на настоящих инструментах: пиннутые actionlint и shellcheck.

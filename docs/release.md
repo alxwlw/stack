@@ -6,7 +6,7 @@ this page explains the order and the reasons behind it. For what consumers see, 
 
 ## Versioning
 
-All packages under `packages/*` share one version, and so do the `@alxwlw/*` entries of
+All packages under `packages/*` (five today, see «Lockstep version» in [GLOSSARY.md](../GLOSSARY.md)) share one version, and so do the `@alxwlw/*` entries of
 `packages/stack/canon/catalogs.json`. A release is a tag `vX.Y.Z` on the commit that carries that
 version. Prerelease tags (`vX.Y.Z-rc.N`) are not supported. `publish.yml` runs `npm publish` without
 `--tag`, and npm 11 refuses a prerelease version without one, so the `publish` job fails at its first
@@ -24,7 +24,8 @@ package and nothing is published; and `rollout.yml` would dispatch any successfu
    the same version into every dependency one of these packages has on another, and the same version
    into each `@alxwlw/*` entry of `canon/catalogs.json`. `release.ts` finds every `packages/*`
    directory with a `package.json` by itself, and the `publish` job publishes whatever it finds, so a
-   new package needs no workflow edit. Nothing else lists the packages: the consumer-side wait covers
+   new package needs no workflow edit, except the first release of a new package name (see
+   [First release of a new package name](#first-release-of-a-new-package-name)). Nothing else lists the packages: the consumer-side wait covers
    `@alxwlw/stack` and every Own package among its dependencies, and `stack sync-pr`
    waits for the Own packages, the `@alxwlw/*` entries of the `dev` catalog and the `@alxwlw/*`
    dependencies of `@alxwlw/stack`.
@@ -33,6 +34,14 @@ package and nothing is published; and `rollout.yml` would dispatch any successfu
 4. Run the repository gates: `bun test`, `pnpm exec oxlint --type-aware`, `pnpm exec oxfmt --check .`,
    `pnpm exec tsc --build`, `proto run actionlint -- -color`.
 5. Open a PR titled `chore(release): X.Y.Z` and merge it.
+
+## First release of a new package name
+
+`publish.yml` publishes through trusted publishing, and trusted publishing is configured on an existing
+package. So before the first tag that carries a new package, the owner publishes a stub `0.0.0-bootstrap.0`
+with the dist-tag `bootstrap` from their own account and sets up `npm trust github <name> …` for
+`publish.yml` of this repository (`@alxwlw/repo-rules` went out this way on 2026-10-12; `@alxwlw/stack-engine` needs
+it before the first release tag that carries it). Check with `npm view <name> dist-tags`.
 
 ## Tag and publish
 
@@ -57,6 +66,10 @@ package and nothing is published; and `rollout.yml` would dispatch any successfu
    lists every published version and a HEAD request on its tarball (`dist.tarball`) answers 200, and goes
    green only then: a version in the packument whose tarball still answers 404 is not ready (the 1.12.0
    rollout).
+
+   `release.ts` publishes the packages in the alphabetical order of their directories and stops at the first
+   error. The canon package comes after the engine and `repo-rules`, so `@alxwlw/stack` never goes out
+   without its dependencies (`scripts/release.test.ts`).
 
 ## Rollout
 
@@ -89,7 +102,7 @@ consumer would fail; and a stray ref such as `main` would be fanned out to every
 `rollout.yml` calls the setup action with `install: false`. The job holds the App private key, so it must
 not run third-party code from `node_modules`; it also starts faster. That is why `scripts/rollout.ts`
 imports only `node:*` modules and `scripts/release.ts`; `release.ts` imports only `node:*` and
-`packages/stack/src/registry.ts` (the registry wait, shared with the package), which imports only `node:*`;
+`packages/engine/src/registry.ts` (the registry wait, shared with the package), which imports only `node:*`;
 a test in `scripts/release.test.ts` keeps that graph closed.
 
 ## Move the floating v1 tag

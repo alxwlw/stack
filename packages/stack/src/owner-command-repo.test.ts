@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { parse as parseJsonc } from 'jsonc-parser';
 
-import { BARE, repoDir, UNMET_PEER_LOCK } from './testkit.ts';
+import { BARE, repoDir, UNMET_PEER_LOCK } from '../../engine/src/testkit.ts';
 import { initRepo, runOwnerStack, syncDir } from './testkit-owner-acceptance.ts';
 
 // Команды на каталоге канона владельца: то, чего у «acme» нет — init и sync на его файлах, правило

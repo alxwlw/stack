@@ -240,7 +240,7 @@ describe('setVersion', () => {
 
 	test('двигает зависимости между пакетами репозитория, чужие не трогает', () => {
 		const root = fixtureRoot();
-		const path = join(root, 'packages/stack/package.json');
+		const path = join(root, 'packages/engine/package.json');
 		const deps = () =>
 			(JSON.parse(readFileSync(path, 'utf8')) as { dependencies: Record<string, string> })
 				.dependencies;
@@ -282,11 +282,61 @@ describe('setVersion', () => {
 		expect(catalogs.dev?.oxlint).not.toBe('1.2.3');
 	});
 
+	test('пять пакетов одной версией, зависимости между ними — той же', () => {
+		const root = fixtureRoot();
+		setVersion(root, '1.2.3');
+		expect(releasePackages(root).map((p) => p.dir)).toStrictEqual([
+			'engine',
+			'oxlint-config',
+			'repo-rules',
+			'stack',
+			'tsconfig',
+		]);
+		const deps = (pkg: string) =>
+			(
+				JSON.parse(readFileSync(join(root, 'packages', pkg, 'package.json'), 'utf8')) as {
+					dependencies: Record<string, string>;
+				}
+			).dependencies;
+		expect(deps('stack')['@alxwlw/repo-rules']).toBe('1.2.3');
+		expect(deps('stack')['@alxwlw/stack-engine']).toBe('1.2.3');
+		expect(deps('engine')['@alxwlw/repo-rules']).toBe('1.2.3');
+	});
+
 	test('отвергает версию не по semver, не трогая файлы', () => {
 		const root = fixtureRoot();
 		const before = readFileSync(join(root, 'packages/stack/package.json'), 'utf8');
 		expect(() => setVersion(root, 'v1.2')).toThrow();
 		expect(readFileSync(join(root, 'packages/stack/package.json'), 'utf8')).toBe(before);
+	});
+});
+
+describe('порядок публикации', () => {
+	test('пакет канона публикуется после всех пакетов, от которых зависит', () => {
+		const pkgs = releasePackages(REPO_ROOT);
+		const byName = new Map(pkgs.map((p) => [p.name, p]));
+		const depsOf = (name: string): string[] => {
+			const pkg = byName.get(name);
+			if (pkg === undefined) return [];
+			const data = JSON.parse(
+				readFileSync(join(REPO_ROOT, 'packages', pkg.dir, 'package.json'), 'utf8'),
+			) as { dependencies?: Record<string, string> };
+			return Object.keys(data.dependencies ?? {}).filter((n) => byName.has(n));
+		};
+		// Достижимые из dependencies @alxwlw/stack пакеты workspace, через движок тоже.
+		const reached = new Set<string>();
+		const queue = depsOf('@alxwlw/stack');
+		for (let n = queue.shift(); n !== undefined; n = queue.shift()) {
+			if (reached.has(n)) continue;
+			reached.add(n);
+			queue.push(...depsOf(n));
+		}
+		expect([...reached].sort()).toStrictEqual(['@alxwlw/repo-rules', '@alxwlw/stack-engine']);
+		const order = pkgs.map((p) => p.name);
+		for (const name of reached) {
+			expect(order.indexOf(name)).toBeGreaterThanOrEqual(0);
+			expect(order.indexOf(name)).toBeLessThan(order.indexOf('@alxwlw/stack'));
+		}
 	});
 });
 
@@ -305,7 +355,7 @@ describe('checkTag', () => {
 		data.version = '1.7.0';
 		writeFileSync(path, JSON.stringify(data));
 		expect(() => checkTag(root, 'v1.8.0')).toThrow(
-			'тег v1.8.0; версии пакетов: oxlint-config=1.8.0, repo-rules=1.8.0, stack=1.8.0, tsconfig=1.7.0',
+			'тег v1.8.0; версии пакетов: engine=1.8.0, oxlint-config=1.8.0, repo-rules=1.8.0, stack=1.8.0, tsconfig=1.7.0',
 		);
 	});
 
@@ -499,11 +549,15 @@ describe('связность релиза', () => {
 				}
 			}
 		}
-		expect(found).toStrictEqual(['@alxwlw/stack dependencies @alxwlw/repo-rules']);
+		expect(found).toStrictEqual([
+			'@alxwlw/stack-engine dependencies @alxwlw/repo-rules',
+			'@alxwlw/stack dependencies @alxwlw/repo-rules',
+			'@alxwlw/stack dependencies @alxwlw/stack-engine',
+		]);
 	});
 
-	// yaml — зависимость packages/stack (как в packages/stack/src/owner-dogfood.test.ts); из корня scripts/ он не виден.
-	const { parse } = createRequire(join(REPO_ROOT, 'packages/stack/package.json'))('yaml') as {
+	// yaml — зависимость движка (packages/engine); из корня scripts/ он не виден.
+	const { parse } = createRequire(join(REPO_ROOT, 'packages/engine/package.json'))('yaml') as {
 		parse(text: string): { jobs: Record<string, { steps?: { run?: string }[] }> };
 	};
 	const runs = (parse(publish).jobs.publish?.steps ?? []).map((st) => st.run ?? '');
@@ -594,7 +648,7 @@ describe('связность релиза', () => {
 
 // Job dispatch воркфлоу rollout идёт с install: false (docs/release.md, «Why the rollout job skips install»).
 test('rollout.ts тянет node:* и release.ts, release.ts — node:* и registry.ts пакета, registry.ts — только node:*', () => {
-	const REGISTRY = '../packages/stack/src/registry.ts';
+	const REGISTRY = '../packages/engine/src/registry.ts';
 	const imports = (f: string): string[] =>
 		new Bun.Transpiler({ loader: 'ts' })
 			.scanImports(readFileSync(join(import.meta.dir, f), 'utf8'))

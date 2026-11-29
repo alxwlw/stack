@@ -4,9 +4,9 @@ import { join } from 'node:path';
 
 import { parse as parseYaml } from 'yaml';
 
-import { type Canon, canonFor, type CanonSource, readCanonSource } from './canon.ts';
-import { type CanonPackage, readCanonPackage } from './canon-package.ts';
-import type { Profile, StackConfig } from './config.ts';
+import { type Canon, canonFor, type CanonSource, readCanonSource } from '../../engine/src/canon.ts';
+import { type CanonPackage, readCanonPackage } from '../../engine/src/canon-package.ts';
+import type { Profile, StackConfig } from '../../engine/src/config.ts';
 
 // Канон владельца как пакет: корень packages/stack, откуда читаются canon/ и package.json.
 export const OWNER_PACKAGE: string = join(import.meta.dir, '..');
