@@ -92,7 +92,7 @@ test('канон засевает .markdownlintignore как create-if-absent в
 	}
 });
 
-// Renovate — единственный бот канона: dependabot.yml не засевается никому, а группа renovate
+// Renovate — единственный бот канона: конфиг Dependabot не засевается никому, а группа renovate
 // осталась допустимым значением для старых .stack.jsonc и ничего не меняет.
 test('canonFor: dependabot.yml не засевается; with renovate не меняет набор файлов', () => {
 	const source = readCanonSource(OWNER_CANON);
