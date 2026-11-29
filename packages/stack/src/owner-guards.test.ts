@@ -266,7 +266,6 @@ const PENDING_SIDES: readonly string[] = [
 	'canon-settings.test.ts',
 	'canon.test.ts',
 	'cli.test.ts',
-	'command-repo.test.ts',
 	'command.test.ts',
 	'config.test.ts',
 	'deps.test.ts',

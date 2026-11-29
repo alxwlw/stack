@@ -28,7 +28,6 @@ import {
 	syncPr,
 	type SyncPrOptions,
 } from './sync-pr.ts';
-import { OWNER_CANON } from './testkit-owner.ts';
 import { TEST_SETTINGS, testSource } from './testkit-sources.ts';
 
 // Тест со своим TMPDIR: перечисление временных каталогов видит только каталоги этого теста, а не
@@ -593,7 +592,7 @@ export function fakeCommandPorts(over: Partial<CommandPorts> = {}): {
 export async function runStack(
 	args: string[],
 	dir: string,
-	opts: { env?: Record<string, string>; ports?: Partial<CommandPorts>; canon?: CanonPackage } = {},
+	opts: { env?: Record<string, string>; ports?: Partial<CommandPorts>; canon: CanonPackage },
 ): Promise<{
 	code: ExitCode;
 	out: string;
@@ -604,7 +603,7 @@ export async function runStack(
 }> {
 	const { ports, lines, journal, github } = fakeCommandPorts(opts.ports);
 	const code = await runCommand(
-		{ argv: args, env: opts.env ?? {}, cwd: dir, canon: opts.canon ?? OWNER_CANON },
+		{ argv: args, env: opts.env ?? {}, cwd: dir, canon: opts.canon },
 		ports,
 	);
 	return { code, ...channels(lines), lines, journal, github };

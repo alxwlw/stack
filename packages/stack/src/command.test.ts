@@ -16,10 +16,10 @@ import {
 	runStack,
 	UNMET_PEER_LOCK,
 } from './testkit.ts';
-import { OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
+import { ACME_CANON } from './testkit-acme.ts';
 import { acmeSource, testSource } from './testkit-sources.ts';
 
-const OWNER_MANIFEST_JSON = OWNER_CANON.manifest as Record<string, unknown>;
+const ACME_MANIFEST_JSON = ACME_CANON.manifest as Record<string, unknown>;
 
 // Функция команды на подставных портах: argv, флаги, проводка портов, печать и коды выхода — без процесса.
 describe('runCommand', () => {
@@ -30,7 +30,7 @@ describe('runCommand', () => {
 	afterAll(() => restore());
 
 	const TOKEN_ENV = { GH_TOKEN: 'secret-token', STACK_APP_SLUG: 'acme-bot' };
-	const NODE = '{ "profile": "node" }';
+	const WEB = '{ "profile": "web" }';
 	const AVAILABLE = 'init, sync, check, sync-pr, peers-baseline, repo-rules';
 	const REPORT = repoRulesRun(0, { violations: [], stale: [], notes: [] });
 
@@ -47,7 +47,7 @@ describe('runCommand', () => {
 	});
 
 	test('неизвестная команда: код 2, список — ключи таблицы и проводник, текст прежний', async () => {
-		const r = await runStack(['помой-посуду'], repoDir(BARE));
+		const r = await runStack(['помой-посуду'], repoDir(BARE), { canon: ACME_CANON });
 		expect([...Object.keys(COMMANDS), PASS_THROUGH].join(', ')).toBe(AVAILABLE);
 		expect(r).toMatchObject({
 			code: 2,
@@ -59,7 +59,7 @@ describe('runCommand', () => {
 	test.each(['constructor', '__proto__', 'toString'])(
 		'имя из прототипа объекта — неизвестная команда, не вызов: %s',
 		async (name) => {
-			const r = await runStack([name], repoDir(BARE));
+			const r = await runStack([name], repoDir(BARE), { canon: ACME_CANON });
 			expect(r).toMatchObject({
 				code: 2,
 				out: '',
@@ -71,7 +71,7 @@ describe('runCommand', () => {
 	test.each([[[] as string[]], [['--repo', '/nowhere']]])(
 		'argv без команды (%j) — неизвестная команда с пустым именем, код 2',
 		async (argv) => {
-			const r = await runStack(argv, repoDir(BARE));
+			const r = await runStack(argv, repoDir(BARE), { canon: ACME_CANON });
 			expect(r).toMatchObject({
 				code: 2,
 				out: '',
@@ -81,19 +81,19 @@ describe('runCommand', () => {
 	);
 
 	test('repo-rules среди позиционных — отказ с подсказкой, не «неизвестная команда»', async () => {
-		const r = await runStack(['check', 'repo-rules'], repoDir(BARE));
+		const r = await runStack(['check', 'repo-rules'], repoDir(BARE), { canon: ACME_CANON });
 		expect(r).toMatchObject({
 			code: 2,
 			out: '',
-			err: 'repo-rules takes its own arguments and must come first: stack repo-rules [-C <dir>] <command>\n',
+			err: 'repo-rules takes its own arguments and must come first: acme repo-rules [-C <dir>] <command>\n',
 		});
 	});
 
 	test.each<[string, string[], string]>([
 		['sync --base', ['sync', '--base', 'main'], '--base'],
 		['check --no-install', ['check', '--no-install'], '--no-install'],
-		['init --allow-grow', ['init', '--profile', 'node', '--allow-grow'], '--allow-grow'],
-		['peers-baseline --profile', ['peers-baseline', '--profile', 'node'], '--profile'],
+		['init --allow-grow', ['init', '--profile', 'web', '--allow-grow'], '--allow-grow'],
+		['peers-baseline --profile', ['peers-baseline', '--profile', 'web'], '--profile'],
 		['флаг до имени команды', ['--init', 'check'], '--init'],
 		['рядом со своим флагом', ['sync-pr', '--base', 'main', '--init'], '--init'],
 	])(
@@ -101,7 +101,7 @@ describe('runCommand', () => {
 		async (_name, argv, flag) => {
 			const dir = repoDir({ ...BARE, 'pnpm-lock.yaml': UNMET_PEER_LOCK });
 			const before = readdirSync(dir).toSorted();
-			const r = await runStack(argv, dir, { env: TOKEN_ENV });
+			const r = await runStack(argv, dir, { env: TOKEN_ENV, canon: ACME_CANON });
 			expect(r.code).toBe(2);
 			expect(r.out).toBe('');
 			expect(r.err).toStartWith(`Unknown option '${flag}'`);
@@ -113,12 +113,14 @@ describe('runCommand', () => {
 	test('--repo до имени команды и форма --флаг=значение доходят до обработчика', async () => {
 		const dir = repoDir(BARE);
 		const init = await runStack(
-			['--repo', dir, 'init', '--profile=node', '--with=repo-rules'],
+			['--repo', dir, 'init', '--profile=web', '--with=repo-rules'],
 			repoDir({}),
+			{ canon: ACME_CANON },
 		);
-		expect(init).toMatchObject({ code: 0, out: `created ${join(dir, '.stack.jsonc')}\n`, err: '' });
+		expect(init).toMatchObject({ code: 0, out: `created ${join(dir, '.acme.jsonc')}\n`, err: '' });
 		const calls: string[] = [];
 		const checked = await runStack(['--base=origin/main', 'check'], dir, {
+			canon: ACME_CANON,
 			ports: {
 				repoRules: (argv) => {
 					calls.push(argv.join(' '));
@@ -133,36 +135,14 @@ describe('runCommand', () => {
 		expect(checked.code).toBe(1); // репозиторий без sync: дрейф канона
 	});
 
-	test('check: порты групп приходят из входа, порт Guardrails — фабрикой от корня', async () => {
-		const dir = repoDir({
-			...BARE,
-			'.stack.jsonc': '{ "profile": "node", "with": ["peers", "repo-rules", "guardrails"] }',
-			'pnpm-lock.yaml': UNMET_PEER_LOCK,
-		});
-		const tools: string[] = [];
-		const r = await runStack(['check'], dir, {
-			ports: {
-				repoRules: () => REPORT,
-				guardrails: (root) => (cmd) => {
-					tools.push(`${root}: ${cmd}`);
-					return { code: 1, out: '', err: 'fatal: stub' };
-				},
-			},
-		});
-		expect(r.journal).toContain(`peers ${dir}`);
-		expect(tools[0]).toBe(`${dir}: git`);
-		expect(r.err).toContain('guardrails-unavailable: git ls-files — fatal: stub\n');
-		expect(r.code).toBe(1);
-	});
-
 	test('sync: удержанные в err идут раньше правок в out — порядок между каналами', async () => {
 		const dir = repoDir({
 			...BARE,
 			'.editorconfig': 'свой\n',
-			'.stack.jsonc':
-				'{ "profile": "node", "exceptions": [{ "file": ".editorconfig", "reason": "свой отступ" }] }',
+			'.acme.jsonc':
+				'{ "profile": "web", "exceptions": [{ "file": ".editorconfig", "reason": "свой отступ" }] }',
 		});
-		const r = await runStack(['sync'], dir);
+		const r = await runStack(['sync'], dir, { canon: ACME_CANON });
 		expect(r.code).toBe(0);
 		expect(r.lines[0]?.stream).toBe('err');
 		expect(r.lines[0]?.text).toStartWith('allowed (свой отступ): .editorconfig — ');
@@ -177,29 +157,28 @@ describe('runCommand', () => {
 	])(
 		'sync-pr без GH_TOKEN или STACK_APP_SLUG (%j) — код 2 до sync, порты не вызваны',
 		async (env) => {
-			const dir = repoDir({ '.stack.jsonc': NODE });
-			const r = await runStack(['sync-pr'], dir, { env });
+			const dir = repoDir({ '.acme.jsonc': WEB });
+			const r = await runStack(['sync-pr'], dir, { env, canon: ACME_CANON });
 			expect(r).toMatchObject({
 				code: 2,
 				out: '',
 				err: 'sync-pr needs GH_TOKEN and STACK_APP_SLUG in the environment\n',
 			});
 			expect(r.journal).toStrictEqual([]);
-			expect(readdirSync(dir)).toStrictEqual(['.stack.jsonc']);
+			expect(readdirSync(dir)).toStrictEqual(['.acme.jsonc']);
 		},
 	);
 
 	test('sync-pr: --base и --no-install доходят до syncPr, VERSION хука — версия пакета', async () => {
-		const { dir } = gitRepo({ '.stack.jsonc': NODE, 'package.json': NODE_PKG });
+		const { dir } = gitRepo({ '.acme.jsonc': WEB, 'package.json': NODE_PKG });
 		const r = await runStack(['sync-pr', '--base', 'staging', '--no-install'], dir, {
 			env: TOKEN_ENV,
+			canon: ACME_CANON,
 		});
 		expect(r.code, r.err).toBe(0);
 		expect(r.journal).toContain(`github ${dir}`);
 		expect(r.journal).toContain('proto install');
-		expect(r.journal).toContain(
-			`pnpm run stack:post-sync|VERSION=${OWNER_SOURCE.manifest.version}`,
-		);
+		expect(r.journal).toContain('pnpm run stack:post-sync|VERSION=3.0.0');
 		expect(
 			r.journal.filter((l) => l.startsWith('pnpm install') || l.startsWith('served ')),
 		).toStrictEqual([]);
@@ -208,42 +187,30 @@ describe('runCommand', () => {
 	});
 
 	test('sync-pr: версия — из package.json пакета канона во входе', async () => {
-		const { dir } = gitRepo({ '.stack.jsonc': NODE, 'package.json': NODE_PKG });
+		const { dir } = gitRepo({ '.acme.jsonc': WEB, 'package.json': NODE_PKG });
 		const r = await runStack(['sync-pr', '--base', 'staging', '--no-install'], dir, {
 			env: TOKEN_ENV,
-			canon: { dir: OWNER_CANON.dir, manifest: { ...OWNER_MANIFEST_JSON, version: '9.9.9' } },
+			canon: { dir: ACME_CANON.dir, manifest: { ...ACME_MANIFEST_JSON, version: '9.9.9' } },
 		});
 		expect(r.code, r.err).toBe(0);
-		expect(r.github.created.map((pr) => pr.title)).toStrictEqual(['chore(stack): канон 9.9.9']);
+		expect(r.github.created.map((pr) => pr.title)).toStrictEqual(['chore: acme canon 9.9.9']);
 	});
 
 	test('init: $schema — из имени пакета канона во входе', async () => {
 		const dir = repoDir({});
-		const r = await runStack(['init', '--profile', 'node'], dir, {
-			canon: { dir: OWNER_CANON.dir, manifest: { ...OWNER_MANIFEST_JSON, name: '@alxwlw/other' } },
+		const r = await runStack(['init', '--profile', 'web'], dir, {
+			canon: { dir: ACME_CANON.dir, manifest: { ...ACME_MANIFEST_JSON, name: '@acme/other' } },
 		});
 		expect(r.code, r.err).toBe(0);
-		expect(readFileSync(join(dir, '.stack.jsonc'), 'utf8')).toContain(
-			'"$schema": "./node_modules/@alxwlw/other/schema.json"',
+		expect(readFileSync(join(dir, '.acme.jsonc'), 'utf8')).toContain(
+			'"$schema": "./node_modules/@acme/other/schema.json"',
 		);
 	});
 
-	test('sync-pr: порты реестра, peers и repo-rules доходят до syncPr', async () => {
-		const { dir } = gitRepo({
-			'.stack.jsonc': '{ "profile": "node", "with": ["peers", "repo-rules"] }',
-			'package.json': NODE_PKG,
-			'pnpm-lock.yaml': 'lockfileVersion: x\n',
-			'.stack-peers-baseline.json': `${JSON.stringify({ version: 1, peers: [] }, null, '\t')}\n`,
-		});
-		const r = await runStack(['sync-pr'], dir, { env: TOKEN_ENV });
-		expect(r.code, r.err).toBe(0);
-		expect(r.journal.filter((l) => l.startsWith('served ')).length).toBeGreaterThan(0);
-		expect(r.journal).toContain(`peers ${dir}`);
-		expect(r.journal.some((l) => l.startsWith(`repo-rules -C ${dir} `))).toBe(true);
-	});
-
 	test('peers-baseline: --init и --allow-grow вместе — код 2 до чтения конфигурации', async () => {
-		const r = await runStack(['peers-baseline', '--init', '--allow-grow'], repoDir(BARE));
+		const r = await runStack(['peers-baseline', '--init', '--allow-grow'], repoDir(BARE), {
+			canon: ACME_CANON,
+		});
 		expect(r).toMatchObject({
 			code: 2,
 			out: '',
@@ -251,26 +218,11 @@ describe('runCommand', () => {
 		});
 	});
 
-	test('peers-baseline: режим из флагов, порт peers — из входа, out раньше err', async () => {
-		const dir = repoDir({
-			...BARE,
-			'.stack.jsonc': '{ "profile": "node", "with": ["peers"] }',
-			'pnpm-lock.yaml': UNMET_PEER_LOCK,
-		});
-		const r = await runStack(['peers-baseline', '--init'], dir);
-		expect(r).toMatchObject({
-			code: 0,
-			out: 'wrote .stack-peers-baseline.json: 0 entr(ies)\n',
-			err: '',
-		});
-		expect(r.journal).toStrictEqual([`peers ${dir}`]);
-	});
-
 	test.each(['sync', 'check', 'sync-pr', 'peers-baseline'])(
 		'StackConfigError в %s — одна строка в err и код 2',
 		async (command) => {
-			const dir = repoDir({ ...BARE, '.stack.jsonc': '{ "profile": "node", "wiht": [] }' });
-			const r = await runStack([command], dir, { env: TOKEN_ENV });
+			const dir = repoDir({ ...BARE, '.acme.jsonc': '{ "profile": "web", "wiht": [] }' });
+			const r = await runStack([command], dir, { env: TOKEN_ENV, canon: ACME_CANON });
 			expect(r).toMatchObject({ code: 2, out: '' });
 			expect(r.err.trimEnd().split('\n')).toHaveLength(1);
 			expect(r.err).toContain('unknown key "wiht"');
@@ -278,22 +230,9 @@ describe('runCommand', () => {
 	);
 
 	test('StackConfigError в init (файл уже есть) — одна строка в err и код 2', async () => {
-		const dir = repoDir({ ...BARE, '.stack.jsonc': NODE });
-		const r = await runStack(['init', '--profile', 'node'], dir);
-		expect(r).toMatchObject({ code: 2, out: '', err: '.stack.jsonc already exists\n' });
-	});
-
-	test('исключение порта выходит из runCommand как есть', async () => {
-		const dir = repoDir({
-			...BARE,
-			'.stack.jsonc': '{ "profile": "node", "with": ["peers"] }',
-			'pnpm-lock.yaml': UNMET_PEER_LOCK,
-		});
-		const boom = new Error('pnpm exploded');
-		const peers = (): never => {
-			throw boom;
-		};
-		await expect(runStack(['check'], dir, { ports: { peers } })).rejects.toBe(boom);
+		const dir = repoDir({ ...BARE, '.acme.jsonc': WEB });
+		const r = await runStack(['init', '--profile', 'web'], dir, { canon: ACME_CANON });
+		expect(r).toMatchObject({ code: 2, out: '', err: '.acme.jsonc already exists\n' });
 	});
 
 	test('команда работает на каноне из контекста, а не читает свой', async () => {

@@ -5,6 +5,7 @@ import { rmSync } from 'node:fs';
 
 import { assertKnownGroups } from './canon.ts';
 import { checkRepo, syncRepo } from './check.ts';
+import type { CommandPorts } from './command.ts';
 import { type Profile, readStackConfig } from './config.ts';
 import { spawnRunner } from './guardrails-port.ts';
 import { initConfig } from './init.ts';
@@ -13,11 +14,21 @@ import { peersBaseline, type PeersBaselineMode } from './peers-baseline.ts';
 import { pnpmPeers } from './peers-port.ts';
 import { inProcessRepoRules } from './repo-rules-port.ts';
 import type { GitHub, PublishOptions, SyncPrOptions } from './sync-pr.ts';
-import { BARE, channels, git, gitRepo, run, runSyncPr, served, testEnv } from './testkit.ts';
-import { loadCanon, OWNER_SOURCE } from './testkit-owner.ts';
+import {
+	BARE,
+	channels,
+	git,
+	gitRepo,
+	run,
+	runStack,
+	runSyncPr,
+	served,
+	testEnv,
+} from './testkit.ts';
+import { loadCanon, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Приёмка ниже команды: те же функции, что зовёт обработчик, на боевых adapter. StackConfigError они
-// не ловят — случаи с кодом 2 идут через runStack.
+// не ловят — случаи с кодом 2 идут через runOwnerStack.
 
 /** `stack init` в процессе: assertKnownGroups и initConfig; профиль по умолчанию — node. */
 export function initRepo(dir: string, opts: { profile?: Profile; with?: string[] } = {}): void {
@@ -121,4 +132,13 @@ export function runOwnerSyncPr(
 	handlers: Parameters<typeof runSyncPr>[2] = {},
 ) {
 	return runSyncPr(dir, { source: OWNER_SOURCE, ...over }, handlers);
+}
+
+/** `runStack` на каноне владельца: canon — OWNER_CANON. */
+export function runOwnerStack(
+	args: string[],
+	dir: string,
+	opts: { env?: Record<string, string>; ports?: Partial<CommandPorts> } = {},
+) {
+	return runStack(args, dir, { ...opts, canon: OWNER_CANON });
 }
