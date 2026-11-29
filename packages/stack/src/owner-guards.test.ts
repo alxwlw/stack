@@ -270,11 +270,7 @@ const PENDING_SIDES: readonly string[] = [
 	'command.test.ts',
 	'config.test.ts',
 	'deps.test.ts',
-	'guardrails-commits.test.ts',
-	'guardrails-gitleaks-read.test.ts',
-	'guardrails-gitleaks.test.ts',
 	'guardrails-markdownlint.test.ts',
-	'guardrails-yamllint.test.ts',
 	'init.test.ts',
 	'own-packages.test.ts',
 	'registry.test.ts',
@@ -285,8 +281,6 @@ const PENDING_SIDES: readonly string[] = [
 	'sync-pr.test.ts',
 	'testkit-sources.ts',
 	'testkit.ts',
-	'toolchain-pins-rule.test.ts',
-	'toolchain-pins-sync.test.ts',
 ];
 
 // Вычитает фрагменты по одному вхождению; нехватку фрагмента возвращает нарушением своей проверки.

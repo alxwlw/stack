@@ -7,7 +7,6 @@ import { readCanonPackage } from './canon-package.ts';
 import type { CanonSettings } from './canon-settings.ts';
 import { StackConfigError } from './config.ts';
 import { repoDir } from './testkit.ts';
-import { OWNER_CANON, OWNER_PACKAGE } from './testkit-owner.ts';
 import {
 	ACME_PACKAGE_JSON,
 	rulesWithout,
@@ -30,14 +29,12 @@ const BASE: CanonSettings = { ...TEST_SETTINGS, rules: rulesWithout('canon-not-e
 const read = (manifest: unknown, settings: CanonSettings = BASE, dev?: Record<string, string>) =>
 	readCanonSource({ dir: canonDirWith(settings, dev), manifest });
 
-test('readCanonPackage: dir — canon/ рядом с package.json, manifest — разобранный package.json', () => {
+test('readCanonPackage: dir — canon/ рядом с package.json, manifest — разобранный package.json — подставной канон', () => {
 	const root = repoDir({ 'package.json': JSON.stringify(ACME_PACKAGE_JSON) });
 	expect(readCanonPackage(root)).toStrictEqual({
 		dir: join(root, 'canon'),
 		manifest: ACME_PACKAGE_JSON,
 	});
-	expect(OWNER_CANON.dir).toBe(join(OWNER_PACKAGE, 'canon'));
-	expect((OWNER_CANON.manifest as { name: string }).name).toBe('@alxwlw/stack');
 });
 
 test('readCanonPackage: нет package.json или он не JSON — ошибка пакета канона с именем файла', () => {

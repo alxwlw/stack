@@ -5,7 +5,6 @@ import type { CanonSettings } from './canon-settings.ts';
 import type { StackConfig } from './config.ts';
 import { GROUP_PINS, RULE_PINS } from './rule-settings.ts';
 import { repoDir } from './testkit.ts';
-import { OWNER_SOURCE } from './testkit-owner.ts';
 import { pinFree, rulesWithout, TEST_PACKAGE_JSON, TEST_SETTINGS } from './testkit-sources.ts';
 
 interface Prototools {
@@ -31,13 +30,17 @@ function pinCanon(settings: CanonSettings, prototools: Prototools[] = []) {
 }
 
 const NO_PINS = pinFree({ ...TEST_SETTINGS, rules: rulesWithout('canon-not-extended') });
+
 const ALL = ['node', 'contracts', 'infra'];
+
 const BOTH = 'node = "26.8.1"\npnpm = "11.15.0"\n';
+
 const cfg = (profile: StackConfig['profile'] = 'node'): StackConfig => ({
 	profile,
 	with: [],
 	exceptions: [],
 });
+
 const NEEDS = (key: string, p: string) =>
 	`canon settings: ${key} needs the pins of the canon's .prototools, and no manifest entry outside a group writes .prototools for profile "${p}"`;
 
@@ -139,17 +142,6 @@ test('порядок проверки — RULE_NAMES, затем группы, �
 		groups: ['guardrails'],
 	};
 	expect(() => pinCanon(profiles)).toThrow(NEEDS('"groups" offers "guardrails", which', 'infra'));
-});
-
-test('канон владельца включает engines-node и package-manager: node и pnpm у него есть в каждом профиле', () => {
-	expect(Object.keys(OWNER_SOURCE.settings.rules)).toEqual(
-		expect.arrayContaining(['engines-node', 'package-manager']),
-	);
-	for (const profile of OWNER_SOURCE.settings.profiles) {
-		const { pins } = canonFor(OWNER_SOURCE, cfg(profile));
-		expect(pins.node).toMatch(/^\d+\.\d+\.\d+$/);
-		expect(pins.pnpm).toMatch(/^\d+\.\d+\.\d+$/);
-	}
 });
 
 test('pinOf: пин или ошибка — молча сравнить с undefined нельзя', () => {

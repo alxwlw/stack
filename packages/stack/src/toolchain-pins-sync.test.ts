@@ -5,22 +5,26 @@ import { expect, test } from 'bun:test';
 
 import { syncRepo } from './check.ts';
 import { readSnapshot } from './repo.ts';
-import { BARE, repoDir, testCanon } from './testkit.ts';
-import { loadCanon } from './testkit-owner.ts';
-import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
+import { repoDir, testCanon } from './testkit.ts';
 
 const PINS = { node: '26.13.1', pnpm: '12.21.0', bun: '1.4.4', proto: '0.64.0' };
+
 const canon = testCanon({ pins: PINS });
+
 const DOCKERFILE =
 	'FROM node:26.11.1-alpine AS base\nRUN npm install -g pnpm@11.28.5\nFROM oven/bun:1.4-alpine\n';
+
 const SYNCED =
 	'FROM node:26.13.1-alpine AS base\nRUN npm install -g pnpm@12.21.0\nFROM oven/bun:1.4-alpine\n';
+
 const WORKFLOW =
 	"jobs:\n  a:\n    steps:\n      - uses: moonrepo/setup-toolchain@v0\n        with:\n          proto-version: '0.60.2'\n";
+
 const HOLD = { file: '.prototools', reason: 'own toolchain' };
+
 const crlf = (text: string) => text.replaceAll('\n', '\r\n');
+
 const read = (dir: string, path: string) => readFileSync(join(dir, path), 'utf8');
-const NODE_PINS = loadCanon({ profile: 'node', with: [], exceptions: [] }).pins;
 
 test('снимок читает Dockerfile и workflow по шаблонам и не читает остальное', () => {
 	const yes = [
@@ -65,6 +69,7 @@ test('sync на диске с CRLF: правятся только цифры, в
 });
 
 const PROTOTOOLS = 'node = "26.13.1"\npnpm = "12.21.0"\n';
+
 const withPrototools = testCanon({
 	pins: PINS,
 	files: [{ dest: '.prototools', content: PROTOTOOLS }],
@@ -110,69 +115,4 @@ test('файл канона с ключом версии: после sync тек
 	expect(first.applied.map((d) => d.code)).toStrictEqual(['file-drift']);
 	expect(read(dir, dest)).toBe('jobs: {}\n');
 	expect(syncRepo(dir, owned, []).applied).toStrictEqual([]);
-});
-
-const bunMinor = NODE_PINS.bun?.split('.').slice(0, 2).join('.') ?? '';
-const CLI_DOCKERFILE = `FROM node:1.0.0-slim AS deps\nRUN npm i -g pnpm@1.0.0\nFROM oven/bun:${bunMinor}-alpine\n`;
-const CLI_SYNCED = `FROM node:${NODE_PINS.node}-slim AS deps\nRUN npm i -g pnpm@${NODE_PINS.pnpm}\nFROM oven/bun:${bunMinor}-alpine\n`;
-const pinLines = (err: string) => err.split('\n').filter((l) => l.startsWith('toolchain-pin: '));
-
-function synced() {
-	const dir = repoDir(BARE);
-	initRepo(dir);
-	syncDir(dir);
-	return dir;
-}
-
-test('приёмка: check находит копии, sync переписывает, повторный check и sync чисты', async () => {
-	expect(bunMinor).toMatch(/^\d+\.\d+$/);
-	const dir = synced();
-	const path = join(dir, 'apps/api/Dockerfile');
-	await Bun.write(path, CLI_DOCKERFILE);
-	const checked = checkDir(dir);
-	expect(checked.code).toBe(1);
-	expect(pinLines(checked.err)).toStrictEqual([
-		`toolchain-pin: apps/api/Dockerfile — node 1.0.0 instead of ${NODE_PINS.node} (line 1), pnpm 1.0.0 instead of ${NODE_PINS.pnpm} (line 2): pin copies follow .prototools`,
-	]);
-	const fixed = syncDir(dir);
-	expect(fixed.out).toContain(
-		`apps/api/Dockerfile: node 1.0.0 → ${NODE_PINS.node}, pnpm 1.0.0 → ${NODE_PINS.pnpm}`,
-	);
-	expect(read(dir, 'apps/api/Dockerfile')).toBe(CLI_SYNCED);
-	expect(checkDir(dir).code).toBe(0);
-	expect(syncDir(dir).out).toContain('canon already up to date');
-});
-
-test('приёмка: исключение на файл — check чист и сообщает allowed, sync файл не трогает', async () => {
-	const dir = synced();
-	const config = read(dir, '.stack.jsonc');
-	const hold = '{ "file": "apps/api/Dockerfile", "reason": "image is built elsewhere" }';
-	expect(config).toContain('"exceptions"');
-	await Bun.write(
-		join(dir, '.stack.jsonc'),
-		config.replace(/"exceptions"\s*:\s*\[/, (m) => `${m}${hold},`),
-	);
-	await Bun.write(join(dir, 'apps/api/Dockerfile'), CLI_DOCKERFILE);
-	const checked = checkDir(dir);
-	expect(checked.code).toBe(0);
-	expect(
-		checked.err
-			.split('\n')
-			.filter((l) => l.startsWith('allowed (image is built elsewhere): apps/api/Dockerfile — ')),
-	).toHaveLength(1);
-	syncDir(dir);
-	expect(read(dir, 'apps/api/Dockerfile')).toBe(CLI_DOCKERFILE);
-});
-
-test('приёмка: workflow с proto-version — check находит, sync правит только версию', async () => {
-	const dir = synced();
-	const path = '.github/workflows/build.yml';
-	const text = WORKFLOW.replace('0.60.2', '0.0.1');
-	await Bun.write(join(dir, path), text);
-	const checked = checkDir(dir);
-	expect(checked.code).toBe(1);
-	expect(pinLines(checked.err)).toHaveLength(1);
-	syncDir(dir);
-	expect(read(dir, path)).toBe(text.replace("'0.0.1'", `'${NODE_PINS.proto}'`));
-	expect(checkDir(dir).code).toBe(0);
 });

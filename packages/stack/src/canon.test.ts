@@ -22,7 +22,7 @@ const cfg = (over: Partial<StackConfig> = {}): StackConfig => ({
 
 const PROTOTOOLS = 'node = "26.8.1"\npnpm = "11.15.0"\n\n[plugins]\nx = "file://x.toml"\n';
 
-// Источник-литерал: loadCanon не нужен, canonFor получает канон значением.
+// Источник-литерал: с диска ничего не читается, canonFor получает канон значением.
 function fixtureSource(): CanonSource {
 	return {
 		settings: { ...TEST_SETTINGS, groups: [] },

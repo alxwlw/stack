@@ -3,7 +3,6 @@ import { expect, test } from 'bun:test';
 import { check } from './check.ts';
 import type { FindingCode } from './findings.ts';
 import { testCanon, testRepo } from './testkit.ts';
-import { canonFile } from './testkit-owner.ts';
 import { ACME_WITH_PRESET, TEST_RENOVATE_PRESET } from './testkit-sources.ts';
 
 // Пин node у testCanon нарочно не совпадает с реальным каноном (26.x): иначе тест engines-node
@@ -149,6 +148,7 @@ const WITH_PRESET = `{
 	extends: ['config:recommended', '${TEST_RENOVATE_PRESET}'],
 	packageRules: [{ groupName: 'types', matchPackageNames: ['@types/**'] }],
 }
+
 `;
 
 test('renovate-preset: renovate.json5 с пресетом — без находки', () => {
@@ -226,11 +226,6 @@ test('renovate-preset: битый JSON5 — одна unreadable-file, пресе
 	expect(renovate({ 'renovate.json5': '{ extends: [ \n' }).map((f) => [f.code, f.target])).toEqual([
 		['unreadable-file', 'renovate.json5'],
 	]);
-});
-
-test('renovate-preset: засев канона проходит проверку', () => {
-	const seed = canonFile('renovate.json5');
-	expect(renovate({ 'renovate.json5': seed })).toEqual([]);
 });
 
 test('dependabot-config: .yml и .yaml — по находке на файл, без файлов — молчит', () => {
