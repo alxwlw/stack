@@ -29,21 +29,16 @@ test('cli.ts — вход в две строки: импорт обёртки и
 	expect(lines).toHaveLength(3);
 });
 
-// Строка 5 приёмки: сквозных запусков cli.ts мало и они в двух файлах; остальное идёт в процессе.
-test('сквозных запусков cli.ts вне блока проводника — не больше пятнадцати, в двух файлах', () => {
-	const BLOCK = "describe('stack repo-rules', () => {";
+// Строка 5 приёмки: сквозных запусков cli.ts мало и они в двух файлах; остальное идёт в процессе. Тесты движка
+// запускают процесс входом acme (его считает сторож в source-guards.test.ts), здесь — запуски входа владельца.
+test('сквозных запусков cli.ts — не больше пятнадцати, в двух файлах', () => {
 	const launches: Record<string, number> = {};
 	const aliased: string[] = [];
 	for (const f of new Bun.Glob('*.test.ts').scanSync(import.meta.dir)) {
 		if (f === 'owner-guards.test.ts') continue;
-		let text = readFileSync(join(import.meta.dir, f), 'utf8');
+		const text = readFileSync(join(import.meta.dir, f), 'utf8');
 		// Псевдоним при импорте прячет запуск от счёта: красный тест называет файл-нарушитель.
 		if (/\brunCli\s+as\b|\bCLI\s+as\b/.test(text)) aliased.push(f);
-		if (f === 'cli.test.ts') {
-			const at = text.indexOf(BLOCK);
-			expect(at).toBeGreaterThan(0);
-			text = text.slice(0, at);
-		}
 		// Список импорта — не запуск. Запуск — вызов runCli или константа CLI среди аргументов.
 		const body = text.replace(/^import[\s\S]*?;\n/gm, '');
 		const n = body.match(/\brunCli\(|[,[(]\s*CLI\s*[,\])]/g)?.length ?? 0;
@@ -51,8 +46,8 @@ test('сквозных запусков cli.ts вне блока проводн�
 	}
 	expect(aliased).toStrictEqual([]);
 	expect(Object.keys(launches).toSorted()).toStrictEqual([
-		'cli.test.ts',
 		'owner-cli-guardrails-gitleaks.test.ts',
+		'owner-cli.test.ts',
 	]);
 	expect(Object.values(launches).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(15);
 });
@@ -227,11 +222,10 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 	// Версия markdownlint-cli2 — зависимость группы guardrails, которая в фазе 5 уезжает в движок; поэтому единственное
 	// чтение package.json пакета канона на стороне движка.
 	'guardrails-markdownlint.test.ts': ["join(import.meta.dir, '..', 'package.json')"],
-	// Тест CLI читает исходник входа движка и соседний пакет repo-rules, не канон.
-	'cli.test.ts': [
-		"join(import.meta.dir, '../../repo-rules/src/cli.mjs')",
-		"join(import.meta.dir, 'main.ts')",
-	],
+	// Тест CLI читает соседний пакет repo-rules, не канон.
+	'cli.test.ts': ["join(import.meta.dir, '../../repo-rules/src/cli.mjs')"],
+	// Тест уборки каталога acme запускает его модуль дочерним процессом: соседний файл, не канон.
+	'acme.test.ts': ["join(import.meta.dir, 'testkit-acme.ts')"],
 	// Подставной канон «acme» пишет вход, который зовёт main.ts движка по абсолютному пути.
 	'testkit-acme.ts': ["join(import.meta.dir, 'main.ts')", "new URL('..', import.meta.url)"],
 	// Сторож исходников читает src/ движка; два фрагмента guardrails-markdownlint.ts и четыре образца — его данные.
@@ -256,6 +250,8 @@ const ENGINE_TOOL_FRAGMENTS: Readonly<Record<string, readonly string[]>> = {
 	'check.test.ts': ['"node": "^24"', '"node": "^24"'],
 	'rule-samples.test.ts': ['"node": "^24"'],
 	'testkit.ts': ['"node": ">=26.8.1"'],
+	// Бинарник node запускает repo-rules как отдельную программу для сравнения с проводником.
+	'cli.test.ts': ["['node', RR_BIN, ...args]"],
 };
 
 // Долг: файлы стороны движка, которые ещё называют канон владельца. Список отсортирован; задача 7 опустошает его.
@@ -265,7 +261,6 @@ const PENDING_SIDES: readonly string[] = [
 	'canon-pins.test.ts',
 	'canon-settings.test.ts',
 	'canon.test.ts',
-	'cli.test.ts',
 	'command.test.ts',
 	'config.test.ts',
 	'deps.test.ts',

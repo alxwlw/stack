@@ -53,23 +53,24 @@ test.each(['fs.writeSync(1, s)', 'Bun.stdout.writer()', 'process.stdout.write(s)
 	},
 );
 
-// Запуски входа acme процессом дороги: они живут в одном файле и их немного.
-test('запуски входа acme — только в acme.test.ts, не больше восьми', () => {
+// Запуски входа acme процессом дороги: они живут в двух файлах и их немного. Запуск — вызов runAcme или константа
+// ACME_ENTRY среди аргументов (тест, которому нужны каналы и shell, зовёт вход сам).
+test('запуски входа acme — только в acme.test.ts и cli.test.ts, не больше девятнадцати', () => {
 	const launches: Record<string, number> = {};
 	const aliased: string[] = [];
 	for (const f of new Bun.Glob('*.test.ts').scanSync(import.meta.dir)) {
 		if (f === 'source-guards.test.ts') continue;
 		const text = readFileSync(join(import.meta.dir, f), 'utf8');
 		// Псевдоним при импорте прячет запуск от счёта: красный тест называет файл-нарушитель.
-		if (/\brunAcme\s+as\b/.test(text)) aliased.push(f);
+		if (/\brunAcme\s+as\b|\bACME_ENTRY\s+as\b/.test(text)) aliased.push(f);
 		// Список импорта — не запуск.
 		const body = text.replace(/^import[\s\S]*?;\n/gm, '');
-		const n = body.match(/\brunAcme\(/g)?.length ?? 0;
+		const n = body.match(/\brunAcme\(|[,[(]\s*ACME_ENTRY\s*[,\])]/g)?.length ?? 0;
 		if (n > 0) launches[f] = n;
 	}
 	expect(aliased).toStrictEqual([]);
-	expect(Object.keys(launches)).toStrictEqual(['acme.test.ts']);
-	expect(Object.values(launches).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(8);
+	expect(Object.keys(launches).toSorted()).toStrictEqual(['acme.test.ts', 'cli.test.ts']);
+	expect(Object.values(launches).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(19);
 });
 
 // Исходники движка: не тесты и не помощники тестов.

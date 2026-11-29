@@ -1,5 +1,5 @@
 // Канон acme на диске: пакет, в котором живёт свой вход из двух строк. Построен при загрузке модуля.
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -31,11 +31,25 @@ export function writeAcmeCanon(root: string): void {
 
 export const ACME_ROOT: string = mkdtempSync(join(tmpdir(), 'acme-canon-'));
 writeAcmeCanon(ACME_ROOT);
+// Каталог живёт столько же, сколько процесс, который его создал (DP-017).
+process.on('exit', () => rmSync(ACME_ROOT, { recursive: true, force: true }));
+// `bun test` выходит, не посылая 'exit': каталог убирает сторож — отдельный sh, который держит stdin-канал процесса и
+// стирает каталог на конце файла, то есть когда процесс закончился любым способом. stdout он наследует, поэтому
+// читатель канала процесса видит конец потока только после уборки.
+Bun.spawn(['sh', '-c', 'cat >/dev/null; rm -rf "$0"', ACME_ROOT], {
+	stdin: 'pipe',
+	stdout: 'inherit',
+	stderr: 'inherit',
+}).unref();
 export const ACME_CANON: CanonPackage = readCanonPackage(ACME_ROOT);
 export const ACME_ENTRY: string = join(ACME_ROOT, 'src', 'cli.ts');
 
-// Запуск входа acme процессом; репозиторий — cwd, без --repo.
-export function runAcme(args: string[], cwd: string): { code: number; out: string; err: string } {
-	const r = Bun.spawnSync(['bun', ACME_ENTRY, ...args], { cwd, env: testEnv() });
+// Запуск входа acme процессом; репозиторий — cwd, без --repo (флаг добавляет вызывающий). env — к окружению теста.
+export function runAcme(
+	args: string[],
+	cwd: string,
+	env: Record<string, string> = {},
+): { code: number; out: string; err: string } {
+	const r = Bun.spawnSync(['bun', ACME_ENTRY, ...args], { cwd, env: { ...testEnv(), ...env } });
 	return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
 }
