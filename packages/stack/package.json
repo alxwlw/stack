@@ -1,6 +1,6 @@
 {
 	"name": "@alxwlw/stack",
-	"version": "1.19.0",
+	"version": "1.20.0",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
@@ -20,8 +20,8 @@
 		"provenance": true
 	},
 	"dependencies": {
-		"@alxwlw/repo-rules": "1.19.0",
-		"@alxwlw/stack-engine": "1.19.0"
+		"@alxwlw/repo-rules": "1.20.0",
+		"@alxwlw/stack-engine": "1.20.0"
 	},
 	"devDependencies": {
 		"json5": "^2.2.3",
