@@ -43,7 +43,7 @@ for (const pkg of packages) {
 		const corrections = out
 			.split('\n')
 			.filter((l) => l.includes('auto-corrected') || l.includes('was invalid and removed'));
-		expect(corrections).toEqual([]);
+		expect(corrections).toStrictEqual([]);
 		// Таймаут 30 с: npm ходит в реестр, на CI-раннере это упирается в 5 с по умолчанию.
 	}, 30_000);
 }
@@ -157,7 +157,7 @@ test('в тарболл stack не попадают помощники тест�
 	const paths = packedPaths('stack');
 	// Положительный контроль: список непустой и содержит исходники.
 	expect(paths).toContain('src/cli.ts');
-	expect(paths.filter(isTestFile)).toEqual([]);
+	expect(paths.filter(isTestFile)).toStrictEqual([]);
 }, 30_000);
 
 test('движок: тарболл без тестов и testkit, с входом и раннером markdownlint', () => {
