@@ -8,7 +8,7 @@ Each `fixtures/<profile>/` is a stand-in consumer for the tests. It used to hold
 
 ## Decision
 
-A fixture is a seed: only what a consumer writes itself (typically `.stack.jsonc`, a `package.json` and a workspace file without catalogs; `fixtures/infra` has only `.stack.jsonc` and a `README.md`). A test that needs the full consumer copies the seed and runs `syncRepo`, the code `stack sync` runs (`syncedFixture` in `packages/stack/src/owner-selftest.test.ts`). `resyncFixtures` is deleted and Renovate ignores `fixtures/**`.
+A fixture is a seed: only what a consumer writes itself (typically `.stack.jsonc`, a `package.json` and a workspace file without catalogs; `fixtures/infra` has only `.stack.jsonc` and a `README.md`). A test that needs the full consumer copies the seed and runs `syncRepo`, the code `stack sync` runs (`syncedFixture` in `packages/stack/src/owner-selftest.test.ts`). The old resyncFixtures function is deleted and Renovate ignores `fixtures/**`.
 
 A separate snapshot of "what a consumer receives" is not kept: the diff of a pull request that changes `packages/stack/canon/files/*` or `canon/catalogs.json` already is that snapshot.
 
