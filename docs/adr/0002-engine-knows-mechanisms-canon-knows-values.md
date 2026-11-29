@@ -4,7 +4,7 @@ Status: accepted
 
 ## Context
 
-The engine is meant to serve many canons, not only the owner's (spec `2026-11-26-stack-engine-split-design.md`, «Зачем»). Before the split the owner's canon lived in the code: profile names, the scope, the Renovate preset, the seeds, the pins. A second canon would have meant a fork of the code.
+The engine is meant to serve many canons, not only the owner's (the engine-split design spec, section «Зачем»). Before the split the owner's canon lived in the code: profile names, the scope, the Renovate preset, the seeds, the pins. A second canon would have meant a fork of the code.
 
 ## Decision
 
