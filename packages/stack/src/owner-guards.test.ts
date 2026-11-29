@@ -290,6 +290,23 @@ const OWNER_TEXT =
 const IMPORT_META = /\bimport\.meta(?:\.\w+)?|\b__dirname\b|\b__filename\b/g;
 const OWNER_IMPORT_OK = /from '@alxwlw\/repo-rules'|import\('@alxwlw\/repo-rules'\)/g;
 
+// Все файлы пакета движка, по имени: сторож раскладки сверяет их со стороной канона.
+const ENGINE_FILES = readdirSync(ENGINE_DIR).toSorted();
+
+// Выход движка к пакету канона. Относительный выход из packages/engine/src закрыт целиком: рядом с движком
+// не лежит ничего, что ему нужно, а чужой канон лежит рядом с ним же. Путь `../../repo-rules/…` в тексте
+// разрешён: repo-rules — пакет продукта на стороне движка (решение 7 спеки), его эта проверка не трогает.
+const PACKAGE_IMPORT = /\b(?:from|import|require)\s*\(?\s*(['"`])(\.\.\/[^'"`]*)\1/g;
+const PACKAGE_TEXT = /packages\/stack|\.\.\/stack\/|(['"`])(?:\.\.|packages)\1\s*,\s*\1stack\1/g;
+
+// Строки `import: <спецификатор>`, затем `text: <совпадение>`, каждый — по месту в тексте.
+function packageEscapes(text: string): string[] {
+	return [
+		...[...text.matchAll(PACKAGE_IMPORT)].map((m) => `import: ${m[2]}`),
+		...[...text.matchAll(PACKAGE_TEXT)].map((m) => `text: ${m[0]}`),
+	];
+}
+
 // Нарушения файла стороны движка по проверкам (а)–(д) в этом порядке: «<проверка>: <фрагмент>».
 function sideViolations(file: string, text?: string): string[] {
 	const source = text ?? readFileSync(join(ENGINE_DIR, file), 'utf8');
@@ -432,4 +449,59 @@ test('исключение (д): фрагмент acme.test.ts проходит,
 	expect(sideViolations('sample.test.ts', `t.match(${ACME_NEGATIVE})`)).toStrictEqual([
 		`owner: t.match(${ACME_NEGATIVE})`,
 	]);
+});
+
+test('раскладка: в пакете канона — вход и тесты канона, в пакете движка — ни одного из них', () => {
+	const canon = readdirSync(import.meta.dir).toSorted();
+	expect(canon).toContain('cli.ts');
+	expect(
+		canon.filter(
+			(f) => f !== 'cli.ts' && !/^owner-.+\.test\.ts$/.test(f) && !/^testkit-owner.*\.ts$/.test(f),
+		),
+	).toStrictEqual([]);
+	expect(ENGINE_FILES).toContain('main.ts');
+	expect(ENGINE_FILES).toContain('testkit.ts');
+	expect(
+		ENGINE_FILES.filter(
+			(f) => f === 'cli.ts' || f.startsWith('owner-') || f.startsWith('testkit-owner'),
+		),
+	).toStrictEqual([]);
+});
+
+test('движок не выходит к пакету канона: ни один файл packages/engine/src', () => {
+	const hits = Object.fromEntries(
+		ENGINE_FILES.map(
+			(f) => [f, packageEscapes(readFileSync(join(ENGINE_DIR, f), 'utf8'))] as const,
+		).filter(([, v]) => v.length > 0),
+	);
+	expect(hits).toStrictEqual({});
+});
+
+test.each([
+	[
+		"import { main } from '../../stack/src/cli.ts';",
+		['import: ../../stack/src/cli.ts', 'text: ../stack/'],
+	],
+	["import pkg from '../package.json' with { type: 'json' };", ['import: ../package.json']],
+	['await import("../x.ts")', ['import: ../x.ts']],
+	['require(`../../stack/package.json`)', ['import: ../../stack/package.json', 'text: ../stack/']],
+	["readFileSync(join(ROOT, 'packages/stack/schema.json'))", ['text: packages/stack']],
+	["join(import.meta.dir, '..', '..', 'stack', 'canon')", ["text: '..', 'stack'"]],
+	['join(dir, "..", "stack")', ['text: "..", "stack"']],
+	["join(ROOT, 'packages', 'stack')", ["text: 'packages', 'stack'"]],
+	["const p = '../../stack/canon';", ['text: ../stack/']],
+])('выход к канону ловится: %s', (sample, expected) => {
+	expect(packageEscapes(sample)).toStrictEqual(expected);
+});
+
+test.each([
+	"import { main } from '@alxwlw/stack-engine';",
+	"import { run } from '@alxwlw/repo-rules';",
+	"import { canonFor } from './canon.ts';",
+	"join(import.meta.dir, '../../repo-rules/src/cli.mjs')",
+	"join(import.meta.dir, '..', '..', '..')",
+	"join(ROOT, 'packages', 'engine')",
+	"const name = 'stack';",
+])('выход к канону не ловится: %s', (sample) => {
+	expect(packageEscapes(sample)).toStrictEqual([]);
 });
