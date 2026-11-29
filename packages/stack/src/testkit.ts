@@ -123,10 +123,6 @@ snapshots:
   peer@1.0.0: {}
 `;
 
-export function matchesAny(patterns: readonly string[], name: string): boolean {
-	return patterns.some((p) => new Bun.Glob(p).match(name));
-}
-
 // Репозиторий, согласованный с каноном: файлы канона, pnpm-workspace.yaml с его каталогами,
 // package.json с packageManager на пине, renovate.json5 с пресетом. Правила, которых тест не касается, молчат.
 // Если канон сам кладёт конфиг Renovate (любое из имён RENOVATE_CONFIGS), своего не добавляется:

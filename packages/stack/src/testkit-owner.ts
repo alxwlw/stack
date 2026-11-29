@@ -37,6 +37,10 @@ export function canonFile(dest: string, profile: Profile = 'node'): string {
 	return file.content;
 }
 
+export function matchesAny(patterns: readonly string[], name: string): boolean {
+	return patterns.some((p) => new Bun.Glob(p).match(name));
+}
+
 // Связка (Bundle в GLOSSARY): запись canon/bundles.json.
 export type Bundle = { match: string[]; required: string[]; sameVersion: string[][] };
 
