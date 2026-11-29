@@ -3,10 +3,10 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { parsePins } from './canon.ts';
-import { readGuardrails } from './guardrails.ts';
-import { spawnRunner } from './guardrails-port.ts';
-import { prBase } from './pr-base.ts';
+import { parsePins } from '../../engine/src/canon.ts';
+import { readGuardrails } from '../../engine/src/guardrails.ts';
+import { spawnRunner } from '../../engine/src/guardrails-port.ts';
+import { prBase } from '../../engine/src/pr-base.ts';
 import {
 	git,
 	gitRepo,
@@ -16,7 +16,7 @@ import {
 	repoDir,
 	ROOT,
 	testEnv,
-} from './testkit.ts';
+} from '../../engine/src/testkit.ts';
 import { canonFile } from './testkit-owner.ts';
 
 const NO_PR = prBase(undefined, {});

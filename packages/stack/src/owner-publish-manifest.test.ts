@@ -75,12 +75,12 @@ test('lockfile связывает repo-rules из workspace, а не из рее
 });
 
 test('markdownlint-cli2 — точная зависимость stack, раннер входит в публикуемые файлы', () => {
-	const own = JSON.parse(readFileSync(join(ROOT, 'packages/stack/package.json'), 'utf8')) as {
+	const own = JSON.parse(readFileSync(join(ROOT, 'packages/engine/package.json'), 'utf8')) as {
 		dependencies: Record<string, string>;
 	};
 	expect(own.dependencies['markdownlint-cli2']).toMatch(/^\d+\.\d+\.\d+$/);
 	const res = spawnSync('npm', ['publish', '--dry-run', '--provenance=false'], {
-		cwd: join(ROOT, 'packages', 'stack'),
+		cwd: join(ROOT, 'packages', 'engine'),
 		encoding: 'utf8',
 	});
 	const out = `${res.stdout}${res.stderr}`;

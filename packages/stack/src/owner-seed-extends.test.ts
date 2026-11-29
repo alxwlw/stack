@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { beforeAll, expect, test } from 'bun:test';
 import { parse as parseJsonc } from 'jsonc-parser';
 
-import { canonFor, readCanonSource } from './canon.ts';
-import { check, plan, syncRepo } from './check.ts';
-import type { Exception } from './exceptions.ts';
-import { loadRepo } from './repo.ts';
-import { checkSeedExtends, GITLEAKS_CANON, seedCheck } from './seed-extends.ts';
+import { canonFor, readCanonSource } from '../../engine/src/canon.ts';
+import { check, plan, syncRepo } from '../../engine/src/check.ts';
+import type { Exception } from '../../engine/src/exceptions.ts';
+import { loadRepo } from '../../engine/src/repo.ts';
+import { checkSeedExtends, GITLEAKS_CANON, seedCheck } from '../../engine/src/seed-extends.ts';
 import {
 	BARE,
 	canonRepoFiles,
@@ -19,10 +19,10 @@ import {
 	testCanon,
 	testRepo,
 	toolJson,
-} from './testkit.ts';
+} from '../../engine/src/testkit.ts';
+import { ACME_SETTINGS, TEST_SEEDS } from '../../engine/src/testkit-sources.ts';
 import { canonFile, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
-import { ACME_SETTINGS, TEST_SEEDS } from './testkit-sources.ts';
 
 // Тексты находок заданы планом и записаны литералами, не через константы модуля.
 const M1 =

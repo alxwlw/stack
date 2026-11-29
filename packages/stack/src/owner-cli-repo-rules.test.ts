@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { inProcessRepoRules } from './repo-rules-port.ts';
+import { inProcessRepoRules } from '../../engine/src/repo-rules-port.ts';
 import {
 	BARE,
 	git,
@@ -14,7 +14,7 @@ import {
 	repoDir,
 	shallowPrCheckout,
 	testEnv,
-} from './testkit.ts';
+} from '../../engine/src/testkit.ts';
 import { historyStep as step } from './testkit-owner.ts';
 import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 

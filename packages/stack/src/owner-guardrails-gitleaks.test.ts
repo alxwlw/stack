@@ -7,8 +7,16 @@ import {
 	gitleaksDirArgv,
 	gitleaksGitArgv,
 	parseGitleaks,
-} from './guardrails-gitleaks.ts';
-import { git, gitRepo, isolateGitConfig, protoBin, put, repoDir, runTool } from './testkit.ts';
+} from '../../engine/src/guardrails-gitleaks.ts';
+import {
+	git,
+	gitRepo,
+	isolateGitConfig,
+	protoBin,
+	put,
+	repoDir,
+	runTool,
+} from '../../engine/src/testkit.ts';
 import { canonFile } from './testkit-owner.ts';
 
 // 64 hex собираются во время выполнения, поэтому eth-правило канона не видит их в исходнике; в имени

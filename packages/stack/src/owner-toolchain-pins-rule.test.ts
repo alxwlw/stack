@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
+import { pinCopies, pinSiteKind } from '../../engine/src/toolchain-pins.ts';
 import { loadCanon, OWNER_SOURCE } from './testkit-owner.ts';
-import { pinCopies, pinSiteKind } from './toolchain-pins.ts';
 
 // Канон-файлы workflow ни в одну группу не входят, поэтому with пуст.
 test('в канон-файлах копий пинов нет — правило вправе их не смотреть', () => {

@@ -3,9 +3,9 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-import { parsePins } from './canon.ts';
-import { PROTO_GUARDRAIL_TOOLS } from './guardrails-port.ts';
-import { ROOT } from './testkit.ts';
+import { parsePins } from '../../engine/src/canon.ts';
+import { PROTO_GUARDRAIL_TOOLS } from '../../engine/src/guardrails-port.ts';
+import { ROOT } from '../../engine/src/testkit.ts';
 import { canonFile } from './testkit-owner.ts';
 
 // Связь трёх мест: [plugins] канонного prototools, файлы плагинов в canon/files/proto-plugins и записи

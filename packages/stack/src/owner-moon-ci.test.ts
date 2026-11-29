@@ -3,11 +3,11 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
-import { syncRepo } from './check.ts';
-import { readStackConfig } from './config.ts';
-import { initConfig } from './init.ts';
-import { MOON_WORKSPACE } from './repo.ts';
-import { git, gitRepo, isolateGitConfig, protoBin, runTool } from './testkit.ts';
+import { syncRepo } from '../../engine/src/check.ts';
+import { readStackConfig } from '../../engine/src/config.ts';
+import { initConfig } from '../../engine/src/init.ts';
+import { MOON_WORKSPACE } from '../../engine/src/repo.ts';
+import { git, gitRepo, isolateGitConfig, protoBin, runTool } from '../../engine/src/testkit.ts';
 import { loadCanon, OWNER_SOURCE } from './testkit-owner.ts';
 
 let restore: () => void;

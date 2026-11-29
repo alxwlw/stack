@@ -240,7 +240,7 @@ describe('setVersion', () => {
 
 	test('двигает зависимости между пакетами репозитория, чужие не трогает', () => {
 		const root = fixtureRoot();
-		const path = join(root, 'packages/stack/package.json');
+		const path = join(root, 'packages/engine/package.json');
 		const deps = () =>
 			(JSON.parse(readFileSync(path, 'utf8')) as { dependencies: Record<string, string> })
 				.dependencies;
@@ -305,7 +305,7 @@ describe('checkTag', () => {
 		data.version = '1.7.0';
 		writeFileSync(path, JSON.stringify(data));
 		expect(() => checkTag(root, 'v1.8.0')).toThrow(
-			'тег v1.8.0; версии пакетов: oxlint-config=1.8.0, repo-rules=1.8.0, stack=1.8.0, tsconfig=1.7.0',
+			'тег v1.8.0; версии пакетов: engine=1.8.0, oxlint-config=1.8.0, repo-rules=1.8.0, stack=1.8.0, tsconfig=1.7.0',
 		);
 	});
 
@@ -499,11 +499,15 @@ describe('связность релиза', () => {
 				}
 			}
 		}
-		expect(found).toStrictEqual(['@alxwlw/stack dependencies @alxwlw/repo-rules']);
+		expect(found).toStrictEqual([
+			'@alxwlw/stack-engine dependencies @alxwlw/repo-rules',
+			'@alxwlw/stack dependencies @alxwlw/repo-rules',
+			'@alxwlw/stack dependencies @alxwlw/stack-engine',
+		]);
 	});
 
-	// yaml — зависимость packages/stack (как в packages/stack/src/owner-dogfood.test.ts); из корня scripts/ он не виден.
-	const { parse } = createRequire(join(REPO_ROOT, 'packages/stack/package.json'))('yaml') as {
+	// yaml — зависимость движка (packages/engine); из корня scripts/ он не виден.
+	const { parse } = createRequire(join(REPO_ROOT, 'packages/engine/package.json'))('yaml') as {
 		parse(text: string): { jobs: Record<string, { steps?: { run?: string }[] }> };
 	};
 	const runs = (parse(publish).jobs.publish?.steps ?? []).map((st) => st.run ?? '');
@@ -594,7 +598,7 @@ describe('связность релиза', () => {
 
 // Job dispatch воркфлоу rollout идёт с install: false (docs/release.md, «Why the rollout job skips install»).
 test('rollout.ts тянет node:* и release.ts, release.ts — node:* и registry.ts пакета, registry.ts — только node:*', () => {
-	const REGISTRY = '../packages/stack/src/registry.ts';
+	const REGISTRY = '../packages/engine/src/registry.ts';
 	const imports = (f: string): string[] =>
 		new Bun.Transpiler({ loader: 'ts' })
 			.scanImports(readFileSync(join(import.meta.dir, f), 'utf8'))

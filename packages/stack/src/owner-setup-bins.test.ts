@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { PROTO_GUARDRAIL_TOOLS } from './guardrails-port.ts';
-import { ROOT } from './testkit.ts';
+import { PROTO_GUARDRAIL_TOOLS } from '../../engine/src/guardrails-port.ts';
+import { ROOT } from '../../engine/src/testkit.ts';
 
 type Step = { name?: string; run?: string };
 

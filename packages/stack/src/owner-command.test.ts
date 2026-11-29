@@ -8,7 +8,7 @@ import {
 	repoDir,
 	repoRulesRun,
 	UNMET_PEER_LOCK,
-} from './testkit.ts';
+} from '../../engine/src/testkit.ts';
 import { runOwnerStack } from './testkit-owner-acceptance.ts';
 
 // Функция команды на каноне владельца: то, чего у «acme» нет — группы peers и guardrails с их портами.

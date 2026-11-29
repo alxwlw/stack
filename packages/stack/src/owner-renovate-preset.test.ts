@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import JSON5 from 'json5';
 
-import { parsePins, readCanonSource } from './canon.ts';
+import { parsePins, readCanonSource } from '../../engine/src/canon.ts';
 import { OWNER_CANON } from './testkit-owner.ts';
 
 // Пресет Renovate живёт в корне репо, а не в npm-пакете: потребитель подключает его как

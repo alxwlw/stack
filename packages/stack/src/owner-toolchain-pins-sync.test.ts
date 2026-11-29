@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { BARE, repoDir } from './testkit.ts';
+import { BARE, repoDir } from '../../engine/src/testkit.ts';
 import { loadCanon } from './testkit-owner.ts';
 import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 

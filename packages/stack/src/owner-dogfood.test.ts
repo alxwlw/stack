@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { readCanonSource } from './canon.ts';
-import { loadRepo } from './repo.ts';
+import { readCanonSource } from '../../engine/src/canon.ts';
+import { loadRepo } from '../../engine/src/repo.ts';
+import { planToolchainPins } from '../../engine/src/toolchain-pins-rule.ts';
 import { canonFile, loadCanon, OWNER_CANON } from './testkit-owner.ts';
-import { planToolchainPins } from './toolchain-pins-rule.ts';
 
 // Репозиторий канона сознательно не вызывает `stack sync` на себе (его каталог dev называет
 // версии @alxwlw/* как workspace:*, sync их сломает) — поэтому ничто не мешает корневым файлам

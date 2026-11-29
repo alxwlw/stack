@@ -3,8 +3,16 @@ import { dirname, join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { parsePins } from './canon.ts';
-import { BARE, git, isolateGitConfig, protoBin, put, repoDir, ROOT } from './testkit.ts';
+import { parsePins } from '../../engine/src/canon.ts';
+import {
+	BARE,
+	git,
+	isolateGitConfig,
+	protoBin,
+	put,
+	repoDir,
+	ROOT,
+} from '../../engine/src/testkit.ts';
 import { checkDir, guardRepos, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 
 // Приёмка группы guardrails на настоящих инструментах: пиннутые actionlint и shellcheck.

@@ -9,6 +9,8 @@ import { OWNER_SOURCE } from './testkit-owner.ts';
 // Код функции команды и боевых портов получает окружение, cwd и argv параметрами: прочитанное из процесса
 // делает тест в процессе зависимым от места запуска (в GitHub Actions GITHUB_ACTIONS=true меняет группы).
 // Любое упоминание процесса: окружение, argv и выход, в том числе через Bun.env и деструктуризацию.
+// Каталог исходников движка: соседний пакет, сторожа стороны канона читают его файлы отсюда.
+const ENGINE_DIR = join(import.meta.dir, '..', '..', 'engine', 'src');
 const PROCESS_READ = /\bprocess\b|Bun\.(?:env|argv)/;
 
 test.each(['cli.ts'])('%s не читает процесс: ни окружения, ни cwd, ни argv, ни выхода', (file) => {
@@ -23,7 +25,7 @@ test('cli.ts — вход в две строки: импорт обёртки и
 		.filter((l) => l.trim() !== '');
 	expect(lines).toStrictEqual([
 		'#!/usr/bin/env bun',
-		"import { main } from './main.ts';",
+		"import { main } from '@alxwlw/stack-engine';",
 		"await main(new URL('..', import.meta.url));",
 	]);
 	expect(lines).toHaveLength(3);
@@ -53,7 +55,7 @@ test('сквозных запусков cli.ts — не больше пятна�
 });
 
 // Имена канона владельца живут в его настройках, не в исходниках движка (спецификация, «Чего нельзя допустить»).
-const ENGINE_SOURCES = readdirSync(import.meta.dir).filter(
+const ENGINE_SOURCES = readdirSync(ENGINE_DIR).filter(
 	(f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && !f.startsWith('testkit'),
 );
 // Имена удалённых констант собраны из частей: цельным словом они в тесте были бы остатком удалённого для cite-check.
@@ -96,9 +98,7 @@ test('сторож имён видит исходники', () => {
 });
 
 test.each(ENGINE_SOURCES)('%s не называет имена канона владельца', (file) => {
-	expect(readFileSync(join(import.meta.dir, file), 'utf8').match(OWNER_NAMES) ?? []).toStrictEqual(
-		[],
-	);
+	expect(readFileSync(join(ENGINE_DIR, file), 'utf8').match(OWNER_NAMES) ?? []).toStrictEqual([]);
 });
 
 test.each([
@@ -121,7 +121,7 @@ const REPO_RULES_IMPORT = new RegExp(
 const withoutImports = (text: string): string => text.replace(REPO_RULES_IMPORT, '');
 
 test.each(ENGINE_SOURCES)('%s не называет владельца вне импорта repo-rules', (file) => {
-	const text = withoutImports(readFileSync(join(import.meta.dir, file), 'utf8'));
+	const text = withoutImports(readFileSync(join(ENGINE_DIR, file), 'utf8'));
 	expect(text.split('\n').filter((l) => l.includes(OWNER_SCOPE))).toStrictEqual([]);
 });
 
@@ -163,7 +163,7 @@ const TOOL_FRAGMENTS: Record<string, string[]> = {
 	'deps.ts': ["pinOf(canon.pins, 'node')", "pinOf(canon.pins, 'node')"],
 };
 const readForProfiles = (file: string): string => {
-	let text = readFileSync(join(import.meta.dir, file), 'utf8');
+	let text = readFileSync(join(ENGINE_DIR, file), 'utf8');
 	for (const frag of TOOL_FRAGMENTS[file] ?? []) {
 		if (!text.includes(frag)) throw new Error(`${file}: нет фрагмента ${frag}`);
 		text = text.replace(frag, '');
@@ -201,7 +201,7 @@ test.each(['node_modules', 'pins.node', "from 'node:fs'", 'engines.node'])(
 
 // Сторож сторон (решение 5): тесты движка не знают канон владельца. Граница — префикс имени файла:
 // сторона канона — owner-*.test.ts и testkit-owner*.ts, прочее — сторона движка.
-const ENGINE_SIDE: readonly string[] = readdirSync(import.meta.dir)
+const ENGINE_SIDE: readonly string[] = readdirSync(ENGINE_DIR)
 	.filter((f) => f.endsWith('.test.ts') || (f.startsWith('testkit') && f.endsWith('.ts')))
 	.filter((f) => !f.startsWith('owner-') && !f.startsWith('testkit-owner'))
 	.toSorted();
@@ -291,7 +291,7 @@ const OWNER_IMPORT_OK = /from '@alxwlw\/repo-rules'|import\('@alxwlw\/repo-rules
 
 // Нарушения файла стороны движка по проверкам (а)–(д) в этом порядке: «<проверка>: <фрагмент>».
 function sideViolations(file: string, text?: string): string[] {
-	const source = text ?? readFileSync(join(import.meta.dir, file), 'utf8');
+	const source = text ?? readFileSync(join(ENGINE_DIR, file), 'utf8');
 	const out: string[] = [];
 	// (а) импорт помощников и тестов стороны канона и входа cli.ts
 	for (const m of source.matchAll(IMPORT_OWNER)) out.push(`import: ${m[2]}`);

@@ -6,10 +6,11 @@ import { describe, expect, spyOn, test } from 'bun:test';
 import { parse as parseJsonc } from 'jsonc-parser';
 import { parse as parseYaml } from 'yaml';
 
-import { canonFor, knownGroups, readCanonSource } from './canon.ts';
-import { type Profile } from './config.ts';
-import { RENOVATE_CONFIGS } from './repo.ts';
-import { RULE_NAMES } from './rule-settings.ts';
+import { canonFor, knownGroups, readCanonSource } from '../../engine/src/canon.ts';
+import { type Profile } from '../../engine/src/config.ts';
+import { RENOVATE_CONFIGS } from '../../engine/src/repo.ts';
+import { RULE_NAMES } from '../../engine/src/rule-settings.ts';
+import { TEST_SETTINGS } from '../../engine/src/testkit-sources.ts';
 import {
 	canonBundles,
 	canonFile,
@@ -19,7 +20,6 @@ import {
 	OWNER_SOURCE,
 	parseBundles,
 } from './testkit-owner.ts';
-import { TEST_SETTINGS } from './testkit-sources.ts';
 
 // Не канон-файл: README лежит рядом с пакетом, а не в canon/.
 const README_PATH = join(import.meta.dir, '..', '..', '..', 'README.md');

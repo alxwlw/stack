@@ -4,9 +4,13 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import JSON5 from 'json5';
 
-import { parsePins } from './canon.ts';
-import { PROTO_GUARDRAIL_TOOLS } from './guardrails-port.ts';
-import { PATHSPEC_VERSION, PYYAML_VERSION, YAMLLINT_VERSION } from './guardrails-yamllint.ts';
+import { parsePins } from '../../engine/src/canon.ts';
+import { PROTO_GUARDRAIL_TOOLS } from '../../engine/src/guardrails-port.ts';
+import {
+	PATHSPEC_VERSION,
+	PYYAML_VERSION,
+	YAMLLINT_VERSION,
+} from '../../engine/src/guardrails-yamllint.ts';
 import { canonBundles } from './testkit-owner.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
@@ -89,7 +93,8 @@ test('свой renovate.json5: канон и корень — одна груп�
 		'pnpm-workspace.yaml',
 		'package.json',
 		'packages/stack/package.json',
-		'packages/stack/src/guardrails-yamllint.ts',
+		'packages/engine/package.json',
+		'packages/engine/src/guardrails-yamllint.ts',
 	]) {
 		expect(existsSync(join(ROOT, f))).toBe(true);
 		expect((group?.matchFileNames ?? []).some((g) => new Bun.Glob(g).match(f))).toBe(true);
@@ -195,7 +200,7 @@ describe('renovate.json5: версии инструментов guardrails', () 
 		const found = managers.filter((c) => c.depNameTemplate === 'yamllint');
 		expect(found).toHaveLength(1);
 		const c = found[0];
-		const file = 'packages/stack/src/guardrails-yamllint.ts';
+		const file = 'packages/engine/src/guardrails-yamllint.ts';
 		expect(c?.datasourceTemplate).toBe('pypi');
 		expect(covers(c ?? {}, file)).toBe(true);
 		const matches = (c?.matchStrings ?? []).flatMap((m) => [...read(file).matchAll(toRegExp(m))]);
@@ -209,7 +214,7 @@ describe('renovate.json5: версии инструментов guardrails', () 
 		const found = managers.filter((c) => c.depNameTemplate === name);
 		expect(found).toHaveLength(1);
 		const c = found[0];
-		const file = 'packages/stack/src/guardrails-yamllint.ts';
+		const file = 'packages/engine/src/guardrails-yamllint.ts';
 		expect(c?.datasourceTemplate).toBe('pypi');
 		expect(covers(c ?? {}, file)).toBe(true);
 		const matches = (c?.matchStrings ?? []).flatMap((m) => [...read(file).matchAll(toRegExp(m))]);

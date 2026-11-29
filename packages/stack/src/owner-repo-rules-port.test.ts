@@ -1,24 +1,29 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { inProcessRepoRules } from './repo-rules-port.ts';
+import { inProcessRepoRules } from '../../engine/src/repo-rules-port.ts';
 import { OWNER_SOURCE } from './testkit-owner.ts';
 
-const imports = (file: string, kind?: string): string[] =>
+// Исходники движка живут в соседнем пакете (решение 4 плана фазы 5); тесты и помощники — в обоих каталогах.
+const ENGINE_DIR = join(import.meta.dir, '..', '..', 'engine', 'src');
+const imports = (path: string, kind?: string): string[] =>
 	new Bun.Transpiler({ loader: 'ts' })
-		.scanImports(readFileSync(join(import.meta.dir, file), 'utf8').replace(/^#!.*\n/, ''))
+		.scanImports(readFileSync(path, 'utf8').replace(/^#!.*\n/, ''))
 		.filter((i) => kind === undefined || i.kind === kind)
 		.map((i) => i.path);
 const isKit = (f: string): boolean => /^testkit[^/]*\.ts$/.test(f);
-// Исходники без помощников тестов; тесты — вместе с помощниками (testkit*.ts): обёртка над main там же тест.
+// Пути исходников без помощников тестов; тесты — вместе с помощниками (testkit*.ts): обёртка над main там же тест.
 const sources = (test: boolean): string[] =>
-	[...new Bun.Glob('*.ts').scanSync(import.meta.dir)]
-		.filter((f) =>
-			test ? f.endsWith('.test.ts') || isKit(f) : !f.endsWith('.test.ts') && !isKit(f),
-		)
-		.toSorted();
+	(test ? [ENGINE_DIR, import.meta.dir] : [ENGINE_DIR]).flatMap((dir) =>
+		[...new Bun.Glob('*.ts').scanSync(dir)]
+			.filter((f) =>
+				test ? f.endsWith('.test.ts') || isKit(f) : !f.endsWith('.test.ts') && !isKit(f),
+			)
+			.toSorted()
+			.map((f) => join(dir, f)),
+	);
 
 test('inProcessRepoRules: настоящий repo-rules в процессе, вывод — строками в ответе', () => {
 	expect(inProcessRepoRules(['--version'], {})).toStrictEqual({
@@ -30,7 +35,7 @@ test('inProcessRepoRules: настоящий repo-rules в процессе, в�
 
 test('@alxwlw/repo-rules берут ровно два файла — обёртка процесса и adapter, оба по имени пакета', () => {
 	const importers = sources(false).filter((f) => imports(f).includes('@alxwlw/repo-rules'));
-	expect(importers).toStrictEqual(['main.ts', 'repo-rules-port.ts']);
+	expect(importers.map((f) => basename(f))).toStrictEqual(['main.ts', 'repo-rules-port.ts']);
 	for (const f of importers) {
 		expect(imports(f).filter((p) => p.includes('repo-rules/'))).toStrictEqual([]);
 	}

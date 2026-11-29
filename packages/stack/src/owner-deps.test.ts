@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 
-import { check } from './check.ts';
-import type { FindingCode } from './findings.ts';
-import { testCanon, testRepo } from './testkit.ts';
+import { check } from '../../engine/src/check.ts';
+import type { FindingCode } from '../../engine/src/findings.ts';
+import { testCanon, testRepo } from '../../engine/src/testkit.ts';
 import { canonFile } from './testkit-owner.ts';
 
 // Пин node у testCanon нарочно не совпадает с реальным каноном (26.x): иначе тест engines-node

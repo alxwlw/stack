@@ -11,7 +11,7 @@ import {
 	type Registry,
 	type WaitOptions,
 	waitVisible,
-} from '../packages/stack/src/registry.ts';
+} from '../packages/engine/src/registry.ts';
 
 export const SEMVER_RE = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
 

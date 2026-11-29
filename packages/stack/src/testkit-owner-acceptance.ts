@@ -3,17 +3,17 @@
 // предел 800 строк; здесь только то, что берут тесты приёмки Guardrails, peers и команд.
 import { rmSync } from 'node:fs';
 
-import { assertKnownGroups } from './canon.ts';
-import { checkRepo, syncRepo } from './check.ts';
-import type { CommandPorts } from './command.ts';
-import { type Profile, readStackConfig } from './config.ts';
-import { spawnRunner } from './guardrails-port.ts';
-import { initConfig } from './init.ts';
-import { checkOutput, syncOutput } from './output.ts';
-import { peersBaseline, type PeersBaselineMode } from './peers-baseline.ts';
-import { pnpmPeers } from './peers-port.ts';
-import { inProcessRepoRules } from './repo-rules-port.ts';
-import type { GitHub, PublishOptions, SyncPrOptions } from './sync-pr.ts';
+import { assertKnownGroups } from '../../engine/src/canon.ts';
+import { checkRepo, syncRepo } from '../../engine/src/check.ts';
+import type { CommandPorts } from '../../engine/src/command.ts';
+import { type Profile, readStackConfig } from '../../engine/src/config.ts';
+import { spawnRunner } from '../../engine/src/guardrails-port.ts';
+import { initConfig } from '../../engine/src/init.ts';
+import { checkOutput, syncOutput } from '../../engine/src/output.ts';
+import { peersBaseline, type PeersBaselineMode } from '../../engine/src/peers-baseline.ts';
+import { pnpmPeers } from '../../engine/src/peers-port.ts';
+import { inProcessRepoRules } from '../../engine/src/repo-rules-port.ts';
+import type { GitHub, PublishOptions, SyncPrOptions } from '../../engine/src/sync-pr.ts';
 import {
 	BARE,
 	channels,
@@ -24,7 +24,7 @@ import {
 	runSyncPr,
 	served,
 	testEnv,
-} from './testkit.ts';
+} from '../../engine/src/testkit.ts';
 import { loadCanon, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Приёмка ниже команды: те же функции, что зовёт обработчик, на боевых adapter. StackConfigError они

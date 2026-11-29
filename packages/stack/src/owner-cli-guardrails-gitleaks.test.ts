@@ -3,8 +3,15 @@ import { basename, dirname, join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { parsePins } from './canon.ts';
-import { git, isolateGitConfig, protoBin, put, ROOT, shallowPrCheckout } from './testkit.ts';
+import { parsePins } from '../../engine/src/canon.ts';
+import {
+	git,
+	isolateGitConfig,
+	protoBin,
+	put,
+	ROOT,
+	shallowPrCheckout,
+} from '../../engine/src/testkit.ts';
 import { CLI, historyStep } from './testkit-owner.ts';
 import { checkDir, guardRepos } from './testkit-owner-acceptance.ts';
 

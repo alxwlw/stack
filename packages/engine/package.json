@@ -1,0 +1,31 @@
+{
+	"name": "@alxwlw/stack-engine",
+	"version": "1.19.0",
+	"description": "Engine that checks and syncs a repository against the canon its canon package brings.",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/alxwlw/stack.git"
+	},
+	"exports": {
+		".": "./src/main.ts",
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"src",
+		"!src/**/*.test.ts",
+		"!src/testkit*.ts"
+	],
+	"type": "module",
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
+	"dependencies": {
+		"@alxwlw/repo-rules": "1.19.0",
+		"json5": "^2.2.3",
+		"jsonc-parser": "^3.3.1",
+		"markdownlint-cli2": "0.24.2",
+		"yaml": "^2.9.1"
+	}
+}

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { protoBin } from './testkit.ts';
+import { protoBin } from '../../engine/src/testkit.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 

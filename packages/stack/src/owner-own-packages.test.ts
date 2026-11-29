@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { readCanonSource } from './canon.ts';
-import { isOwnPackage } from './own-packages.ts';
+import { readCanonSource } from '../../engine/src/canon.ts';
+import { isOwnPackage } from '../../engine/src/own-packages.ts';
 import { loadCanon, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 test('настоящий канон: repo-rules среди своих пакетов, все они в версии stack', () => {

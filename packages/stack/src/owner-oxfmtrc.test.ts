@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { peersBaselineFile } from './peers.ts';
+import { peersBaselineFile } from '../../engine/src/peers.ts';
 import { canonFile, OWNER_SOURCE } from './testkit-owner.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');

@@ -14,7 +14,7 @@ directly from `packages/tsconfig/`).
 | `react.json`   | `base`  | Browser/React code. `lib: ["ES2025", "DOM", "DOM.Iterable"]`, `jsx: "react-jsx"`, bundler resolution.                                                                                                                                                   |
 | `refs.json`    | `node`  | A pnpm+moon **project-references** monorepo package: `composite`, `incremental`, emits only `.d.ts` into `.tsbuild/` — runtime JS comes from Bun/SWC/a bundler, not `tsc`. The moon-tasks canon `typecheck` (`--noEmit`) does not build the references. |
 | `nest.json`    | `refs`  | A NestJS package on `refs.json`'s project-references discipline: legacy decorators + `emitDecoratorMetadata`, and `verbatimModuleSyntax: false` (DI needs the type import to survive erasure — see the preset's own comment).                           |
-| `bun.json`     | `base`  | A Bun-native script or CLI (this repo's own `packages/stack` uses it): bundler resolution, `types: ["bun"]`, `noEmit`, `allowImportingTsExtensions`.                                                                                                    |
+| `bun.json`     | `base`  | A Bun-native script or CLI: bundler resolution, `types: ["bun"]`, `noEmit`, `allowImportingTsExtensions`.                                                                                                                                               |
 
 ## Usage
 
