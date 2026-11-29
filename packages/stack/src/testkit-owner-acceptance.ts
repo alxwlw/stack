@@ -5,6 +5,7 @@ import { rmSync } from 'node:fs';
 
 import { assertKnownGroups } from './canon.ts';
 import { checkRepo, syncRepo } from './check.ts';
+import type { CommandPorts } from './command.ts';
 import { type Profile, readStackConfig } from './config.ts';
 import { spawnRunner } from './guardrails-port.ts';
 import { initConfig } from './init.ts';
@@ -12,11 +13,22 @@ import { checkOutput, syncOutput } from './output.ts';
 import { peersBaseline, type PeersBaselineMode } from './peers-baseline.ts';
 import { pnpmPeers } from './peers-port.ts';
 import { inProcessRepoRules } from './repo-rules-port.ts';
-import { BARE, channels, git, gitRepo, OWNER_SOURCE, testEnv } from './testkit.ts';
-import { loadCanon } from './testkit-owner.ts';
+import type { GitHub, PublishOptions, SyncPrOptions } from './sync-pr.ts';
+import {
+	BARE,
+	channels,
+	git,
+	gitRepo,
+	run,
+	runStack,
+	runSyncPr,
+	served,
+	testEnv,
+} from './testkit.ts';
+import { loadCanon, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Приёмка ниже команды: те же функции, что зовёт обработчик, на боевых adapter. StackConfigError они
-// не ловят — случаи с кодом 2 идут через runStack.
+// не ловят — случаи с кодом 2 идут через runOwnerStack.
 
 /** `stack init` в процессе: assertKnownGroups и initConfig; профиль по умолчанию — node. */
 export function initRepo(dir: string, opts: { profile?: Profile; with?: string[] } = {}): void {
@@ -103,4 +115,30 @@ export function guardRepos(): {
 			for (const d of made) rmSync(d, { recursive: true, force: true });
 		},
 	};
+}
+
+// Ожидаемые обращения к реестру канона владельца — из канона, а не литералом.
+export const SERVED: string[] = served(OWNER_SOURCE);
+
+/** `run` с текстами sync-PR канона владельца. */
+export function publishOwner(opts: PublishOptions, github: GitHub) {
+	return run(opts, github, OWNER_SOURCE.settings.syncPr);
+}
+
+/** `runSyncPr` на каноне владельца: source по умолчанию — OWNER_SOURCE. */
+export function runOwnerSyncPr(
+	dir: string,
+	over: Partial<SyncPrOptions> = {},
+	handlers: Parameters<typeof runSyncPr>[2] = {},
+) {
+	return runSyncPr(dir, { source: OWNER_SOURCE, ...over }, handlers);
+}
+
+/** `runStack` на каноне владельца: canon — OWNER_CANON. */
+export function runOwnerStack(
+	args: string[],
+	dir: string,
+	opts: { env?: Record<string, string>; ports?: Partial<CommandPorts> } = {},
+) {
+	return runStack(args, dir, { ...opts, canon: OWNER_CANON });
 }

@@ -5,15 +5,15 @@ import { expect, test } from 'bun:test';
 
 import { readStackConfig, StackConfigError } from './config.ts';
 import { initConfig } from './init.ts';
-import { OWNER_SOURCE, repoDir } from './testkit.ts';
-import { acmeSource } from './testkit-sources.ts';
+import { repoDir } from './testkit.ts';
+import { acmeSource, TEST_SETTINGS, testSource } from './testkit-sources.ts';
 
 test('создаёт .stack.jsonc, который читается обратно', () => {
 	const dir = repoDir({});
-	const path = initConfig(dir, OWNER_SOURCE, { profile: 'node', with: ['libs'] });
+	const path = initConfig(dir, testSource(), { profile: 'app', with: ['libs'] });
 	expect(readFileSync(path, 'utf8')).toContain('"$schema"');
-	const cfg = readStackConfig(dir, OWNER_SOURCE.settings);
-	expect(cfg.profile).toBe('node');
+	const cfg = readStackConfig(dir, TEST_SETTINGS);
+	expect(cfg.profile).toBe('app');
 	expect(cfg.with).toEqual(['libs']);
 });
 
@@ -23,8 +23,8 @@ test('создаёт .stack.jsonc, который читается обратн�
 // Mutation: reverting jsonArrayLine's inline join back to a multi-line template turns this red.
 test('.stack.jsonc: короткий "with" — одной строкой, как отформатировал бы oxfmt', () => {
 	const dir = repoDir({});
-	const path = initConfig(dir, OWNER_SOURCE, {
-		profile: 'node',
+	const path = initConfig(dir, testSource(), {
+		profile: 'app',
 		with: ['libs', 'moon-tasks', 'knip', 'depcruise', 'renovate'],
 	});
 	const text = readFileSync(path, 'utf8');
@@ -34,8 +34,8 @@ test('.stack.jsonc: короткий "with" — одной строкой, ка�
 
 test('не перезаписывает существующий файл', () => {
 	const dir = repoDir({});
-	initConfig(dir, OWNER_SOURCE, { profile: 'node' });
-	expect(() => initConfig(dir, OWNER_SOURCE, { profile: 'infra' })).toThrow(StackConfigError);
+	initConfig(dir, testSource(), { profile: 'app' });
+	expect(() => initConfig(dir, testSource(), { profile: 'ops' })).toThrow(StackConfigError);
 });
 
 test('init пишет файл с именем из настроек и $schema по имени пакета канона', () => {

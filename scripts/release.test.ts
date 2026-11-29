@@ -502,7 +502,7 @@ describe('связность релиза', () => {
 		expect(found).toStrictEqual(['@alxwlw/stack dependencies @alxwlw/repo-rules']);
 	});
 
-	// yaml — зависимость packages/stack (как в dogfood.test.ts); из корня scripts/ он не виден.
+	// yaml — зависимость packages/stack (как в packages/stack/src/owner-dogfood.test.ts); из корня scripts/ он не виден.
 	const { parse } = createRequire(join(REPO_ROOT, 'packages/stack/package.json'))('yaml') as {
 		parse(text: string): { jobs: Record<string, { steps?: { run?: string }[] }> };
 	};

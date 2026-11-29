@@ -1,11 +1,22 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
 import type { PeersReader } from './peers.ts';
 import { peersBaseline } from './peers-baseline.ts';
-import { git, gitRepo, isolateGitConfig, PR_URL, repoDir, runStack, testCanon } from './testkit.ts';
+import {
+	git,
+	gitRepo,
+	isolateGitConfig,
+	PR_URL,
+	repoDir,
+	runStack,
+	testCanon,
+	testEnv,
+} from './testkit.ts';
 import { ACME_CANON, ACME_ROOT, runAcme } from './testkit-acme.ts';
 import { ACME_FILES, ACME_SETTINGS } from './testkit-sources.ts';
 
@@ -130,4 +141,43 @@ test('канон acme без группы peers: peers-baseline говорит �
 		out: [],
 		err: [],
 	});
+});
+
+test('каталог канона acme удаляется при выходе процесса, который его создал', async () => {
+	// Процесс — `bun test`: он не посылает 'exit', и каталог, убираемый одним обработчиком выхода, оставался бы.
+	const tmp = mkdtempSync(join(tmpdir(), 'stack-acme-exit-'));
+	const file = join(tmp, 'print-root.test.ts');
+	writeFileSync(
+		file,
+		`import { test } from 'bun:test';
+import { ACME_ROOT } from ${JSON.stringify(join(import.meta.dir, 'testkit-acme.ts'))};
+test('печатает каталог', () => {
+	console.log('ACME_ROOT=' + ACME_ROOT);
+});
+`,
+	);
+	const rootOf = (r: { stdout: Buffer | string }) =>
+		/^ACME_ROOT=(.+)$/m.exec(r.stdout.toString())?.[1] ?? '';
+	const plain = Bun.spawnSync(['bun', 'test', file], { cwd: tmp, env: testEnv() });
+	// Раннер, который после выхода процесса убивает всю его группу (verify-task) или получает Ctrl-C: сторож
+	// в своей группе (detached) уцелеет и уберёт каталог.
+	const child = spawn('sh', ['-c', 'bun test "$0"; kill -KILL 0', file], {
+		cwd: tmp,
+		env: testEnv(),
+		detached: true,
+		stdio: ['ignore', 'pipe', 'inherit'],
+	});
+	let stdout = '';
+	child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()));
+	const signal = await new Promise<NodeJS.Signals | null>((resolve) =>
+		child.on('close', (_code, sig) => resolve(sig)),
+	);
+	const killed = { stdout };
+	rmSync(tmp, { recursive: true, force: true });
+	expect(plain.exitCode).toBe(0);
+	expect(signal).toBe('SIGKILL');
+	for (const r of [plain, killed]) {
+		expect(rootOf(r)).toContain('acme-canon-');
+		expect(existsSync(rootOf(r))).toBe(false);
+	}
 });

@@ -7,7 +7,7 @@ import JSON5 from 'json5';
 import { parsePins } from './canon.ts';
 import { PROTO_GUARDRAIL_TOOLS } from './guardrails-port.ts';
 import { PATHSPEC_VERSION, PYYAML_VERSION, YAMLLINT_VERSION } from './guardrails-yamllint.ts';
-import { canonBundles } from './testkit.ts';
+import { canonBundles } from './testkit-owner.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 const AUTOMERGE_PRESET = 'github>alxwlw/stack//renovate/automerge.json5#v1';

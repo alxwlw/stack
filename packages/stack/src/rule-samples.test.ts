@@ -21,9 +21,9 @@ const WORKSPACE_DEV = (catalog: string) =>
 const SAMPLES: Record<RuleName, Sample> = {
 	'release-age-exclude': {
 		files: {
-			'pnpm-workspace.yaml': `${WORKSPACE_DEV("    '@alxwlw/stack': 1.10.0\n")}minimumReleaseAge: 1440\nminimumReleaseAgeExclude:\n  - foo@1.0.0\n`,
+			'pnpm-workspace.yaml': `${WORKSPACE_DEV("    '@test/stack': 1.10.0\n")}minimumReleaseAge: 1440\nminimumReleaseAgeExclude:\n  - foo@1.0.0\n`,
 		},
-		canon: { catalogs: { dev: { '@alxwlw/stack': '1.10.0' } } },
+		canon: { catalogs: { dev: { '@test/stack': '1.10.0' } } },
 	},
 	'package-manager': {
 		files: { 'package.json': '{ "name": "r", "packageManager": "pnpm@11.1.2" }\n' },

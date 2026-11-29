@@ -1,20 +1,24 @@
 import { expect, test } from 'bun:test';
 
 import { check, plan } from './check.ts';
-import { OWNER_SOURCE, testCanon, testRepo } from './testkit.ts';
-import { loadCanon } from './testkit-owner.ts';
-import { pinCopies, pinSiteKind } from './toolchain-pins.ts';
+import { testCanon, testRepo } from './testkit.ts';
 import { planToolchainPins } from './toolchain-pins-rule.ts';
 
 const PINS = { node: '26.13.1', pnpm: '12.21.0', bun: '1.4.4', proto: '0.64.0' };
+
 const canon = testCanon({ pins: PINS });
+
 const DOCKERFILE =
 	'FROM node:26.11.1-alpine AS base\nRUN npm install -g pnpm@11.28.5\nFROM oven/bun:1.4-alpine\n';
+
 const SYNCED =
 	'FROM node:26.13.1-alpine AS base\nRUN npm install -g pnpm@12.21.0\nFROM oven/bun:1.4-alpine\n';
+
 const WORKFLOW =
 	"jobs:\n  a:\n    steps:\n      - uses: moonrepo/setup-toolchain@v0\n        with:\n          proto-version: '0.60.2'\n";
+
 const HOLD = [{ file: '.prototools', reason: 'own toolchain' }];
+
 const codes = <F extends { code: string }>(found: F[], code: string) =>
 	found.filter((f) => f.code === code);
 
@@ -113,18 +117,4 @@ test('check передаёт исключения в план: при удерж
 	});
 	expect(codes(check(repo, canon, HOLD), 'toolchain-pin')).toStrictEqual([]);
 	expect(codes(check(repo, canon, []), 'toolchain-pin')).toHaveLength(1);
-});
-
-// Канон-файлы workflow ни в одну группу не входят, поэтому with пуст.
-test('в канон-файлах копий пинов нет — правило вправе их не смотреть', () => {
-	let seen = 0;
-	for (const profile of OWNER_SOURCE.settings.profiles) {
-		for (const f of loadCanon({ profile, with: [], exceptions: [] }).files) {
-			const kind = pinSiteKind(f.dest);
-			if (kind === undefined) continue;
-			seen += 1;
-			expect(pinCopies(kind, f.content)).toStrictEqual([]);
-		}
-	}
-	expect(seen).toBeGreaterThan(0);
 });

@@ -11,23 +11,23 @@ import {
 	type SeedSpec,
 } from './rule-settings.ts';
 
-// Пресет владельца: на нём строятся и TEST_SETTINGS, и репозитории testkit.ts.
-export const TEST_RENOVATE_PRESET = 'github>alxwlw/stack//renovate/canon.json5#v1';
+// Пресет тестового канона: на нём строятся и TEST_SETTINGS, и репозитории testkit.ts.
+export const TEST_RENOVATE_PRESET = 'github>test/stack//renovate/canon.json5#v1';
 
-// Засевы канона владельца: тексты находок записаны литералами, как в canon/settings.json.
+// Засевы тестового канона: тексты находок записаны литералами.
 export const TEST_SEEDS: Readonly<Record<string, SeedSpec>> = {
 	'.gitleaks.toml': { kind: 'gitleaks' },
 	'.oxlintrc.json': {
 		kind: 'json-extends',
-		package: '@alxwlw/oxlint-config',
+		package: '@test/oxlint-config',
 		message:
-			'"extends" must include a preset of @alxwlw/oxlint-config, such as "./node_modules/@alxwlw/oxlint-config/node.jsonc" — without it the canon lint rules do not apply',
+			'"extends" must include a preset of @test/oxlint-config, such as "./node_modules/@test/oxlint-config/node.jsonc" — without it the canon lint rules do not apply',
 	},
 	'tsconfig.options.json': {
 		kind: 'json-extends',
-		package: '@alxwlw/tsconfig',
+		package: '@test/tsconfig',
 		message:
-			'"extends" must name a preset of @alxwlw/tsconfig, such as "@alxwlw/tsconfig/node.json" — without it the canon compiler options do not apply',
+			'"extends" must name a preset of @test/tsconfig, such as "@test/tsconfig/node.json" — without it the canon compiler options do not apply',
 	},
 };
 
@@ -36,12 +36,12 @@ export const ACME_SEEDS: Readonly<Record<string, SeedSpec>> = {
 	'.oxlintrc.json': { kind: 'json-extends', package: '@acme/lint', message: 'extend @acme/lint' },
 };
 
-// Имена как у канона владельца: иначе пришлось бы править сотни ожиданий (на другие имена тесты движка переводит фаза 4).
+// Имена тестового канона нарочно не имена владельца; configFile, command и тексты sync-PR прежние: они не канон владельца, а настройки.
 export const TEST_SETTINGS: CanonSettings = {
-	profiles: ['node', 'contracts', 'infra'],
+	profiles: ['app', 'sol', 'ops'],
 	configFile: '.stack.jsonc',
 	command: 'stack',
-	ownPackages: ['@alxwlw/'],
+	ownPackages: ['@test/'],
 	syncPr: {
 		title: 'chore(stack): canon {version}',
 		body: 'Canon {version} applied.\n{files}',
@@ -131,7 +131,7 @@ export const ACME_MANIFEST: StackManifest = {
 
 // package.json пакетов канона для тестов: команда в bin совпадает с `command` настроек.
 export const TEST_PACKAGE_JSON = {
-	name: '@alxwlw/stack',
+	name: '@test/stack',
 	version: '0.0.0',
 	bin: { stack: 'src/cli.ts' },
 };
@@ -167,30 +167,22 @@ export function testSource(over: Partial<CanonSource> = {}): CanonSource {
 			{
 				src: 'files/prototools',
 				dest: '.prototools',
-				appliesTo: ['node', 'contracts', 'infra'],
+				appliesTo: ['app', 'sol', 'ops'],
 				content: 'node = "25.4.1"\npnpm = "10.99.0"\n',
 			},
 		],
 		catalogs: { dev: {} },
 		groups: { files: [], catalogs: [] },
-		manifest: { name: '@alxwlw/stack', version: '0.0.0' },
+		manifest: { name: '@test/stack', version: '0.0.0' },
 		...over,
 	};
 }
 
-// Чужой канон целиком: настройки и манифест acme, одна запись .prototools для web и chain. Пинов node и pnpm в ней нет:
-// правила acme их не требуют.
+// Чужой канон целиком: настройки и манифест acme, записи ACME_FILES. .prototools у него нет, пинов он не даёт.
 export function acmeSource(over: Partial<CanonSource> = {}): CanonSource {
 	return {
 		settings: ACME_SETTINGS,
-		entries: [
-			{
-				src: 'files/prototools',
-				dest: '.prototools',
-				appliesTo: ['web', 'chain'],
-				content: 'bun = "1.3.0"\n',
-			},
-		],
+		entries: ACME_FILES,
 		catalogs: { dev: {} },
 		groups: { files: [], catalogs: [] },
 		manifest: ACME_MANIFEST,

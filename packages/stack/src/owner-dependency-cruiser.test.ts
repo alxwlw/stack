@@ -3,7 +3,8 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { canonFile, repoDir, runTool, toolJson } from './testkit.ts';
+import { repoDir, runTool, toolJson } from './testkit.ts';
+import { canonFile } from './testkit-owner.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 const DEPCRUISE_BIN = join(ROOT, 'node_modules', '.bin', 'depcruise');

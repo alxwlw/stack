@@ -213,17 +213,17 @@ describe('npmRegistryReader.has', () => {
 	test('200 с версией — true, 200 без версии — false, 404 — false, 500 — throw', async () => {
 		const doc = JSON.stringify({ versions: { '1.2.3': {} } });
 		const seen = stub(new Response(doc, { status: 200 }));
-		expect(await reg.has('@alxwlw/stack', '1.2.3')).toBe(true);
-		expect(seen.urls).toEqual(['https://registry.npmjs.org/@alxwlw%2fstack']);
+		expect(await reg.has('@test/stack', '1.2.3')).toBe(true);
+		expect(seen.urls).toEqual(['https://registry.npmjs.org/@test%2fstack']);
 		expect(seen.accepts).toEqual([
 			'application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8, */*',
 		]);
 		stub(new Response(doc, { status: 200 }));
-		expect(await reg.has('@alxwlw/stack', '9.9.9')).toBe(false);
+		expect(await reg.has('@test/stack', '9.9.9')).toBe(false);
 		stub(new Response('{}', { status: 404 }));
-		expect(await reg.has('@alxwlw/stack', '1.2.3')).toBe(false);
+		expect(await reg.has('@test/stack', '1.2.3')).toBe(false);
 		stub(new Response('boom', { status: 500 }));
-		await expect(reg.has('@alxwlw/stack', '1.2.3')).rejects.toThrow('@alxwlw/stack');
+		await expect(reg.has('@test/stack', '1.2.3')).rejects.toThrow('@test/stack');
 	});
 
 	test('зависший запрос обрывается по таймауту — throw с именем пакета', async () => {
@@ -235,40 +235,40 @@ describe('npmRegistryReader.has', () => {
 				setTimeout(() => reject(new Error('сигнал не сработал')), 2000);
 			})) as typeof fetch;
 		const e = await npmRegistryReader(20)
-			.has('@alxwlw/stack', '1.2.3')
+			.has('@test/stack', '1.2.3')
 			.then(
 				() => undefined,
 				(x: unknown) => x,
 			);
 		expect(String(e)).toContain('aborted');
-		expect(String(e)).toContain('@alxwlw/stack');
+		expect(String(e)).toContain('@test/stack');
 	});
 
 	test('200 не-JSON — throw с именем пакета, а не голый JSON Parse error', async () => {
 		stub(new Response('<html>', { status: 200 }));
-		await expect(reg.has('@alxwlw/stack', '1.2.3')).rejects.toThrow(
-			/^@alxwlw\/stack: нечитаемый ответ реестра: JSON/,
+		await expect(reg.has('@test/stack', '1.2.3')).rejects.toThrow(
+			/^@test\/stack: нечитаемый ответ реестра: JSON/,
 		);
 	});
 
 	test('200 с телом не объект (null, [], 7, "x") — has и served бросают с именем пакета, HEAD не уходит', async () => {
 		for (const body of ['null', '[]', '7', '"x"']) {
-			const msg = '@alxwlw/stack: нечитаемый ответ реестра: не объект';
+			const msg = '@test/stack: нечитаемый ответ реестра: не объект';
 			stub(new Response(body, { status: 200 }));
-			await expect(reg.has('@alxwlw/stack', '1.2.3')).rejects.toThrow(msg);
+			await expect(reg.has('@test/stack', '1.2.3')).rejects.toThrow(msg);
 			const log: string[] = [];
 			globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
 				log.push(`${init?.method ?? 'GET'} ${String(input)}`);
 				return Promise.resolve(new Response(body, { status: 200 }));
 			}) as typeof fetch;
-			await expect(reg.served('@alxwlw/stack', '1.2.3')).rejects.toThrow(msg);
-			expect(log).toStrictEqual(['GET https://registry.npmjs.org/@alxwlw%2fstack']);
+			await expect(reg.served('@test/stack', '1.2.3')).rejects.toThrow(msg);
+			expect(log).toStrictEqual(['GET https://registry.npmjs.org/@test%2fstack']);
 		}
 	});
 
 	test('сбой сети — throw с именем пакета', async () => {
 		stub(new Error('ECONNRESET'));
-		await expect(reg.has('@alxwlw/stack', '1.2.3')).rejects.toThrow('@alxwlw/stack');
+		await expect(reg.has('@test/stack', '1.2.3')).rejects.toThrow('@test/stack');
 	});
 });
 
@@ -277,8 +277,8 @@ describe('npmRegistryReader.served', () => {
 	afterEach(() => {
 		globalThis.fetch = realFetch;
 	});
-	const PACKUMENT_URL = 'https://registry.npmjs.org/@alxwlw%2fstack';
-	const TARBALL = 'https://registry.npmjs.org/@alxwlw/stack/-/stack-1.2.3.tgz';
+	const PACKUMENT_URL = 'https://registry.npmjs.org/@test%2fstack';
+	const TARBALL = 'https://registry.npmjs.org/@test/stack/-/stack-1.2.3.tgz';
 	const withTarball = JSON.stringify({ versions: { '1.2.3': { dist: { tarball: TARBALL } } } });
 	/** `fetch` различает запрос по URL: packument — JSON, tarball — заданный ответ; журнал `МЕТОД url`. */
 	const stub = (opts: { packument?: Response; tarball?: Response | Error }): string[] => {
@@ -304,24 +304,24 @@ describe('npmRegistryReader.served', () => {
 
 	test("версия в packument, tarball 200 — 'served'; HEAD уходит ровно на dist.tarball", async () => {
 		const log = stub({ tarball: new Response(null, { status: 200 }) });
-		expect(await reg.served('@alxwlw/stack', '1.2.3')).toBe('served');
+		expect(await reg.served('@test/stack', '1.2.3')).toBe('served');
 		expect(log).toStrictEqual([`GET ${PACKUMENT_URL}`, `HEAD ${TARBALL}`]);
 	});
 
 	test("tarball 404 — 'no-tarball'", async () => {
 		stub({ tarball: new Response(null, { status: 404 }) });
-		expect(await reg.served('@alxwlw/stack', '1.2.3')).toBe('no-tarball');
+		expect(await reg.served('@test/stack', '1.2.3')).toBe('no-tarball');
 	});
 
 	test("версии нет в packument — 'unlisted', HEAD не уходит", async () => {
 		const log = stub({});
-		expect(await reg.served('@alxwlw/stack', '9.9.9')).toBe('unlisted');
+		expect(await reg.served('@test/stack', '9.9.9')).toBe('unlisted');
 		expect(log).toStrictEqual([`GET ${PACKUMENT_URL}`]);
 	});
 
 	test("packument 404 — 'unlisted', HEAD не уходит", async () => {
 		const log = stub({ packument: new Response('{}', { status: 404 }) });
-		expect(await reg.served('@alxwlw/stack', '1.2.3')).toBe('unlisted');
+		expect(await reg.served('@test/stack', '1.2.3')).toBe('unlisted');
 		expect(log).toStrictEqual([`GET ${PACKUMENT_URL}`]);
 	});
 
@@ -331,22 +331,22 @@ describe('npmRegistryReader.served', () => {
 			'{"versions":{"1.2.3":{"dist":{"tarball":7}}}}',
 		]) {
 			const log = stub({ packument: new Response(body, { status: 200 }) });
-			expect(await reg.served('@alxwlw/stack', '1.2.3')).toBe('unlisted');
+			expect(await reg.served('@test/stack', '1.2.3')).toBe('unlisted');
 			expect(log).toStrictEqual([`GET ${PACKUMENT_URL}`]);
 		}
 	});
 
-	test('tarball 500 — throw с @alxwlw/stack@1.2.3', async () => {
+	test('tarball 500 — throw с @test/stack@1.2.3', async () => {
 		stub({ tarball: new Response(null, { status: 500 }) });
-		await expect(reg.served('@alxwlw/stack', '1.2.3')).rejects.toThrow(
-			'@alxwlw/stack@1.2.3: tarball ответил 500',
+		await expect(reg.served('@test/stack', '1.2.3')).rejects.toThrow(
+			'@test/stack@1.2.3: tarball ответил 500',
 		);
 	});
 
-	test('сбой сети на HEAD — throw с @alxwlw/stack@1.2.3', async () => {
+	test('сбой сети на HEAD — throw с @test/stack@1.2.3', async () => {
 		stub({ tarball: new Error('ECONNRESET') });
-		await expect(reg.served('@alxwlw/stack', '1.2.3')).rejects.toThrow(
-			'@alxwlw/stack@1.2.3: tarball недоступен: ECONNRESET',
+		await expect(reg.served('@test/stack', '1.2.3')).rejects.toThrow(
+			'@test/stack@1.2.3: tarball недоступен: ECONNRESET',
 		);
 	});
 
@@ -363,11 +363,11 @@ describe('npmRegistryReader.served', () => {
 			});
 		}) as typeof fetch;
 		const e = await npmRegistryReader(50)
-			.served('@alxwlw/stack', '1.2.3')
+			.served('@test/stack', '1.2.3')
 			.then(
 				() => undefined,
 				(x: unknown) => x,
 			);
-		expect(String(e)).toContain('@alxwlw/stack@1.2.3: tarball недоступен: aborted');
+		expect(String(e)).toContain('@test/stack@1.2.3: tarball недоступен: aborted');
 	});
 });

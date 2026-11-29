@@ -45,7 +45,7 @@ One package name with its pinned version inside a catalog; the unit that drifts 
 _Avoid_: dependency line
 
 **Bundle**:
-A set of catalog entries that pin each other exactly and must move together: this repository's Renovate bumps them in one branch, major and minor alike, and inside each version group they share one version within each catalog. A bundle is a record of `packages/stack/canon/bundles.json`: `match` (glob patterns of Renovate's `matchPackageNames`, no negation or regex), `required` (names every catalog holding the bundle must have) and `sameVersion` (groups of patterns with one version). Only tests read it, against `canon/catalogs.json` and the root `renovate.json5`; it is not part of `Canon`. `canonBundles` in `packages/stack/src/testkit.ts`.
+A set of catalog entries that pin each other exactly and must move together: this repository's Renovate bumps them in one branch, major and minor alike, and inside each version group they share one version within each catalog. A bundle is a record of `packages/stack/canon/bundles.json`: `match` (glob patterns of Renovate's `matchPackageNames`, no negation or regex), `required` (names every catalog holding the bundle must have) and `sameVersion` (groups of patterns with one version). Only tests read it, against `canon/catalogs.json` and the root `renovate.json5`; it is not part of `Canon`. `canonBundles` in `packages/stack/src/testkit-owner.ts`.
 _Avoid_: group (a **Group** is a slice switched on through `with`), package family
 
 **Pin**:
@@ -125,9 +125,9 @@ _Avoid_: deploy, propagation
 ### Tests of the canon
 
 **Fixture**:
-A minimal consumer under `fixtures/<profile>/` holding only its seed, which contains no canon file at all, seed-strategy ones included (typically `.stack.jsonc`, a `package.json` and a workspace file without catalogs). Tests copy it and run `syncRepo` to obtain what a real consumer would have (`syncedFixture` in `packages/stack/src/selftest.test.ts`).
+A minimal consumer under `fixtures/<profile>/` holding only its seed, which contains no canon file at all, seed-strategy ones included (typically `.stack.jsonc`, a `package.json` and a workspace file without catalogs). Tests copy it and run `syncRepo` to obtain what a real consumer would have (`syncedFixture` in `packages/stack/src/owner-selftest.test.ts`).
 _Avoid_: snapshot, example repo
 
 **Dogfood test**:
-A test asserting that this repository's own root files stay equal to the canon's, because the repo does not run `stack sync` on itself. `packages/stack/src/dogfood.test.ts`.
+A test asserting that this repository's own root files stay equal to the canon's, because the repo does not run `stack sync` on itself. `packages/stack/src/owner-dogfood.test.ts`.
 _Avoid_: self-check

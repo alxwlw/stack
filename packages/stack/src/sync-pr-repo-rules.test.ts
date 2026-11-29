@@ -4,7 +4,22 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { inProcessRepoRules } from './repo-rules-port.ts';
-import { git, gitRepo, HOOK, isolateGitConfig, NODE_PKG, runSyncPr, SERVED } from './testkit.ts';
+import {
+	git,
+	gitRepo,
+	HOOK,
+	isolateGitConfig,
+	NODE_PKG,
+	runSyncPr as runBareSyncPr,
+	served,
+} from './testkit.ts';
+import { testSource } from './testkit-sources.ts';
+
+// У testSource() своих пакетов нет, а реестр ждёт только их: с одним пробным пакетом шаг ожидания виден в журнале.
+const SOURCE = testSource({ catalogs: { dev: { '@test/probe': '7.7.7' } } });
+const REGISTRY_CALLS = served(SOURCE);
+const runSyncPr: typeof runBareSyncPr = (dir, over, handlers) =>
+	runBareSyncPr(dir, { source: SOURCE, ...over }, handlers);
 
 let restore: () => void;
 beforeAll(() => {
@@ -14,7 +29,7 @@ afterAll(() => restore());
 
 const FILE = '.repo-rules-baseline.json';
 const DISABLE = '// eslint-disable-next-line no-console\nconsole.log(1);\n';
-const WITH_GROUP = '{ "profile": "node", "with": ["repo-rules"] }';
+const WITH_GROUP = '{ "profile": "app", "with": ["repo-rules"] }';
 const baseline = (entries: Record<string, number>): string =>
 	`${JSON.stringify({ version: 1, rules: { 'suppression-reason': entries } }, null, 2)}\n`;
 const lowered = (n: number): string => `repo-rules baseline: lowered ${n} entr(ies) in ${FILE}`;
@@ -41,7 +56,7 @@ describe('syncPr: baseline repo-rules', () => {
 		const r = await runSyncPr(dir, {}, { repoRules: inProcessRepoRules });
 		expect(r.code).toBe(0);
 		expect(r.journal).toStrictEqual([
-			...SERVED,
+			...REGISTRY_CALLS,
 			'proto install',
 			'pnpm install --no-frozen-lockfile',
 			'pnpm dedupe',
@@ -104,7 +119,7 @@ describe('syncPr: baseline repo-rules', () => {
 	});
 
 	test('группа выключена — порт не зовётся, файл baseline прежний', async () => {
-		const { dir, remote } = mixedRepo('{ "profile": "node" }');
+		const { dir, remote } = mixedRepo('{ "profile": "app" }');
 		const r = await runSyncPr(
 			dir,
 			{},
@@ -121,7 +136,7 @@ describe('syncPr: baseline repo-rules', () => {
 	});
 
 	test('репозиторий без package.json — режим идёт, запись уходит в коммит', async () => {
-		const { dir, remote } = mixedRepo('{ "profile": "infra", "with": ["repo-rules"] }', {});
+		const { dir, remote } = mixedRepo('{ "profile": "ops", "with": ["repo-rules"] }', {});
 		const r = await runSyncPr(dir, {}, { repoRules: inProcessRepoRules });
 		expect(r.code).toBe(0);
 		expect(r.journal).toStrictEqual([call(dir)]);
@@ -158,7 +173,7 @@ describe('syncPr: baseline repo-rules', () => {
 
 	test('peers и repo-rules вместе: сначала peers, затем repo-rules', async () => {
 		const { dir } = gitRepo({
-			'.stack.jsonc': '{ "profile": "node", "with": ["peers", "repo-rules"] }',
+			'.stack.jsonc': '{ "profile": "app", "with": ["peers", "repo-rules"] }',
 			'package.json': NODE_PKG,
 			'pnpm-lock.yaml': 'lockfileVersion: x\n',
 			'.stack-peers-baseline.json': `${JSON.stringify({ version: 1, peers: [] }, null, '\t')}\n`,

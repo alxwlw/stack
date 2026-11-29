@@ -133,7 +133,7 @@ test('readCanonSource отдаёт настройки каталога, canonFor
 			manifest: ACME_PACKAGE_JSON,
 		}).settings,
 	).toStrictEqual(ACME_SETTINGS);
-	expect(canonFor(testSource(), { profile: 'node', with: [], exceptions: [] }).settings).toBe(
+	expect(canonFor(testSource(), { profile: 'app', with: [], exceptions: [] }).settings).toBe(
 		TEST_SETTINGS,
 	);
 });

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 import { check } from './check.ts';
 import type { FindingCode } from './findings.ts';
-import { canonFile, testCanon, testRepo } from './testkit.ts';
+import { testCanon, testRepo } from './testkit.ts';
 import { ACME_WITH_PRESET, TEST_RENOVATE_PRESET } from './testkit-sources.ts';
 
 // Пин node у testCanon нарочно не совпадает с реальным каноном (26.x): иначе тест engines-node
@@ -134,7 +134,7 @@ test('без pnpm-workspace.yaml правила каталогов молчат'
 		found(
 			{
 				'pnpm-workspace.yaml': null,
-				'package.json': '{ "name": "infra", "devDependencies": { "oxlint": "1.70.0" } }',
+				'package.json': '{ "name": "ops", "devDependencies": { "oxlint": "1.70.0" } }',
 			},
 			'inline-version',
 		),
@@ -148,6 +148,7 @@ const WITH_PRESET = `{
 	extends: ['config:recommended', '${TEST_RENOVATE_PRESET}'],
 	packageRules: [{ groupName: 'types', matchPackageNames: ['@types/**'] }],
 }
+
 `;
 
 test('renovate-preset: renovate.json5 с пресетом — без находки', () => {
@@ -162,7 +163,7 @@ test('renovate-preset: .github/renovate.json с пресетом — без на
 	).toEqual([]);
 });
 
-// Профиль infra: pnpm-workspace.yaml нет, а пресет всё равно нужен — он выключает proto.
+// Профиль ops: pnpm-workspace.yaml нет, а пресет всё равно нужен — он выключает proto.
 test('renovate-preset: работает и без pnpm-workspace.yaml', () => {
 	const result = found(
 		{
@@ -177,9 +178,9 @@ test('renovate-preset: работает и без pnpm-workspace.yaml', () => {
 
 test('renovate-preset: пресет без тега, с #main или с чужим мажором — находка', () => {
 	for (const ref of [
-		'github>alxwlw/stack//renovate/canon.json5',
-		'github>alxwlw/stack//renovate/canon.json5#main',
-		'github>alxwlw/stack//renovate/canon.json5#v0',
+		'github>test/stack//renovate/canon.json5',
+		'github>test/stack//renovate/canon.json5#main',
+		'github>test/stack//renovate/canon.json5#v0',
 	]) {
 		const [f] = renovate({ 'renovate.json5': `{ extends: ['${ref}'] }\n` });
 		expect(f?.code).toBe('renovate-preset');
@@ -225,11 +226,6 @@ test('renovate-preset: битый JSON5 — одна unreadable-file, пресе
 	expect(renovate({ 'renovate.json5': '{ extends: [ \n' }).map((f) => [f.code, f.target])).toEqual([
 		['unreadable-file', 'renovate.json5'],
 	]);
-});
-
-test('renovate-preset: засев канона проходит проверку', () => {
-	const seed = canonFile('renovate.json5');
-	expect(renovate({ 'renovate.json5': seed })).toEqual([]);
 });
 
 test('dependabot-config: .yml и .yaml — по находке на файл, без файлов — молчит', () => {

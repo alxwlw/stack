@@ -6,8 +6,7 @@ import { parse as parseYaml } from 'yaml';
 
 import { DISPATCH_WORKFLOW, dispatchRequest } from '../../../scripts/rollout.ts';
 import { readCanonSource } from './canon.ts';
-import { canonFile, OWNER_SOURCE } from './testkit.ts';
-import { OWNER_CANON } from './testkit-owner.ts';
+import { canonFile, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Вызов reusable workflow стека должен укладываться в on.workflow_call цели: иначе у потребителя
 // workflow падает при запуске. Таблицу вызовов строит обход файлов (корень + канон-файлы), а не список
