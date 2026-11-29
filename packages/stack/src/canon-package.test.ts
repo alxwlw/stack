@@ -46,13 +46,13 @@ test('readCanonPackage: нет package.json или он не JSON — ошибк
 
 test('readCanonSource: manifest — name, version и dependencies пакета канона, прочие поля отброшены', () => {
 	expect(read(TEST_PACKAGE_JSON).manifest).toStrictEqual({
-		name: '@alxwlw/stack',
+		name: '@test/stack',
 		version: '0.0.0',
 	});
-	const deps = { '@alxwlw/repo-rules': '0.0.0' };
+	const deps = { '@test/repo-rules': '0.0.0' };
 	expect(
 		read({ ...TEST_PACKAGE_JSON, dependencies: deps, scripts: { x: 'y' } }).manifest,
-	).toStrictEqual({ name: '@alxwlw/stack', version: '0.0.0', dependencies: deps });
+	).toStrictEqual({ name: '@test/stack', version: '0.0.0', dependencies: deps });
 });
 
 const BIN_SHAPE = 'canon package: "bin" must map command names to files';
@@ -63,7 +63,7 @@ test.each([
 	['не объект', null, 'canon package: package.json must be an object'],
 	['нет name', { ...TEST_PACKAGE_JSON, name: undefined }, NAME_SHAPE],
 	['name с пробелом', { ...TEST_PACKAGE_JSON, name: 'a b' }, NAME_SHAPE],
-	['name — scope без имени', { ...TEST_PACKAGE_JSON, name: '@alxwlw/' }, NAME_SHAPE],
+	['name — scope без имени', { ...TEST_PACKAGE_JSON, name: '@test/' }, NAME_SHAPE],
 	['пустая version', { ...TEST_PACKAGE_JSON, version: '' }, VERSION_SHAPE],
 	['version числом', { ...TEST_PACKAGE_JSON, version: 1 }, VERSION_SHAPE],
 	['dependencies массивом', { ...TEST_PACKAGE_JSON, dependencies: [] }, DEPS_SHAPE],
@@ -82,17 +82,17 @@ test.each([
 
 test('образец ownPackages находит имя пакета, запись dev или зависимость — иначе ошибка', () => {
 	const own = (ownPackages: string[]): CanonSettings => ({ ...BASE, ownPackages });
-	expect(() => read(TEST_PACKAGE_JSON, own(['@alxwlw/', '@alxwlv/']))).toThrow(
-		'canon settings: "ownPackages[1]" ("@alxwlv/") matches neither the canon package, a dev catalog entry nor a dependency of the canon package',
+	expect(() => read(TEST_PACKAGE_JSON, own(['@test/', '@tset/']))).toThrow(
+		'canon settings: "ownPackages[1]" ("@tset/") matches neither the canon package, a dev catalog entry nor a dependency of the canon package',
 	);
-	expect(read(TEST_PACKAGE_JSON, own(['@alxwlw/'])).manifest.name).toBe('@alxwlw/stack');
+	expect(read(TEST_PACKAGE_JSON, own(['@test/'])).manifest.name).toBe('@test/stack');
 	expect(
-		read(TEST_PACKAGE_JSON, own(['@alxwlw/', '@x/']), { '@x/lint': '1.0.0' }).settings.ownPackages,
+		read(TEST_PACKAGE_JSON, own(['@test/', '@x/']), { '@x/lint': '1.0.0' }).settings.ownPackages,
 	).toHaveLength(2);
 	expect(
 		read(
 			{ ...TEST_PACKAGE_JSON, dependencies: { 'acme-engine': '1.0.0' } },
-			own(['@alxwlw/', 'acme-engine']),
+			own(['@test/', 'acme-engine']),
 		).settings.ownPackages,
 	).toHaveLength(2);
 });

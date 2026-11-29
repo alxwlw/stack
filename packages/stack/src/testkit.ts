@@ -76,7 +76,7 @@ export function testCanon(over: Partial<Canon> = {}): Canon {
 		rules: [],
 		ownPackages: ownPackages(
 			over.catalogs?.dev,
-			{ name: '@alxwlw/stack', version: '0.0.0' },
+			{ name: '@test/stack', version: '0.0.0' },
 			(over.settings ?? TEST_SETTINGS).ownPackages,
 		),
 		...over,

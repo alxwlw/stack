@@ -219,9 +219,6 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 	// Корень репозитория — не пакет канона.
 	'repo-walk.test.ts': ["join(import.meta.dir, '..', '..', '..')"],
 	'testkit.ts': ["join(import.meta.dir, '..', '..', '..')"],
-	// Версия markdownlint-cli2 — зависимость группы guardrails, которая в фазе 5 уезжает в движок; поэтому единственное
-	// чтение package.json пакета канона на стороне движка.
-	'guardrails-markdownlint.test.ts': ["join(import.meta.dir, '..', 'package.json')"],
 	// Тест CLI читает соседний пакет repo-rules, не канон.
 	'cli.test.ts': ["join(import.meta.dir, '../../repo-rules/src/cli.mjs')"],
 	// Тест уборки каталога acme запускает его модуль дочерним процессом: соседний файл, не канон.
@@ -249,33 +246,21 @@ const ENGINE_TOOL_FRAGMENTS: Readonly<Record<string, readonly string[]>> = {
 	'toolchain-pins.test.ts': Array.from({ length: 5 }, () => "tool: 'node'"),
 	'check.test.ts': ['"node": "^24"', '"node": "^24"'],
 	'rule-samples.test.ts': ['"node": "^24"'],
+	'canon-pins.test.ts': [
+		"['node']",
+		'needs the "node" pin',
+		'needs the "node" pin',
+		"{ node: '26.8.1' }, 'node'",
+		"{}, 'node'",
+	],
+	'deps.test.ts': ['"node": "^24"', '"node": "^25"', '"node": 20'],
 	'testkit.ts': ['"node": ">=26.8.1"'],
 	// Бинарник node запускает repo-rules как отдельную программу для сравнения с проводником.
 	'cli.test.ts': ["['node', RR_BIN, ...args]"],
 };
 
-// Долг: файлы стороны движка, которые ещё называют канон владельца. Список отсортирован; задача 7 опустошает его.
-const PENDING_SIDES: readonly string[] = [
-	'acme.test.ts',
-	'canon-package.test.ts',
-	'canon-pins.test.ts',
-	'canon-settings.test.ts',
-	'canon.test.ts',
-	'command.test.ts',
-	'config.test.ts',
-	'deps.test.ts',
-	'guardrails-markdownlint.test.ts',
-	'init.test.ts',
-	'own-packages.test.ts',
-	'registry.test.ts',
-	'release-age.test.ts',
-	'rule-samples.test.ts',
-	'seed-extends.test.ts',
-	'sync-pr-repo-rules.test.ts',
-	'sync-pr.test.ts',
-	'testkit-sources.ts',
-	'testkit.ts',
-];
+// Долг: файлы стороны движка, которые ещё называют канон владельца. Список отсортирован; задача 8 опустошает его.
+const PENDING_SIDES: readonly string[] = ['acme.test.ts'];
 
 // Вычитает фрагменты по одному вхождению; нехватку фрагмента возвращает нарушением своей проверки.
 const withoutFragments = (

@@ -14,7 +14,7 @@ import {
 } from './testkit-sources.ts';
 
 const cfg = (over: Partial<StackConfig> = {}): StackConfig => ({
-	profile: 'node',
+	profile: 'app',
 	with: [],
 	exceptions: [],
 	...over,
@@ -30,39 +30,39 @@ function fixtureSource(): CanonSource {
 			{
 				src: 'files/editorconfig',
 				dest: '.editorconfig',
-				appliesTo: ['node', 'contracts', 'infra'],
+				appliesTo: ['app', 'sol', 'ops'],
 				content: 'root = true\n',
 			},
 			{
 				src: 'files/gitleaks-local.toml',
 				dest: '.gitleaks.toml',
-				appliesTo: ['node', 'contracts', 'infra'],
+				appliesTo: ['app', 'sol', 'ops'],
 				strategy: 'create-if-absent',
 				content: '[extend]\n',
 			},
 			{
 				src: 'files/prototools',
 				dest: '.prototools',
-				appliesTo: ['node', 'infra'],
+				appliesTo: ['app', 'ops'],
 				content: PROTOTOOLS,
 			},
 			{
-				src: 'files/contracts.prototools',
+				src: 'files/sol.prototools',
 				dest: '.prototools',
-				appliesTo: ['contracts'],
+				appliesTo: ['sol'],
 				content: 'node = "0.0.0-fixture"\npnpm = "0.0.0-fixture"\n',
 			},
 			{
 				src: 'files/moon-task.yml',
 				dest: '.moon/tasks/stack.yml',
-				appliesTo: ['node'],
+				appliesTo: ['app'],
 				group: 'moon-tasks',
 				content: 'tasks: {}\n',
 			},
 		],
 		catalogs: { dev: { oxlint: '1.83.0', typescript: '7.0.2' }, libs: { react: '19.2.7' } },
 		groups: { files: ['moon-tasks'], catalogs: ['libs'] },
-		manifest: { name: '@alxwlw/stack', version: '0.0.0' },
+		manifest: { name: '@test/stack', version: '0.0.0' },
 	};
 }
 
@@ -124,7 +124,7 @@ test('canonFor: группа каталога без файлов в маниф�
 test('canonFor: пины — строковые значения верхнего уровня канон-.prototools своего профиля', () => {
 	const source = fixtureSource();
 	expect(canonFor(source, cfg()).pins).toEqual({ node: '26.8.1', pnpm: '11.15.0' });
-	expect(canonFor(source, cfg({ profile: 'contracts' })).pins).toEqual({
+	expect(canonFor(source, cfg({ profile: 'sol' })).pins).toEqual({
 		node: '0.0.0-fixture',
 		pnpm: '0.0.0-fixture',
 	});
@@ -157,7 +157,7 @@ const literalCanon = (files: unknown): string =>
 const entry = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
 	src: 'files/a',
 	dest: 'a.txt',
-	appliesTo: ['node'],
+	appliesTo: ['app'],
 	...over,
 });
 
@@ -166,7 +166,7 @@ test('readCanonSource: литеральный manifest без нарушений
 		dir: literalCanon([
 			entry(),
 			// Один dest в разных Profile — законно: у профиля своя версия файла.
-			entry({ src: 'files/b', appliesTo: ['contracts', 'infra'] }),
+			entry({ src: 'files/b', appliesTo: ['sol', 'ops'] }),
 			entry({ dest: 'seed.txt', strategy: 'create-if-absent', satisfiedBy: ['seed.json'] }),
 			entry({ dest: 'v.txt', strategy: 'verbatim', group: 'g' }),
 		]),
@@ -185,10 +185,10 @@ const AT = /^canon manifest: entry 0 \(a\.txt\): /.source;
 const badManifests: [string, unknown, RegExp][] = [
 	['опечатка в appliesTo', [entry({ appliesTo: ['nod'] })], new RegExp(`${AT}.*appliesTo.*nod`)],
 	['пустой appliesTo', [entry({ appliesTo: [] })], new RegExp(`${AT}.*appliesTo`)],
-	['appliesTo — строка', [entry({ appliesTo: 'node' })], new RegExp(`${AT}.*appliesTo`)],
+	['appliesTo — строка', [entry({ appliesTo: 'app' })], new RegExp(`${AT}.*appliesTo`)],
 	[
 		'повтор профиля в appliesTo',
-		[entry({ appliesTo: ['node', 'node'] })],
+		[entry({ appliesTo: ['app', 'app'] })],
 		new RegExp(`${AT}.*appliesTo`),
 	],
 	[
@@ -212,7 +212,7 @@ const badManifests: [string, unknown, RegExp][] = [
 		new RegExp(`${AT}.*satisfiedBy`),
 	],
 	['неизвестный ключ записи', [entry({ stratgy: 'verbatim' })], new RegExp(`${AT}.*stratgy`)],
-	['нет src', [{ dest: 'a.txt', appliesTo: ['node'] }], new RegExp(`${AT}.*src`)],
+	['нет src', [{ dest: 'a.txt', appliesTo: ['app'] }], new RegExp(`${AT}.*src`)],
 	['group — число', [entry({ group: 1 })], new RegExp(`${AT}.*group`)],
 	['пустой src', [entry({ src: '' })], new RegExp(`${AT}.*src`)],
 	['пустой group', [entry({ group: '' })], new RegExp(`${AT}.*group`)],
@@ -238,14 +238,14 @@ const badManifests: [string, unknown, RegExp][] = [
 	['files — не массив', 'files/a', /^canon manifest: "files" must be an array$/],
 	[
 		'dest дважды в одном Profile',
-		[entry(), entry({ src: 'files/b', appliesTo: ['contracts', 'node'] })],
-		/^canon manifest: dest "a\.txt" is listed twice for profile node$/,
+		[entry(), entry({ src: 'files/b', appliesTo: ['sol', 'app'] })],
+		/^canon manifest: dest "a\.txt" is listed twice for profile app$/,
 	],
 	[
 		// Группы выбирает потребитель: две группы с одним dest рано или поздно включат вместе.
 		'dest дважды в одном Profile при разных group',
 		[entry({ group: 'g' }), entry({ src: 'files/b', group: 'h' })],
-		/^canon manifest: dest "a\.txt" is listed twice for profile node$/,
+		/^canon manifest: dest "a\.txt" is listed twice for profile app$/,
 	],
 ];
 
@@ -346,7 +346,7 @@ test('canonFor: файловая группа с именем группы пр�
 	const peersFile = {
 		src: 'files/peers',
 		dest: 'peers.txt',
-		appliesTo: ['node'],
+		appliesTo: ['app'],
 		group: 'peers',
 		content: 'P',
 	};
@@ -394,9 +394,9 @@ test('appliesTo манифеста проверяется по профилям 
 		readCanonSource({ dir: acmeDir([a(['web'])]), manifest: ACME_PACKAGE_JSON }).entries,
 	).toHaveLength(1);
 	expect(() =>
-		readCanonSource({ dir: acmeDir([a(['node'])]), manifest: ACME_PACKAGE_JSON }),
+		readCanonSource({ dir: acmeDir([a(['app'])]), manifest: ACME_PACKAGE_JSON }),
 	).toThrow(
-		'canon manifest: entry 0 (a): "appliesTo" has "node": expected each of web, chain at most once',
+		'canon manifest: entry 0 (a): "appliesTo" has "app": expected each of web, chain at most once',
 	);
 	expect(() =>
 		readCanonSource({

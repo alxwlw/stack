@@ -35,10 +35,10 @@ const M5 = (shown: string) =>
 	`[extend] useDefault = ${shown} is not a boolean — gitleaks refuses to load the config`;
 
 const M3 =
-	'"extends" must include a preset of @alxwlw/oxlint-config, such as "./node_modules/@alxwlw/oxlint-config/node.jsonc" — without it the canon lint rules do not apply';
+	'"extends" must include a preset of @test/oxlint-config, such as "./node_modules/@test/oxlint-config/node.jsonc" — without it the canon lint rules do not apply';
 
 const M4 =
-	'"extends" must name a preset of @alxwlw/tsconfig, such as "@alxwlw/tsconfig/node.json" — without it the canon compiler options do not apply';
+	'"extends" must name a preset of @test/tsconfig, such as "@test/tsconfig/node.json" — without it the canon compiler options do not apply';
 
 const read = (dest: string, text: string): string | undefined => {
 	const spec = TEST_SEEDS[dest];
@@ -138,39 +138,35 @@ const GITLEAKS: Row[] = [
 ];
 
 const OXLINT: Row[] = [
-	['засев канона', canonFile('.oxlintrc.json'), undefined],
-	['один пресет', '{ "extends": ["./node_modules/@alxwlw/oxlint-config/node.jsonc"] }', undefined],
+	['засев канона', canonFile('.oxlintrc.json').replaceAll('@alxwlw/', '@test/'), undefined],
+	['один пресет', '{ "extends": ["./node_modules/@test/oxlint-config/node.jsonc"] }', undefined],
 	[
 		'пресет не первый',
-		'{ "extends": ["./a.jsonc", "./node_modules/@alxwlw/oxlint-config/nest.jsonc"] }',
+		'{ "extends": ["./a.jsonc", "./node_modules/@test/oxlint-config/nest.jsonc"] }',
 		undefined,
 	],
-	[
-		'без ведущего ./',
-		'{ "extends": ["node_modules/@alxwlw/oxlint-config/react.jsonc"] }',
-		undefined,
-	],
-	['строкой', '{ "extends": "./node_modules/@alxwlw/oxlint-config/node.jsonc" }', undefined],
+	['без ведущего ./', '{ "extends": ["node_modules/@test/oxlint-config/react.jsonc"] }', undefined],
+	['строкой', '{ "extends": "./node_modules/@test/oxlint-config/node.jsonc" }', undefined],
 	[
 		'комментарии и хвостовые запятые',
-		'// верх\n{\n\t"extends": [\n\t\t// свой слой\n\t\t"./node_modules/@alxwlw/oxlint-config/node.jsonc",\n\t],\n}\n',
+		'// верх\n{\n\t"extends": [\n\t\t// свой слой\n\t\t"./node_modules/@test/oxlint-config/node.jsonc",\n\t],\n}\n',
 		undefined,
 	],
-	['BOM', '\uFEFF{ "extends": ["./node_modules/@alxwlw/oxlint-config/node.jsonc"] }', undefined],
+	['BOM', '\uFEFF{ "extends": ["./node_modules/@test/oxlint-config/node.jsonc"] }', undefined],
 	['нет extends', '{}', M3],
 	['пустой массив', '{ "extends": [] }', M3],
 	['только свой файл', '{ "extends": ["./local.jsonc"] }', M3],
 	[
 		'имя — хвост чужого сегмента',
-		'{ "extends": ["./node_modules/my-@alxwlw/oxlint-config/node.jsonc"] }',
+		'{ "extends": ["./node_modules/my-@test/oxlint-config/node.jsonc"] }',
 		M3,
 	],
 	['не строки', '{ "extends": [1, null] }', M3],
-	['вложенный массив', '{ "extends": [["./node_modules/@alxwlw/oxlint-config/node.jsonc"]] }', M3],
+	['вложенный массив', '{ "extends": [["./node_modules/@test/oxlint-config/node.jsonc"]] }', M3],
 	['корень — массив', '[]', M3],
 	[
 		'упоминание вне extends верхнего уровня',
-		'// ./node_modules/@alxwlw/oxlint-config/node.jsonc\n{ "$schema": "./node_modules/@alxwlw/oxlint-config/schema.json", "overrides": [{ "extends": ["./node_modules/@alxwlw/oxlint-config/node.jsonc"] }] }',
+		'// ./node_modules/@test/oxlint-config/node.jsonc\n{ "$schema": "./node_modules/@test/oxlint-config/schema.json", "overrides": [{ "extends": ["./node_modules/@test/oxlint-config/node.jsonc"] }] }',
 		M3,
 	],
 	[
@@ -181,26 +177,26 @@ const OXLINT: Row[] = [
 ];
 
 const TSCONFIG: Row[] = [
-	['засев канона', canonFile('tsconfig.options.json'), undefined],
-	['строкой', '{ "extends": "@alxwlw/tsconfig/node.json" }', undefined],
-	['без расширения', '{ "extends": "@alxwlw/tsconfig/bun" }', undefined],
-	['через node_modules', '{ "extends": "./node_modules/@alxwlw/tsconfig/node.json" }', undefined],
+	['засев канона', canonFile('tsconfig.options.json').replaceAll('@alxwlw/', '@test/'), undefined],
+	['строкой', '{ "extends": "@test/tsconfig/node.json" }', undefined],
+	['без расширения', '{ "extends": "@test/tsconfig/bun" }', undefined],
+	['через node_modules', '{ "extends": "./node_modules/@test/tsconfig/node.json" }', undefined],
 	[
 		'массив, пресет не первый',
-		'{ "extends": ["./other.json", "@alxwlw/tsconfig/nest.json"] }',
+		'{ "extends": ["./other.json", "@test/tsconfig/nest.json"] }',
 		undefined,
 	],
 	[
 		'комментарии и хвостовая запятая',
-		'// верх\n{\n\t"extends": "@alxwlw/tsconfig/node.json", // хвост\n}\n',
+		'// верх\n{\n\t"extends": "@test/tsconfig/node.json", // хвост\n}\n',
 		undefined,
 	],
 	['нет extends', '{ "compilerOptions": {} }', M4],
 	['чужой пакет', '{ "extends": "acme-tsconfig/base.json" }', M4],
 	['пустой массив', '{ "extends": [] }', M4],
-	['имя — хвост чужого сегмента', '{ "extends": "x@alxwlw/tsconfig/node.json" }', M4],
+	['имя — хвост чужого сегмента', '{ "extends": "x@test/tsconfig/node.json" }', M4],
 	['число', '{ "extends": 1 }', M4],
-	['вложенный массив', '{ "extends": [["@alxwlw/tsconfig/node.json"]] }', M4],
+	['вложенный массив', '{ "extends": [["@test/tsconfig/node.json"]] }', M4],
 	[
 		'пустой файл',
 		'',
@@ -276,7 +272,7 @@ test('засевы канона владельца: три, в порядке м
 // Правило над снимком репозитория.
 const seed = (dest: string) => ({
 	dest,
-	content: canonFile(dest),
+	content: canonFile(dest).replaceAll('@alxwlw/', '@test/'),
 	strategy: 'create-if-absent' as const,
 });
 

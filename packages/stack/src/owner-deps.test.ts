@@ -18,6 +18,6 @@ const renovate = (over: Record<string, string>) =>
 	found({ 'renovate.json5': null, ...over }, 'renovate-preset', 'unreadable-file');
 
 test('renovate-preset: засев канона проходит проверку', () => {
-	const seed = canonFile('renovate.json5');
+	const seed = canonFile('renovate.json5').replaceAll('github>alxwlw/', 'github>test/');
 	expect(renovate({ 'renovate.json5': seed })).toEqual([]);
 });

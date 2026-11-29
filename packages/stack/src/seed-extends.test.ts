@@ -31,9 +31,9 @@ test('checkRepo: засевы идут из настроек канона, а н
 		const dir = repoDir({ '.oxlintrc.json': JSON.stringify({ extends: [extendsValue] }) });
 		return checkRepo(dir, acme, []).findings.filter((f) => f.code === 'canon-not-extended');
 	};
-	expect(
-		run('./node_modules/@alxwlw/oxlint-config/node.jsonc').map((f) => f.message),
-	).toStrictEqual(['extend @acme/lint']);
+	expect(run('./node_modules/@test/oxlint-config/node.jsonc').map((f) => f.message)).toStrictEqual([
+		'extend @acme/lint',
+	]);
 	expect(run('@acme/lint/base.json')).toStrictEqual([]);
 });
 

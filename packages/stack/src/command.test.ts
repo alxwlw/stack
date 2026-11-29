@@ -236,12 +236,12 @@ describe('runCommand', () => {
 	});
 
 	test('команда работает на каноне из контекста, а не читает свой', async () => {
-		const dir = repoDir({ '.stack.jsonc': '{ "profile": "node" }' });
+		const dir = repoDir({ '.stack.jsonc': '{ "profile": "app" }' });
 		const base = testSource();
 		const source = testSource({
 			entries: [
 				...base.entries,
-				{ src: 'files/x', dest: 'x.txt', appliesTo: ['node'], content: 'X\n' },
+				{ src: 'files/x', dest: 'x.txt', appliesTo: ['app'], content: 'X\n' },
 			],
 		});
 		const { ports } = fakeCommandPorts();
@@ -259,8 +259,8 @@ const acmeCtx = (dir: string, flags: CommandContext['flags'] = {}) => {
 test('init называет профили канона', () => {
 	const dir = repoDir({});
 	expect(() => COMMANDS.init.run(acmeCtx(dir).ctx)).toThrow('--profile is required: <web|chain>');
-	expect(() => COMMANDS.init.run(acmeCtx(dir, { profile: 'node' }).ctx)).toThrow(
-		'unknown --profile "node", expected one of: web, chain',
+	expect(() => COMMANDS.init.run(acmeCtx(dir, { profile: 'app' }).ctx)).toThrow(
+		'unknown --profile "app", expected one of: web, chain',
 	);
 });
 
@@ -272,7 +272,7 @@ test('init создаёт файл настроек канона', () => {
 });
 
 test.each(['sync', 'check', 'peers-baseline'] as const)('%s ищет файл настроек канона', (name) => {
-	const { ctx } = acmeCtx(repoDir({ '.stack.jsonc': '{ "profile": "node" }' }));
+	const { ctx } = acmeCtx(repoDir({ '.stack.jsonc': '{ "profile": "app" }' }));
 	expect(() => COMMANDS[name].run(ctx)).toThrow(
 		'.acme.jsonc not found. Create it: acme init --profile <profile>',
 	);

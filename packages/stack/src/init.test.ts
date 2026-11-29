@@ -10,10 +10,10 @@ import { acmeSource, TEST_SETTINGS, testSource } from './testkit-sources.ts';
 
 test('создаёт .stack.jsonc, который читается обратно', () => {
 	const dir = repoDir({});
-	const path = initConfig(dir, testSource(), { profile: 'node', with: ['libs'] });
+	const path = initConfig(dir, testSource(), { profile: 'app', with: ['libs'] });
 	expect(readFileSync(path, 'utf8')).toContain('"$schema"');
 	const cfg = readStackConfig(dir, TEST_SETTINGS);
-	expect(cfg.profile).toBe('node');
+	expect(cfg.profile).toBe('app');
 	expect(cfg.with).toEqual(['libs']);
 });
 
@@ -24,7 +24,7 @@ test('создаёт .stack.jsonc, который читается обратн�
 test('.stack.jsonc: короткий "with" — одной строкой, как отформатировал бы oxfmt', () => {
 	const dir = repoDir({});
 	const path = initConfig(dir, testSource(), {
-		profile: 'node',
+		profile: 'app',
 		with: ['libs', 'moon-tasks', 'knip', 'depcruise', 'renovate'],
 	});
 	const text = readFileSync(path, 'utf8');
@@ -34,8 +34,8 @@ test('.stack.jsonc: короткий "with" — одной строкой, ка�
 
 test('не перезаписывает существующий файл', () => {
 	const dir = repoDir({});
-	initConfig(dir, testSource(), { profile: 'node' });
-	expect(() => initConfig(dir, testSource(), { profile: 'infra' })).toThrow(StackConfigError);
+	initConfig(dir, testSource(), { profile: 'app' });
+	expect(() => initConfig(dir, testSource(), { profile: 'ops' })).toThrow(StackConfigError);
 });
 
 test('init пишет файл с именем из настроек и $schema по имени пакета канона', () => {

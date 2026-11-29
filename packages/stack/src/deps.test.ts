@@ -134,7 +134,7 @@ test('без pnpm-workspace.yaml правила каталогов молчат'
 		found(
 			{
 				'pnpm-workspace.yaml': null,
-				'package.json': '{ "name": "infra", "devDependencies": { "oxlint": "1.70.0" } }',
+				'package.json': '{ "name": "ops", "devDependencies": { "oxlint": "1.70.0" } }',
 			},
 			'inline-version',
 		),
@@ -163,7 +163,7 @@ test('renovate-preset: .github/renovate.json с пресетом — без на
 	).toEqual([]);
 });
 
-// Профиль infra: pnpm-workspace.yaml нет, а пресет всё равно нужен — он выключает proto.
+// Профиль ops: pnpm-workspace.yaml нет, а пресет всё равно нужен — он выключает proto.
 test('renovate-preset: работает и без pnpm-workspace.yaml', () => {
 	const result = found(
 		{
@@ -178,9 +178,9 @@ test('renovate-preset: работает и без pnpm-workspace.yaml', () => {
 
 test('renovate-preset: пресет без тега, с #main или с чужим мажором — находка', () => {
 	for (const ref of [
-		'github>alxwlw/stack//renovate/canon.json5',
-		'github>alxwlw/stack//renovate/canon.json5#main',
-		'github>alxwlw/stack//renovate/canon.json5#v0',
+		'github>test/stack//renovate/canon.json5',
+		'github>test/stack//renovate/canon.json5#main',
+		'github>test/stack//renovate/canon.json5#v0',
 	]) {
 		const [f] = renovate({ 'renovate.json5': `{ extends: ['${ref}'] }\n` });
 		expect(f?.code).toBe('renovate-preset');

@@ -4,43 +4,43 @@ import { isOwnPackage, ownPackages } from './own-packages.ts';
 import { ACME_MANIFEST, ACME_SETTINGS, TEST_SETTINGS } from './testkit-sources.ts';
 
 const manifest = {
-	name: '@alxwlw/stack',
+	name: '@test/stack',
 	version: '1.2.3',
-	dependencies: { '@alxwlw/repo-rules': '1.2.3', yaml: '^2.9.1' },
+	dependencies: { '@test/repo-rules': '1.2.3', yaml: '^2.9.1' },
 };
 
-test('ownPackages: записи @alxwlw/* каталога dev, затем зависимости @alxwlw/* пакета в его версии', () => {
-	const dev = { '@alxwlw/stack': '1.2.3', oxlint: '1.94.0', '@alxwlw/tsconfig': '1.2.3' };
+test('ownPackages: записи @test/* каталога dev, затем зависимости @test/* пакета в его версии', () => {
+	const dev = { '@test/stack': '1.2.3', oxlint: '1.94.0', '@test/tsconfig': '1.2.3' };
 	expect(ownPackages(dev, manifest, TEST_SETTINGS.ownPackages)).toStrictEqual([
-		{ name: '@alxwlw/stack', version: '1.2.3' },
-		{ name: '@alxwlw/tsconfig', version: '1.2.3' },
-		{ name: '@alxwlw/repo-rules', version: '1.2.3' },
+		{ name: '@test/stack', version: '1.2.3' },
+		{ name: '@test/tsconfig', version: '1.2.3' },
+		{ name: '@test/repo-rules', version: '1.2.3' },
 	]);
 });
 
 test('ownPackages: версия зависимости — версия пакета, а не строка из dependencies', () => {
 	const m = {
-		name: '@alxwlw/stack',
+		name: '@test/stack',
 		version: '1.2.3',
-		dependencies: { '@alxwlw/repo-rules': 'workspace:*' },
+		dependencies: { '@test/repo-rules': 'workspace:*' },
 	};
 	expect(ownPackages({}, m, TEST_SETTINGS.ownPackages)).toStrictEqual([
-		{ name: '@alxwlw/repo-rules', version: '1.2.3' },
+		{ name: '@test/repo-rules', version: '1.2.3' },
 	]);
 });
 
 test('ownPackages: имя и в каталоге, и в зависимостях — одна запись с версией каталога', () => {
 	expect(
-		ownPackages({ '@alxwlw/repo-rules': '1.0.0' }, manifest, TEST_SETTINGS.ownPackages),
-	).toStrictEqual([{ name: '@alxwlw/repo-rules', version: '1.0.0' }]);
+		ownPackages({ '@test/repo-rules': '1.0.0' }, manifest, TEST_SETTINGS.ownPackages),
+	).toStrictEqual([{ name: '@test/repo-rules', version: '1.0.0' }]);
 });
 
 test('ownPackages: нет каталога dev, нет dependencies', () => {
 	expect(
-		ownPackages(undefined, { name: '@alxwlw/stack', version: '1.2.3' }, TEST_SETTINGS.ownPackages),
+		ownPackages(undefined, { name: '@test/stack', version: '1.2.3' }, TEST_SETTINGS.ownPackages),
 	).toStrictEqual([]);
 	expect(ownPackages(undefined, manifest, TEST_SETTINGS.ownPackages)).toStrictEqual([
-		{ name: '@alxwlw/repo-rules', version: '1.2.3' },
+		{ name: '@test/repo-rules', version: '1.2.3' },
 	]);
 });
 
@@ -50,7 +50,7 @@ test('свои пакеты — по образцам канона: префик
 		'acme-engine': '2.0.0',
 		'acme-engine-extra': '2.0.0',
 		'@acmex/y': '1.0.0',
-		'@alxwlw/tsconfig': '9.9.9',
+		'@test/tsconfig': '9.9.9',
 	};
 	const own = ownPackages(dev, ACME_MANIFEST, ACME_SETTINGS.ownPackages);
 	expect(own).toStrictEqual([

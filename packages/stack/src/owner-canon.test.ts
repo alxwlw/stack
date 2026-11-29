@@ -367,12 +367,14 @@ test('канон владельца включает все правила, пр
 });
 
 // Тексты правил живут в двух местах — в settings.json и в литерале тестов; без этого теста тесты на
-// testCanon прошли бы на тексте, которого у канона владельца уже нет. Тест снимает фаза 4 вместе с литералом.
+// testCanon прошли бы на тексте, которого у канона владельца уже нет. Имена тестового канона — по таблице замен
+// (scope @alxwlw/ → @test/, пресет github>alxwlw/ → github>test/): их заменой и сверяются тексты.
 test('TEST_SETTINGS — зеркало канона владельца: правила, группы, устаревшие группы', () => {
-	const mirror = (s: typeof TEST_SETTINGS) => ({
-		rules: s.rules,
-		groups: s.groups,
-		deprecatedGroups: s.deprecatedGroups,
-	});
-	expect(mirror(TEST_SETTINGS)).toStrictEqual(mirror(OWNER_SOURCE.settings));
+	const mirror = (s: typeof TEST_SETTINGS) =>
+		JSON.stringify({ rules: s.rules, groups: s.groups, deprecatedGroups: s.deprecatedGroups });
+	expect(mirror(TEST_SETTINGS)).toBe(
+		mirror(OWNER_SOURCE.settings)
+			.replaceAll('@alxwlw/', '@test/')
+			.replaceAll('github>alxwlw/', 'github>test/'),
+	);
 });
