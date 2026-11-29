@@ -11,7 +11,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, normalize } from 'node:path';
 
 import { expect, test } from 'bun:test';
 import { parseAllDocuments } from 'yaml';
@@ -21,16 +21,16 @@ import { releasePackages } from '../../../scripts/release.ts';
 const ROOT = join(import.meta.dir, '..', '..', '..');
 
 // Derived, not listed (DP-027): a package directory under packages/ joins this gate on its own.
-const packages = releasePackages(ROOT).map((p) => p.dir);
+const packages = releasePackages(ROOT);
 
 test('the manifest gate finds the workspace packages', () => {
 	expect(packages.length).toBeGreaterThan(0);
 });
 
 for (const pkg of packages) {
-	test(`npm не правит манифест @alxwlw/${pkg} при публикации`, () => {
+	test(`npm не правит манифест ${pkg.name} при публикации`, () => {
 		const res = spawnSync('npm', ['publish', '--dry-run', '--provenance=false'], {
-			cwd: join(ROOT, 'packages', pkg),
+			cwd: join(ROOT, 'packages', pkg.dir),
 			encoding: 'utf8',
 		});
 		const out = `${res.stdout}${res.stderr}`;
@@ -53,28 +53,50 @@ test('repo-rules импортируется по имени пакета: main �
 	expect(Object.keys(m).sort()).toStrictEqual(['main', 'run']);
 });
 
-test('lockfile связывает repo-rules из workspace, а не из реестра', () => {
-	type Lock = {
-		importers: Record<
-			string,
-			{ dependencies?: Record<string, { specifier: string; version: string }> }
-		>;
-	};
-	// pnpm 12 пишет lockfile из двух документов: окружение (packageManager) и проект; нужен второй.
+type Lock = {
+	importers: Record<
+		string,
+		{ dependencies?: Record<string, { specifier: string; version: string }> }
+	>;
+};
+
+// pnpm 12 пишет lockfile из двух документов: окружение (packageManager) и проект; нужен второй.
+function readLock(): Lock | undefined {
 	const docs = parseAllDocuments(readFileSync(join(ROOT, 'pnpm-lock.yaml'), 'utf8')).map(
 		(d) => d.toJS() as Lock,
 	);
-	const lock = docs.find((d) => d.importers['packages/stack'] !== undefined);
+	return docs.find((d) => d.importers['packages/stack'] !== undefined);
+}
+
+const manifestVersion = (dir: string): string =>
+	(JSON.parse(readFileSync(join(ROOT, dir, 'package.json'), 'utf8')) as { version: string })
+		.version;
+
+test('lockfile связывает repo-rules из workspace, а не из реестра', () => {
 	const own = JSON.parse(readFileSync(join(ROOT, 'packages/stack/package.json'), 'utf8')) as {
 		version: string;
 	};
-	expect(lock?.importers['packages/stack']?.dependencies?.['@alxwlw/repo-rules']).toStrictEqual({
+	expect(
+		readLock()?.importers['packages/stack']?.dependencies?.['@alxwlw/repo-rules'],
+	).toStrictEqual({
 		specifier: own.version,
 		version: 'link:../repo-rules',
 	});
 });
 
-test('markdownlint-cli2 — точная зависимость stack, раннер входит в публикуемые файлы', () => {
+test('pnpm-lock: движок связан ссылкой workspace у канона, repo-rules — у движка', () => {
+	const lock = readLock();
+	expect(lock?.importers['packages/stack']?.dependencies?.['@alxwlw/stack-engine']).toStrictEqual({
+		specifier: manifestVersion('packages/stack'),
+		version: 'link:../engine',
+	});
+	expect(lock?.importers['packages/engine']?.dependencies?.['@alxwlw/repo-rules']).toStrictEqual({
+		specifier: manifestVersion('packages/engine'),
+		version: 'link:../repo-rules',
+	});
+});
+
+test('markdownlint-cli2 — точная зависимость движка, раннер входит в публикуемые файлы', () => {
 	const own = JSON.parse(readFileSync(join(ROOT, 'packages/engine/package.json'), 'utf8')) as {
 		dependencies: Record<string, string>;
 	};
@@ -88,17 +110,115 @@ test('markdownlint-cli2 — точная зависимость stack, ранн�
 	expect(out).toContain('src/markdownlint-run.bunfig.toml');
 }, 30_000);
 
-test('в тарболл stack не попадают помощники тестов и сами тесты', () => {
+// Состав тарболла: пути, которые npm положил бы в архив.
+function packedPaths(pkg: string): string[] {
 	const res = spawnSync('npm', ['pack', '--dry-run', '--json'], {
-		cwd: join(ROOT, 'packages', 'stack'),
+		cwd: join(ROOT, 'packages', pkg),
 		encoding: 'utf8',
 	});
 	expect(res.status).toBe(0);
 	const packed = (JSON.parse(res.stdout) as { files: { path: string }[] }[])[0]?.files ?? [];
-	const paths = packed.map((f) => f.path);
+	return packed.map((f) => f.path);
+}
+
+const isTestFile = (p: string): boolean =>
+	/(^|\/)testkit[^/]*\.ts$/.test(p) || p.endsWith('.test.ts');
+
+/**
+ * Замыкание тарболла: каждый импорт `.ts`/`.mjs` файла из `files` либо относительный и тоже лежит в
+ * `files`, либо назван в `deps` (или это `node:*`, `bun`, `bun:*`). Возвращает строки
+ * `<файл>: <спецификатор>`, отсортированные.
+ */
+function closureMisses(
+	files: readonly string[],
+	read: (path: string) => string,
+	deps: readonly string[],
+): string[] {
+	const inPack = new Set(files.map((f) => normalize(f)));
+	const transpiler = new Bun.Transpiler({ loader: 'ts' });
+	const misses: string[] = [];
+	for (const file of files) {
+		if (file.endsWith('.d.ts') || !(file.endsWith('.ts') || file.endsWith('.mjs'))) continue;
+		for (const { path: spec } of transpiler.scanImports(read(file))) {
+			if (spec.startsWith('.')) {
+				if (!inPack.has(normalize(join(dirname(file), spec)))) misses.push(`${file}: ${spec}`);
+				continue;
+			}
+			if (spec.startsWith('node:') || spec === 'bun' || spec.startsWith('bun:')) continue;
+			const parts = spec.split('/');
+			const name = spec.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? spec);
+			if (!deps.includes(name)) misses.push(`${file}: ${spec}`);
+		}
+	}
+	return misses.sort();
+}
+
+test('в тарболл stack не попадают помощники тестов и сами тесты', () => {
+	const paths = packedPaths('stack');
 	// Положительный контроль: список непустой и содержит исходники.
 	expect(paths).toContain('src/cli.ts');
-	expect(paths.filter((p) => /(^|\/)testkit[^/]*\.ts$/.test(p) || p.endsWith('.test.ts'))).toEqual(
-		[],
+	expect(paths.filter(isTestFile)).toEqual([]);
+}, 30_000);
+
+test('движок: тарболл без тестов и testkit, с входом и раннером markdownlint', () => {
+	const paths = packedPaths('engine');
+	for (const want of [
+		'package.json',
+		'LICENSE',
+		'src/main.ts',
+		'src/markdownlint-run.ts',
+		'src/markdownlint-run.bunfig.toml',
+	]) {
+		expect(paths).toContain(want);
+	}
+	expect(paths.filter(isTestFile)).toStrictEqual([]);
+}, 30_000);
+
+test('движок: каждый импорт тарболла ведёт в тарболл или в dependencies', () => {
+	const dir = join(ROOT, 'packages', 'engine');
+	const paths = packedPaths('engine');
+	const deps = Object.keys(
+		(
+			JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+				dependencies: Record<string, string>;
+			}
+		).dependencies,
 	);
+	expect(paths.filter((p) => p.endsWith('.ts')).length).toBeGreaterThan(50);
+	expect(closureMisses(paths, (p) => readFileSync(join(dir, p), 'utf8'), deps)).toStrictEqual([]);
+}, 30_000);
+
+test('closureMisses ловит файл вне тарболла и пакет вне dependencies', () => {
+	const text =
+		"import { b } from './b.ts'; import x from 'left-pad'; import { join } from 'node:path';";
+	expect(closureMisses(['src/a.ts'], () => text, [])).toStrictEqual([
+		'src/a.ts: ./b.ts',
+		'src/a.ts: left-pad',
+	]);
+	expect(closureMisses(['src/a.ts', 'src/b.ts'], () => text, ['left-pad'])).toStrictEqual([]);
+});
+
+test('пакет канона: под src/ только вход, есть schema.json и канон', () => {
+	const paths = packedPaths('stack');
+	expect(paths.filter((p) => p.startsWith('src/'))).toStrictEqual(['src/cli.ts']);
+	for (const want of [
+		'package.json',
+		'LICENSE',
+		'schema.json',
+		'canon/settings.json',
+		'canon/manifest.json',
+		'canon/catalogs.json',
+		'canon/bundles.json',
+	]) {
+		expect(paths).toContain(want);
+	}
+	const dir = join(ROOT, 'packages', 'stack');
+	// Транспайлер не принимает shebang первой строкой: срезаем её.
+	const cli = readFileSync(join(dir, 'src/cli.ts'), 'utf8').replace(/^#!.*\n/, '');
+	const imports = new Bun.Transpiler({ loader: 'ts' }).scanImports(cli).map((i) => i.path);
+	expect(imports).toStrictEqual(['@alxwlw/stack-engine']);
+	const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+		dependencies: Record<string, string>;
+	};
+	expect(Object.keys(manifest.dependencies)).toContain('@alxwlw/stack-engine');
 }, 30_000);

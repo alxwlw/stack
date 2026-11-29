@@ -282,11 +282,61 @@ describe('setVersion', () => {
 		expect(catalogs.dev?.oxlint).not.toBe('1.2.3');
 	});
 
+	test('пять пакетов одной версией, зависимости между ними — той же', () => {
+		const root = fixtureRoot();
+		setVersion(root, '1.2.3');
+		expect(releasePackages(root).map((p) => p.dir)).toStrictEqual([
+			'engine',
+			'oxlint-config',
+			'repo-rules',
+			'stack',
+			'tsconfig',
+		]);
+		const deps = (pkg: string) =>
+			(
+				JSON.parse(readFileSync(join(root, 'packages', pkg, 'package.json'), 'utf8')) as {
+					dependencies: Record<string, string>;
+				}
+			).dependencies;
+		expect(deps('stack')['@alxwlw/repo-rules']).toBe('1.2.3');
+		expect(deps('stack')['@alxwlw/stack-engine']).toBe('1.2.3');
+		expect(deps('engine')['@alxwlw/repo-rules']).toBe('1.2.3');
+	});
+
 	test('отвергает версию не по semver, не трогая файлы', () => {
 		const root = fixtureRoot();
 		const before = readFileSync(join(root, 'packages/stack/package.json'), 'utf8');
 		expect(() => setVersion(root, 'v1.2')).toThrow();
 		expect(readFileSync(join(root, 'packages/stack/package.json'), 'utf8')).toBe(before);
+	});
+});
+
+describe('порядок публикации', () => {
+	test('пакет канона публикуется после всех пакетов, от которых зависит', () => {
+		const pkgs = releasePackages(REPO_ROOT);
+		const byName = new Map(pkgs.map((p) => [p.name, p]));
+		const depsOf = (name: string): string[] => {
+			const pkg = byName.get(name);
+			if (pkg === undefined) return [];
+			const data = JSON.parse(
+				readFileSync(join(REPO_ROOT, 'packages', pkg.dir, 'package.json'), 'utf8'),
+			) as { dependencies?: Record<string, string> };
+			return Object.keys(data.dependencies ?? {}).filter((n) => byName.has(n));
+		};
+		// Достижимые из dependencies @alxwlw/stack пакеты workspace, через движок тоже.
+		const reached = new Set<string>();
+		const queue = depsOf('@alxwlw/stack');
+		for (let n = queue.shift(); n !== undefined; n = queue.shift()) {
+			if (reached.has(n)) continue;
+			reached.add(n);
+			queue.push(...depsOf(n));
+		}
+		expect([...reached].sort()).toStrictEqual(['@alxwlw/repo-rules', '@alxwlw/stack-engine']);
+		const order = pkgs.map((p) => p.name);
+		for (const name of reached) {
+			expect(order.indexOf(name)).toBeGreaterThanOrEqual(0);
+			expect(order.indexOf(name)).toBeLessThan(order.indexOf('@alxwlw/stack'));
+		}
 	});
 });
 
