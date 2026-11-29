@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 
 import { stringify } from 'yaml';
 
-import type { Canon } from './canon.ts';
+import { type Canon, canonFor, type CanonSource } from './canon.ts';
 import type { CanonPackage } from './canon-package.ts';
 import type { SyncPrTexts } from './canon-settings.ts';
 import { type CommandPorts, type ExitCode, runCommand } from './command.ts';
@@ -28,8 +28,8 @@ import {
 	syncPr,
 	type SyncPrOptions,
 } from './sync-pr.ts';
-import { OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
-import { TEST_SETTINGS } from './testkit-sources.ts';
+import { OWNER_CANON } from './testkit-owner.ts';
+import { TEST_SETTINGS, testSource } from './testkit-sources.ts';
 
 // Тест со своим TMPDIR: перечисление временных каталогов видит только каталоги этого теста, а не
 // соседние процессы на том же хосте (раннеры CI делят /tmp). Каталог удаляется, TMPDIR возвращается.
@@ -427,7 +427,7 @@ export function put(dir: string, path: string, content: string): void {
 export async function run(
 	opts: PublishOptions,
 	github: GitHub,
-	texts: SyncPrTexts = OWNER_SOURCE.settings.syncPr,
+	texts: SyncPrTexts = TEST_SETTINGS.syncPr,
 ): Promise<{ code: 0 | 1; out: string[]; err: string[] }> {
 	const out: string[] = [];
 	const err: string[] = [];
@@ -465,6 +465,15 @@ export const HOOK = 'pnpm run stack:post-sync|VERSION=1.2.3';
 
 export const NODE_PKG = JSON.stringify({ name: 'app', scripts: { 'stack:post-sync': 'true' } });
 
+// Ожидаемые обращения к реестру — из канона источника, а не литералом: свои пакеты канона для его первого профиля.
+export function served(source: CanonSource): string[] {
+	return canonFor(source, {
+		profile: source.settings.profiles[0] as string,
+		with: [],
+		exceptions: [],
+	}).ownPackages.map((p) => `served ${p.name}@${p.version}`);
+}
+
 export async function runSyncPr(
 	dir: string,
 	over: Partial<SyncPrOptions> = {},
@@ -492,7 +501,7 @@ export async function runSyncPr(
 			appSlug: 'acme-bot',
 			install: true,
 			wait: { attempts: 2, intervalMs: 0 },
-			source: OWNER_SOURCE,
+			source: testSource(),
 			...over,
 		},
 		{

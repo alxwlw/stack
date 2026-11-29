@@ -178,19 +178,11 @@ export function testSource(over: Partial<CanonSource> = {}): CanonSource {
 	};
 }
 
-// Чужой канон целиком: настройки и манифест acme, одна запись .prototools для web и chain. Пинов node и pnpm в ней нет:
-// правила acme их не требуют.
+// Чужой канон целиком: настройки и манифест acme, записи ACME_FILES. .prototools у него нет, пинов он не даёт.
 export function acmeSource(over: Partial<CanonSource> = {}): CanonSource {
 	return {
 		settings: ACME_SETTINGS,
-		entries: [
-			{
-				src: 'files/prototools',
-				dest: '.prototools',
-				appliesTo: ['web', 'chain'],
-				content: 'bun = "1.3.0"\n',
-			},
-		],
+		entries: ACME_FILES,
 		catalogs: { dev: {} },
 		groups: { files: [], catalogs: [] },
 		manifest: ACME_MANIFEST,

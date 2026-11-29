@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 
 import { readStackConfig, StackConfigError, stackConfigSchema } from './config.ts';
 import { repoDir } from './testkit.ts';
-import { OWNER_SOURCE } from './testkit-owner.ts';
 import { ACME_SETTINGS, TEST_SETTINGS } from './testkit-sources.ts';
 
 test('читает профиль, группы и исключения, не спотыкаясь о комментарии', () => {
@@ -14,24 +13,21 @@ test('читает профиль, группы и исключения, не с
 		"exceptions": [{ "catalog": "libs", "name": "react", "reason": "миграция" }]
 	}`,
 	});
-	const cfg = readStackConfig(dir, OWNER_SOURCE.settings);
+	const cfg = readStackConfig(dir, TEST_SETTINGS);
 	expect(cfg.profile).toBe('node');
 	expect(cfg.with).toEqual(['libs']);
 	expect(cfg.exceptions[0]?.name).toBe('react');
 });
 
 test('по умолчанию groups и exceptions пустые', () => {
-	const cfg = readStackConfig(
-		repoDir({ '.stack.jsonc': '{ "profile": "infra" }' }),
-		OWNER_SOURCE.settings,
-	);
+	const cfg = readStackConfig(repoDir({ '.stack.jsonc': '{ "profile": "infra" }' }), TEST_SETTINGS);
 	expect(cfg.with).toEqual([]);
 	expect(cfg.exceptions).toEqual([]);
 });
 
 test('неизвестный профиль — ошибка', () => {
 	expect(() =>
-		readStackConfig(repoDir({ '.stack.jsonc': '{ "profile": "python" }' }), OWNER_SOURCE.settings),
+		readStackConfig(repoDir({ '.stack.jsonc': '{ "profile": "python" }' }), TEST_SETTINGS),
 	).toThrow(StackConfigError);
 });
 
@@ -39,12 +35,12 @@ test('исключение без reason — ошибка', () => {
 	const dir = repoDir({
 		'.stack.jsonc': '{ "profile": "node", "exceptions": [{ "file": ".editorconfig" }] }',
 	});
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(/reason/);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(/reason/);
 });
 
 test('исключение — null в массиве — StackConfigError, а не сырой TypeError', () => {
 	const dir = repoDir({ '.stack.jsonc': '{ "profile": "node", "exceptions": [null] }' });
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(StackConfigError);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
 test('исключение и на файл, и на запись каталога — ошибка', () => {
@@ -52,12 +48,12 @@ test('исключение и на файл, и на запись каталог
 		'.stack.jsonc':
 			'{ "profile": "node", "exceptions": [{ "file": ".editorconfig", "catalog": "dev", "name": "oxlint", "reason": "x" }] }',
 	});
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(StackConfigError);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
 test('отсутствие файла — ошибка с подсказкой про init', () => {
 	const dir = repoDir({});
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(/stack init/);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(/stack init/);
 });
 
 test('исключение: file и catalog без name — ошибка', () => {
@@ -65,7 +61,7 @@ test('исключение: file и catalog без name — ошибка', () =>
 		'.stack.jsonc':
 			'{ "profile": "node", "exceptions": [{ "file": ".editorconfig", "catalog": "dev", "reason": "x" }] }',
 	});
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(StackConfigError);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
 test('исключение: file и name без catalog — ошибка', () => {
@@ -73,29 +69,29 @@ test('исключение: file и name без catalog — ошибка', () =>
 		'.stack.jsonc':
 			'{ "profile": "node", "exceptions": [{ "file": ".editorconfig", "name": "oxlint", "reason": "x" }] }',
 	});
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(StackConfigError);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
 test('исключение: только catalog, без file и name — ошибка', () => {
 	const dir = repoDir({
 		'.stack.jsonc': '{ "profile": "node", "exceptions": [{ "catalog": "dev", "reason": "x" }] }',
 	});
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(StackConfigError);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
 test('нечитаемый JSONC — ошибка', () => {
 	const dir = repoDir({ '.stack.jsonc': '{ "profile": "node", ' });
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(StackConfigError);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
 test('"with" не массив строк — ошибка', () => {
 	const dir = repoDir({ '.stack.jsonc': '{ "profile": "node", "with": "libs" }' });
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(StackConfigError);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
 test('"exceptions" не массив — ошибка', () => {
 	const dir = repoDir({ '.stack.jsonc': '{ "profile": "node", "exceptions": {} }' });
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(StackConfigError);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
 test('исключение: file и пустой catalog — ошибка', () => {
@@ -103,7 +99,7 @@ test('исключение: file и пустой catalog — ошибка', () =
 		'.stack.jsonc':
 			'{ "profile": "node", "exceptions": [{ "file": "x", "catalog": "", "reason": "r" }] }',
 	});
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(StackConfigError);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
 test('исключение: file и пустой name — ошибка', () => {
@@ -111,14 +107,14 @@ test('исключение: file и пустой name — ошибка', () => {
 		'.stack.jsonc':
 			'{ "profile": "node", "exceptions": [{ "file": "x", "name": "", "reason": "r" }] }',
 	});
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(StackConfigError);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
 test('исключение: пустой file — ошибка', () => {
 	const dir = repoDir({
 		'.stack.jsonc': '{ "profile": "node", "exceptions": [{ "file": "", "reason": "r" }] }',
 	});
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(StackConfigError);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
 test('исключение: catalog и пустой name — ошибка', () => {
@@ -126,19 +122,19 @@ test('исключение: catalog и пустой name — ошибка', () =
 		'.stack.jsonc':
 			'{ "profile": "node", "exceptions": [{ "catalog": "dev", "name": "", "reason": "r" }] }',
 	});
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(StackConfigError);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
 test('исключение: только name, без file и catalog — ошибка', () => {
 	const dir = repoDir({
 		'.stack.jsonc': '{ "profile": "node", "exceptions": [{ "name": "oxlint", "reason": "r" }] }',
 	});
-	expect(() => readStackConfig(dir, OWNER_SOURCE.settings)).toThrow(StackConfigError);
+	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
 function configError(text: string): Error {
 	try {
-		readStackConfig(repoDir({ '.stack.jsonc': text }), OWNER_SOURCE.settings);
+		readStackConfig(repoDir({ '.stack.jsonc': text }), TEST_SETTINGS);
 	} catch (error) {
 		return error as Error;
 	}
@@ -234,7 +230,7 @@ test('$schema-строка принимается и в конфигурацию
 	const dir = repoDir({
 		'.stack.jsonc': '{ "$schema": "./node_modules/@alxwlw/stack/schema.json", "profile": "node" }',
 	});
-	expect(readStackConfig(dir, OWNER_SOURCE.settings)).toEqual({
+	expect(readStackConfig(dir, TEST_SETTINGS)).toEqual({
 		profile: 'node',
 		with: [],
 		exceptions: [],
@@ -242,7 +238,7 @@ test('$schema-строка принимается и в конфигурацию
 });
 
 test('stackConfigSchema: enum групп — переданный список как есть', () => {
-	const schema = stackConfigSchema(OWNER_SOURCE.settings, ['b', 'a']) as {
+	const schema = stackConfigSchema(TEST_SETTINGS, ['b', 'a']) as {
 		properties: { with: { items: { enum: string[] } } };
 	};
 	expect(schema.properties.with.items.enum).toEqual(['b', 'a']);

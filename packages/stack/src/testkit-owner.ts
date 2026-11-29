@@ -139,10 +139,3 @@ export async function runCli(args: string[], cwd: string, env: Record<string, st
 	]);
 	return { code: await proc.exited, out, err };
 }
-
-// Ожидаемые обращения к реестру — из канона, а не литералом.
-export const SERVED = canonFor(OWNER_SOURCE, {
-	profile: 'node',
-	with: [],
-	exceptions: [],
-}).ownPackages.map((p) => `served ${p.name}@${p.version}`);

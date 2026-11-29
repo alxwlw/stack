@@ -4,8 +4,22 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { inProcessRepoRules } from './repo-rules-port.ts';
-import { git, gitRepo, HOOK, isolateGitConfig, NODE_PKG, runSyncPr } from './testkit.ts';
-import { SERVED } from './testkit-owner.ts';
+import {
+	git,
+	gitRepo,
+	HOOK,
+	isolateGitConfig,
+	NODE_PKG,
+	runSyncPr as runBareSyncPr,
+	served,
+} from './testkit.ts';
+import { testSource } from './testkit-sources.ts';
+
+// У testSource() своих пакетов нет, а реестр ждёт только их: с одним пробным пакетом шаг ожидания виден в журнале.
+const SOURCE = testSource({ catalogs: { dev: { '@alxwlw/probe': '7.7.7' } } });
+const REGISTRY_CALLS = served(SOURCE);
+const runSyncPr: typeof runBareSyncPr = (dir, over, handlers) =>
+	runBareSyncPr(dir, { source: SOURCE, ...over }, handlers);
 
 let restore: () => void;
 beforeAll(() => {
@@ -42,7 +56,7 @@ describe('syncPr: baseline repo-rules', () => {
 		const r = await runSyncPr(dir, {}, { repoRules: inProcessRepoRules });
 		expect(r.code).toBe(0);
 		expect(r.journal).toStrictEqual([
-			...SERVED,
+			...REGISTRY_CALLS,
 			'proto install',
 			'pnpm install --no-frozen-lockfile',
 			'pnpm dedupe',

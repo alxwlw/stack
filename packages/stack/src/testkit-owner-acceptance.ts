@@ -12,7 +12,8 @@ import { checkOutput, syncOutput } from './output.ts';
 import { peersBaseline, type PeersBaselineMode } from './peers-baseline.ts';
 import { pnpmPeers } from './peers-port.ts';
 import { inProcessRepoRules } from './repo-rules-port.ts';
-import { BARE, channels, git, gitRepo, testEnv } from './testkit.ts';
+import type { GitHub, PublishOptions, SyncPrOptions } from './sync-pr.ts';
+import { BARE, channels, git, gitRepo, run, runSyncPr, served, testEnv } from './testkit.ts';
 import { loadCanon, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Приёмка ниже команды: те же функции, что зовёт обработчик, на боевых adapter. StackConfigError они
@@ -103,4 +104,21 @@ export function guardRepos(): {
 			for (const d of made) rmSync(d, { recursive: true, force: true });
 		},
 	};
+}
+
+// Ожидаемые обращения к реестру канона владельца — из канона, а не литералом.
+export const SERVED: string[] = served(OWNER_SOURCE);
+
+/** `run` с текстами sync-PR канона владельца. */
+export function publishOwner(opts: PublishOptions, github: GitHub) {
+	return run(opts, github, OWNER_SOURCE.settings.syncPr);
+}
+
+/** `runSyncPr` на каноне владельца: source по умолчанию — OWNER_SOURCE. */
+export function runOwnerSyncPr(
+	dir: string,
+	over: Partial<SyncPrOptions> = {},
+	handlers: Parameters<typeof runSyncPr>[2] = {},
+) {
+	return runSyncPr(dir, { source: OWNER_SOURCE, ...over }, handlers);
 }

@@ -24,19 +24,8 @@ test('образец JSON-засева: точка пакета экраниро
 });
 
 test('checkRepo: засевы идут из настроек канона, а не зашиты — чужой пакет пресета', () => {
-	const source = acmeSource({
-		entries: [
-			...acmeSource().entries,
-			{
-				src: 'files/o',
-				dest: '.oxlintrc.json',
-				appliesTo: ['web', 'chain'],
-				content: '{}',
-				strategy: 'create-if-absent',
-			},
-		],
-	});
-	const acme = canonFor(source, { profile: 'web', with: [], exceptions: [] });
+	// .oxlintrc.json с засевом — запись ACME_FILES: своей добавки не нужно.
+	const acme = canonFor(acmeSource(), { profile: 'web', with: [], exceptions: [] });
 	expect(acme.settings.rules['canon-not-extended']?.seeds).toBe(ACME_SEEDS);
 	const run = (extendsValue: string) => {
 		const dir = repoDir({ '.oxlintrc.json': JSON.stringify({ extends: [extendsValue] }) });
