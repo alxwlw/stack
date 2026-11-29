@@ -307,7 +307,7 @@ const withoutFragments = (
 const IMPORT_OWNER =
 	/\b(?:from|import)\s*\(?\s*(['"`])(\.\/(?:testkit-owner[\w.-]*|owner-[\w.-]*|cli\.ts))\1/g;
 const OWNER_TEXT =
-	/packages\/stack|(['"])packages\1\s*,\s*(['"])stack\2|\bfixtures\b|\bcanonDir\b/g;
+	/packages\/stack|(['"`])packages\1\s*[,+]\s*(['"`])stack\2|(['"`])packages\/\3\s*\+\s*(['"`])stack\4|\bfixtures\b|\bcanonDir\b/g;
 const IMPORT_META = /\bimport\.meta(?:\.\w+)?/g;
 const OWNER_IMPORT_OK = /from '@alxwlw\/repo-rules'|import\('@alxwlw\/repo-rules'\)/g;
 
@@ -377,6 +377,14 @@ test.each([
 	["import { x } from './owner-dogfood.test.ts';", ['import: ./owner-dogfood.test.ts']],
 	["join(ROOT, 'packages/stack/canon')", ['text: packages/stack']],
 	["join(ROOT, 'packages', 'stack')", ["text: 'packages', 'stack'"]],
+	['join(ROOT, `packages`, `stack`)', ['text: `packages`, `stack`']],
+	['join(ROOT, "packages", "stack")', ['text: "packages", "stack"']],
+	["'packages/' + 'stack'", ["text: 'packages/' + 'stack'"]],
+	["import { OWNER_CANON as C } from './testkit-owner.ts';", ['import: ./testkit-owner.ts']],
+	['await import("./testkit-owner.ts")', ['import: ./testkit-owner.ts']],
+	['await import(`./owner-dogfood.test.ts`)', ['import: ./owner-dogfood.test.ts']],
+	["await import(\n\t'./testkit-owner.ts',\n)", ['import: ./testkit-owner.ts']],
+	["import { x } from './cli.ts';", ['import: ./cli.ts']],
 	["const FIXTURES = 'fixtures';", ['text: fixtures']],
 	['canonDir()', ['text: canonDir']],
 	["join(import.meta.dir, '..', 'canon')", ['import.meta: import.meta.dir']],
@@ -401,6 +409,8 @@ test.each([
 	"pins: { node: '25.4.1' }",
 	'\'node = "25.4.1"\\n\'',
 	"profile: 'app'",
+	"join(ROOT, 'packages', 'other')",
+	"import { x } from './cli.test.ts';",
 	"'@test/stack'",
 ])('сторож сторон не ловит: %s', (sample) => {
 	expect(sideViolations('sample.test.ts', sample)).toStrictEqual([]);
