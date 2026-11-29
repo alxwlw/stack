@@ -7,8 +7,16 @@ The vocabulary of the toolchain canon and its `stack` CLI: what a repo adopts, w
 ### Canon and consumers
 
 **Canon**:
-The one shared set of toolchain files and pinned dependency versions, shipped inside `@alxwlw/stack`. Read from disk once per run, in `runCommand` (`packages/engine/src/command.ts`), by `readCanonSource` (`packages/engine/src/canon.ts`) from the canon package the command input carries (`readCanonPackage`, `packages/engine/src/canon-package.ts`: the package's `canon/` directory and its `package.json`); each command then narrows that value per repo with `canonFor`, the pure step of profile and `with` selection, group check and pins; its sources are `packages/stack/canon/`.
+The one shared set of toolchain files and pinned dependency versions, shipped by a **Canon package** (`@alxwlw/stack`). Read from disk once per run, in `runCommand` (`packages/engine/src/command.ts`), by `readCanonSource` (`packages/engine/src/canon.ts`) from the canon package the command input carries (`readCanonPackage`, `packages/engine/src/canon-package.ts`: the package's `canon/` directory and its `package.json`); each command then narrows that value per repo with `canonFor`, the pure step of profile and `with` selection, group check and pins; its sources are `packages/stack/canon/`.
 _Avoid_: template, boilerplate, preset
+
+**Engine**:
+The package `@alxwlw/stack-engine` (`packages/engine`, a working name): the rules, the groups, the readers, the command function and the process wrapper (`main`, `packages/engine/src/main.ts`). It knows mechanisms and not one value of a canon: everything about the canon comes from the **Canon package** it is handed. For a canon of someone else, the engine and `@alxwlw/repo-rules` are third-party packages.
+_Avoid_: core, runtime, framework
+
+**Canon package**:
+The package that carries a canon: `canon/` (files, catalogs, bundles, the manifest, the **Canon settings**), `schema.json` and the entry of the command, which calls the engine's `main` with its own directory (`packages/stack/src/cli.ts`). `@alxwlw/stack` is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
+_Avoid_: preset package, config package
 
 **Consumer**:
 A repository that adopts the canon and is kept in line with it by `stack sync` and `stack check` (for example `acme/app`). It states how in its `.stack.jsonc` (`readStackConfig`, `packages/engine/src/config.ts`). Loaded once per command as a value by `loadRepo` (`packages/engine/src/repo.ts`): the content of the files it could read, and which paths exist. An unreadable or unparsable `package.json` (root or nested), `pnpm-workspace.yaml`, Renovate config, moon's toolchain or workspace config, or **Peer baseline** becomes exactly one `unreadable-file` finding; the rules are pure functions of that value and the canon. The shape of that file is declared once, by `CONFIG_KEYS`, the profiles of the canon's settings, `EXCEPTION_SHAPES` and the canon's group names (`knownGroups`): `readStackConfig` rejects any other key or shape, `canonFor` rejects an unknown group, and `packages/stack/schema.json` must equal what `stackConfigSchema` builds from them.
@@ -111,7 +119,7 @@ _Avoid_: regenerate, refresh
 ### Releasing
 
 **Lockstep version**:
-The single version number shared by the four packages (`@alxwlw/stack`, `@alxwlw/oxlint-config`, `@alxwlw/tsconfig`, `@alxwlw/repo-rules`) and by the `@alxwlw/*` entries of the dev catalog; a dependency of one package on another carries the same exact version. `setVersion` in `scripts/release.ts`.
+The single version number shared by the five packages (`@alxwlw/stack`, `@alxwlw/stack-engine`, `@alxwlw/oxlint-config`, `@alxwlw/tsconfig`, `@alxwlw/repo-rules`) and by the `@alxwlw/*` entries of the dev catalog; a dependency of one package on another carries the same exact version. `setVersion` in `scripts/release.ts`.
 _Avoid_: unified version, monorepo version
 
 **Floating major tag**:
