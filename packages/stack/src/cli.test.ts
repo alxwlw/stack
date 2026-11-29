@@ -12,6 +12,14 @@ import { BARE, fakeBin, gitRepo, isolateGitConfig, repoDir, spawnIn } from './te
 import { ACME_CANON, ACME_ENTRY, runAcme } from './testkit-acme.ts';
 import { ACME_SETTINGS } from './testkit-sources.ts';
 
+test('вход: argv доходит до функции команды, код возвращается, каналы не перепутаны — подставной канон', () => {
+	const dir = repoDir(BARE);
+	const usage = runAcme(['sync', '--bogus', '--repo', dir], dir);
+	expect({ code: usage.code, out: usage.out }).toStrictEqual({ code: 2, out: '' });
+	expect(usage.err).toStartWith("Unknown option '--bogus'");
+	expect(usage.err).not.toContain('cli.ts');
+}, 60_000);
+
 // Фальшивые бинари на PATH: адаптеры процессов и gh проверяются настоящим cli.ts без сети.
 const TOKEN_ENV = { GH_TOKEN: 'secret-token', STACK_APP_SLUG: 'acme-bot' };
 

@@ -55,7 +55,7 @@ test.each(['fs.writeSync(1, s)', 'Bun.stdout.writer()', 'process.stdout.write(s)
 
 // Запуски входа acme процессом дороги: они живут в двух файлах и их немного. Запуск — вызов runAcme или константа
 // ACME_ENTRY среди аргументов (тест, которому нужны каналы и shell, зовёт вход сам).
-test('запуски входа acme — только в acme.test.ts и cli.test.ts, не больше девятнадцати', () => {
+test('запуски входа acme — только в acme.test.ts и cli.test.ts, не больше двадцати', () => {
 	const launches: Record<string, number> = {};
 	const aliased: string[] = [];
 	for (const f of new Bun.Glob('*.test.ts').scanSync(import.meta.dir)) {
@@ -70,7 +70,7 @@ test('запуски входа acme — только в acme.test.ts и cli.tes
 	}
 	expect(aliased).toStrictEqual([]);
 	expect(Object.keys(launches).toSorted()).toStrictEqual(['acme.test.ts', 'cli.test.ts']);
-	expect(Object.values(launches).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(19);
+	expect(Object.values(launches).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(20);
 });
 
 // Исходники движка: не тесты и не помощники тестов.

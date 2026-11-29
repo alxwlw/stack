@@ -155,10 +155,19 @@ test('печатает каталог', () => {
 });
 `,
 	);
-	const r = Bun.spawnSync(['bun', 'test', file], { cwd: tmp, env: testEnv() });
+	const rootOf = (r: { stdout: Buffer }) =>
+		/^ACME_ROOT=(.+)$/m.exec(r.stdout.toString())?.[1] ?? '';
+	const plain = Bun.spawnSync(['bun', 'test', file], { cwd: tmp, env: testEnv() });
+	// Раннер, который после выхода процесса убивает всю его группу (verify-task) или получает Ctrl-C: сторож
+	// в своей группе (setsid) уцелеет и уберёт каталог.
+	const killed = Bun.spawnSync(['setsid', '-w', 'sh', '-c', 'bun test "$0"; kill -KILL 0', file], {
+		cwd: tmp,
+		env: testEnv(),
+	});
 	rmSync(tmp, { recursive: true, force: true });
-	const root = /^ACME_ROOT=(.+)$/m.exec(r.stdout.toString())?.[1] ?? '';
-	expect(r.exitCode).toBe(0);
-	expect(root).toContain('acme-canon-');
-	expect(existsSync(root)).toBe(false);
+	expect(plain.exitCode).toBe(0);
+	for (const r of [plain, killed]) {
+		expect(rootOf(r)).toContain('acme-canon-');
+		expect(existsSync(rootOf(r))).toBe(false);
+	}
 });
