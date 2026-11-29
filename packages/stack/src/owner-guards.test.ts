@@ -259,8 +259,12 @@ const ENGINE_TOOL_FRAGMENTS: Readonly<Record<string, readonly string[]>> = {
 	'cli.test.ts': ["['node', RR_BIN, ...args]"],
 };
 
-// Долг: файлы стороны движка, которые ещё называют канон владельца. Список отсортирован; задача 8 опустошает его.
-const PENDING_SIDES: readonly string[] = ['acme.test.ts'];
+// Имя владельца в тексте стороны движка, по одному фрагменту на вхождение (проверка (д)).
+const ENGINE_OWNER_FRAGMENTS: Readonly<Record<string, readonly string[]>> = {
+	// Отрицательное утверждение сквозного теста acme: вывод на каноне acme не несёт имён владельца, поэтому
+	// регулярное выражение поиска называет их само.
+	'acme.test.ts': ['/alxwlw|\\.stack\\.jsonc|\\bstack\\b/g'],
+};
 
 // Вычитает фрагменты по одному вхождению; нехватку фрагмента возвращает нарушением своей проверки.
 const withoutFragments = (
@@ -303,7 +307,13 @@ function sideViolations(file: string, text?: string): string[] {
 		for (const hit of profileHits(tool.text, p)) out.push(`profile: ${hit}`);
 	}
 	// (д) alxwlw — только в импорте @alxwlw/repo-rules
-	for (const m of source.replace(OWNER_IMPORT_OK, '').matchAll(/\S*alxwlw\S*/g)) {
+	const named = withoutFragments(
+		source.replace(OWNER_IMPORT_OK, ''),
+		ENGINE_OWNER_FRAGMENTS[file] ?? [],
+		'owner',
+	);
+	out.push(...named.missing);
+	for (const m of named.text.matchAll(/\S*alxwlw\S*/g)) {
 		out.push(`owner: ${m[0]}`);
 	}
 	return out;
@@ -319,23 +329,19 @@ test('сторона движка: файлы перечислены, сторо
 	expect(ENGINE_SIDE).toStrictEqual(ENGINE_SIDE.toSorted());
 });
 
-test('сторона движка не знает канон владельца: файлы вне PENDING_SIDES чисты', () => {
+test('сторона движка не знает канон владельца: каждый файл чист', () => {
 	const dirty = Object.fromEntries(
-		ENGINE_SIDE.filter((f) => !PENDING_SIDES.includes(f))
-			.map((f) => [f, sideViolations(f)] as const)
-			.filter(([, v]) => v.length > 0),
+		ENGINE_SIDE.map((f) => [f, sideViolations(f)] as const).filter(([, v]) => v.length > 0),
 	);
 	expect(dirty).toStrictEqual({});
 });
 
-test('PENDING_SIDES: отсортирован, без повторов, каждый файл есть и ещё нарушает', () => {
-	expect(PENDING_SIDES).toStrictEqual([...new Set(PENDING_SIDES)].toSorted());
-	expect(PENDING_SIDES.filter((f) => !ENGINE_SIDE.includes(f))).toStrictEqual([]);
-	expect(PENDING_SIDES.filter((f) => sideViolations(f).length === 0)).toStrictEqual([]);
-});
-
-test('ENGINE_OWN_PLACE и ENGINE_TOOL_FRAGMENTS называют только файлы стороны движка', () => {
-	for (const f of [...Object.keys(ENGINE_OWN_PLACE), ...Object.keys(ENGINE_TOOL_FRAGMENTS)]) {
+test('ENGINE_OWN_PLACE, ENGINE_TOOL_FRAGMENTS и ENGINE_OWNER_FRAGMENTS называют только файлы стороны движка', () => {
+	for (const f of [
+		...Object.keys(ENGINE_OWN_PLACE),
+		...Object.keys(ENGINE_TOOL_FRAGMENTS),
+		...Object.keys(ENGINE_OWNER_FRAGMENTS),
+	]) {
 		expect(ENGINE_SIDE).toContain(f);
 	}
 });
@@ -390,14 +396,35 @@ test.each([
 });
 
 test('фрагмент таблицы вычитается из проверки, а его отсутствие — нарушение', () => {
-	const files = new Set([...Object.keys(ENGINE_OWN_PLACE), ...Object.keys(ENGINE_TOOL_FRAGMENTS)]);
+	const files = new Set([
+		...Object.keys(ENGINE_OWN_PLACE),
+		...Object.keys(ENGINE_TOOL_FRAGMENTS),
+		...Object.keys(ENGINE_OWNER_FRAGMENTS),
+	]);
 	for (const file of files) {
 		const place = ENGINE_OWN_PLACE[file] ?? [];
 		const tool = ENGINE_TOOL_FRAGMENTS[file] ?? [];
-		expect(sideViolations(file, [...place, ...tool].join('\n'))).toStrictEqual([]);
+		const named = ENGINE_OWNER_FRAGMENTS[file] ?? [];
+		expect(sideViolations(file, [...place, ...tool, ...named].join('\n'))).toStrictEqual([]);
 		expect(sideViolations(file, '')).toStrictEqual([
 			...place.map((f) => `import.meta: missing fragment ${f}`),
 			...tool.map((f) => `profile: missing fragment ${f}`),
+			...named.map((f) => `owner: missing fragment ${f}`),
 		]);
 	}
+});
+
+const ACME_NEGATIVE = '/alxwlw|\\.stack\\.jsonc|\\bstack\\b/g';
+const ACME_OWN = "join(import.meta.dir, 'testkit-acme.ts')";
+
+test('исключение (д): фрагмент acme.test.ts проходит, прочее имя владельца в нём и тот же фрагмент в другом файле — нет', () => {
+	expect(sideViolations('acme.test.ts', `${ACME_OWN}; t.match(${ACME_NEGATIVE})`)).toStrictEqual(
+		[],
+	);
+	expect(
+		sideViolations('acme.test.ts', `${ACME_OWN}; t.match(${ACME_NEGATIVE}); '@alxwlw/stack'`),
+	).toStrictEqual(["owner: '@alxwlw/stack'"]);
+	expect(sideViolations('sample.test.ts', `t.match(${ACME_NEGATIVE})`)).toStrictEqual([
+		`owner: t.match(${ACME_NEGATIVE})`,
+	]);
 });
