@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -143,7 +143,7 @@ test('канон acme без группы peers: peers-baseline говорит �
 	});
 });
 
-test('каталог канона acme удаляется при выходе процесса, который его создал', () => {
+test('каталог канона acme удаляется при выходе процесса, который его создал', async () => {
 	// Процесс — `bun test`: он не посылает 'exit', и каталог, убираемый одним обработчиком выхода, оставался бы.
 	const tmp = mkdtempSync(join(tmpdir(), 'stack-acme-exit-'));
 	const file = join(tmp, 'print-root.test.ts');
@@ -161,15 +161,21 @@ test('печатает каталог', () => {
 	const plain = Bun.spawnSync(['bun', 'test', file], { cwd: tmp, env: testEnv() });
 	// Раннер, который после выхода процесса убивает всю его группу (verify-task) или получает Ctrl-C: сторож
 	// в своей группе (detached) уцелеет и уберёт каталог.
-	const killed = spawnSync('sh', ['-c', 'bun test "$0"; kill -KILL 0', file], {
+	const child = spawn('sh', ['-c', 'bun test "$0"; kill -KILL 0', file], {
 		cwd: tmp,
 		env: testEnv(),
 		detached: true,
-		encoding: 'utf8',
+		stdio: ['ignore', 'pipe', 'inherit'],
 	});
+	let stdout = '';
+	child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()));
+	const signal = await new Promise<NodeJS.Signals | null>((resolve) =>
+		child.on('close', (_code, sig) => resolve(sig)),
+	);
+	const killed = { stdout };
 	rmSync(tmp, { recursive: true, force: true });
 	expect(plain.exitCode).toBe(0);
-	expect(killed.signal).toBe('SIGKILL');
+	expect(signal).toBe('SIGKILL');
 	for (const r of [plain, killed]) {
 		expect(rootOf(r)).toContain('acme-canon-');
 		expect(existsSync(rootOf(r))).toBe(false);

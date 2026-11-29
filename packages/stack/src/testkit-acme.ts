@@ -43,7 +43,6 @@ const watcher = spawn('sh', ['-c', 'cat >/dev/null; rm -rf "$0"', ACME_ROOT], {
 	stdio: ['pipe', 'inherit', 'inherit'],
 });
 watcher.unref();
-watcher.stdin?.unref?.();
 export const ACME_CANON: CanonPackage = readCanonPackage(ACME_ROOT);
 export const ACME_ENTRY: string = join(ACME_ROOT, 'src', 'cli.ts');
 
