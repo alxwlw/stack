@@ -250,7 +250,11 @@ describe('walkGuardrails: поиск бинарников и спутник', ()
 			parse: () => ({ version: '7.0.0', violations: [] }),
 		});
 		walk(
-			{ files: { 'x.run': 'x' }, tools: [runner], rows: { '/runner/bin x.run': OK() } },
+			{
+				files: { 'x.run': 'x', 'y.txt': 'y' },
+				tools: [runner],
+				rows: { '/runner/bin x.run': OK() },
+			},
 			({ out, calls }) => {
 				expect(parts(out).tools).toStrictEqual([
 					{ name: 'run', part: { version: '7.0.0', files: 1, violations: [] } },

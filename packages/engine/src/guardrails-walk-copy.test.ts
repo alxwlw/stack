@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'bun:test';
 
+import type { FollowPart, GuardrailRun } from './guardrails-tool.ts';
 import { copyTracked, walkGuardrails } from './guardrails-walk.ts';
 import { fakeGuardrailRunner, repoDir, withTmpRoot } from './testkit.ts';
 import { cleanMade, fakeTool, keyOf, made, names, OK, ok, parts, walk } from './testkit-walk.ts';
@@ -10,22 +11,60 @@ import { cleanMade, fakeTool, keyOf, made, names, OK, ok, parts, walk } from './
 afterAll(cleanMade);
 
 describe('walkGuardrails: копия и HOME', () => {
-	test('копия только когда нужна: place root — корень пуст, cwd не задан', () => {
-		let cwdSeen: string | undefined = 'unset';
+	test('cwd запуска: root — не задан, copy — под корнем временных каталогов', () => {
+		const cwds: Record<string, string | undefined> = { alpha: 'unset', beta: 'unset' };
 		walk(
 			{
-				files: { 'a.alpha': 'x' },
-				tools: [fakeTool('alpha')],
+				files: { 'a.alpha': 'x', 'b.beta': 'y' },
+				tools: [fakeTool('alpha'), fakeTool('beta', { place: 'copy' })],
 				rows: {
 					'/bin/alpha a.alpha': (cwd) => {
-						cwdSeen = cwd;
+						cwds.alpha = cwd;
+						return OK();
+					},
+					'/bin/beta b.beta': (cwd) => {
+						cwds.beta = cwd;
 						return OK();
 					},
 				},
 			},
 			({ tmp }) => {
-				expect(cwdSeen).toBeUndefined();
+				expect(cwds.alpha).toBeUndefined();
+				expect(cwds.beta?.startsWith(`${tmp}/stack-gitleaks-`)).toBe(true);
 				expect(readdirSync(tmp)).toStrictEqual([]);
+			},
+		);
+	});
+
+	test('cwd шага: у записи root launch без cwd, рядом с копией', () => {
+		let seen: string | undefined = 'unset';
+		const follow = {
+			label: 'step',
+			run: ({
+				launch,
+			}: {
+				launch: (c: string, a: string[]) => GuardrailRun;
+			}): FollowPart<string> => {
+				launch('probe', []);
+				return { skipped: 'done' };
+			},
+		};
+		walk(
+			{
+				files: { 'a.alpha': 'x', 'b.beta': 'y' },
+				tools: [fakeTool('alpha', { follow }), fakeTool('beta', { place: 'copy' })],
+				rows: {
+					'/bin/alpha a.alpha': OK(),
+					'/bin/beta b.beta': OK(),
+					probe: (cwd) => {
+						seen = cwd;
+						return OK();
+					},
+				},
+			},
+			({ out }) => {
+				expect(parts(out).steps).toStrictEqual([{ label: 'step', part: { skipped: 'done' } }]);
+				expect(seen).toBeUndefined();
 			},
 		);
 	});
@@ -86,17 +125,25 @@ describe('walkGuardrails: копия и HOME', () => {
 	});
 
 	test('запись place copy без готового бинарника не создаёт копию', () => {
+		let during: string[] | undefined;
 		walk(
 			{
-				files: { 'a.alpha': 'x' },
-				tools: [fakeTool('alpha', { place: 'copy' })],
-				pins: [],
-				env: { TMPDIR: '/nonexistent-for-copy' },
+				files: { 'a.alpha': 'x', 'c.gamma': 'z' },
+				tools: [fakeTool('alpha', { place: 'copy' }), fakeTool('gamma')],
+				pins: ['gamma'],
+				rows: {
+					'/bin/gamma c.gamma': (_cwd, env) => {
+						during = readdirSync(env.TMPDIR ?? '/nonexistent');
+						return OK();
+					},
+				},
 			},
 			({ out }) => {
 				expect(parts(out).tools).toStrictEqual([
 					{ name: 'alpha', part: { unavailable: '.prototools has no alpha pin' } },
+					ok('gamma', 1),
 				]);
+				expect(during).toStrictEqual([]);
 			},
 		);
 	});

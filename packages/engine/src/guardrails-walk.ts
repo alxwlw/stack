@@ -46,8 +46,8 @@ export function launchEnvironment(
 	return tools.reduce((acc, tool) => tool.environment?.(acc) ?? acc, env);
 }
 
-// Копия файлов в новый каталог по тем же относительным путям: gitleaks `dir` берёт один путь, а cwd
-// решает, где искать конфиг засева, `[extend]` и файл игнора. Сбой — каталог удалён и `unavailable`;
+// Копия файлов в новый каталог по тем же относительным путям: инструмент, которому нужен один каталог
+// как вход, получает его целиком, а cwd решает, где он ищет свои файлы настроек. Сбой — каталог удалён и `unavailable`;
 // каталог удаляет вызывающий.
 export function copyTracked(
 	root: string,
@@ -179,7 +179,7 @@ export function walkGuardrails<N extends string>(
 			const set = sets[i] ?? [];
 			let home: string | undefined;
 			if (t.emptyHome === true) {
-				// hadolint ищет конфиг в cwd, затем в XDG_CONFIG_HOME и HOME: оба указывают на новый пустой
+				// Инструмент ищет конфиг в cwd, затем в XDG_CONFIG_HOME и HOME: оба указывают на новый пустой
 				// каталог. Как в copyTracked: нет или недоступен TMPDIR — недоступность, а не исключение.
 				try {
 					home = mkdtempSync(join(tmpRoot(input.port.env), 'stack-home-'));
