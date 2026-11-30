@@ -381,7 +381,7 @@ describe('gitleaksTool', () => {
 
 describe('mergeBase', () => {
 	const SHA = 'ab'.repeat(20);
-	const SHA64 = 'cd'.repeat(32);
+	const SHA256_COMMIT = 'cd'.repeat(32);
 	const run = (over: Partial<GuardrailRun>): GuardrailRun => ({
 		code: 0,
 		out: '',
@@ -393,7 +393,7 @@ describe('mergeBase', () => {
 	});
 	test('sha1 и sha256 из stdout', () => {
 		expect(mergeBase(run({ out: `${SHA}\n` }), 'origin/main')).toBe(SHA);
-		expect(mergeBase(run({ out: `${SHA64}\n` }), 'origin/main')).toBe(SHA64);
+		expect(mergeBase(run({ out: `${SHA256_COMMIT}\n` }), 'origin/main')).toBe(SHA256_COMMIT);
 	});
 	test('код 1 без stderr — exited with 1', () => {
 		expect(mergeBase(run({ code: 1 }), 'origin/main')).toStrictEqual({
