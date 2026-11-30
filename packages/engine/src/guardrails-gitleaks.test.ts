@@ -213,6 +213,7 @@ describe('copyTracked', () => {
 		withTmpRoot((tmp) => {
 			const r = copyTracked(src, names, { TMPDIR: tmp });
 			if ('unavailable' in r) throw new Error(r.unavailable);
+			made.push(r.dir);
 			expect(r.dir.startsWith(join(tmp, 'stack-gitleaks-'))).toBe(true);
 			expect(listAll(r.dir).sort()).toStrictEqual([...names].sort());
 			for (const n of names) expect(readFileSync(join(r.dir, n), 'utf8')).toBe(`c:${n}`);
@@ -223,6 +224,7 @@ describe('copyTracked', () => {
 		const src = repoDir({ 'a.ts': 'a' });
 		made.push(src);
 		const r = copyTracked(src, ['a.ts'], { TMPDIR: '/nonexistent' });
+		if ('dir' in r) made.push(r.dir);
 		expect('unavailable' in r && r.unavailable.startsWith('copy: ')).toBe(true);
 	});
 
