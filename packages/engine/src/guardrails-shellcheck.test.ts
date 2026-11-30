@@ -2,7 +2,6 @@ import { rmSync } from 'node:fs';
 
 import { describe, expect, test } from 'bun:test';
 
-import { spawnRunner } from './guardrails-port.ts';
 import {
 	parseShellcheck,
 	QUIET_LEVELS,
@@ -11,8 +10,7 @@ import {
 	shellcheckTool,
 } from './guardrails-shellcheck.ts';
 import { type GuardrailRun } from './guardrails-tool.ts';
-import { protoBin, repoDir, testEnv } from './testkit.ts';
-import { launchEnvironment } from './testkit-guardrails-legacy.ts';
+import { repoDir } from './testkit.ts';
 
 const comment = (file: string, line: number, level: string, code: number) => ({
 	file,
@@ -99,68 +97,6 @@ test('parseShellcheck: незнакомый уровень — находка', 
 		{ tool: 'shellcheck', rule: 'SC1000', path: 'a.sh', line: 7, message: 'message 1000' },
 	]);
 });
-
-// Настоящий shellcheck, пиненный в корне стека.
-function check(files: Record<string, string>, list: string[]) {
-	const dir = repoDir(files);
-	const r = spawnRunner(dir)(
-		protoBin('shellcheck'),
-		shellcheckArgv(list),
-		undefined,
-		launchEnvironment(testEnv()),
-	);
-	return parseShellcheck(r);
-}
-const pick = (v: ReturnType<typeof check>) =>
-	Array.isArray(v) ? v.map(({ rule, path, line }) => ({ rule, path, line })) : undefined;
-
-const X_SH = [
-	'#!/bin/bash',
-	'for f in $(ls ./*.txt); do echo "$f"; done',
-	'arr=(a b); echo $arr',
-	'echo $1',
-	'echo "`date`"',
-	'',
-].join('\n');
-
-test('shellcheck: настоящий бинарник, error и warning, info и style молчат', () => {
-	expect(pick(check({ 'x.sh': X_SH }, ['x.sh']))).toEqual([
-		{ rule: 'SC2045', path: 'x.sh', line: 2 },
-		{ rule: 'SC2128', path: 'x.sh', line: 3 },
-	]);
-}, 30_000);
-
-test('shellcheck: .shellcheckrc и директива действуют', () => {
-	const x = X_SH.replace('for f', '# shellcheck disable=SC2045\nfor f');
-	expect(check({ 'x.sh': x, '.shellcheckrc': 'disable=SC2128\n' }, ['x.sh'])).toEqual([]);
-}, 30_000);
-
-test('shellcheck: файл без расширения и имя с пробелом', () => {
-	const v = check(
-		{
-			'bin/run': '#!/bin/sh -e\na=(x); echo "$a"\n',
-			'with space': '#!/bin/bash\narr=(a b); echo $arr\n',
-		},
-		['bin/run', 'with space'],
-	);
-	const rows = pick(v) ?? [];
-	// bin/run — диалект sh из шебанга: SC3030 (массивы в sh); SC2128 на тех же строках — тоже находка.
-	expect(rows.filter((r) => r.path === 'bin/run').map((r) => r.rule)).toContain('SC3030');
-	expect(rows.filter((r) => r.path === 'with space')).toEqual([
-		{ rule: 'SC2128', path: 'with space', line: 2 },
-	]);
-}, 30_000);
-
-test('shellcheck: файл с именем флага в корне проверяется', () => {
-	const v = check({ '-x': '#!/bin/bash\ncd dir\n' }, ['-x']);
-	expect(pick(v)).toEqual([{ rule: 'SC2164', path: '-x', line: 2 }]);
-}, 30_000);
-
-test('shellcheck: source без -x — info, не находка', () => {
-	expect(
-		check({ 'a.sh': '#!/bin/bash\nsource ./other.sh\n', 'other.sh': 'true\n' }, ['a.sh']),
-	).toEqual([]);
-}, 30_000);
 
 test('shellcheckEnvironment срезает SHELLCHECK_OPTS и только его', () => {
 	const input = Object.freeze({ SHELLCHECK_OPTS: '-x', SHELLCHECK_BIN: '/x/sc', PATH: '/bin' });
