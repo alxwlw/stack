@@ -8,6 +8,7 @@ import {
 	markdownlintCommand,
 	parseMarkdownlint,
 } from '../../engine/src/guardrails-markdownlint.ts';
+import { launchEnvironment } from '../../engine/src/guardrails.ts';
 import { spawnRunner } from '../../engine/src/guardrails-port.ts';
 import { repoDir, testEnv } from '../../engine/src/testkit.ts';
 import { canonFile } from './testkit-owner.ts';
@@ -33,7 +34,7 @@ describe('настоящий раннер', () => {
 	};
 	const runIn = (dir: string) => {
 		const { cmd, argv } = markdownlintCommand();
-		return spawnRunner(dir, testEnv())(cmd, argv, dir);
+		return spawnRunner(dir)(cmd, argv, dir, launchEnvironment(testEnv()));
 	};
 	const parsed = (dir: string) => {
 		const p = parseMarkdownlint(runIn(dir));
@@ -73,7 +74,11 @@ describe('настоящий раннер', () => {
 			writeFileSync(join(home, '.bunfig.toml'), 'preload = ["./missing.ts"]\n');
 			const dir = fixture(CANON_FILES);
 			const { cmd, argv } = markdownlintCommand();
-			const r = spawnRunner(dir, testEnv())(cmd, argv, dir, { HOME: home, XDG_CONFIG_HOME: home });
+			const r = spawnRunner(dir)(cmd, argv, dir, {
+				...launchEnvironment(testEnv()),
+				HOME: home,
+				XDG_CONFIG_HOME: home,
+			});
 			const p = parseMarkdownlint(r);
 			if ('unavailable' in p) throw new Error(p.unavailable);
 			expect(p.violations).toMatchObject(FINDING);

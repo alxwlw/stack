@@ -67,7 +67,7 @@ describe('настоящий gitleaks через читатель', () => {
 
 	function scan(dir: string) {
 		const env = testEnv({ GITLEAKS_BIN: bin });
-		const out = readGuardrails(dir, prototools, { run: spawnRunner(dir, env), env }, NO_PR);
+		const out = readGuardrails(dir, prototools, { run: spawnRunner(dir), env }, NO_PR);
 		if ('unavailable' in out) throw new Error(out.unavailable);
 		return { out, part: out.tools.gitleaks };
 	}

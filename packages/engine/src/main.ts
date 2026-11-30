@@ -62,7 +62,7 @@ export async function main(packageRoot: URL): Promise<never> {
 				print,
 				peers: pnpmPeers(env),
 				repoRules: inProcessRepoRules,
-				guardrails: (repoRoot) => spawnRunner(repoRoot, env),
+				guardrails: (repoRoot) => spawnRunner(repoRoot),
 				run: runProcess(env, print),
 				github: (repoRoot) => ghGitHub(repoRoot),
 				registry: npmRegistryReader(),

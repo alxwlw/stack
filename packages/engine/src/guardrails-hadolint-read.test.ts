@@ -39,7 +39,12 @@ function fakePort(table: Record<string, Row>, env: Record<string, string>) {
 	const calls: string[] = [];
 	const port: GuardrailsPort = {
 		env,
-		run: (cmd, argv, cwd, extra) => {
+		run: (cmd, argv, cwd, full) => {
+			// Строки таблицы видят только дополнение запуска (HOME), не полное окружение.
+			const extra =
+				'HOME' in full
+					? { HOME: full.HOME ?? '', XDG_CONFIG_HOME: full.XDG_CONFIG_HOME ?? '' }
+					: undefined;
 			const key = [cmd, ...argv].join(' ');
 			calls.push(key);
 			const hit = table[key];

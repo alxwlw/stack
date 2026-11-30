@@ -56,7 +56,7 @@ export function checkDir(
 			ports: {
 				peers: pnpmPeers(env),
 				'repo-rules': inProcessRepoRules,
-				guardrails: spawnRunner(dir, env),
+				guardrails: spawnRunner(dir),
 			},
 			env,
 			base: opts.base,

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 
+import { launchEnvironment } from './guardrails.ts';
 import { type GuardrailRun, spawnRunner } from './guardrails-port.ts';
 import {
 	parseShellcheck,
@@ -98,7 +99,12 @@ test('parseShellcheck: незнакомый уровень — находка', 
 // Настоящий shellcheck, пиненный в корне стека.
 function check(files: Record<string, string>, list: string[]) {
 	const dir = repoDir(files);
-	const r = spawnRunner(dir, testEnv())(protoBin('shellcheck'), shellcheckArgv(list));
+	const r = spawnRunner(dir)(
+		protoBin('shellcheck'),
+		shellcheckArgv(list),
+		undefined,
+		launchEnvironment(testEnv()),
+	);
 	return parseShellcheck(r);
 }
 const pick = (v: ReturnType<typeof check>) =>

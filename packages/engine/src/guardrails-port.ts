@@ -9,17 +9,26 @@ export interface GuardrailRun {
 	err: string;
 }
 
-// cwd — каталог процесса; без него корень репозитория (spawnRunner). env дописывается поверх
-// окружения из параметра spawnRunner, очищенного им.
+// cwd — каталог процесса; без него корень репозитория (spawnRunner). env — полное окружение
+// запуска: порт его не правит.
 export type GuardrailRunner = (
 	cmd: string,
 	argv: string[],
+	cwd: string | undefined,
+	env: NodeJS.ProcessEnv,
+) => GuardrailRun;
+
+// Запуск с окружением группы (его собирает читатель); extra идёт поверх.
+export type GuardrailLaunch = (
+	cmd: string,
+	argv: string[],
 	cwd?: string,
-	env?: Readonly<Record<string, string>>,
+	extra?: Readonly<Record<string, string>>,
 ) => GuardrailRun;
 
 export interface GuardrailsPort {
 	run: GuardrailRunner;
+	// Окружение прогона без поправок инструментов.
 	env: NodeJS.ProcessEnv;
 }
 
@@ -58,49 +67,13 @@ export function failureReason(run: GuardrailRun): string {
 	return first ?? `exited with ${run.code}`;
 }
 
-// Адаптер порта: процесс в корне репозитория (или в cwd вызова), окружение из параметра без
-// SHELLCHECK_OPTS, GITLEAKS_CONFIG, GITLEAKS_CONFIG_TOML, всеми HADOLINT_* и YAMLLINT_CONFIG_FILE:
-// первая подменяет порог shellcheck, две следующие — конфиг gitleaks целиком (в обход конфига
-// засева репозитория и его `[extend]`), HADOLINT_* меняют уровни, игнор и формат вывода hadolint,
-// последняя — конфиг yamllint, и чужая настройка из окружения сделала бы прогон другим, чем у
-// соседа. UV_* не трогаются: прокси, зеркала и кэш uv нужны в CI. Не запустился — код -1 и причина
-// в stderr.
-export function spawnRunner(root: string, parent: NodeJS.ProcessEnv): GuardrailRunner {
-	const env: NodeJS.ProcessEnv = Object.fromEntries(
-		Object.entries(parent).filter(([key]) => !key.startsWith('HADOLINT_')),
-	);
-	delete env.SHELLCHECK_OPTS;
-	delete env.GITLEAKS_CONFIG;
-	delete env.GITLEAKS_CONFIG_TOML;
-	delete env.YAMLLINT_CONFIG_FILE;
-	// Вывод `git log` внутри `gitleaks git` зависит от конфига git пользователя или репозитория, и
-	// gitleaks разбирает его как есть. При color.ui или color.diff = always печатаются escape-коды:
-	// gitleaks не разбирает дифф, выходит с 0 и `[]` без строки ERR, и секрет в коммите PR пропущен.
-	// При format.pretty = oneline, raw или format:… и log.date = relative находка приходит с пустым
-	// Commit, при log.abbrevCommit = true — с сокращённым: сообщение `(commit )` и отпечаток для
-	// ignore-строки расходятся с CI. Конфиг git не отключается целиком (в CI в нём safe.directory),
-	// поэтому ключи заданы нейтрально парами GIT_CONFIG_*, дописанными к уже заданным.
-	// Остальные ключи проверены на gitleaks 8.30.1 и находок не меняют: diff.noprefix,
-	// diff.mnemonicPrefix, log.showSignature.
-	const count = Number.parseInt(env.GIT_CONFIG_COUNT ?? '', 10);
-	const n = Number.isInteger(count) && count >= 0 ? count : 0;
-	const neutral: [string, string][] = [
-		['color.ui', 'never'],
-		['color.diff', 'never'],
-		['format.pretty', 'medium'],
-		['log.date', 'default'],
-		['log.abbrevCommit', 'false'],
-	];
-	env.GIT_CONFIG_COUNT = String(n + neutral.length);
-	neutral.forEach(([key, value], i) => {
-		env[`GIT_CONFIG_KEY_${n + i}`] = key;
-		env[`GIT_CONFIG_VALUE_${n + i}`] = value;
-	});
-	return (cmd, argv, cwd, extra) => {
-		// extra последним: бьёт и окружение из параметра, и пары GIT_CONFIG_*.
+// Адаптер порта: процесс в корне репозитория (или в cwd вызова) с данным окружением как есть.
+// Не запустился — код -1 и причина в stderr.
+export function spawnRunner(root: string): GuardrailRunner {
+	return (cmd, argv, cwd, env) => {
 		const r = spawnSync(cmd, argv, {
 			cwd: cwd ?? root,
-			env: { ...env, ...extra },
+			env,
 			encoding: 'utf8',
 			maxBuffer: 1 << 30,
 		});

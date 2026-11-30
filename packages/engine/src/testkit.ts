@@ -209,18 +209,30 @@ export function fakeRepoRulesReader(...runs: RepoRulesRun[]): {
 	};
 }
 
-// Порт guardrails: ключ таблицы — «cmd argv…»; вызов вне таблицы бросает.
-export function fakeGuardrailRunner(table: Record<string, GuardrailRun>): {
+// Порт guardrails: ключ таблицы — «cmd argv…»; строка — готовый ответ или функция от cwd и окружения
+// вызова. Журнал держит cwd и окружение каждого вызова; вызов вне таблицы пишется и бросает.
+export type GuardrailRow =
+	| GuardrailRun
+	| ((cwd: string | undefined, env: NodeJS.ProcessEnv) => GuardrailRun);
+
+export interface GuardrailCall {
+	cmd: string;
+	argv: string[];
+	cwd: string | undefined;
+	env: NodeJS.ProcessEnv;
+}
+
+export function fakeGuardrailRunner(table: Record<string, GuardrailRow>): {
 	run: GuardrailRunner;
-	calls: [string, string[]][];
+	calls: GuardrailCall[];
 } {
-	const calls: [string, string[]][] = [];
+	const calls: GuardrailCall[] = [];
 	return {
-		run: (cmd, argv) => {
-			calls.push([cmd, argv]);
+		run: (cmd, argv, cwd, env) => {
+			calls.push({ cmd, argv, cwd, env });
 			const hit = table[[cmd, ...argv].join(' ')];
 			if (hit === undefined) throw new Error(`unexpected call: ${cmd} ${argv.join(' ')}`);
-			return hit;
+			return typeof hit === 'function' ? hit(cwd, env) : hit;
 		},
 		calls,
 	};

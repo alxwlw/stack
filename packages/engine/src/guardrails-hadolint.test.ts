@@ -11,6 +11,7 @@ import {
 	parseHadolint,
 	shortReason,
 } from './guardrails-hadolint.ts';
+import { launchEnvironment } from './guardrails.ts';
 import { type GuardrailRun, spawnRunner } from './guardrails-port.ts';
 import { protoBin, repoDir, testEnv } from './testkit.ts';
 
@@ -160,7 +161,8 @@ describe('настоящий hadolint', () => {
 		const dir = repoDir(files);
 		const home = mkdtempSync(join(tmpdir(), 'stack-home-test-'));
 		dirs.push(dir, home);
-		const r = spawnRunner(dir, testEnv())(bin, hadolintArgv(names), dir, {
+		const r = spawnRunner(dir)(bin, hadolintArgv(names), dir, {
+			...launchEnvironment(testEnv()),
 			HOME: home,
 			XDG_CONFIG_HOME: home,
 		});

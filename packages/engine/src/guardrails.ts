@@ -26,23 +26,26 @@ import {
 	gitleaksDirArgv,
 	gitleaksGitArgv,
 	type GitleaksLeak,
+	gitleaksEnvironment,
 	parseGitleaks,
 } from './guardrails-gitleaks.ts';
-import { hadolintArgv, parseHadolint } from './guardrails-hadolint.ts';
+import { hadolintArgv, hadolintEnvironment, parseHadolint } from './guardrails-hadolint.ts';
 import { markdownlintCommand, parseMarkdownlint } from './guardrails-markdownlint.ts';
 import {
+	type GuardrailLaunch,
 	type GuardrailsPort,
 	type GuardrailTool,
 	type GuardrailViolation,
 	type Unavailable,
 } from './guardrails-port.ts';
-import { parseShellcheck, shellcheckArgv } from './guardrails-shellcheck.ts';
+import { parseShellcheck, shellcheckArgv, shellcheckEnvironment } from './guardrails-shellcheck.ts';
 import {
 	parseYamllint,
 	YAMLLINT_CONFIG_FILES,
 	YAMLLINT_VERSION,
 	yamllintArgv,
 	yamllintConfig,
+	yamllintEnvironment,
 } from './guardrails-yamllint.ts';
 import type { PrBase } from './pr-base.ts';
 
@@ -60,17 +63,17 @@ function isUnavailable(v: object): v is Unavailable {
 }
 
 // Бинарник найден, файлы есть — инструмент запущен на них; разбор — parse. cwd и env — каталог и
-// переопределения окружения процесса (порт: корень репозитория и окружение родителя без них).
+// переопределения окружения процесса (launch: корень репозитория и окружение группы без них).
 function runPart(
 	located: { bin: string; version: string },
 	argv: string[],
 	files: number,
-	port: GuardrailsPort,
-	parse: (run: ReturnType<GuardrailsPort['run']>) => GuardrailViolation[] | Unavailable,
+	launch: GuardrailLaunch,
+	parse: (run: ReturnType<GuardrailLaunch>) => GuardrailViolation[] | Unavailable,
 	cwd?: string,
 	env?: Readonly<Record<string, string>>,
 ): ToolPart {
-	const parsed = parse(port.run(located.bin, argv, cwd, env));
+	const parsed = parse(launch(located.bin, argv, cwd, env));
 	if (!Array.isArray(parsed)) return parsed;
 	return { version: located.version, files, violations: parsed };
 }
@@ -132,10 +135,10 @@ function readGitleaks(
 	files: readonly string[],
 	gitleaks: { bin: string; version: string },
 	dir: string,
-	port: GuardrailsPort,
+	launch: GuardrailLaunch,
 	pr: PrBase,
 ): { part: ToolPart; commits: CommitsPart } {
-	const parsed = parseGitleaks(port.run(gitleaks.bin, gitleaksDirArgv(), dir));
+	const parsed = parseGitleaks(launch(gitleaks.bin, gitleaksDirArgv(), dir));
 	if (!Array.isArray(parsed)) return { part: parsed, commits: { skipped: 'gitleaks unavailable' } };
 	return {
 		part: {
@@ -143,7 +146,7 @@ function readGitleaks(
 			files: files.length,
 			violations: parsed.map((leak) => toViolation(leak)),
 		},
-		commits: readCommits(root, files, gitleaks.bin, dir, port, pr),
+		commits: readCommits(root, files, gitleaks.bin, dir, launch, pr),
 	};
 }
 
@@ -153,7 +156,7 @@ function readHadolint(
 	set: readonly string[],
 	hadolint: { bin: string; version: string },
 	dir: string,
-	port: GuardrailsPort,
+	launch: GuardrailLaunch,
 ): ToolPart {
 	let home: string;
 	try {
@@ -163,7 +166,7 @@ function readHadolint(
 		return { unavailable: `home: ${e instanceof Error ? e.message : String(e)}` };
 	}
 	try {
-		return runPart(hadolint, hadolintArgv(set), set.length, port, parseHadolint, dir, {
+		return runPart(hadolint, hadolintArgv(set), set.length, launch, parseHadolint, dir, {
 			HOME: home,
 			XDG_CONFIG_HOME: home,
 		});
@@ -178,13 +181,13 @@ function readYamllint(
 	config: string,
 	uv: { bin: string },
 	dir: string,
-	port: GuardrailsPort,
+	launch: GuardrailLaunch,
 ): ToolPart {
 	return runPart(
 		{ bin: uv.bin, version: YAMLLINT_VERSION },
 		yamllintArgv(config),
 		set.length,
-		port,
+		launch,
 		parseYamllint,
 		dir,
 	);
@@ -192,9 +195,9 @@ function readYamllint(
 
 // markdownlint-cli2 идёт раннером stack под bun в копии: версия — из отчёта раннера (точная
 // зависимость stack), число в пометке — число кандидатов (*.md, *.mdx), а не файлов после игноров.
-function readMarkdownlint(set: readonly string[], dir: string, port: GuardrailsPort): ToolPart {
+function readMarkdownlint(set: readonly string[], dir: string, launch: GuardrailLaunch): ToolPart {
 	const { cmd, argv } = markdownlintCommand();
-	const parsed = parseMarkdownlint(port.run(cmd, argv, dir));
+	const parsed = parseMarkdownlint(launch(cmd, argv, dir));
 	if ('unavailable' in parsed) return parsed;
 	return { version: parsed.version, files: set.length, violations: parsed.violations };
 }
@@ -204,21 +207,32 @@ function readCommits(
 	files: readonly string[],
 	bin: string,
 	dir: string,
-	port: GuardrailsPort,
+	launch: GuardrailLaunch,
 	pr: PrBase,
 ): CommitsPart {
 	if (!('base' in pr)) return pr;
-	const mb = mergeBase(port.run('git', mergeBaseArgv(pr.base), root), pr.base);
+	const mb = mergeBase(launch('git', mergeBaseArgv(pr.base), root), pr.base);
 	if (typeof mb !== 'string') return mb;
 	const range = `${mb}..HEAD`;
 	const parsed = parseGitleaks(
-		port.run(bin, gitleaksGitArgv(root, range, files.includes(GITLEAKS_CONFIG_FILE)), dir),
+		launch(bin, gitleaksGitArgv(root, range, files.includes(GITLEAKS_CONFIG_FILE)), dir),
 	);
 	if (!Array.isArray(parsed)) return parsed;
 	return {
 		range: `${mb.slice(0, 12)}..HEAD`,
 		violations: parsed.map((leak) => toViolation(leak, ` (commit ${leak.commit.slice(0, 12)})`)),
 	};
+}
+
+// Окружение запуска группы: окружение прогона с поправками инструментов в порядке GUARDRAIL_TOOLS.
+// Вход не меняется. До фазы 2 список поправок — константа.
+export function launchEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	return [
+		shellcheckEnvironment,
+		gitleaksEnvironment,
+		hadolintEnvironment,
+		yamllintEnvironment,
+	].reduce((acc, correct) => correct(acc), env);
 }
 
 export function readGuardrails(
@@ -229,7 +243,10 @@ export function readGuardrails(
 ): GuardrailsOutcome {
 	// Скан коммитов идёт с cwd = копия и зовёт `git -C <корень>`: относительный корень там не найти.
 	const root = resolve(repoRoot);
-	const tracked = trackedFiles(port.run('git', [...TRACKED_FILES_ARGV]));
+	const env = launchEnvironment(port.env);
+	const launch: GuardrailLaunch = (cmd, argv, cwd, extra) =>
+		port.run(cmd, argv, cwd, extra === undefined ? env : { ...env, ...extra });
+	const tracked = trackedFiles(launch('git', [...TRACKED_FILES_ARGV]));
 	if (isUnavailable(tracked)) return tracked;
 	const files = regularFiles(root, tracked);
 	const workflows = workflowFiles(files);
@@ -253,7 +270,7 @@ export function readGuardrails(
 	const pins = repoPins(prototools);
 	// shellcheck нужен обоим наборам: скриптам — как инструмент, workflow — как пиненный бинарник actionlint.
 	const needShellcheck = workflows.length > 0 || scripts.length > 0;
-	const shellcheck = needShellcheck ? locateTool('shellcheck', pins, port) : undefined;
+	const shellcheck = needShellcheck ? locateTool('shellcheck', pins, port.env, launch) : undefined;
 	let shellcheckPart: ToolPart = none;
 	if (shellcheck !== undefined && isUnavailable(shellcheck)) shellcheckPart = shellcheck;
 	else if (shellcheck !== undefined && scripts.length > 0) {
@@ -261,14 +278,14 @@ export function readGuardrails(
 			shellcheck,
 			shellcheckArgv(scripts),
 			scripts.length,
-			port,
+			launch,
 			parseShellcheck,
 		);
 	}
 
 	let actionlintPart: ToolPart = none;
 	if (workflows.length > 0) {
-		const actionlint = locateTool('actionlint', pins, port);
+		const actionlint = locateTool('actionlint', pins, port.env, launch);
 		actionlintPart = isUnavailable(actionlint)
 			? actionlint
 			: runPart(
@@ -278,7 +295,7 @@ export function readGuardrails(
 						workflows,
 					),
 					workflows.length,
-					port,
+					launch,
 					parseActionlint,
 				);
 	}
@@ -288,14 +305,17 @@ export function readGuardrails(
 	// Копия файлов всегда непуста (files.length > 0), поэтому gitleaks ищется всегда;
 	// hadolint — только при Dockerfile среди файлов, markdownlint-cli2 — только при Markdown (бинарника
 	// нет: раннер — скрипт stack), yamllint — только при YAML и конфиге среди них (иначе uv не ищется).
-	const gitleaks = locateTool('gitleaks', pins, port);
+	const gitleaks = locateTool('gitleaks', pins, port.env, launch);
 	const dockerSet = dockerfiles(files);
-	const hadolint = dockerSet.length > 0 ? locateTool('hadolint', pins, port) : undefined;
+	const hadolint =
+		dockerSet.length > 0 ? locateTool('hadolint', pins, port.env, launch) : undefined;
 	const markdownSet = markdownFiles(files);
 	const yamlSet = yamlFiles(files);
 	const yamlConfig = yamllintConfig(files);
 	const uv =
-		yamlSet.length > 0 && yamlConfig !== undefined ? locateTool('uv', pins, port) : undefined;
+		yamlSet.length > 0 && yamlConfig !== undefined
+			? locateTool('uv', pins, port.env, launch)
+			: undefined;
 	let gitleaksPart: ToolPart = isUnavailable(gitleaks) ? gitleaks : none;
 	let hadolintPart: ToolPart =
 		hadolint === undefined ? none : isUnavailable(hadolint) ? hadolint : none;
@@ -320,16 +340,23 @@ export function readGuardrails(
 	) {
 		const copied = withTrackedCopy(root, files, (dir) => {
 			if (gitleaksReady !== undefined) {
-				({ part: gitleaksPart, commits } = readGitleaks(root, files, gitleaksReady, dir, port, pr));
+				({ part: gitleaksPart, commits } = readGitleaks(
+					root,
+					files,
+					gitleaksReady,
+					dir,
+					launch,
+					pr,
+				));
 			}
 			if (hadolintReady !== undefined) {
-				hadolintPart = readHadolint(dockerSet, hadolintReady, dir, port);
+				hadolintPart = readHadolint(dockerSet, hadolintReady, dir, launch);
 			}
 			if (markdownSet.length > 0) {
-				markdownlintPart = readMarkdownlint(markdownSet, dir, port);
+				markdownlintPart = readMarkdownlint(markdownSet, dir, launch);
 			}
 			if (uvReady !== undefined && yamlConfig !== undefined) {
-				yamllintPart = readYamllint(yamlSet, yamlConfig, uvReady, dir, port);
+				yamllintPart = readYamllint(yamlSet, yamlConfig, uvReady, dir, launch);
 			}
 			// Недоступность частей, шедших по копии, — пути репозитория, а не копии (она удаляется).
 			gitleaksPart = inRepo(gitleaksPart, dir);

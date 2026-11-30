@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
+import { launchEnvironment } from '../../engine/src/guardrails.ts';
 import { spawnRunner } from '../../engine/src/guardrails-port.ts';
 import {
 	parseYamllint,
@@ -43,7 +44,9 @@ describe('настоящий uv и yamllint', () => {
 		'две находки: key-duplicates и truthy; игнор и не-YAML не попадают',
 		() => {
 			const dir = fixture();
-			const parsed = parseYamllint(spawnRunner(dir, testEnv())(uv, yamllintArgv('.yamllint'), dir));
+			const parsed = parseYamllint(
+				spawnRunner(dir)(uv, yamllintArgv('.yamllint'), dir, launchEnvironment(testEnv())),
+			);
 			if (!Array.isArray(parsed)) throw new Error(JSON.stringify(parsed));
 			expect(parsed.map((v) => `${v.rule} ${v.path}:${v.line}`).sort()).toStrictEqual([
 				'key-duplicates dup.yml:2',
@@ -58,7 +61,9 @@ describe('настоящий uv и yamllint', () => {
 		() => {
 			const dir = fixture();
 			rmSync(join(dir, '.yamllint-ignores'));
-			const parsed = parseYamllint(spawnRunner(dir, testEnv())(uv, yamllintArgv('.yamllint'), dir));
+			const parsed = parseYamllint(
+				spawnRunner(dir)(uv, yamllintArgv('.yamllint'), dir, launchEnvironment(testEnv())),
+			);
 			expect(parsed).toMatchObject({ unavailable: expect.stringMatching(/^FileNotFoundError/) });
 		},
 		TIMEOUT,
@@ -70,7 +75,8 @@ describe('настоящий uv и yamllint', () => {
 			const dir = fixture();
 			const cache = mkdtempSync(join(tmpdir(), 'stack-uv-cache-'));
 			dirs.push(cache);
-			const r = spawnRunner(dir, testEnv())(uv, yamllintArgv('.yamllint'), dir, {
+			const r = spawnRunner(dir)(uv, yamllintArgv('.yamllint'), dir, {
+				...launchEnvironment(testEnv()),
 				UV_OFFLINE: '1',
 				UV_CACHE_DIR: cache,
 			});
@@ -86,10 +92,11 @@ describe('настоящий uv и yamllint', () => {
 		() => {
 			const dir = fixture();
 			// argv — из yamllintArgv с хвостом `-f parsable -c <config> .`, заменённым на `--version`.
-			const r = spawnRunner(dir, testEnv())(
+			const r = spawnRunner(dir)(
 				uv,
 				[...yamllintArgv('.yamllint').slice(0, -5), '--version'],
 				dir,
+				launchEnvironment(testEnv()),
 			);
 			expect(r.out.trim()).toBe(`yamllint ${YAMLLINT_VERSION}`);
 		},
