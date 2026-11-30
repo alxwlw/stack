@@ -191,9 +191,11 @@ test.each(["mkdtempSync(join(root, 'stack-gitleaks-'))", 'guardrails'])(
 	},
 );
 
-// Подставной порт группы — только `fakeGuardrailRunner` testkit: в тестах guardrails нет местных
-// портов-таблиц и таблиц по `[cmd, ...argv].join(' ')`; ключ записи журнала — `keyOf` / `rowKey` testkit-walk.
-const FAKE_PORT = /\bfakePort\b|\[\s*[\w.]+\s*,\s*\.\.\.\s*[\w.]+\s*\]\s*\.join\(\s*['"] ['"]\s*\)/;
+// Подставной порт группы — только `fakeGuardrailRunner` testkit. Сторож ищет два признака местного порта:
+// имя прежнего помощника и ключ таблицы `[cmd, ...argv].join(' ')`; ключ записи журнала — `keyOf` / `rowKey`
+// testkit-walk. Другие способы собрать ключ (шаблон, конкатенация) он не видит.
+const FAKE_PORT =
+	/\bfake[P]ort\b|\[\s*[\w.]+\s*,\s*\.\.\.\s*[\w.]+\s*\]\s*\.join\(\s*['"] ['"]\s*\)/;
 const ENGINE_SRC = join(ROOT, 'packages', 'engine', 'src');
 const GUARDRAIL_TESTS = readdirSync(ENGINE_SRC).filter(
 	(f) => f.startsWith('guardrails') && f.endsWith('.test.ts'),

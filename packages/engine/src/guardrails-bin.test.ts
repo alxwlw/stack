@@ -6,8 +6,8 @@ import { gitleaksTool } from './guardrails-gitleaks.ts';
 import { type GuardrailLaunch } from './guardrails-port.ts';
 import { shellcheckTool } from './guardrails-shellcheck.ts';
 import { type GuardrailRun } from './guardrails-tool.ts';
-import { fakeGuardrailRunner, type GuardrailRow } from './testkit.ts';
-import { keyOf, ROOT_PINS } from './testkit-walk.ts';
+import { fakeGuardrailRunner, type GuardrailRow, ROOT } from './testkit.ts';
+import { keyOf, parts, ROOT_PINS, walkReal } from './testkit-walk.ts';
 
 // Подставной порт группы с журналом; запуск тоже с окружением вызова поверх окружения группы.
 function locator(table: Record<string, GuardrailRow>, env: NodeJS.ProcessEnv = {}) {
@@ -21,7 +21,7 @@ const ok = (out: string): GuardrailRun => ({ code: 0, out, err: '' });
 const PINS = { actionlint: '1.7.12', shellcheck: '0.11.0' };
 const SC_OUT = 'ShellCheck - shell script analysis tool\nversion: 0.11.0\nlicense: GPL\n';
 const AGENT_LINE =
-	'{"type":"message","message":"Detected an AI agent environment, switching output."}';
+	'{"type":"message","message":"Detected an AI agent environment, printing as NDJSON. Trace logs are written to stderr, while user-facing logs are written to stdout."}';
 
 test('repoPins: пины, нет файла, битый TOML', () => {
 	const pins = repoPins(
@@ -178,3 +178,19 @@ test('locateTool gitleaks: проба — `version`, версия не пина 
 		unavailable: `gitleaks 0.0.1 at /x/gl, .prototools pins ${GL_PIN} (from GITLEAKS_BIN)`,
 	});
 });
+
+test('поиск на настоящем proto через обход: без <NAME>_BIN идёт `proto bin`, версия — пин корня', () => {
+	const { out, leftovers, runs } = walkReal([actionlintTool, shellcheckTool], ROOT, {
+		env: { ACTIONLINT_BIN: '', SHELLCHECK_BIN: '' },
+	});
+	const part = parts(out).tools[0]?.part;
+	if (part === undefined || !('version' in part)) throw new Error(JSON.stringify(part));
+	expect(part.version).toBe(ROOT_PINS.actionlint ?? '');
+	expect(
+		runs.filter((r) => r.cmd === 'proto').map((r) => [r.argv.join(' '), r.code]),
+	).toStrictEqual([
+		['bin actionlint', 0],
+		['bin shellcheck', 0],
+	]);
+	expect(leftovers).toStrictEqual([]);
+}, 30_000);
