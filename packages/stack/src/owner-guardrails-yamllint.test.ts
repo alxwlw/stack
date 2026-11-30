@@ -36,7 +36,7 @@ describe('настоящий uv и yamllint', () => {
 		'ignored/x.yml': 'a: 1\na: 2\n',
 		'notyaml.txt': 'a: 1\na: 2\n',
 	};
-	// Три YAML-файла в наборе: dup.yml, truthy.yaml, ignored/x.yml (игнор действует внутри yamllint).
+	// Три YAML-файла в наборе: два с находками и один под игнором (игнор действует внутри yamllint).
 	const YAML_FILES = 3;
 
 	// Обход [yamllint] на закоммиченных файлах: cwd, HOME и argv собирает обход; корень после него пуст.
