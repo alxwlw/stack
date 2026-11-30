@@ -1,25 +1,12 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { parsePins } from '../../engine/src/canon.ts';
-import { spawnRunner } from '../../engine/src/guardrails-port.ts';
-import { prBase } from '../../engine/src/pr-base.ts';
-import {
-	git,
-	gitRepo,
-	isolateGitConfig,
-	protoBin,
-	put,
-	repoDir,
-	ROOT,
-	testEnv,
-} from '../../engine/src/testkit.ts';
-import { readGuardrails } from '../../engine/src/testkit-guardrails-legacy.ts';
+import { gitleaksTool } from '../../engine/src/guardrails-gitleaks.ts';
+import { git, gitRepo, isolateGitConfig, put, repoDir } from '../../engine/src/testkit.ts';
+import { parts, ROOT_PINS, walkReal } from '../../engine/src/testkit-walk.ts';
 import { canonFile } from './testkit-owner.ts';
-
-const NO_PR = prBase(undefined, {});
 
 // 64 hex собираются во время выполнения, поэтому eth-правило канона не видит их в исходнике; в имени
 // нет слов key, secret, token, которые ищет generic-api-key из правил по умолчанию.
@@ -32,17 +19,13 @@ const RULE = 'eth-private-key-no-prefix';
 // Имя файла игнора gitleaks собрано из частей: в репозитории стека такого файла нет.
 const IGNORE_FILE = ['.gitleaks', 'ignore'].join('');
 
-const ROOT_PINS = parsePins(readFileSync(join(ROOT, '.prototools'), 'utf8'));
-
 const PIN = ROOT_PINS.gitleaks ?? '';
 
-describe('настоящий gitleaks через читатель', () => {
+describe('настоящий gitleaks через обход', () => {
 	const TIMEOUT = 30_000;
-	let bin = '';
 	let restore = (): void => {};
 	const dirs: string[] = [];
 	beforeAll(() => {
-		bin = protoBin('gitleaks');
 		restore = isolateGitConfig();
 	});
 	afterAll(() => {
@@ -50,7 +33,6 @@ describe('настоящий gitleaks через читатель', () => {
 		for (const d of dirs) rmSync(d, { recursive: true, force: true });
 	});
 
-	const prototools = readFileSync(join(ROOT, '.prototools'), 'utf8');
 	const CLEAN_SOURCE = 'export const a = 1;\n';
 
 	// Репозиторий с каноном gitleaks и закоммиченным чистым файлом исходников.
@@ -65,11 +47,16 @@ describe('настоящий gitleaks через читатель', () => {
 		return dir;
 	}
 
-	function scan(dir: string) {
-		const env = testEnv({ GITLEAKS_BIN: bin });
-		const out = readGuardrails(dir, prototools, { run: spawnRunner(dir), env }, NO_PR);
-		if ('unavailable' in out) throw new Error(out.unavailable);
-		return { out, part: out.tools.gitleaks };
+	// Обход [gitleaks] без базы PR на настоящем gitleaks пина корня: корень после него пуст; переменные случая — в
+	// окружение, которое получает обход (`over`).
+	function scan(dir: string, over: Record<string, string> = {}) {
+		const { out, leftovers } = walkReal([gitleaksTool], dir, { env: over });
+		expect(leftovers).toStrictEqual([]);
+		const { tools } = parts(out);
+		expect(tools.map((t) => t.name)).toStrictEqual(['gitleaks']);
+		const part = tools[0]?.part;
+		if (part === undefined) throw new Error('no gitleaks part');
+		return { out, part };
 	}
 
 	const paths = (part: ReturnType<typeof scan>['part']): string[] => {
@@ -128,14 +115,10 @@ describe('настоящий gitleaks через читатель', () => {
 			commit(dir, 'src/b.ts', LINE);
 			const outside = repoDir({ 'empty.toml': 'title = "empty"\n' });
 			dirs.push(outside);
-			const saved = process.env.GITLEAKS_CONFIG;
-			process.env.GITLEAKS_CONFIG = join(outside, 'empty.toml');
-			try {
-				expect(paths(scan(dir).part)).toStrictEqual(['src/b.ts']);
-			} finally {
-				if (saved === undefined) delete process.env.GITLEAKS_CONFIG;
-				else process.env.GITLEAKS_CONFIG = saved;
-			}
+			// Пустой конфиг подменил бы конфиг репозитория целиком и спрятал находку: она есть — действует конфиг
+			// репозитория, поправка записи переменную срезала.
+			const over = { GITLEAKS_CONFIG: join(outside, 'empty.toml') };
+			expect(paths(scan(dir, over).part)).toStrictEqual(['src/b.ts']);
 		},
 		TIMEOUT,
 	);

@@ -71,9 +71,10 @@ export interface Setup {
 	tools: GuardrailToolModule<string>[];
 	pins?: string[]; // имена пинов; по умолчанию пины всех proto-записей
 	prototools?: string; // .prototools целиком; по умолчанию — пины pins версии 1.2.3
-	rows?: Record<string, GuardrailRow>;
+	// Строки таблицы; функция получает каталог репозитория, который `walk` создаёт сам (argv `gitleaks git` держит корень).
+	rows?: Record<string, GuardrailRow> | ((dir: string) => Record<string, GuardrailRow>);
 	env?: NodeJS.ProcessEnv;
-	prBase?: { base: string };
+	prBase?: PrBase;
 	// Вывод пробы версии по имени пина; по умолчанию '1.2.3\n'.
 	probes?: Record<string, string>;
 }
@@ -111,7 +112,7 @@ export function walk(
 		const table = {
 			'git ls-files -z': OK(`${Object.keys(o.files).join('\0')}\0`),
 			...probes,
-			...o.rows,
+			...(typeof o.rows === 'function' ? o.rows(dir) : o.rows),
 		};
 		const fake = fakeGuardrailRunner(table);
 		const out = walkGuardrails(o.tools, {

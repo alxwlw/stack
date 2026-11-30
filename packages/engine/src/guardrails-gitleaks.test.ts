@@ -5,6 +5,8 @@ import {
 	gitleaksEnvironment,
 	gitleaksGitArgv,
 	gitleaksTool,
+	mergeBase,
+	mergeBaseArgv,
 	parseGitleaks,
 } from './guardrails-gitleaks.ts';
 import type { GuardrailRun } from './guardrails-tool.ts';
@@ -374,5 +376,45 @@ describe('gitleaksTool', () => {
 			});
 			expect(b.calls.length).toBe(1);
 		});
+	});
+});
+
+describe('mergeBase', () => {
+	const SHA = 'ab'.repeat(20);
+	const SHA64 = 'cd'.repeat(32);
+	const run = (over: Partial<GuardrailRun>): GuardrailRun => ({
+		code: 0,
+		out: '',
+		err: '',
+		...over,
+	});
+	test('аргументы', () => {
+		expect(mergeBaseArgv('origin/main')).toStrictEqual(['merge-base', 'origin/main', 'HEAD']);
+	});
+	test('sha1 и sha256 из stdout', () => {
+		expect(mergeBase(run({ out: `${SHA}\n` }), 'origin/main')).toBe(SHA);
+		expect(mergeBase(run({ out: `${SHA64}\n` }), 'origin/main')).toBe(SHA64);
+	});
+	test('код 1 без stderr — exited with 1', () => {
+		expect(mergeBase(run({ code: 1 }), 'origin/main')).toStrictEqual({
+			unavailable: 'git merge-base origin/main HEAD: exited with 1',
+		});
+	});
+	test('код 128 — первая строка stderr', () => {
+		expect(
+			mergeBase(
+				run({ code: 128, err: 'fatal: Not a valid object name origin/gone\n' }),
+				'origin/gone',
+			),
+		).toStrictEqual({
+			unavailable: 'git merge-base origin/gone HEAD: fatal: Not a valid object name origin/gone',
+		});
+	});
+	test('не sha в stdout', () => {
+		for (const out of ['x\n', '', `${SHA}0\n`, `${SHA.toUpperCase()}\n`]) {
+			expect(mergeBase(run({ out }), 'origin/main')).toStrictEqual({
+				unavailable: 'git merge-base origin/main HEAD printed no commit',
+			});
+		}
 	});
 });
