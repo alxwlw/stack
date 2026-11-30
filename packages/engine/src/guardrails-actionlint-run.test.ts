@@ -259,6 +259,32 @@ describe('actionlint: запуск через обход, со спутнико�
 		});
 	});
 
+	test('нет .prototools, только скрипт — shellcheck недоступен, ненужный actionlint skipped, вызов один (git)', () => {
+		const dir = repoDir({ 'a.sh': 'echo\n' });
+		made.push(dir);
+		const fake = fakeGuardrailRunner({
+			[GIT]: tracked('a.sh'),
+			[FIND_AL]: OK('/bin/actionlint\n'),
+			[PROBE_AL]: OK(PROBES.actionlint),
+			[FIND_SC]: OK('/bin/shellcheck\n'),
+			[PROBE_SC]: OK(PROBES.shellcheck),
+			[scRun(['a.sh'])]: scJson(),
+		});
+		withTmpRoot((tmp) => {
+			const out = walkGuardrails(TOOLS, {
+				repoRoot: dir,
+				prototools: undefined,
+				port: { run: fake.run, env: { TMPDIR: tmp } },
+				prBase: { base: 'origin/main' },
+			});
+			expect(toolsOf(out)).toStrictEqual([
+				{ name: 'actionlint', part: NO_FILES },
+				{ name: 'shellcheck', part: { unavailable: '.prototools is missing' } },
+			]);
+			expect(fake.calls.map(keyOf)).toStrictEqual([GIT]);
+		});
+	});
+
 	test('SHELLCHECK_OPTS прогона не доходит ни до одного запуска, в том числе actionlint', () => {
 		walk(
 			{
