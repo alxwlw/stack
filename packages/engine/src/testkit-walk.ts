@@ -59,6 +59,25 @@ export function fakeTool(
 	};
 }
 
+// Вывод `shellcheck -f json1`: по одному warning SC2086 в a.sh на каждую строку, код 1 при находках.
+export const shellcheckJson = (...lines: number[]): GuardrailRun => ({
+	code: lines.length > 0 ? 1 : 0,
+	err: '',
+	out: JSON.stringify({
+		comments: lines.map((line) => ({
+			file: 'a.sh',
+			line,
+			endLine: line,
+			column: 1,
+			endColumn: 2,
+			level: 'warning',
+			code: 2086,
+			message: `quote at ${line}`,
+			fix: null,
+		})),
+	}),
+});
+
 export const ok = (name: string, files: number) => ({
 	name,
 	part: { version: '1.2.3', files, violations: [] },

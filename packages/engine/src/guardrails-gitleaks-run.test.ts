@@ -10,9 +10,9 @@ import {
 	mergeBaseArgv,
 } from './guardrails-gitleaks.ts';
 import type { GuardrailRun } from './guardrails-tool.ts';
-import type { ToolPart } from './guardrails-walk.ts';
-import { withTmpRoot } from './testkit.ts';
-import { cleanMade, keyOf, OK, parts, rowKey, type Setup, walk } from './testkit-walk.ts';
+import { type ToolPart, walkGuardrails } from './guardrails-walk.ts';
+import { fakeGuardrailRunner, repoDir, withTmpRoot } from './testkit.ts';
+import { cleanMade, keyOf, made, OK, parts, rowKey, type Setup, walk } from './testkit-walk.ts';
 
 afterAll(cleanMade);
 
@@ -264,6 +264,34 @@ describe('gitleaks: запуск через обход, шаг коммитов'
 			);
 		},
 	);
+
+	test('нет .prototools — часть недоступна, шаг skipped, поиска и пробы нет, вызов один (git)', () => {
+		const dir = repoDir(sources('README.txt'));
+		made.push(dir);
+		// Строки поиска, пробы и скана в таблице есть: вызов был бы возможен.
+		const fake = fakeGuardrailRunner({
+			[GIT]: tracked('README.txt'),
+			[FIND]: OK('/bin/gitleaks\n'),
+			[PROBE]: OK('1.2.3\n'),
+			[DIR]: OK('[]'),
+		});
+		withTmpRoot((tmp) => {
+			const out = walkGuardrails([gitleaksTool], {
+				repoRoot: dir,
+				prototools: undefined,
+				port: { run: fake.run, env: { TMPDIR: tmp } },
+				prBase: { base: 'origin/main' },
+			});
+			expect(toolsOf(out)).toStrictEqual([
+				{ name: 'gitleaks', part: { unavailable: '.prototools is missing' } },
+			]);
+			expect(stepsOf(out)).toStrictEqual([
+				{ label: 'gitleaks commits', part: { skipped: 'gitleaks unavailable' } },
+			]);
+			expect(fake.calls.map(keyOf)).toStrictEqual([GIT]);
+			expect(readdirSync(tmp)).toStrictEqual([]);
+		});
+	});
 
 	test.each([
 		['конфиг в наборе', ['README.txt', '.gitleaks.toml'], true],

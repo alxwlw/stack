@@ -16,6 +16,7 @@ import {
 	parts,
 	ROOT_PINS,
 	rowKey,
+	shellcheckJson,
 	walk,
 	walkReal,
 } from './testkit-walk.ts';
@@ -40,23 +41,6 @@ const toolsOf = (out: Parameters<typeof parts>[0]) => parts(out).tools;
 const alRun = (set: string[], shellcheck: string | undefined = '/bin/shellcheck'): string =>
 	rowKey('/bin/actionlint', actionlintArgv(shellcheck, set));
 const scRun = (set: string[]): string => rowKey('/bin/shellcheck', shellcheckArgv(set));
-const scJson = (...lines: number[]): GuardrailRun => ({
-	code: lines.length > 0 ? 1 : 0,
-	err: '',
-	out: JSON.stringify({
-		comments: lines.map((line) => ({
-			file: 'a.sh',
-			line,
-			endLine: line,
-			column: 1,
-			endColumn: 2,
-			level: 'warning',
-			code: 2086,
-			message: `quote at ${line}`,
-			fix: null,
-		})),
-	}),
-});
 
 describe('actionlint: запуск через обход, со спутником shellcheck', () => {
 	test('журнал — только свои вызовы и спутник; запуска shellcheck нет, его часть skipped', () => {
@@ -147,7 +131,7 @@ describe('actionlint: запуск через обход, со спутнико�
 				pins: ['actionlint', 'shellcheck'],
 				prototools: names('shellcheck'),
 				probes: PROBES,
-				rows: { [scRun(['a.sh', 'scripts/b.bash'])]: scJson() },
+				rows: { [scRun(['a.sh', 'scripts/b.bash'])]: shellcheckJson() },
 			},
 			({ out, calls }) => {
 				expect(toolsOf(out)).toStrictEqual([
@@ -170,7 +154,7 @@ describe('actionlint: запуск через обход, со спутнико�
 				files: { 'a.sh': 'echo $x\n' },
 				tools: TOOLS,
 				probes: PROBES,
-				rows: { [scRun(['a.sh'])]: scJson(3) },
+				rows: { [scRun(['a.sh'])]: shellcheckJson(3) },
 			},
 			({ out, calls }) => {
 				expect(toolsOf(out)).toStrictEqual([
@@ -268,7 +252,7 @@ describe('actionlint: запуск через обход, со спутнико�
 			[PROBE_AL]: OK(PROBES.actionlint),
 			[FIND_SC]: OK('/bin/shellcheck\n'),
 			[PROBE_SC]: OK(PROBES.shellcheck),
-			[scRun(['a.sh'])]: scJson(),
+			[scRun(['a.sh'])]: shellcheckJson(),
 		});
 		withTmpRoot((tmp) => {
 			const out = walkGuardrails(TOOLS, {
@@ -292,7 +276,7 @@ describe('actionlint: запуск через обход, со спутнико�
 				tools: TOOLS,
 				probes: PROBES,
 				env: { SHELLCHECK_OPTS: '-x', KEEP: 'kept' },
-				rows: { [alRun([WF])]: OK(''), [scRun(['a.sh'])]: scJson() },
+				rows: { [alRun([WF])]: OK(''), [scRun(['a.sh'])]: shellcheckJson() },
 			},
 			({ calls, tmp, env }) => {
 				// В окружении прогона переменная есть, а вызовы порта её не видят.
@@ -404,8 +388,8 @@ describe('настоящий actionlint', () => {
 		() => {
 			const bad = '.github/workflows/bad.yml';
 			const { part, runs } = lint({ [bad]: 'jobs:\n  j:\n   x: [' });
+			expect(hits(part, 1).map((v) => v.rule)).toStrictEqual(['syntax-check']);
 			if (part === undefined || !('version' in part)) throw new Error(JSON.stringify(part));
-			expect(part.violations.map((v) => v.rule)).toStrictEqual(['syntax-check']);
 			expect(part.violations[0]?.message.startsWith('could not parse as YAML')).toBe(true);
 			expect(actionlintRun(runs)?.code).toBe(1);
 		},

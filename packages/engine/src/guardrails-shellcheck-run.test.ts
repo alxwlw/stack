@@ -5,7 +5,17 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { shellcheckArgv, shellcheckTool } from './guardrails-shellcheck.ts';
 import type { GuardrailRun } from './guardrails-tool.ts';
 import { gitRepo, isolateGitConfig } from './testkit.ts';
-import { cleanMade, keyOf, OK, parts, ROOT_PINS, rowKey, walk, walkReal } from './testkit-walk.ts';
+import {
+	cleanMade,
+	keyOf,
+	OK,
+	parts,
+	ROOT_PINS,
+	rowKey,
+	shellcheckJson,
+	walk,
+	walkReal,
+} from './testkit-walk.ts';
 
 afterAll(cleanMade);
 
@@ -20,23 +30,6 @@ const runKey = (set: string[]): string => rowKey('/bin/shellcheck', shellcheckAr
 const tracked = (...paths: string[]): GuardrailRun => OK(paths.map((p) => `${p}\0`).join(''));
 const toolsOf = (out: Parameters<typeof parts>[0]) => parts(out).tools;
 const CLEAN = [{ name: 'shellcheck', part: { version: '1.2.3', files: 1, violations: [] } }];
-const json = (...lines: number[]): GuardrailRun => ({
-	code: lines.length > 0 ? 1 : 0,
-	err: '',
-	out: JSON.stringify({
-		comments: lines.map((line) => ({
-			file: 'a.sh',
-			line,
-			endLine: line,
-			column: 1,
-			endColumn: 2,
-			level: 'warning',
-			code: 2086,
-			message: `quote at ${line}`,
-			fix: null,
-		})),
-	}),
-});
 
 describe('shellcheck: запуск через обход', () => {
 	test('журнал — только свои вызовы; запуск в корне, находка разобрана', () => {
@@ -45,7 +38,7 @@ describe('shellcheck: запуск через обход', () => {
 				files: { 'a.sh': 'echo $x\n', 'notes.md': '# n\n' },
 				tools: [shellcheckTool],
 				probes: PROBES,
-				rows: { [runKey(['a.sh'])]: json(3) },
+				rows: { [runKey(['a.sh'])]: shellcheckJson(3) },
 			},
 			({ out, calls }) => {
 				expect(toolsOf(out)).toStrictEqual([
@@ -109,7 +102,7 @@ describe('shellcheck: запуск через обход', () => {
 				files: { 'bin/run': '#!/usr/bin/env bash\necho\n', 'bin/data': 'plain\n' },
 				tools: [shellcheckTool],
 				probes: PROBES,
-				rows: { [runKey(['bin/run'])]: json() },
+				rows: { [runKey(['bin/run'])]: shellcheckJson() },
 			},
 			({ out, calls }) => {
 				expect(toolsOf(out)).toStrictEqual(CLEAN);
@@ -127,7 +120,7 @@ describe('shellcheck: запуск через обход', () => {
 				files: { 'a.sh': 'echo\n' },
 				tools: [shellcheckTool],
 				probes: PROBES,
-				rows: { [GIT]: tracked('a.sh', 'gone.sh'), [runKey(['a.sh'])]: json() },
+				rows: { [GIT]: tracked('a.sh', 'gone.sh'), [runKey(['a.sh'])]: shellcheckJson() },
 			},
 			({ out, calls }) => {
 				expect(toolsOf(out)).toStrictEqual(CLEAN);
@@ -148,7 +141,7 @@ describe('shellcheck: запуск через обход', () => {
 				tools: [shellcheckTool],
 				probes: PROBES,
 				env: { SHELLCHECK_OPTS: '-x', KEEP: 'kept' },
-				rows: { [runKey(['a.sh'])]: json() },
+				rows: { [runKey(['a.sh'])]: shellcheckJson() },
 			},
 			({ out, calls, tmp, env }) => {
 				expect(env.SHELLCHECK_OPTS).toBe('-x');
@@ -268,11 +261,13 @@ describe('настоящий shellcheck', () => {
 	test(
 		'source без -x — info, не находка',
 		() => {
-			const { part } = check({
-				'a.sh': '#!/bin/bash\nsource ./other.sh\n',
-				'other.sh': '#!/bin/bash\ntrue\n',
+			// Источник без расширения и шебанга в набор не входит: shellcheck получает один a.sh и видит SC1091 (info).
+			const { part, runs } = check({
+				'a.sh': '#!/bin/bash\nsource ./lib/other\n',
+				'lib/other': 'true\n',
 			});
-			expect(hits(part, 2)).toStrictEqual([]);
+			expect(hits(part, 1)).toStrictEqual([]);
+			expect(shellcheckRun(runs)?.code).toBe(1);
 		},
 		TIMEOUT,
 	);
