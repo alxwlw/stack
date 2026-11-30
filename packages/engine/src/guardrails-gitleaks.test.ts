@@ -7,6 +7,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import {
 	copyTracked,
 	gitleaksDirArgv,
+	gitleaksEnvironment,
 	gitleaksGitArgv,
 	parseGitleaks,
 } from './guardrails-gitleaks.ts';
@@ -241,4 +242,56 @@ describe('copyTracked', () => {
 			expect(copies()).toStrictEqual(before);
 		});
 	});
+});
+
+const NEUTRAL = (from: number) => ({
+	[`GIT_CONFIG_KEY_${from}`]: 'color.ui',
+	[`GIT_CONFIG_VALUE_${from}`]: 'never',
+	[`GIT_CONFIG_KEY_${from + 1}`]: 'color.diff',
+	[`GIT_CONFIG_VALUE_${from + 1}`]: 'never',
+	[`GIT_CONFIG_KEY_${from + 2}`]: 'format.pretty',
+	[`GIT_CONFIG_VALUE_${from + 2}`]: 'medium',
+	[`GIT_CONFIG_KEY_${from + 3}`]: 'log.date',
+	[`GIT_CONFIG_VALUE_${from + 3}`]: 'default',
+	[`GIT_CONFIG_KEY_${from + 4}`]: 'log.abbrevCommit',
+	[`GIT_CONFIG_VALUE_${from + 4}`]: 'false',
+});
+
+describe('gitleaksEnvironment', () => {
+	test('конфиги убраны, пять пар с нуля', () => {
+		const input = Object.freeze({
+			GITLEAKS_CONFIG: 'a',
+			GITLEAKS_CONFIG_TOML: 'b',
+			GITLEAKS_BIN: '/x/gl',
+			PATH: '/bin',
+		});
+		expect(gitleaksEnvironment(input)).toStrictEqual({
+			GITLEAKS_BIN: '/x/gl',
+			PATH: '/bin',
+			GIT_CONFIG_COUNT: '5',
+			...NEUTRAL(0),
+		});
+	});
+
+	test('уже заданная пара сохраняется, пять пар дописаны после неё', () => {
+		const input = Object.freeze({
+			GIT_CONFIG_COUNT: '1',
+			GIT_CONFIG_KEY_0: 'acme.key',
+			GIT_CONFIG_VALUE_0: 'x',
+		});
+		expect(gitleaksEnvironment(input)).toStrictEqual({
+			GIT_CONFIG_COUNT: '6',
+			GIT_CONFIG_KEY_0: 'acme.key',
+			GIT_CONFIG_VALUE_0: 'x',
+			...NEUTRAL(1),
+		});
+	});
+
+	test.each(['abc', '-1', ''])(
+		'GIT_CONFIG_COUNT=%j не число или меньше нуля: счёт с нуля',
+		(bad) => {
+			const input = Object.freeze({ GIT_CONFIG_COUNT: bad });
+			expect(gitleaksEnvironment(input)).toStrictEqual({ GIT_CONFIG_COUNT: '5', ...NEUTRAL(0) });
+		},
+	);
 });

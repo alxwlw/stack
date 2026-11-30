@@ -5,6 +5,14 @@ import {
 	type Unavailable,
 } from './guardrails-port.ts';
 
+// Окружение запуска shellcheck без SHELLCHECK_OPTS: переменная подменяет порог и флаги, и чужая
+// настройка из окружения сделала бы прогон другим, чем у соседа. Вход не меняется.
+export function shellcheckEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	const out = { ...env };
+	delete out.SHELLCHECK_OPTS;
+	return out;
+}
+
 // Уровни ниже порога: `info` и `style` не находка. Общий порог группы: им же пользуется actionlint
 // для shellcheck внутри себя. Любой другой уровень (и незнакомый) — находка.
 export const QUIET_LEVELS: ReadonlySet<string> = new Set(['info', 'style']);

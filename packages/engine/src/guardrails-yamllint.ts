@@ -5,6 +5,15 @@ import {
 	type Unavailable,
 } from './guardrails-port.ts';
 
+// Окружение запуска yamllint без YAMLLINT_CONFIG_FILE: переменная подставляет чужой конфиг, и прогон
+// стал бы другим, чем у соседа. UV_* не трогаются: прокси, зеркала и кэш uv нужны в CI. Вход не
+// меняется.
+export function yamllintEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	const out = { ...env };
+	delete out.YAMLLINT_CONFIG_FILE;
+	return out;
+}
+
 // Версия yamllint: точная, как пины. Строку читает customManagers Renovate: не переносить и не
 // менять её вид без правки правила Renovate.
 export const YAMLLINT_VERSION = '1.38.0';

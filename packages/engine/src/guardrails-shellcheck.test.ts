@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test';
 
 import { type GuardrailRun, spawnRunner } from './guardrails-port.ts';
-import { parseShellcheck, QUIET_LEVELS, shellcheckArgv } from './guardrails-shellcheck.ts';
+import {
+	parseShellcheck,
+	QUIET_LEVELS,
+	shellcheckArgv,
+	shellcheckEnvironment,
+} from './guardrails-shellcheck.ts';
 import { protoBin, repoDir, testEnv } from './testkit.ts';
 
 const comment = (file: string, line: number, level: string, code: number) => ({
@@ -146,3 +151,8 @@ test('shellcheck: source без -x — info, не находка', () => {
 		check({ 'a.sh': '#!/bin/bash\nsource ./other.sh\n', 'other.sh': 'true\n' }, ['a.sh']),
 	).toEqual([]);
 }, 30_000);
+
+test('shellcheckEnvironment срезает SHELLCHECK_OPTS и только его', () => {
+	const input = Object.freeze({ SHELLCHECK_OPTS: '-x', SHELLCHECK_BIN: '/x/sc', PATH: '/bin' });
+	expect(shellcheckEnvironment(input)).toStrictEqual({ SHELLCHECK_BIN: '/x/sc', PATH: '/bin' });
+});

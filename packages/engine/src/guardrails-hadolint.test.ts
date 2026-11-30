@@ -5,7 +5,12 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { toolVersion } from './guardrails-bin.ts';
-import { hadolintArgv, parseHadolint, shortReason } from './guardrails-hadolint.ts';
+import {
+	hadolintArgv,
+	hadolintEnvironment,
+	parseHadolint,
+	shortReason,
+} from './guardrails-hadolint.ts';
 import { type GuardrailRun, spawnRunner } from './guardrails-port.ts';
 import { protoBin, repoDir, testEnv } from './testkit.ts';
 
@@ -251,4 +256,17 @@ describe('настоящий hadolint', () => {
 		},
 		TIMEOUT,
 	);
+});
+
+describe('hadolintEnvironment', () => {
+	test('срезает HADOLINT_* и только их', () => {
+		const input = Object.freeze({
+			HADOLINT_IGNORE: 'DL3000',
+			HADOLINT_FORMAT: 'json',
+			HADOLINT_BIN: '/x/hadolint',
+			HADOLINTX: 'keep',
+			PATH: '/bin',
+		});
+		expect(hadolintEnvironment(input)).toStrictEqual({ HADOLINTX: 'keep', PATH: '/bin' });
+	});
 });

@@ -5,6 +5,12 @@ import {
 	type Unavailable,
 } from './guardrails-port.ts';
 
+// Окружение запуска hadolint без всех HADOLINT_*: они меняют уровни, игнор и формат вывода, и чужая
+// настройка из окружения сделала бы прогон другим, чем у соседа. Вход не меняется.
+export function hadolintEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	return Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith('HADOLINT_')));
+}
+
 // `-f json`: вывод разбирается, а не читается глазами. `--no-fail`: без него код 1 значит всё сразу
 // (находки, отсутствующий файл, неизвестный флаг), и недоступность не отличить от находки; с ним
 // находки и чистый прогон дают код 0 с JSON, а код 1 остаётся сбоем. Порог — уровень из вывода,
