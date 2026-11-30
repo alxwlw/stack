@@ -51,6 +51,40 @@ describe('walkGuardrails: копия и HOME', () => {
 		);
 	});
 
+	test('спутник без своих файлов копию не создаёт', () => {
+		let during: string[] | undefined;
+		walk(
+			{
+				files: { 'a.alpha': 'x' },
+				tools: [fakeTool('alpha', { companion: 'beta' }), fakeTool('beta', { place: 'copy' })],
+				rows: {
+					'/bin/alpha a.alpha': (_cwd, env) => {
+						during = readdirSync(env.TMPDIR ?? '/nonexistent');
+						return OK();
+					},
+				},
+			},
+			({ out }) => {
+				expect(parts(out).tools[1]?.part).toStrictEqual({ skipped: 'no files' });
+				expect(during).toStrictEqual([]);
+			},
+		);
+	});
+
+	test('корень временных каталогов — из окружения порта, а не из окружения запуска', () => {
+		const corrected = fakeTool('alpha', {
+			place: 'copy',
+			emptyHome: true,
+			environment: (e) => ({ ...e, TMPDIR: '/nonexistent-corrected' }),
+		});
+		walk(
+			{ files: { 'a.alpha': 'x' }, tools: [corrected], rows: { '/bin/alpha a.alpha': OK() } },
+			({ out }) => {
+				expect(parts(out).tools).toStrictEqual([ok('alpha', 1)]);
+			},
+		);
+	});
+
 	test('запись place copy без готового бинарника не создаёт копию', () => {
 		walk(
 			{
