@@ -1,0 +1,12 @@
+// Ночное окно alxwlw/stack для Renovate: ветки создаются и пересобираются только до 7 утра по Варшаве,
+// и волна CI от его PR приходится на свободные раннеры, а не на рабочий день.
+// Подключение после пресетов канона и автослива: extends: [..., 'github>alxwlw/stack//renovate/night.json5#v1'].
+// Окну нужен прогон внутри него: в части аккаунтов GitHub запускает cron `renovate.yml` на 9–13 ч позже 06:00 UTC
+// (замер 30.11.2026), и без своего ночного запуска (`gh workflow run renovate.yml` в 02:00 UTC с таймера хоста)
+// ни один прогон в окно не попадает. PR по уязвимостям окно не держит — так устроен Renovate.
+// Свой `schedule` потребителя перекрывает этот целиком.
+{
+	$schema: 'https://docs.renovatebot.com/renovate-schema.json',
+	schedule: ['before 7am'],
+	timezone: 'Europe/Warsaw',
+}
