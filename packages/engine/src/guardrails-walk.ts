@@ -170,7 +170,7 @@ export function walkGuardrails<N extends string>(
 	const copyDir = copy !== undefined && !isUnavailable(copy) ? copy.dir : undefined;
 	try {
 		// Недоступность частей и шагов по копии — пути репозитория, а не копии (она удаляется).
-		const inRepo = <T extends object>(t: GuardrailToolModule<N>, part: T): T | Unavailable =>
+		const inRepoPaths = <T extends object>(t: GuardrailToolModule<N>, part: T): T | Unavailable =>
 			copyDir !== undefined && t.place === 'copy' && isUnavailable(part)
 				? { unavailable: inRepoTerms(part.unavailable, copyDir) }
 				: part;
@@ -218,10 +218,10 @@ export function walkGuardrails<N extends string>(
 		const parts = tools.map((t, i): ToolPart<N> => {
 			const found = located.get(t.name);
 			if (found === undefined) return noFiles;
-			if (isUnavailable(found)) return inRepo(t, found);
+			if (isUnavailable(found)) return inRepoPaths(t, found);
 			if ((sets[i]?.length ?? 0) === 0) return noFiles;
 			if (t.place === 'copy' && copy !== undefined && isUnavailable(copy)) return { ...copy };
-			return inRepo(t, runTool(t, i, found));
+			return inRepoPaths(t, runTool(t, i, found));
 		});
 
 		const steps = tools.flatMap((t, i) => {
@@ -231,7 +231,7 @@ export function walkGuardrails<N extends string>(
 			let result: FollowPart<N>;
 			if ('version' in part && found !== undefined && !isUnavailable(found)) {
 				const cwd = t.place === 'copy' ? copyDir : undefined;
-				result = inRepo(
+				result = inRepoPaths(
 					t,
 					t.follow.run({
 						root,
