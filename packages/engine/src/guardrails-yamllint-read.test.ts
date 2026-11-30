@@ -1,5 +1,4 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'bun:test';
@@ -11,7 +10,7 @@ import { type GuardrailRun, type GuardrailsPort } from './guardrails-port.ts';
 import { guardrailsNotes } from './guardrails-rule.ts';
 import { YAMLLINT_VERSION, yamllintArgv } from './guardrails-yamllint.ts';
 import { prBase } from './pr-base.ts';
-import { repoDir, ROOT, withPrivateTmpdir } from './testkit.ts';
+import { repoDir, ROOT, withTmpRoot } from './testkit.ts';
 
 const NO_PR = prBase(undefined, {});
 
@@ -27,7 +26,7 @@ type Row = GuardrailRun | ((cwd: string | undefined) => GuardrailRun);
 
 // Порт-фальшивка: таблица «команда + аргументы → результат или функция от cwd», вызов вне таблицы
 // бросает; вызовы записаны.
-function fakePort(table: Record<string, Row>, env: Record<string, string>) {
+function fakePort(table: Record<string, Row>, env: NodeJS.ProcessEnv) {
 	const calls: string[] = [];
 	const port: GuardrailsPort = {
 		env,
@@ -74,6 +73,7 @@ describe('читатель: yamllint с портом-таблицей', () => {
 		let glCwd: string | undefined;
 		let uvCwd: string | undefined;
 		let list: string[] = [];
+		const env: NodeJS.ProcessEnv = { ...BINS };
 		const f = fakePort(
 			{
 				[GIT]: tracked(...TRACKED),
@@ -89,9 +89,10 @@ describe('читатель: yamllint с портом-таблицей', () => {
 					return ok('');
 				},
 			},
-			BINS,
+			env,
 		);
-		withPrivateTmpdir(() => {
+		withTmpRoot((tmp) => {
+			env.TMPDIR = tmp;
 			const out = readGuardrails(root, PROTOTOOLS, f.port, NO_PR);
 			if ('unavailable' in out) throw new Error(out.unavailable);
 			// В наборе два YAML-файла; конфиги без суффикса .yaml/.yml и прочие файлы в набор не входят.
@@ -196,6 +197,7 @@ describe('читатель: yamllint с портом-таблицей', () => {
 		const TRACKED = ['.yamllint', 'a.yml'];
 		const root = repo(Object.fromEntries(TRACKED.map((p) => [p, 'x: 1\n'])));
 		let cwd: string | undefined;
+		const env: NodeJS.ProcessEnv = { ...BINS };
 		const f = fakePort(
 			{
 				[GIT]: tracked(...TRACKED),
@@ -205,14 +207,17 @@ describe('читатель: yamllint с портом-таблицей', () => {
 					return ok('');
 				},
 			},
-			BINS,
+			env,
 		);
-		const out = readGuardrails(root, `uv = "${UV_PIN}"\n`, f.port, NO_PR);
-		expect(part(out)).toStrictEqual({ version: YAMLLINT_VERSION, files: 1, violations: [] });
-		if ('unavailable' in out) throw new Error(out.unavailable);
-		expect(out.tools.gitleaks).toStrictEqual({ unavailable: '.prototools has no gitleaks pin' });
-		expect(cwd?.startsWith(join(tmpdir(), 'stack-gitleaks-'))).toBe(true);
-		expect(existsSync(cwd ?? root)).toBe(false);
+		withTmpRoot((tmp) => {
+			env.TMPDIR = tmp;
+			const out = readGuardrails(root, `uv = "${UV_PIN}"\n`, f.port, NO_PR);
+			expect(part(out)).toStrictEqual({ version: YAMLLINT_VERSION, files: 1, violations: [] });
+			if ('unavailable' in out) throw new Error(out.unavailable);
+			expect(out.tools.gitleaks).toStrictEqual({ unavailable: '.prototools has no gitleaks pin' });
+			expect(cwd?.startsWith(join(tmp, 'stack-gitleaks-'))).toBe(true);
+			expect(existsSync(cwd ?? root)).toBe(false);
+		});
 	});
 
 	test('сбой uv — недоступность со строкой stderr; uv другой версии — недоступность', () => {
@@ -248,6 +253,7 @@ describe('читатель: yamllint с портом-таблицей', () => {
 	test('причина yamllint с путём копии — путь репозитория', () => {
 		const TRACKED = ['.yamllint', 'a.yml'];
 		const root = repo(Object.fromEntries(TRACKED.map((p) => [p, 'x: 1\n'])));
+		const env: NodeJS.ProcessEnv = { ...BINS };
 		const f = fakePort(
 			{
 				[GIT]: tracked(...TRACKED),
@@ -260,9 +266,10 @@ describe('читатель: yamllint с портом-таблицей', () => {
 					err: `Traceback\nFileNotFoundError: [Errno 2] No such file or directory: '${cwd}/.yamllint-ignores'\n`,
 				}),
 			},
-			BINS,
+			env,
 		);
-		withPrivateTmpdir((tmp) => {
+		withTmpRoot((tmp) => {
+			env.TMPDIR = tmp;
 			const p = part(readGuardrails(root, PROTOTOOLS, f.port, NO_PR));
 			if (!('unavailable' in p)) throw new Error('expected unavailable');
 			expect(p.unavailable).toBe(
@@ -277,17 +284,10 @@ describe('читатель: yamllint с портом-таблицей', () => {
 		const root = repo(Object.fromEntries(TRACKED.map((p) => [p, 'x: 1\n'])));
 		const f = fakePort(
 			{ [GIT]: tracked(...TRACKED), [GL_VERSION]: ok(`${GL_PIN}\n`), [UV_VERSION]: ok(uvBanner) },
-			BINS,
+			{ ...BINS, TMPDIR: '/nonexistent' },
 		);
-		const saved = process.env.TMPDIR;
-		process.env.TMPDIR = '/nonexistent';
-		try {
-			const p = part(readGuardrails(root, PROTOTOOLS, f.port, NO_PR));
-			expect('unavailable' in p && p.unavailable.startsWith('copy: ')).toBe(true);
-		} finally {
-			if (saved === undefined) Reflect.deleteProperty(process.env, 'TMPDIR');
-			else process.env.TMPDIR = saved;
-		}
+		const p = part(readGuardrails(root, PROTOTOOLS, f.port, NO_PR));
+		expect('unavailable' in p && p.unavailable.startsWith('copy: ')).toBe(true);
 		expect(f.calls).toStrictEqual([GIT, GL_VERSION, UV_VERSION]);
 	});
 });

@@ -43,8 +43,9 @@ export function syncDir(dir: string): { out: string; err: string } {
 	return channels(syncOutput(syncRepo(dir, loadCanon(cfg), cfg.exceptions)));
 }
 
-/** `stack check` в процессе: checkRepo с pnpmPeers, inProcessRepoRules и spawnRunner(dir, env), затем
- *  checkOutput. env = testEnv(opts.env) — одно и то же окружение идёт в adapter и в checkRepo. */
+/** `stack check` в процессе: checkRepo с pnpmPeers, inProcessRepoRules и spawnRunner(dir), затем
+ *  checkOutput. env = testEnv(opts.env) идёт только в checkRepo: читатель guardrails собирает из него
+ *  окружение запусков. */
 export function checkDir(
 	dir: string,
 	opts: { env?: Record<string, string>; base?: string } = {},
@@ -56,7 +57,7 @@ export function checkDir(
 			ports: {
 				peers: pnpmPeers(env),
 				'repo-rules': inProcessRepoRules,
-				guardrails: spawnRunner(dir, env),
+				guardrails: spawnRunner(dir),
 			},
 			env,
 			base: opts.base,

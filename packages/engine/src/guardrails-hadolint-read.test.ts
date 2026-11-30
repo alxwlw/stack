@@ -19,7 +19,7 @@ import { gitleaksDirArgv } from './guardrails-gitleaks.ts';
 import { hadolintArgv } from './guardrails-hadolint.ts';
 import { type GuardrailRun, type GuardrailsPort } from './guardrails-port.ts';
 import { prBase } from './pr-base.ts';
-import { repoDir, ROOT, withPrivateTmpdir } from './testkit.ts';
+import { repoDir, ROOT, withTmpRoot } from './testkit.ts';
 
 const NO_PR = prBase(undefined, {});
 
@@ -35,11 +35,16 @@ type Row = GuardrailRun | ((cwd: string | undefined, env: Env) => GuardrailRun);
 
 // Порт-фальшивка: таблица «команда + аргументы → результат или функция от cwd и env», вызов вне
 // таблицы бросает; вызовы записаны.
-function fakePort(table: Record<string, Row>, env: Record<string, string>) {
+function fakePort(table: Record<string, Row>, env: NodeJS.ProcessEnv) {
 	const calls: string[] = [];
 	const port: GuardrailsPort = {
 		env,
-		run: (cmd, argv, cwd, extra) => {
+		run: (cmd, argv, cwd, full) => {
+			// Строки таблицы видят только дополнение запуска (HOME), не полное окружение.
+			const extra =
+				'HOME' in full
+					? { HOME: full.HOME ?? '', XDG_CONFIG_HOME: full.XDG_CONFIG_HOME ?? '' }
+					: undefined;
 			const key = [cmd, ...argv].join(' ');
 			calls.push(key);
 			const hit = table[key];
@@ -64,8 +69,10 @@ const finding = (path: string): string =>
 		{ code: 'DL3025', column: 1, file: path, level: 'warning', line: 4, message: 'json notation' },
 	]);
 
-const homes = (): string[] => readdirSync(tmpdir()).filter((n) => n.startsWith('stack-home-'));
-const copies = (): string[] => readdirSync(tmpdir()).filter((n) => n.startsWith('stack-gitleaks-'));
+const homes = (dir: string): string[] =>
+	readdirSync(dir).filter((n) => n.startsWith('stack-home-'));
+const copies = (dir: string): string[] =>
+	readdirSync(dir).filter((n) => n.startsWith('stack-gitleaks-'));
 
 describe('читатель: hadolint с портом-таблицей', () => {
 	const dirs: string[] = [];
@@ -100,6 +107,7 @@ describe('читатель: hadolint с портом-таблицей', () => {
 			| { cwd: string | undefined; env: Env; homeListing: string[]; conf: boolean; list: string[] }
 			| undefined;
 		let glCwd: string | undefined;
+		const env: NodeJS.ProcessEnv = { ...BINS };
 		const f = fakePort(
 			{
 				[GIT]: tracked(...TRACKED),
@@ -120,9 +128,10 @@ describe('читатель: hadolint с портом-таблицей', () => {
 					return ok('[]');
 				},
 			},
-			BINS,
+			env,
 		);
-		withPrivateTmpdir(() => {
+		withTmpRoot((tmp) => {
+			env.TMPDIR = tmp;
 			const out = readGuardrails(root, PROTOTOOLS, f.port, NO_PR);
 			expect(out).toStrictEqual({
 				tools: {
@@ -151,8 +160,8 @@ describe('читатель: hadolint с портом-таблицей', () => {
 			expect(seen?.homeListing).toStrictEqual([]);
 			expect(existsSync(seen?.env?.HOME ?? root)).toBe(false);
 			expect(existsSync(glCwd ?? root)).toBe(false);
-			expect(homes()).toStrictEqual([]);
-			expect(copies()).toStrictEqual([]);
+			expect(homes(tmp)).toStrictEqual([]);
+			expect(copies(tmp)).toStrictEqual([]);
 		});
 	});
 
@@ -192,6 +201,7 @@ describe('читатель: hadolint с портом-таблицей', () => {
 	test('нет пина gitleaks, Dockerfile есть — копия всё равно нужна hadolint', () => {
 		const root = repo({ Dockerfile: 'FROM alpine:3.20\n' });
 		let cwd: string | undefined;
+		const env: NodeJS.ProcessEnv = { ...BINS };
 		const f = fakePort(
 			{
 				[GIT]: tracked('Dockerfile'),
@@ -201,34 +211,37 @@ describe('читатель: hadolint с портом-таблицей', () => {
 					return ok(finding('Dockerfile'));
 				},
 			},
-			BINS,
+			env,
 		);
-		const out = readGuardrails(root, `hadolint = "${HL_PIN}"\n`, f.port, NO_PR);
-		expect(out).toStrictEqual({
-			tools: {
-				actionlint: NO_FILES,
-				shellcheck: NO_FILES,
-				gitleaks: { unavailable: '.prototools has no gitleaks pin' },
-				hadolint: {
-					version: HL_PIN,
-					files: 1,
-					violations: [
-						{
-							tool: 'hadolint',
-							rule: 'DL3025',
-							path: 'Dockerfile',
-							line: 4,
-							message: 'json notation',
-						},
-					],
+		withTmpRoot((tmp) => {
+			env.TMPDIR = tmp;
+			const out = readGuardrails(root, `hadolint = "${HL_PIN}"\n`, f.port, NO_PR);
+			expect(out).toStrictEqual({
+				tools: {
+					actionlint: NO_FILES,
+					shellcheck: NO_FILES,
+					gitleaks: { unavailable: '.prototools has no gitleaks pin' },
+					hadolint: {
+						version: HL_PIN,
+						files: 1,
+						violations: [
+							{
+								tool: 'hadolint',
+								rule: 'DL3025',
+								path: 'Dockerfile',
+								line: 4,
+								message: 'json notation',
+							},
+						],
+					},
+					'markdownlint-cli2': NO_FILES,
+					yamllint: NO_FILES,
 				},
-				'markdownlint-cli2': NO_FILES,
-				yamllint: NO_FILES,
-			},
-			commits: { skipped: 'gitleaks unavailable' },
+				commits: { skipped: 'gitleaks unavailable' },
+			});
+			expect(cwd?.startsWith(join(tmp, 'stack-gitleaks-'))).toBe(true);
+			expect(existsSync(cwd ?? root)).toBe(false);
 		});
-		expect(cwd?.startsWith(join(tmpdir(), 'stack-gitleaks-'))).toBe(true);
-		expect(existsSync(cwd ?? root)).toBe(false);
 	});
 
 	test('код 0, [] и строка в stderr — недоступность; находка warning — violations', () => {
@@ -269,11 +282,13 @@ describe('читатель: hadolint с портом-таблицей', () => {
 
 		test('путь копии (cwd вызова) заменён на путь репозитория', () => {
 			const root = repo({ Dockerfile: 'FROM alpine:3.20\n' });
+			const env: NodeJS.ProcessEnv = { ...BINS };
 			const f = fakePort(
 				table((cwd) => broken(cwd ?? '?')),
-				BINS,
+				env,
 			);
-			withPrivateTmpdir(() => {
+			withTmpRoot((tmp) => {
+				env.TMPDIR = tmp;
 				expect(hadolintPart(readGuardrails(root, PROTOTOOLS, f.port, NO_PR))).toStrictEqual({
 					unavailable: SHORT,
 				});
@@ -282,11 +297,13 @@ describe('читатель: hadolint с портом-таблицей', () => {
 
 		test('голый каталог копии в причине — точка', () => {
 			const root = repo({ Dockerfile: 'FROM alpine:3.20\n' });
+			const env: NodeJS.ProcessEnv = { ...BINS };
 			const f = fakePort(
 				table((cwd) => ({ code: 1, out: '', err: `cwd: ${cwd}\n` })),
-				BINS,
+				env,
 			);
-			withPrivateTmpdir(() => {
+			withTmpRoot((tmp) => {
+				env.TMPDIR = tmp;
 				expect(hadolintPart(readGuardrails(root, PROTOTOOLS, f.port, NO_PR))).toStrictEqual({
 					unavailable: 'cwd: .',
 				});
@@ -295,12 +312,10 @@ describe('читатель: hadolint с портом-таблицей', () => {
 
 		test('TMPDIR через символическую ссылку: realpath копии содержит строку копии — тот же результат', () => {
 			const root = repo({ Dockerfile: 'FROM alpine:3.20\n' });
-			const saved = process.env.TMPDIR;
 			const base = mkdtempSync(join(tmpdir(), 'stack-link-'));
 			// Как macOS: копия `<base>/tmp/X`, её realpath `<base>/private<base>/tmp/X` содержит строку копии.
 			mkdirSync(join(base, 'private', base, 'tmp'), { recursive: true });
 			symlinkSync(join(base, 'private', base, 'tmp'), join(base, 'tmp'));
-			process.env.TMPDIR = join(base, 'tmp');
 			let checked = false;
 			const f = fakePort(
 				table((cwd) => {
@@ -311,7 +326,7 @@ describe('читатель: hadolint с портом-таблицей', () => {
 					checked = true;
 					return broken(real);
 				}),
-				BINS,
+				{ ...BINS, TMPDIR: join(base, 'tmp') },
 			);
 			try {
 				expect(hadolintPart(readGuardrails(root, PROTOTOOLS, f.port, NO_PR))).toStrictEqual({
@@ -319,8 +334,6 @@ describe('читатель: hadolint с портом-таблицей', () => {
 				});
 				expect(checked).toBe(true);
 			} finally {
-				if (saved === undefined) Reflect.deleteProperty(process.env, 'TMPDIR');
-				else process.env.TMPDIR = saved;
 				rmSync(base, { recursive: true, force: true });
 			}
 		});
@@ -328,6 +341,7 @@ describe('читатель: hadolint с портом-таблицей', () => {
 
 	test('порт бросил посреди hadolint — каталог HOME и копия всё равно удалены', () => {
 		const root = repo({ Dockerfile: 'FROM alpine:3.20\n' });
+		const env: NodeJS.ProcessEnv = { ...BINS };
 		const f = fakePort(
 			{
 				[GIT]: tracked('Dockerfile'),
@@ -338,12 +352,13 @@ describe('читатель: hadolint с портом-таблицей', () => {
 					throw new Error('boom');
 				},
 			},
-			BINS,
+			env,
 		);
-		withPrivateTmpdir(() => {
+		withTmpRoot((tmp) => {
+			env.TMPDIR = tmp;
 			expect(() => readGuardrails(root, PROTOTOOLS, f.port, NO_PR)).toThrow('boom');
-			expect(homes()).toStrictEqual([]);
-			expect(copies()).toStrictEqual([]);
+			expect(homes(tmp)).toStrictEqual([]);
+			expect(copies(tmp)).toStrictEqual([]);
 		});
 	});
 
@@ -355,49 +370,38 @@ describe('читатель: hadolint с портом-таблицей', () => {
 				[GL_VERSION]: ok(`${GL_PIN}\n`),
 				[HL_VERSION]: ok(hlBanner),
 			},
-			BINS,
+			{ ...BINS, TMPDIR: '/nonexistent' },
 		);
-		const saved = process.env.TMPDIR;
-		process.env.TMPDIR = '/nonexistent';
-		try {
-			const out = readGuardrails(root, PROTOTOOLS, f.port, NO_PR);
-			if ('unavailable' in out) throw new Error(out.unavailable);
-			for (const part of [out.tools.gitleaks, out.tools.hadolint]) {
-				expect('unavailable' in part && part.unavailable.startsWith('copy: ')).toBe(true);
-			}
-			expect(out.commits).toStrictEqual({ skipped: 'gitleaks unavailable' });
-		} finally {
-			if (saved === undefined) Reflect.deleteProperty(process.env, 'TMPDIR');
-			else process.env.TMPDIR = saved;
+		const out = readGuardrails(root, PROTOTOOLS, f.port, NO_PR);
+		if ('unavailable' in out) throw new Error(out.unavailable);
+		for (const part of [out.tools.gitleaks, out.tools.hadolint]) {
+			expect('unavailable' in part && part.unavailable.startsWith('copy: ')).toBe(true);
 		}
+		expect(out.commits).toStrictEqual({ skipped: 'gitleaks unavailable' });
 		expect(f.calls).toStrictEqual([GIT, GL_VERSION, HL_VERSION]);
 	});
 
 	test('tmp отказал после копии — hadolint недоступен с home:, gitleaks цел, исключения нет', () => {
 		const root = repo({ Dockerfile: 'FROM alpine:3.20\n' });
-		const saved = process.env.TMPDIR;
+		// Корень меняется в том объекте окружения, который тест отдал группе: копия уже создана, `HOME` — нет.
+		const env: NodeJS.ProcessEnv = { ...BINS };
 		const f = fakePort(
 			{
 				[GIT]: tracked('Dockerfile'),
 				[GL_VERSION]: ok(`${GL_PIN}\n`),
 				[HL_VERSION]: ok(hlBanner),
 				[GL_DIR]: () => {
-					process.env.TMPDIR = '/nonexistent';
+					env.TMPDIR = '/nonexistent';
 					return ok('[]');
 				},
 			},
-			BINS,
+			env,
 		);
-		try {
-			const out = readGuardrails(root, PROTOTOOLS, f.port, NO_PR);
-			if ('unavailable' in out) throw new Error(out.unavailable);
-			const part = out.tools.hadolint;
-			expect('unavailable' in part && part.unavailable.startsWith('home: ')).toBe(true);
-			expect(out.tools.gitleaks).toStrictEqual({ version: GL_PIN, files: 1, violations: [] });
-		} finally {
-			if (saved === undefined) Reflect.deleteProperty(process.env, 'TMPDIR');
-			else process.env.TMPDIR = saved;
-		}
+		const out = readGuardrails(root, PROTOTOOLS, f.port, NO_PR);
+		if ('unavailable' in out) throw new Error(out.unavailable);
+		const part = out.tools.hadolint;
+		expect('unavailable' in part && part.unavailable.startsWith('home: ')).toBe(true);
+		expect(out.tools.gitleaks).toStrictEqual({ version: GL_PIN, files: 1, violations: [] });
 		expect(f.calls).toStrictEqual([GIT, GL_VERSION, HL_VERSION, GL_DIR]);
 	});
 });

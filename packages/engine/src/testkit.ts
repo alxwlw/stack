@@ -30,17 +30,14 @@ import {
 } from './sync-pr.ts';
 import { TEST_SETTINGS, testSource } from './testkit-sources.ts';
 
-// Тест со своим TMPDIR: перечисление временных каталогов видит только каталоги этого теста, а не
-// соседние процессы на том же хосте (раннеры CI делят /tmp). Каталог удаляется, TMPDIR возвращается.
-export function withPrivateTmpdir<T>(fn: (dir: string) => T): T {
-	const saved = process.env.TMPDIR;
+// Приватный каталог под tmpdir процесса для теста, который кладёт `TMPDIR: dir` в окружение группы:
+// перечисление временных каталогов видит только каталоги этого теста, а не соседние процессы на том же
+// хосте (раннеры CI делят /tmp). Процесс не трогается; каталог удаляется.
+export function withTmpRoot<T>(fn: (dir: string) => T): T {
 	const dir = mkdtempSync(join(tmpdir(), 'stack-private-tmp-'));
-	process.env.TMPDIR = dir;
 	try {
 		return fn(dir);
 	} finally {
-		if (saved === undefined) Reflect.deleteProperty(process.env, 'TMPDIR');
-		else process.env.TMPDIR = saved;
 		rmSync(dir, { recursive: true, force: true });
 	}
 }
@@ -209,18 +206,30 @@ export function fakeRepoRulesReader(...runs: RepoRulesRun[]): {
 	};
 }
 
-// Порт guardrails: ключ таблицы — «cmd argv…»; вызов вне таблицы бросает.
-export function fakeGuardrailRunner(table: Record<string, GuardrailRun>): {
+// Порт guardrails: ключ таблицы — «cmd argv…»; строка — готовый ответ или функция от cwd и окружения
+// вызова. Журнал держит cwd и окружение каждого вызова; вызов вне таблицы пишется и бросает.
+export type GuardrailRow =
+	| GuardrailRun
+	| ((cwd: string | undefined, env: NodeJS.ProcessEnv) => GuardrailRun);
+
+export interface GuardrailCall {
+	cmd: string;
+	argv: string[];
+	cwd: string | undefined;
+	env: NodeJS.ProcessEnv;
+}
+
+export function fakeGuardrailRunner(table: Record<string, GuardrailRow>): {
 	run: GuardrailRunner;
-	calls: [string, string[]][];
+	calls: GuardrailCall[];
 } {
-	const calls: [string, string[]][] = [];
+	const calls: GuardrailCall[] = [];
 	return {
-		run: (cmd, argv) => {
-			calls.push([cmd, argv]);
+		run: (cmd, argv, cwd, env) => {
+			calls.push({ cmd, argv, cwd, env });
 			const hit = table[[cmd, ...argv].join(' ')];
 			if (hit === undefined) throw new Error(`unexpected call: ${cmd} ${argv.join(' ')}`);
-			return hit;
+			return typeof hit === 'function' ? hit(cwd, env) : hit;
 		},
 		calls,
 	};

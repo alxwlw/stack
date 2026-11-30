@@ -76,7 +76,7 @@ describe('настоящий gitleaks: коммиты PR', () => {
 
 	function scan(dir: string, pr: PrBase, over: Record<string, string> = {}) {
 		const env = testEnv({ GITLEAKS_BIN: bin, ...over });
-		const out = readGuardrails(dir, prototools, { run: spawnRunner(dir, env), env }, pr);
+		const out = readGuardrails(dir, prototools, { run: spawnRunner(dir), env }, pr);
 		if ('unavailable' in out) throw new Error(out.unavailable);
 		return out;
 	}

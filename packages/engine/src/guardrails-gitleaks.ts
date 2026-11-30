@@ -1,8 +1,8 @@
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { failureReason, type GuardrailRun, type Unavailable } from './guardrails-port.ts';
+import { tmpRoot } from './guardrails-tmp.ts';
 
 // Код выхода «нашёл секрет». У gitleaks `--exit-code N` меняет только его: чистый скан даёт 0, а
 // фатальная ошибка (битый конфиг, нет цели) — 1 при любом N. Код 3 отделяет находку от сбоя.
@@ -28,6 +28,38 @@ const COMMON = [
 	'--report-path',
 	'-',
 ];
+
+// Окружение запуска gitleaks: без GITLEAKS_CONFIG и GITLEAKS_CONFIG_TOML (они подменяют конфиг
+// целиком, в обход конфига засева репозитория и его `[extend]`) и с нейтральными ключами git.
+// Вывод `git log` внутри `gitleaks git` зависит от конфига git пользователя или репозитория, и
+// gitleaks разбирает его как есть. При color.ui или color.diff = always печатаются escape-коды:
+// gitleaks не разбирает дифф, выходит с 0 и `[]` без строки ERR, и секрет в коммите PR пропущен.
+// При format.pretty = oneline, raw или format:… и log.date = relative находка приходит с пустым
+// Commit, при log.abbrevCommit = true — с сокращённым: сообщение `(commit )` и отпечаток для
+// ignore-строки расходятся с CI. Конфиг git не отключается целиком (в CI в нём safe.directory),
+// поэтому ключи заданы нейтрально парами GIT_CONFIG_*, дописанными к уже заданным.
+// Остальные ключи проверены на gitleaks 8.30.1 и находок не меняют: diff.noprefix,
+// diff.mnemonicPrefix, log.showSignature. Вход не меняется.
+export function gitleaksEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	const out = { ...env };
+	delete out.GITLEAKS_CONFIG;
+	delete out.GITLEAKS_CONFIG_TOML;
+	const count = Number.parseInt(out.GIT_CONFIG_COUNT ?? '', 10);
+	const n = Number.isInteger(count) && count >= 0 ? count : 0;
+	const neutral: [string, string][] = [
+		['color.ui', 'never'],
+		['color.diff', 'never'],
+		['format.pretty', 'medium'],
+		['log.date', 'default'],
+		['log.abbrevCommit', 'false'],
+	];
+	out.GIT_CONFIG_COUNT = String(n + neutral.length);
+	neutral.forEach(([key, value], i) => {
+		out[`GIT_CONFIG_KEY_${n + i}`] = key;
+		out[`GIT_CONFIG_VALUE_${n + i}`] = value;
+	});
+	return out;
+}
 
 // Скан файлов текущего каталога (cwd — копия отслеживаемых файлов, см. copyTracked).
 export function gitleaksDirArgv(): string[] {
@@ -113,10 +145,14 @@ export function parseGitleaks(run: GuardrailRun): GitleaksLeak[] | Unavailable {
 // Копия файлов в новый каталог по тем же относительным путям: gitleaks `dir` берёт один путь, а cwd
 // решает, где искать конфиг засева, `[extend]` и файл игнора. Сбой — каталог удалён и `unavailable`;
 // каталог удаляет вызывающий.
-export function copyTracked(root: string, files: readonly string[]): { dir: string } | Unavailable {
+export function copyTracked(
+	root: string,
+	files: readonly string[],
+	env: NodeJS.ProcessEnv,
+): { dir: string } | Unavailable {
 	let dir: string;
 	try {
-		dir = mkdtempSync(join(tmpdir(), 'stack-gitleaks-'));
+		dir = mkdtempSync(join(tmpRoot(env), 'stack-gitleaks-'));
 	} catch (e) {
 		// Каталога нет, удалять нечего: нет или недоступен TMPDIR — недоступность, а не исключение.
 		return { unavailable: `copy: ${e instanceof Error ? e.message : String(e)}` };

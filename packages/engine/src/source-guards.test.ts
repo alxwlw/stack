@@ -119,3 +119,44 @@ test.each(["import.meta.resolve('markdownlint-cli2')", 'import.meta.main', 'OWNE
 		expect(OWN_PLACE.test(sample)).toBe(false);
 	},
 );
+
+// Модули группы Guardrails берут корень временных каталогов из окружения прогона (tmpRoot). Процесс для них
+// закрыт целиком: любое слово process (кроме process.execPath), Bun.env, вызов tmpdir, os.tmpdir и импорт
+// node:os или node:process (псевдоним и деструктуризация не помогают).
+const GROUP_MODULES = ENGINE_SOURCES.filter((f) => f.startsWith('guardrails'));
+const GROUP_PROCESS_STATE =
+	/\bprocess\b(?!\.execPath\b)|\bBun\.env\b|\btmpdir\s*\(|\bos\.tmpdir\b|\bfrom\s+['"](?:node:)?(?:os|process)['"]/;
+
+test.each(GROUP_MODULES)('%s не читает процесс и os: ни process, ни Bun.env, ни tmpdir', (file) => {
+	expect(readWithoutOwnFiles(file).match(new RegExp(GROUP_PROCESS_STATE, 'g')) ?? []).toStrictEqual(
+		[],
+	);
+});
+
+test('сторож группы видит модули группы', () => {
+	expect(GROUP_MODULES).toContain('guardrails.ts');
+	expect(GROUP_MODULES).toContain('guardrails-tmp.ts');
+});
+
+test.each([
+	"mkdtempSync(join(tmpdir(), 'x'))",
+	'os.tmpdir()',
+	'tmpdir ()',
+	'Bun.env.TMPDIR',
+	'const { env: e } = process;',
+	"import { tmpdir as td } from 'node:os'; td()",
+	"import { env } from 'node:process'; env.TMPDIR",
+	"process['env'].TMPDIR",
+	'const p = process; p.env.TMPDIR',
+	'const f = os.tmpdir; f()',
+	`${['process', 'env'].join('.')}.TMPDIR = d`,
+])('сторож группы ловит: %s', (sample) => {
+	expect(GROUP_PROCESS_STATE.test(sample)).toBe(true);
+});
+
+test.each(['tmpRoot(env)', 'cmd: process.execPath,', 'const t = tmpRoot(env);'])(
+	'сторож группы не ловит: %s',
+	(sample) => {
+		expect(GROUP_PROCESS_STATE.test(sample)).toBe(false);
+	},
+);

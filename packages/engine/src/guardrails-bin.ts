@@ -5,8 +5,8 @@
 import { parsePins } from './canon.ts';
 import {
 	failureReason,
+	type GuardrailLaunch,
 	type GuardrailRun,
-	type GuardrailsPort,
 	type ProtoTool,
 	type Unavailable,
 } from './guardrails-port.ts';
@@ -95,26 +95,27 @@ export function protoBinPath(run: GuardrailRun): string | Unavailable {
 export function locateTool(
 	tool: ProtoTool,
 	pins: Record<string, string> | Unavailable,
-	port: GuardrailsPort,
+	binEnv: NodeJS.ProcessEnv,
+	launch: GuardrailLaunch,
 ): LocatedTool | Unavailable {
 	if (isUnavailable(pins)) return pins;
 	const pin = pins[tool];
 	if (pin === undefined) return { unavailable: `.prototools has no ${tool} pin` };
 
 	const variable = binVar(tool);
-	const fromVar = port.env[variable];
+	const fromVar = binEnv[variable];
 	const viaVar = fromVar !== undefined && fromVar !== '';
 	let bin: string;
 	if (viaVar) {
 		bin = fromVar;
 	} else {
-		const found = protoBinPath(port.run('proto', ['bin', tool]));
+		const found = protoBinPath(launch('proto', ['bin', tool]));
 		if (typeof found !== 'string')
 			return { unavailable: `proto bin ${tool}: ${found.unavailable}` };
 		bin = found;
 	}
 
-	const probe = port.run(bin, [...VERSION_ARGV[tool]]);
+	const probe = launch(bin, [...VERSION_ARGV[tool]]);
 	if (probe.code !== 0) {
 		const origin = viaVar ? `${variable}=${bin}` : bin;
 		return { unavailable: `${origin}: ${failureReason(probe)}` };

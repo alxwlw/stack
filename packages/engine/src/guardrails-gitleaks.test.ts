@@ -1,5 +1,4 @@
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'bun:test';
@@ -7,10 +6,11 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import {
 	copyTracked,
 	gitleaksDirArgv,
+	gitleaksEnvironment,
 	gitleaksGitArgv,
 	parseGitleaks,
 } from './guardrails-gitleaks.ts';
-import { repoDir, withPrivateTmpdir } from './testkit.ts';
+import { repoDir, withTmpRoot } from './testkit.ts';
 
 // 64 hex собираются во время выполнения, поэтому eth-правило канона не видит их в исходнике; в имени
 // нет слов key, secret, token, которые ищет generic-api-key из правил по умолчанию.
@@ -197,7 +197,8 @@ function listAll(dir: string, prefix = ''): string[] {
 	return found;
 }
 
-const copies = (): string[] => readdirSync(tmpdir()).filter((n) => n.startsWith('stack-gitleaks-'));
+const copies = (dir: string): string[] =>
+	readdirSync(dir).filter((n) => n.startsWith('stack-gitleaks-'));
 
 describe('copyTracked', () => {
 	const made: string[] = [];
@@ -205,40 +206,88 @@ describe('copyTracked', () => {
 		for (const d of made) rmSync(d, { recursive: true, force: true });
 	});
 
-	test('ровно перечисленные файлы с содержимым, в новом каталоге', () => {
+	test('ровно перечисленные файлы с содержимым, в новом каталоге под корнем окружения', () => {
 		const names = ['a.ts', 'dir/b c.ts', 'файл.ts', '-x.ts', 'deep/er/z.ts'];
 		const src = repoDir({ ...Object.fromEntries(names.map((n) => [n, `c:${n}`])), 'skip.ts': 's' });
 		made.push(src);
-		const r = copyTracked(src, names);
-		if ('unavailable' in r) throw new Error(r.unavailable);
-		made.push(r.dir);
-		expect(r.dir.startsWith(join(tmpdir(), 'stack-gitleaks-'))).toBe(true);
-		expect(listAll(r.dir).sort()).toStrictEqual([...names].sort());
-		for (const n of names) expect(readFileSync(join(r.dir, n), 'utf8')).toBe(`c:${n}`);
+		withTmpRoot((tmp) => {
+			const r = copyTracked(src, names, { TMPDIR: tmp });
+			if ('unavailable' in r) throw new Error(r.unavailable);
+			made.push(r.dir);
+			expect(r.dir.startsWith(join(tmp, 'stack-gitleaks-'))).toBe(true);
+			expect(listAll(r.dir).sort()).toStrictEqual([...names].sort());
+			for (const n of names) expect(readFileSync(join(r.dir, n), 'utf8')).toBe(`c:${n}`);
+		});
 	});
 
-	test('TMPDIR недоступен — unavailable, а не исключение', () => {
+	test('корень окружения недоступен — unavailable, а не исключение', () => {
 		const src = repoDir({ 'a.ts': 'a' });
 		made.push(src);
-		const saved = process.env.TMPDIR;
-		process.env.TMPDIR = '/nonexistent';
-		try {
-			const r = copyTracked(src, ['a.ts']);
-			expect('unavailable' in r && r.unavailable.startsWith('copy: ')).toBe(true);
-		} finally {
-			if (saved === undefined) delete process.env.TMPDIR;
-			else process.env.TMPDIR = saved;
-		}
+		const r = copyTracked(src, ['a.ts'], { TMPDIR: '/nonexistent' });
+		if ('dir' in r) made.push(r.dir);
+		expect('unavailable' in r && r.unavailable.startsWith('copy: ')).toBe(true);
 	});
 
 	test('нет файла — unavailable с путём и без нового каталога', () => {
 		const src = repoDir({ 'a.ts': 'a' });
 		made.push(src);
-		withPrivateTmpdir(() => {
-			const before = copies();
-			const r = copyTracked(src, ['a.ts', 'gone.ts']);
+		withTmpRoot((tmp) => {
+			const before = copies(tmp);
+			const r = copyTracked(src, ['a.ts', 'gone.ts'], { TMPDIR: tmp });
 			expect('unavailable' in r && r.unavailable.startsWith('copy gone.ts: ')).toBe(true);
-			expect(copies()).toStrictEqual(before);
+			expect(copies(tmp)).toStrictEqual(before);
 		});
 	});
+});
+
+const NEUTRAL = (from: number) => ({
+	[`GIT_CONFIG_KEY_${from}`]: 'color.ui',
+	[`GIT_CONFIG_VALUE_${from}`]: 'never',
+	[`GIT_CONFIG_KEY_${from + 1}`]: 'color.diff',
+	[`GIT_CONFIG_VALUE_${from + 1}`]: 'never',
+	[`GIT_CONFIG_KEY_${from + 2}`]: 'format.pretty',
+	[`GIT_CONFIG_VALUE_${from + 2}`]: 'medium',
+	[`GIT_CONFIG_KEY_${from + 3}`]: 'log.date',
+	[`GIT_CONFIG_VALUE_${from + 3}`]: 'default',
+	[`GIT_CONFIG_KEY_${from + 4}`]: 'log.abbrevCommit',
+	[`GIT_CONFIG_VALUE_${from + 4}`]: 'false',
+});
+
+describe('gitleaksEnvironment', () => {
+	test('конфиги убраны, пять пар с нуля', () => {
+		const input = Object.freeze({
+			GITLEAKS_CONFIG: 'a',
+			GITLEAKS_CONFIG_TOML: 'b',
+			GITLEAKS_BIN: '/x/gl',
+			PATH: '/bin',
+		});
+		expect(gitleaksEnvironment(input)).toStrictEqual({
+			GITLEAKS_BIN: '/x/gl',
+			PATH: '/bin',
+			GIT_CONFIG_COUNT: '5',
+			...NEUTRAL(0),
+		});
+	});
+
+	test('уже заданная пара сохраняется, пять пар дописаны после неё', () => {
+		const input = Object.freeze({
+			GIT_CONFIG_COUNT: '1',
+			GIT_CONFIG_KEY_0: 'acme.key',
+			GIT_CONFIG_VALUE_0: 'x',
+		});
+		expect(gitleaksEnvironment(input)).toStrictEqual({
+			GIT_CONFIG_COUNT: '6',
+			GIT_CONFIG_KEY_0: 'acme.key',
+			GIT_CONFIG_VALUE_0: 'x',
+			...NEUTRAL(1),
+		});
+	});
+
+	test.each(['abc', '-1', ''])(
+		'GIT_CONFIG_COUNT=%j не число или меньше нуля: счёт с нуля',
+		(bad) => {
+			const input = Object.freeze({ GIT_CONFIG_COUNT: bad });
+			expect(gitleaksEnvironment(input)).toStrictEqual({ GIT_CONFIG_COUNT: '5', ...NEUTRAL(0) });
+		},
+	);
 });

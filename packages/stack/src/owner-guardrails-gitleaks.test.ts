@@ -50,7 +50,11 @@ describe('настоящий gitleaks', () => {
 		for (const t of tracked) files[t] = LINE;
 		const src = repoDir(files);
 		dirs.push(src);
-		const copy = copyTracked(src, ['.gitleaks.toml', '.gitleaks.canon.toml', ...tracked]);
+		const copy = copyTracked(
+			src,
+			['.gitleaks.toml', '.gitleaks.canon.toml', ...tracked],
+			process.env,
+		);
 		if ('unavailable' in copy) throw new Error(copy.unavailable);
 		dirs.push(copy.dir);
 		const run = runTool(bin, gitleaksDirArgv(), copy.dir);
@@ -100,7 +104,11 @@ describe('настоящий gitleaks', () => {
 		git(dir, 'add', 'README.md');
 		git(dir, 'commit', '-m', 'C');
 		const head = git(dir, 'rev-parse', 'HEAD').trim();
-		const copy = copyTracked(dir, ['.gitleaks.toml', '.gitleaks.canon.toml', 'README.md']);
+		const copy = copyTracked(
+			dir,
+			['.gitleaks.toml', '.gitleaks.canon.toml', 'README.md'],
+			process.env,
+		);
 		if ('unavailable' in copy) throw new Error(copy.unavailable);
 		dirs.push(copy.dir);
 		const scan = (range: string) => {

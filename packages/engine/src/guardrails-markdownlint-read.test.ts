@@ -14,7 +14,7 @@ import {
 import { type GuardrailRun, type GuardrailsPort } from './guardrails-port.ts';
 import { guardrailsNotes } from './guardrails-rule.ts';
 import { prBase } from './pr-base.ts';
-import { repoDir, ROOT, withPrivateTmpdir } from './testkit.ts';
+import { repoDir, ROOT, withTmpRoot } from './testkit.ts';
 
 const NO_PR = prBase(undefined, {});
 
@@ -80,11 +80,16 @@ describe('читатель: markdownlint-cli2 с портом-таблицей',
 
 	test('причина markdownlint: путь копии — путь репозитория, голый каталог — точка', () => {
 		const root = repo({ 'README.md': '# x\n' });
-		const f = fakePort({
-			[GIT]: tracked('README.md'),
-			[RUN]: (c) => ({ code: 1, out: '', err: `boom ${c}/x in ${c}\n` }),
-		});
-		withPrivateTmpdir(() => {
+		const env: NodeJS.ProcessEnv = {};
+		const f = fakePort(
+			{
+				[GIT]: tracked('README.md'),
+				[RUN]: (c) => ({ code: 1, out: '', err: `boom ${c}/x in ${c}\n` }),
+			},
+			env,
+		);
+		withTmpRoot((tmp) => {
+			env.TMPDIR = tmp;
 			expect(part(readGuardrails(root, PROTOTOOLS, f.port, NO_PR))).toStrictEqual({
 				unavailable: 'boom x in .',
 			});
@@ -99,15 +104,20 @@ describe('читатель: markdownlint-cli2 с портом-таблицей',
 		});
 		let cwd: string | undefined;
 		let list: string[] = [];
-		const f = fakePort({
-			[GIT]: tracked(...TRACKED),
-			[RUN]: (dir) => {
-				cwd = dir;
-				list = dir === undefined ? [] : readdirSync(dir).sort();
-				return reportOf([warning]);
+		const env: NodeJS.ProcessEnv = {};
+		const f = fakePort(
+			{
+				[GIT]: tracked(...TRACKED),
+				[RUN]: (dir) => {
+					cwd = dir;
+					list = dir === undefined ? [] : readdirSync(dir).sort();
+					return reportOf([warning]);
+				},
 			},
-		});
-		withPrivateTmpdir(() => {
+			env,
+		);
+		withTmpRoot((tmp) => {
+			env.TMPDIR = tmp;
 			const out = readGuardrails(root, PROTOTOOLS, f.port, NO_PR);
 			expect(part(out)).toStrictEqual({
 				version: '9.8.7',
@@ -169,16 +179,9 @@ describe('читатель: markdownlint-cli2 с портом-таблицей',
 
 	test('TMPDIR недоступен — часть недоступна с copy:, раннер не запущен', () => {
 		const root = repo({ 'README.md': '# x\n' });
-		const f = fakePort({ [GIT]: tracked('README.md') });
-		const saved = process.env.TMPDIR;
-		process.env.TMPDIR = '/nonexistent';
-		try {
-			const p = part(readGuardrails(root, PROTOTOOLS, f.port, NO_PR));
-			expect('unavailable' in p && p.unavailable.startsWith('copy: ')).toBe(true);
-		} finally {
-			if (saved === undefined) Reflect.deleteProperty(process.env, 'TMPDIR');
-			else process.env.TMPDIR = saved;
-		}
+		const f = fakePort({ [GIT]: tracked('README.md') }, { TMPDIR: '/nonexistent' });
+		const p = part(readGuardrails(root, PROTOTOOLS, f.port, NO_PR));
+		expect('unavailable' in p && p.unavailable.startsWith('copy: ')).toBe(true);
 		expect(f.calls).toStrictEqual([GIT]);
 	});
 
@@ -186,6 +189,7 @@ describe('читатель: markdownlint-cli2 с портом-таблицей',
 		const root = repo({ 'README.md': '# x\n' });
 		let glCwd: string | undefined;
 		let mdCwd: string | undefined;
+		const env: NodeJS.ProcessEnv = { GITLEAKS_BIN: '/x/gl' };
 		const f = fakePort(
 			{
 				[GIT]: tracked('README.md'),
@@ -199,9 +203,10 @@ describe('читатель: markdownlint-cli2 с портом-таблицей',
 					return reportOf([]);
 				},
 			},
-			{ GITLEAKS_BIN: '/x/gl' },
+			env,
 		);
-		withPrivateTmpdir(() => {
+		withTmpRoot((tmp) => {
+			env.TMPDIR = tmp;
 			const out = readGuardrails(root, `gitleaks = "${GL_PIN}"\n`, f.port, NO_PR);
 			if ('unavailable' in out) throw new Error(out.unavailable);
 			expect(out.tools.gitleaks).toMatchObject({ version: GL_PIN, violations: [] });

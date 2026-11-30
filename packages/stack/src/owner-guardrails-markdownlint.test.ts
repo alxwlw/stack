@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'bun:test';
 
+import { launchEnvironment } from '../../engine/src/guardrails.ts';
 import {
 	markdownlintCommand,
 	parseMarkdownlint,
@@ -33,7 +34,7 @@ describe('настоящий раннер', () => {
 	};
 	const runIn = (dir: string) => {
 		const { cmd, argv } = markdownlintCommand();
-		return spawnRunner(dir, testEnv())(cmd, argv, dir);
+		return spawnRunner(dir)(cmd, argv, dir, launchEnvironment(testEnv()));
 	};
 	const parsed = (dir: string) => {
 		const p = parseMarkdownlint(runIn(dir));
@@ -73,7 +74,11 @@ describe('настоящий раннер', () => {
 			writeFileSync(join(home, '.bunfig.toml'), 'preload = ["./missing.ts"]\n');
 			const dir = fixture(CANON_FILES);
 			const { cmd, argv } = markdownlintCommand();
-			const r = spawnRunner(dir, testEnv())(cmd, argv, dir, { HOME: home, XDG_CONFIG_HOME: home });
+			const r = spawnRunner(dir)(cmd, argv, dir, {
+				...launchEnvironment(testEnv()),
+				HOME: home,
+				XDG_CONFIG_HOME: home,
+			});
 			const p = parseMarkdownlint(r);
 			if ('unavailable' in p) throw new Error(p.unavailable);
 			expect(p.violations).toMatchObject(FINDING);

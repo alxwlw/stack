@@ -10,6 +10,7 @@ import {
 	YAMLLINT_VERSION,
 	yamllintArgv,
 	yamllintConfig,
+	yamllintEnvironment,
 } from './guardrails-yamllint.ts';
 
 const run = (out: string, over: Partial<GuardrailRun> = {}): GuardrailRun => ({
@@ -185,5 +186,12 @@ describe('parseYamllint', () => {
 		expect(parseYamllint(run('./a.yml:1:1: [error] e (syntax)\n'))).toStrictEqual({
 			unavailable: 'exited with 0 and reported an error',
 		});
+	});
+});
+
+describe('yamllintEnvironment', () => {
+	test('срезает YAMLLINT_CONFIG_FILE и только его', () => {
+		const input = Object.freeze({ YAMLLINT_CONFIG_FILE: 'c', UV_OFFLINE: '1', PATH: '/bin' });
+		expect(yamllintEnvironment(input)).toStrictEqual({ UV_OFFLINE: '1', PATH: '/bin' });
 	});
 });

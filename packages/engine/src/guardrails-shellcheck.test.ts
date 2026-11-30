@@ -1,7 +1,13 @@
 import { expect, test } from 'bun:test';
 
+import { launchEnvironment } from './guardrails.ts';
 import { type GuardrailRun, spawnRunner } from './guardrails-port.ts';
-import { parseShellcheck, QUIET_LEVELS, shellcheckArgv } from './guardrails-shellcheck.ts';
+import {
+	parseShellcheck,
+	QUIET_LEVELS,
+	shellcheckArgv,
+	shellcheckEnvironment,
+} from './guardrails-shellcheck.ts';
 import { protoBin, repoDir, testEnv } from './testkit.ts';
 
 const comment = (file: string, line: number, level: string, code: number) => ({
@@ -93,7 +99,12 @@ test('parseShellcheck: незнакомый уровень — находка', 
 // Настоящий shellcheck, пиненный в корне стека.
 function check(files: Record<string, string>, list: string[]) {
 	const dir = repoDir(files);
-	const r = spawnRunner(dir, testEnv())(protoBin('shellcheck'), shellcheckArgv(list));
+	const r = spawnRunner(dir)(
+		protoBin('shellcheck'),
+		shellcheckArgv(list),
+		undefined,
+		launchEnvironment(testEnv()),
+	);
 	return parseShellcheck(r);
 }
 const pick = (v: ReturnType<typeof check>) =>
@@ -146,3 +157,8 @@ test('shellcheck: source без -x — info, не находка', () => {
 		check({ 'a.sh': '#!/bin/bash\nsource ./other.sh\n', 'other.sh': 'true\n' }, ['a.sh']),
 	).toEqual([]);
 }, 30_000);
+
+test('shellcheckEnvironment срезает SHELLCHECK_OPTS и только его', () => {
+	const input = Object.freeze({ SHELLCHECK_OPTS: '-x', SHELLCHECK_BIN: '/x/sc', PATH: '/bin' });
+	expect(shellcheckEnvironment(input)).toStrictEqual({ SHELLCHECK_BIN: '/x/sc', PATH: '/bin' });
+});
