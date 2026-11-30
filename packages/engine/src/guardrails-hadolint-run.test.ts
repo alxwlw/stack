@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	realpathSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -491,6 +499,24 @@ describe('настоящий hadolint', () => {
 			const part = lint(
 				{ Dockerfile: DOCKERFILE },
 				{ HADOLINT_IGNORE: 'DL3025', HADOLINT_FORMAT: 'tty' },
+			);
+			expect(hits(part, 1)).toStrictEqual(TWO);
+		},
+		TIMEOUT,
+	);
+
+	test(
+		'конфиг в HOME и XDG_CONFIG_HOME окружения прогона не действует',
+		() => {
+			// Оба места, где hadolint ищет конфиг пользователя, гасят DL3025; запуск их не видит.
+			const user = mkdtempSync(join(tmpdir(), 'stack-user-'));
+			dirs.push(user);
+			mkdirSync(join(user, 'xdg'));
+			writeFileSync(join(user, '.hadolint.yaml'), 'ignored: [DL3025]\n');
+			writeFileSync(join(user, 'xdg', 'hadolint.yaml'), 'ignored: [DL3025]\n');
+			const part = lint(
+				{ Dockerfile: DOCKERFILE },
+				{ HOME: user, XDG_CONFIG_HOME: join(user, 'xdg') },
 			);
 			expect(hits(part, 1)).toStrictEqual(TWO);
 		},
