@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { parsePins } from './canon.ts';
 import { binVar } from './guardrails-bin.ts';
-import { spawnRunner } from './guardrails-port.ts';
+import { type GuardrailRunner, spawnRunner } from './guardrails-port.ts';
 import {
 	bareVersion,
 	type GuardrailRun,
@@ -142,29 +142,45 @@ function rootBin(proto: string): string {
 	return bin;
 }
 
+// Запуск порта, как его увидел процесс: код и stderr, которых исход обхода не показывает.
+export interface RealRun {
+	cmd: string;
+	argv: string[];
+	code: number;
+	err: string;
+}
+
 // Обход на настоящих бинарниках в репозитории dir (git, файлы закоммичены): порт — spawnRunner(dir),
 // пины — .prototools корня stack (или o.prototools), окружение — testEnv() + TMPDIR приватного корня
-// + <NAME>_BIN = protoBin(proto) каждой proto-записи списка + o.env поверх. proto bin во временном
-// репозитории недоступен (недоверенные плагины), поэтому путь — из переменной, а проба версии — обхода.
-// leftovers — содержимое приватного корня после обхода (ожидается []).
+// + <NAME>_BIN = protoBin(proto) каждой proto-записи списка + o.env поверх. Временный репозиторий
+// пинов корня через proto bin не находит (без .prototools у proto нет вендорных плагинов, с его копией
+// плагины недоверенные), поэтому путь — из переменной, а проба версии — обхода.
+// leftovers — содержимое приватного корня после обхода (ожидается []); runs — запуски порта по порядку.
 export function walkReal<N extends string>(
 	tools: readonly GuardrailToolModule<N>[],
 	dir: string,
 	o: { env?: Record<string, string>; prBase?: PrBase; prototools?: string } = {},
-): { out: GuardrailsOutcome<N>; leftovers: string[] } {
+): { out: GuardrailsOutcome<N>; leftovers: string[]; runs: RealRun[] } {
 	const vars: Record<string, string> = {};
 	for (const t of tools) {
 		const proto = protoOf(t)?.proto;
 		if (proto !== undefined) vars[binVar(proto)] = rootBin(proto);
 	}
+	const spawn = spawnRunner(dir);
+	const runs: RealRun[] = [];
+	const run: GuardrailRunner = (cmd, argv, cwd, env) => {
+		const r = spawn(cmd, argv, cwd, env);
+		runs.push({ cmd, argv, code: r.code, err: r.err });
+		return r;
+	};
 	return withTmpRoot((tmp) => {
 		const out = walkGuardrails(tools, {
 			repoRoot: dir,
 			prototools: o.prototools ?? ROOT_PROTOTOOLS,
-			port: { run: spawnRunner(dir), env: { ...testEnv(), TMPDIR: tmp, ...vars, ...o.env } },
+			port: { run, env: { ...testEnv(), TMPDIR: tmp, ...vars, ...o.env } },
 			prBase: o.prBase ?? prBase(undefined, {}),
 		});
-		return { out, leftovers: readdirSync(tmp) };
+		return { out, leftovers: readdirSync(tmp), runs };
 	});
 }
 

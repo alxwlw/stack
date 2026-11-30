@@ -54,15 +54,14 @@ describe('walkReal', () => {
 	// Раннер `/bin/sh` в копии: печатает каталог запуска и переменные окружения прогона, оставляет файл
 	// в корне временных каталогов; шаг отдаёт базу PR, с которой его позвал обход.
 	let printed: string[] = [];
+	const SCRIPT =
+		'printf "%s\\n" "$(pwd -P)" "$(cd "$TMPDIR" && pwd -P)" "$TMPDIR" "$MARK" "$SHELLCHECK_BIN" "$GIT_CONFIG_GLOBAL"; : > "$TMPDIR/left"; echo note >&2; exit 3';
 	const shTool: GuardrailToolModule<string> = {
 		name: 'sh',
 		files: ({ files }) => files.filter((f) => f.endsWith('.probe')),
 		binary: { command: () => '/bin/sh' },
 		place: 'copy',
-		argv: () => [
-			'-c',
-			'printf "%s\\n" "$(pwd -P)" "$(cd "$TMPDIR" && pwd -P)" "$TMPDIR" "$MARK" "$SHELLCHECK_BIN" "$GIT_CONFIG_GLOBAL"; : > "$TMPDIR/left"',
-		],
+		argv: () => ['-c', SCRIPT],
 		parse: (run) => {
 			printed = run.out.split('\n');
 			return { version: '0.0.0', violations: [] };
@@ -75,7 +74,11 @@ describe('walkReal', () => {
 	test('окружение — testEnv, TMPDIR приватного корня, <NAME>_BIN пина корня и o.env поверх; leftovers — корень', () => {
 		const { dir, remote } = gitRepo({ 'a.probe': 'x\n' });
 		dirs.push(dir, remote);
-		const { out, leftovers } = walkReal([shTool, idle], dir, { env: { MARK: 'mark-1' } });
+		const { out, leftovers, runs } = walkReal([shTool, idle], dir, { env: { MARK: 'mark-1' } });
+		expect(runs).toStrictEqual([
+			{ cmd: 'git', argv: ['ls-files', '-z'], code: 0, err: '' },
+			{ cmd: '/bin/sh', argv: ['-c', SCRIPT], code: 3, err: 'note\n' },
+		]);
 		const [cwd, realTmp, tmp, mark, bin, gitConfig] = printed;
 		expect(cwd?.startsWith(`${realTmp}/stack-gitleaks-`)).toBe(true);
 		expect(tmp?.startsWith(join(tmpdir(), 'stack-private-tmp-'))).toBe(true);
@@ -97,6 +100,16 @@ describe('walkReal', () => {
 				},
 			],
 		});
+	}, 30_000);
+
+	test('o.prototools заменяет пины корня', () => {
+		const { dir, remote } = gitRepo({ 'c.sh': '#!/bin/sh\necho c\n' });
+		dirs.push(dir, remote);
+		const { out, runs } = walkReal([shellcheckTool], dir, { prototools: 'hadolint = "9.9.9"\n' });
+		expect(parts(out).tools).toStrictEqual([
+			{ name: 'shellcheck', part: { unavailable: '.prototools has no shellcheck pin' } },
+		]);
+		expect(runs.map((r) => r.cmd)).toStrictEqual(['git']);
 	}, 30_000);
 
 	test('o.prBase доходит до шага', () => {

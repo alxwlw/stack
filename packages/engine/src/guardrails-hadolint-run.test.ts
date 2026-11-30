@@ -428,15 +428,21 @@ describe('настоящий hadolint', () => {
 	});
 
 	// Обход [hadolint] на закоммиченных файлах: cwd, HOME и argv собирает обход; корень после него пуст.
-	function lint(files: Record<string, string>, env?: Record<string, string>) {
+	function lintRuns(files: Record<string, string>, env?: Record<string, string>) {
 		const { dir, remote } = gitRepo(files);
 		dirs.push(dir, remote);
-		const { out, leftovers } = walkReal([hadolintTool], dir, env === undefined ? {} : { env });
+		const { out, leftovers, runs } = walkReal(
+			[hadolintTool],
+			dir,
+			env === undefined ? {} : { env },
+		);
 		expect(leftovers).toStrictEqual([]);
 		const tools = parts(out).tools;
 		expect(tools.map((t) => t.name)).toStrictEqual(['hadolint']);
-		return tools[0]?.part;
+		return { part: tools[0]?.part, runs };
 	}
+	const lint = (files: Record<string, string>, env?: Record<string, string>) =>
+		lintRuns(files, env).part;
 	// Часть прочитана настоящим hadolint пина корня по всему набору; находки — «правило путь:строка».
 	function hits(part: ReturnType<typeof lint>, files: number): string[] {
 		if (part === undefined || !('version' in part)) throw new Error(JSON.stringify(part));
@@ -482,13 +488,22 @@ describe('настоящий hadolint', () => {
 		() => {
 			// hadolint 2.15.1 печатает сообщение одной строкой в кавычках Haskell (`"Error parsing …\n…"`)
 			// с путём в копии; пометка — до литерала `\n`, в путях репозитория.
-			expect(
-				lint({ Dockerfile: DOCKERFILE, '.hadolint.yaml': 'ignored: [DL3025\n' }),
-			).toStrictEqual({
+			const { part, runs } = lintRuns({
+				Dockerfile: DOCKERFILE,
+				'.hadolint.yaml': 'ignored: [DL3025\n',
+			});
+			expect(part).toStrictEqual({
 				unavailable: expect.stringMatching(
 					/^"?Error parsing your config file in {2}'\.hadolint\.yaml':$/,
 				),
 			});
+			// Код запуска — 0, сообщение только в stderr: поэтому разбор и смотрит в stderr при коде 0.
+			expect(runs.map((r) => ({ argv: r.argv, code: r.code }))).toStrictEqual([
+				{ argv: ['ls-files', '-z'], code: 0 },
+				{ argv: ['--version'], code: 0 },
+				{ argv: ['-f', 'json', '--no-fail', '--', 'Dockerfile'], code: 0 },
+			]);
+			expect(runs.at(-1)?.err).toMatch(/^"?Error parsing your config file in /);
 		},
 		TIMEOUT,
 	);
