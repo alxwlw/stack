@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 
 // Общие типы группы guardrails. Внешние вызовы идут через один порт: боевой адаптер — spawnRunner
-// ниже, окружение ему передаёт вход, тесты подставляют значения.
+// ниже, окружение каждого вызова передаёт читатель, тесты подставляют значения.
 
 export interface GuardrailRun {
 	code: number;

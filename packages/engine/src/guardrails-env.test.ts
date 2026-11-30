@@ -30,6 +30,7 @@ const FILES = [WORKFLOW, 'a.sh', 'Dockerfile', 'README.md', 'a.yaml', '.yamllint
 // Окружение прогона: SHELLCHECK_BIN не задан, значит, в журнале будет `proto bin shellcheck`.
 const RUN_ENV = {
 	PATH: '/usr/bin:/bin',
+	HOME: '/home/run',
 	ACTIONLINT_BIN: '/x/actionlint',
 	GITLEAKS_BIN: '/x/gitleaks',
 	HADOLINT_BIN: '/x/hadolint',
@@ -48,6 +49,7 @@ const RUN_ENV = {
 // Окружение каждого запуска: вычищенного нет (HADOLINT_BIN тоже), UV_* на месте, пять нейтральных пар.
 const LAUNCH_ENV = {
 	PATH: '/usr/bin:/bin',
+	HOME: '/home/run',
 	ACTIONLINT_BIN: '/x/actionlint',
 	GITLEAKS_BIN: '/x/gitleaks',
 	UV_BIN: '/x/uv',
@@ -115,6 +117,7 @@ test('окружение каждого запуска — прежнее', () =
 		if (call === hadolintCalls[0]) {
 			const h = call.env.HOME;
 			expect(typeof h).toBe('string');
+			expect(h).not.toBe('/home/run');
 			expect(call.env).toStrictEqual({ ...LAUNCH_ENV, HOME: h, XDG_CONFIG_HOME: h });
 		} else {
 			expect(call.env).toStrictEqual(LAUNCH_ENV);

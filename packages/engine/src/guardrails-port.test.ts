@@ -1,8 +1,8 @@
-import { mkdtempSync, realpathSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 
 import { spawnRunner } from './guardrails-port.ts';
 
@@ -17,7 +17,16 @@ const ENV = {
 	KEEP_ME: '1',
 };
 
-const dir = () => mkdtempSync(join(tmpdir(), 'guardrails-port-'));
+const dirs: string[] = [];
+const dir = () => {
+	const d = mkdtempSync(join(tmpdir(), 'guardrails-port-'));
+	dirs.push(d);
+	return d;
+};
+
+afterAll(() => {
+	for (const d of dirs) rmSync(d, { recursive: true, force: true });
+});
 
 test('cwd по умолчанию — корень, cwd вызова важнее', () => {
 	const root = dir();
