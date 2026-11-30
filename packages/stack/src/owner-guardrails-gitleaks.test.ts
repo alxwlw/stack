@@ -3,11 +3,11 @@ import { rmSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import {
-	copyTracked,
 	gitleaksDirArgv,
 	gitleaksGitArgv,
 	parseGitleaks,
 } from '../../engine/src/guardrails-gitleaks.ts';
+import { copyTracked } from '../../engine/src/guardrails-walk.ts';
 import {
 	git,
 	gitRepo,

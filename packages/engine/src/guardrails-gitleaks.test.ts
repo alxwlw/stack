@@ -1,10 +1,6 @@
-import { readdirSync, readFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-
-import { afterAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import {
-	copyTracked,
 	gitleaksDirArgv,
 	gitleaksEnvironment,
 	gitleaksGitArgv,
@@ -12,7 +8,6 @@ import {
 	parseGitleaks,
 } from './guardrails-gitleaks.ts';
 import type { GuardrailRun } from './guardrails-tool.ts';
-import { repoDir, withTmpRoot } from './testkit.ts';
 
 // 64 hex собираются во время выполнения, поэтому eth-правило канона не видит их в исходнике; в имени
 // нет слов key, secret, token, которые ищет generic-api-key из правил по умолчанию.
@@ -188,58 +183,6 @@ describe('parseGitleaks', () => {
 			expect(parseGitleaks({ code: 3, out, err: '' })).toStrictEqual(shape);
 		},
 	);
-});
-
-function listAll(dir: string, prefix = ''): string[] {
-	const found: string[] = [];
-	for (const e of readdirSync(dir, { withFileTypes: true })) {
-		if (e.isDirectory()) found.push(...listAll(join(dir, e.name), `${prefix}${e.name}/`));
-		else found.push(`${prefix}${e.name}`);
-	}
-	return found;
-}
-
-const copies = (dir: string): string[] =>
-	readdirSync(dir).filter((n) => n.startsWith('stack-gitleaks-'));
-
-describe('copyTracked', () => {
-	const made: string[] = [];
-	afterAll(() => {
-		for (const d of made) rmSync(d, { recursive: true, force: true });
-	});
-
-	test('ровно перечисленные файлы с содержимым, в новом каталоге под корнем окружения', () => {
-		const names = ['a.ts', 'dir/b c.ts', 'файл.ts', '-x.ts', 'deep/er/z.ts'];
-		const src = repoDir({ ...Object.fromEntries(names.map((n) => [n, `c:${n}`])), 'skip.ts': 's' });
-		made.push(src);
-		withTmpRoot((tmp) => {
-			const r = copyTracked(src, names, { TMPDIR: tmp });
-			if ('unavailable' in r) throw new Error(r.unavailable);
-			made.push(r.dir);
-			expect(r.dir.startsWith(join(tmp, 'stack-gitleaks-'))).toBe(true);
-			expect(listAll(r.dir).sort()).toStrictEqual([...names].sort());
-			for (const n of names) expect(readFileSync(join(r.dir, n), 'utf8')).toBe(`c:${n}`);
-		});
-	});
-
-	test('корень окружения недоступен — unavailable, а не исключение', () => {
-		const src = repoDir({ 'a.ts': 'a' });
-		made.push(src);
-		const r = copyTracked(src, ['a.ts'], { TMPDIR: '/nonexistent' });
-		if ('dir' in r) made.push(r.dir);
-		expect('unavailable' in r && r.unavailable.startsWith('copy: ')).toBe(true);
-	});
-
-	test('нет файла — unavailable с путём и без нового каталога', () => {
-		const src = repoDir({ 'a.ts': 'a' });
-		made.push(src);
-		withTmpRoot((tmp) => {
-			const before = copies(tmp);
-			const r = copyTracked(src, ['a.ts', 'gone.ts'], { TMPDIR: tmp });
-			expect('unavailable' in r && r.unavailable.startsWith('copy gone.ts: ')).toBe(true);
-			expect(copies(tmp)).toStrictEqual(before);
-		});
-	});
 });
 
 const NEUTRAL = (from: number) => ({

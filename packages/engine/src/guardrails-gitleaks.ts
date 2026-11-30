@@ -1,7 +1,3 @@
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-
-import { tmpRoot } from './guardrails-tmp.ts';
 import {
 	bareVersion,
 	failureReason,
@@ -147,34 +143,6 @@ export function parseGitleaks(run: GuardrailRun): GitleaksLeak[] | Unavailable {
 		return { unavailable: `exited with ${GITLEAKS_LEAKS_EXIT} and reported nothing` };
 	}
 	return leaks;
-}
-
-// Копия файлов в новый каталог по тем же относительным путям: gitleaks `dir` берёт один путь, а cwd
-// решает, где искать конфиг засева, `[extend]` и файл игнора. Сбой — каталог удалён и `unavailable`;
-// каталог удаляет вызывающий.
-export function copyTracked(
-	root: string,
-	files: readonly string[],
-	env: NodeJS.ProcessEnv,
-): { dir: string } | Unavailable {
-	let dir: string;
-	try {
-		dir = mkdtempSync(join(tmpRoot(env), 'stack-gitleaks-'));
-	} catch (e) {
-		// Каталога нет, удалять нечего: нет или недоступен TMPDIR — недоступность, а не исключение.
-		return { unavailable: `copy: ${e instanceof Error ? e.message : String(e)}` };
-	}
-	for (const path of files) {
-		try {
-			const dst = join(dir, path);
-			mkdirSync(dirname(dst), { recursive: true });
-			copyFileSync(join(root, path), dst);
-		} catch (e) {
-			rmSync(dir, { recursive: true, force: true });
-			return { unavailable: `copy ${path}: ${e instanceof Error ? e.message : String(e)}` };
-		}
-	}
-	return { dir };
 }
 
 export function mergeBaseArgv(base: string): string[] {

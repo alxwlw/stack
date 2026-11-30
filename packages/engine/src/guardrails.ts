@@ -3,7 +3,7 @@
 // (файлы и коммиты PR), когда скан коммитов идёт. Всё внешнее идёт через порт; правило и пометки —
 // guardrails-rule.ts.
 
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { actionlintTool } from './guardrails-actionlint.ts';
@@ -18,7 +18,7 @@ import {
 	workflowFiles,
 	yamlFiles,
 } from './guardrails-files.ts';
-import { copyTracked, gitleaksTool } from './guardrails-gitleaks.ts';
+import { gitleaksTool } from './guardrails-gitleaks.ts';
 import { hadolintTool } from './guardrails-hadolint.ts';
 import { GUARDRAIL_TOOLS, type GuardrailTool, type GuardrailViolation } from './guardrails-list.ts';
 import { markdownlintTool } from './guardrails-markdownlint.ts';
@@ -26,6 +26,7 @@ import type { GuardrailLaunch, GuardrailsPort } from './guardrails-port.ts';
 import { shellcheckTool } from './guardrails-shellcheck.ts';
 import { tmpRoot } from './guardrails-tmp.ts';
 import type { GuardrailToolModule, Unavailable } from './guardrails-tool.ts';
+import { copyTracked, inRepoTerms } from './guardrails-walk.ts';
 import { YAMLLINT_VERSION, yamllintConfig, yamllintTool } from './guardrails-yamllint.ts';
 import type { PrBase } from './pr-base.ts';
 
@@ -81,23 +82,6 @@ function withTrackedCopy<T>(
 	} finally {
 		rmSync(copy.dir, { recursive: true, force: true });
 	}
-}
-
-// Пометка недоступности по копии называет пути репозитория: `<copy>/` и `<realpath(copy)>/` убраны,
-// оставшееся имя каталога — `.`. Длинная форма первой: на macOS копия `/tmp/X` — часть пути
-// `/private/tmp/X`, и короткая первой исказила бы длинную.
-export function inRepoTerms(reason: string, copy: string): string {
-	let real = copy;
-	try {
-		real = realpathSync(copy);
-	} catch {
-		// каталога нет — остаётся форма `dir`
-	}
-	const forms = [...new Set([real, copy])].sort((a, b) => b.length - a.length);
-	let out = reason;
-	for (const f of forms) out = out.split(`${f}/`).join('');
-	for (const f of forms) out = out.split(f).join('.');
-	return out;
 }
 
 function inRepo<T extends object>(part: T, copy: string): T | Unavailable {
