@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
+import { launchEnvironment } from './guardrails.ts';
 import { toolVersion } from './guardrails-bin.ts';
 import {
 	hadolintArgv,
@@ -11,7 +12,6 @@ import {
 	parseHadolint,
 	shortReason,
 } from './guardrails-hadolint.ts';
-import { launchEnvironment } from './guardrails.ts';
 import { type GuardrailRun, spawnRunner } from './guardrails-port.ts';
 import { protoBin, repoDir, testEnv } from './testkit.ts';
 

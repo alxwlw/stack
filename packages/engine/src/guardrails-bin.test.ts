@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 
 import { parsePins } from './canon.ts';
-import { binVar, locateTool, protoBinPath, repoPins, toolVersion } from './guardrails-bin.ts';
 import { launchEnvironment } from './guardrails.ts';
+import { binVar, locateTool, protoBinPath, repoPins, toolVersion } from './guardrails-bin.ts';
 import {
 	type GuardrailLaunch,
 	type GuardrailRun,

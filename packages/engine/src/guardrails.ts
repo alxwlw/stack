@@ -24,9 +24,9 @@ import {
 	copyTracked,
 	GITLEAKS_CONFIG_FILE,
 	gitleaksDirArgv,
+	gitleaksEnvironment,
 	gitleaksGitArgv,
 	type GitleaksLeak,
-	gitleaksEnvironment,
 	parseGitleaks,
 } from './guardrails-gitleaks.ts';
 import { hadolintArgv, hadolintEnvironment, parseHadolint } from './guardrails-hadolint.ts';

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
-import { actionlintArgv, parseActionlint } from './guardrails-actionlint.ts';
 import { launchEnvironment } from './guardrails.ts';
+import { actionlintArgv, parseActionlint } from './guardrails-actionlint.ts';
 import { type GuardrailRun, spawnRunner } from './guardrails-port.ts';
 import { gitRepo, isolateGitConfig, protoBin, put, testEnv } from './testkit.ts';
 

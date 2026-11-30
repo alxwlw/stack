@@ -10,7 +10,7 @@ import { markdownlintCommand, type MarkdownlintReport } from './guardrails-markd
 import { type GuardrailRun } from './guardrails-port.ts';
 import { shellcheckArgv } from './guardrails-shellcheck.ts';
 import { yamllintArgv } from './guardrails-yamllint.ts';
-import { type GuardrailRow, fakeGuardrailRunner, repoDir } from './testkit.ts';
+import { fakeGuardrailRunner, type GuardrailRow, repoDir } from './testkit.ts';
 
 const ok = (out: string): GuardrailRun => ({ code: 0, out, err: '' });
 const key = (cmd: string, argv: string[]) => [cmd, ...argv].join(' ');

@@ -5,8 +5,8 @@
 import { parsePins } from './canon.ts';
 import {
 	failureReason,
-	type GuardrailRun,
 	type GuardrailLaunch,
+	type GuardrailRun,
 	type ProtoTool,
 	type Unavailable,
 } from './guardrails-port.ts';
