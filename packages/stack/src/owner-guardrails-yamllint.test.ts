@@ -5,53 +5,61 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { spawnRunner } from '../../engine/src/guardrails-port.ts';
+import { launchEnvironment } from '../../engine/src/guardrails-walk.ts';
 import {
-	parseYamllint,
 	YAMLLINT_VERSION,
 	yamllintArgv,
+	yamllintTool,
 } from '../../engine/src/guardrails-yamllint.ts';
-import { protoBin, repoDir, testEnv } from '../../engine/src/testkit.ts';
-import { launchEnvironment } from '../../engine/src/testkit-guardrails-legacy.ts';
+import { gitRepo, isolateGitConfig, protoBin, repoDir, testEnv } from '../../engine/src/testkit.ts';
+import { parts, walkReal } from '../../engine/src/testkit-walk.ts';
 import { canonFile } from './testkit-owner.ts';
 
 describe('настоящий uv и yamllint', () => {
 	const TIMEOUT = 60_000;
-	let uv = '';
 	const dirs: string[] = [];
+	let restoreGit = (): void => {};
 	beforeAll(() => {
-		uv = protoBin('uv');
+		restoreGit = isolateGitConfig();
 	});
 	afterAll(() => {
+		restoreGit();
 		for (const d of dirs) rmSync(d, { recursive: true, force: true });
 	});
 
-	const fixture = (over: Record<string, string> = {}): string => {
-		const dir = repoDir({
-			'.yamllint': canonFile('.yamllint'),
-			'.yamllint-canon-ignores': canonFile('.yamllint-canon-ignores'),
-			'.yamllint-ignores': `${canonFile('.yamllint-ignores')}ignored/\n`,
-			'dup.yml': 'a: 1\na: 2\n',
-			'truthy.yaml': 'a: yes\n',
-			'ignored/x.yml': 'a: 1\na: 2\n',
-			'notyaml.txt': 'a: 1\na: 2\n',
-			...over,
-		});
-		dirs.push(dir);
-		return dir;
+	const FILES: Record<string, string> = {
+		'.yamllint': canonFile('.yamllint'),
+		'.yamllint-canon-ignores': canonFile('.yamllint-canon-ignores'),
+		'.yamllint-ignores': `${canonFile('.yamllint-ignores')}ignored/\n`,
+		'dup.yml': 'a: 1\na: 2\n',
+		'truthy.yaml': 'a: yes\n',
+		'ignored/x.yml': 'a: 1\na: 2\n',
+		'notyaml.txt': 'a: 1\na: 2\n',
+	};
+	// Три YAML-файла в наборе: два с находками и один под игнором (игнор действует внутри yamllint).
+	const YAML_FILES = 3;
+
+	// Обход [yamllint] на закоммиченных файлах: cwd и argv собирает обход; корень после него пуст.
+	const lint = (files: Record<string, string>, env?: Record<string, string>) => {
+		const { dir, remote } = gitRepo(files);
+		dirs.push(dir, remote);
+		const { out, leftovers } = walkReal([yamllintTool], dir, env === undefined ? {} : { env });
+		expect(leftovers).toStrictEqual([]);
+		const tools = parts(out).tools;
+		expect(tools.map((t) => t.name)).toStrictEqual(['yamllint']);
+		return tools[0]?.part;
+	};
+	// Часть прочитана: версия — YAMLLINT_VERSION (uv пина корня нашёлся, иначе была бы недоступность).
+	const hits = (part: ReturnType<typeof lint>): string[] => {
+		if (part === undefined || !('version' in part)) throw new Error(JSON.stringify(part));
+		expect([part.version, part.files]).toStrictEqual([YAMLLINT_VERSION, YAML_FILES]);
+		return part.violations.map((v) => `${v.rule} ${v.path}:${v.line}`).sort();
 	};
 
 	test(
 		'две находки: key-duplicates и truthy; игнор и не-YAML не попадают',
 		() => {
-			const dir = fixture();
-			const parsed = parseYamllint(
-				spawnRunner(dir)(uv, yamllintArgv('.yamllint'), dir, launchEnvironment(testEnv())),
-			);
-			if (!Array.isArray(parsed)) throw new Error(JSON.stringify(parsed));
-			expect(parsed.map((v) => `${v.rule} ${v.path}:${v.line}`).sort()).toStrictEqual([
-				'key-duplicates dup.yml:2',
-				'truthy truthy.yaml:1',
-			]);
+			expect(hits(lint(FILES))).toStrictEqual(['key-duplicates dup.yml:2', 'truthy truthy.yaml:1']);
 		},
 		TIMEOUT,
 	);
@@ -59,12 +67,10 @@ describe('настоящий uv и yamllint', () => {
 	test(
 		'нет .yamllint-ignores — недоступность FileNotFoundError, а не «чисто»',
 		() => {
-			const dir = fixture();
-			rmSync(join(dir, '.yamllint-ignores'));
-			const parsed = parseYamllint(
-				spawnRunner(dir)(uv, yamllintArgv('.yamllint'), dir, launchEnvironment(testEnv())),
-			);
-			expect(parsed).toMatchObject({ unavailable: expect.stringMatching(/^FileNotFoundError/) });
+			const { '.yamllint-ignores': _, ...without } = FILES;
+			expect(lint(without)).toStrictEqual({
+				unavailable: expect.stringMatching(/^FileNotFoundError/),
+			});
 		},
 		TIMEOUT,
 	);
@@ -72,15 +78,10 @@ describe('настоящий uv и yamllint', () => {
 	test(
 		'холодный кэш без сети — недоступность error: No solution found',
 		() => {
-			const dir = fixture();
 			const cache = mkdtempSync(join(tmpdir(), 'stack-uv-cache-'));
 			dirs.push(cache);
-			const r = spawnRunner(dir)(uv, yamllintArgv('.yamllint'), dir, {
-				...launchEnvironment(testEnv()),
-				UV_OFFLINE: '1',
-				UV_CACHE_DIR: cache,
-			});
-			expect(parseYamllint(r)).toMatchObject({
+			const part = lint(FILES, { UV_OFFLINE: '1', UV_CACHE_DIR: cache });
+			expect(part).toStrictEqual({
 				unavailable: expect.stringMatching(/^error: No solution found/),
 			});
 		},
@@ -90,13 +91,15 @@ describe('настоящий uv и yamllint', () => {
 	test(
 		'yamllint --version печатает версию из константы',
 		() => {
-			const dir = fixture();
+			// Названное исключение: версию yamllint обход не читает, запуск — вручную.
+			const dir = repoDir(FILES);
+			dirs.push(dir);
 			// argv — из yamllintArgv с хвостом `-f parsable -c <config> .`, заменённым на `--version`.
 			const r = spawnRunner(dir)(
-				uv,
+				protoBin('uv'),
 				[...yamllintArgv('.yamllint').slice(0, -5), '--version'],
 				dir,
-				launchEnvironment(testEnv()),
+				launchEnvironment([yamllintTool], testEnv()),
 			);
 			expect(r.out.trim()).toBe(`yamllint ${YAMLLINT_VERSION}`);
 		},

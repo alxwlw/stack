@@ -5,6 +5,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { GUARDRAIL_TOOLS } from './guardrails-list.ts';
 import { PROTO_GUARDRAIL_TOOLS } from './guardrails-port.ts';
+import { launchEnvironment } from './guardrails-walk.ts';
 import { ROOT } from './testkit.ts';
 
 const names: string[] = GUARDRAIL_TOOLS.map((t) => t.name);
@@ -35,6 +36,51 @@ describe('GUARDRAIL_TOOLS', () => {
 		const companions = GUARDRAIL_TOOLS.flatMap((t) => ('companion' in t ? [t.companion] : []));
 		expect(companions).toStrictEqual(['shellcheck']);
 		for (const companion of companions) expect(names).toContain(companion);
+	});
+});
+
+describe('окружение запуска полного списка', () => {
+	test('вычищаемое срезано, чужое на месте, пять нейтральных пар GIT_CONFIG_* после чужой, вход цел', () => {
+		const input = Object.freeze({
+			PATH: '/usr/bin:/bin',
+			HOME: '/home/run',
+			ACTIONLINT_BIN: '/x/actionlint',
+			GITLEAKS_BIN: '/x/gitleaks',
+			HADOLINT_BIN: '/x/hadolint',
+			UV_BIN: '/x/uv',
+			HADOLINT_IGNORE: 'DL3000',
+			SHELLCHECK_OPTS: '-x',
+			GITLEAKS_CONFIG: 'a',
+			GITLEAKS_CONFIG_TOML: 'b',
+			YAMLLINT_CONFIG_FILE: 'c',
+			UV_OFFLINE: '1',
+			GIT_CONFIG_COUNT: '1',
+			GIT_CONFIG_KEY_0: 'acme.key',
+			GIT_CONFIG_VALUE_0: 'x',
+		});
+		const before = { ...input };
+		expect(launchEnvironment(GUARDRAIL_TOOLS, input)).toStrictEqual({
+			PATH: '/usr/bin:/bin',
+			HOME: '/home/run',
+			ACTIONLINT_BIN: '/x/actionlint',
+			GITLEAKS_BIN: '/x/gitleaks',
+			UV_BIN: '/x/uv',
+			UV_OFFLINE: '1',
+			GIT_CONFIG_COUNT: '6',
+			GIT_CONFIG_KEY_0: 'acme.key',
+			GIT_CONFIG_VALUE_0: 'x',
+			GIT_CONFIG_KEY_1: 'color.ui',
+			GIT_CONFIG_VALUE_1: 'never',
+			GIT_CONFIG_KEY_2: 'color.diff',
+			GIT_CONFIG_VALUE_2: 'never',
+			GIT_CONFIG_KEY_3: 'format.pretty',
+			GIT_CONFIG_VALUE_3: 'medium',
+			GIT_CONFIG_KEY_4: 'log.date',
+			GIT_CONFIG_VALUE_4: 'default',
+			GIT_CONFIG_KEY_5: 'log.abbrevCommit',
+			GIT_CONFIG_VALUE_5: 'false',
+		});
+		expect(input).toStrictEqual(before);
 	});
 });
 

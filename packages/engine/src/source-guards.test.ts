@@ -190,3 +190,38 @@ test.each(["mkdtempSync(join(root, 'stack-gitleaks-'))", 'guardrails'])(
 		expect(TOOL_NAME.test(withoutCopyPrefix(sample))).toBe(false);
 	},
 );
+
+// Подставной порт группы — только `fakeGuardrailRunner` testkit. Сторож ищет два признака местного порта:
+// имя прежнего помощника и ключ таблицы `[cmd, ...argv].join(' ')`; ключ записи журнала — `keyOf` / `rowKey`
+// testkit-walk. Другие способы собрать ключ (шаблон, конкатенация) он не видит.
+const FAKE_PORT =
+	/\bfake[P]ort\b|\[\s*[\w.]+\s*,\s*\.\.\.\s*[\w.]+\s*\]\s*\.join\(\s*['"] ['"]\s*\)/;
+const ENGINE_SRC = join(ROOT, 'packages', 'engine', 'src');
+const GUARDRAIL_TESTS = readdirSync(ENGINE_SRC).filter(
+	(f) => f.startsWith('guardrails') && f.endsWith('.test.ts'),
+);
+
+test.each(GUARDRAIL_TESTS)('подставной порт группы — только в testkit: %s', (file) => {
+	expect(FAKE_PORT.test(readFileSync(join(ENGINE_SRC, file), 'utf8'))).toBe(false);
+});
+
+test('список файлов сторожа подставного порта', () => {
+	expect(GUARDRAIL_TESTS).toContain('guardrails-walk.test.ts');
+	expect(GUARDRAIL_TESTS).toContain('guardrails-hadolint-run.test.ts');
+	expect(GUARDRAIL_TESTS.filter((f) => f.startsWith('testkit'))).toStrictEqual([]);
+});
+
+test.each([
+	`function ${'fake'}Port(table) {`,
+	"table[[cmd, ...argv].join(' ')]",
+	"[c.cmd, ...c.argv].join(' ')",
+])('сторож подставного порта ловит: %s', (sample) => {
+	expect(FAKE_PORT.test(sample)).toBe(true);
+});
+
+test.each(['rowKey(cmd, argv)', 'keyOf(c)', "['a', 'b'].join(' ')"])(
+	'сторож подставного порта не ловит: %s',
+	(sample) => {
+		expect(FAKE_PORT.test(sample)).toBe(false);
+	},
+);

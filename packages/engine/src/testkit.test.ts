@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 
 import { expect, test } from 'bun:test';
 
-import { fakeGuardrailRunner, withTmpRoot } from './testkit.ts';
+import { fakeGuardrailRunner, testEnv, withTmpRoot } from './testkit.ts';
 
 test('fakeGuardrailRunner: строка-функция получает cwd и env, журнал держит cwd и env, чужой вызов бросает', () => {
 	const seen: unknown[] = [];
@@ -38,4 +38,16 @@ test('withTmpRoot удаляет каталог и после возврата, 
 	).toThrow('boom');
 	expect(e).not.toBe('');
 	expect(existsSync(e)).toBe(false);
+});
+
+test('testEnv: ключи GITHUB_* окружения процесса отброшены, явные над-значения остаются', () => {
+	const prior = process.env.GITHUB_ACTIONS;
+	process.env.GITHUB_ACTIONS = 'true';
+	try {
+		expect('GITHUB_ACTIONS' in testEnv()).toBe(false);
+		expect(testEnv({ GITHUB_X: '1' }).GITHUB_X).toBe('1');
+	} finally {
+		if (prior === undefined) Reflect.deleteProperty(process.env, 'GITHUB_ACTIONS');
+		else process.env.GITHUB_ACTIONS = prior;
+	}
 });

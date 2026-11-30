@@ -36,6 +36,27 @@ describe('walkGuardrails: копия и HOME', () => {
 		);
 	});
 
+	test('одна копия на прогон: записи place copy запускаются в одном каталоге', () => {
+		const cwds: (string | undefined)[] = [];
+		const row = (cwd: string | undefined) => {
+			cwds.push(cwd);
+			return OK();
+		};
+		walk(
+			{
+				files: { 'a.alpha': 'x', 'b.beta': 'y' },
+				tools: [fakeTool('alpha', { place: 'copy' }), fakeTool('beta', { place: 'copy' })],
+				rows: { '/bin/alpha a.alpha': row, '/bin/beta b.beta': row },
+			},
+			({ tmp }) => {
+				expect(cwds).toHaveLength(2);
+				expect(cwds[0]?.startsWith(`${tmp}/stack-gitleaks-`)).toBe(true);
+				expect(cwds[1]).toBe(cwds[0]);
+				expect(readdirSync(tmp)).toStrictEqual([]);
+			},
+		);
+	});
+
 	test('cwd шага: у записи root launch без cwd, рядом с копией', () => {
 		let seen: string | undefined = 'unset';
 		const follow = {

@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { parsePins } from './canon.ts';
 import { gitleaksDirArgv } from './guardrails-gitleaks.ts';
 import type { GuardrailTool, GuardrailViolation } from './guardrails-list.ts';
 import { checkGuardrails, guardrailsGroup, guardrailsNotes } from './guardrails-rule.ts';
-import type { GuardrailsOutcome } from './guardrails-walk.ts';
+import type { FollowPart } from './guardrails-tool.ts';
+import type { GuardrailsOutcome, ToolPart } from './guardrails-walk.ts';
 import { loadRepo } from './repo.ts';
 import { fakeGuardrailRunner, groupContext, repoDir, ROOT, testCanon } from './testkit.ts';
 import { TEST_RENOVATE_PRESET } from './testkit-sources.ts';
@@ -333,4 +334,88 @@ test('guardrailsGroup: .prototools репозитория доходит до о
 		'guardrails gitleaks commits: skipped (no --base outside GitHub Actions)',
 	]);
 	expect(runner.calls).toHaveLength(5);
+});
+
+describe('находки и пометки по шагу gitleaks commits', () => {
+	const RULE = 'eth-private-key-no-prefix';
+	const DESCRIPTION = 'Ethereum private key (32 bytes hex, with or without 0x prefix)';
+	const TOOL = { version: '8.30.1', files: 1, violations: [] };
+	const outcome = (
+		gitleaks: ToolPart<GuardrailTool>,
+		part: FollowPart<GuardrailTool>,
+	): GuardrailsOutcome<GuardrailTool> => ({
+		tools: [
+			{ name: 'actionlint', part: NO_FILES },
+			{ name: 'shellcheck', part: NO_FILES },
+			{ name: 'gitleaks', part: gitleaks },
+			{ name: 'hadolint', part: NO_FILES },
+			{ name: 'markdownlint-cli2', part: NO_FILES },
+			{ name: 'yamllint', part: NO_FILES },
+		],
+		steps: [{ label: 'gitleaks commits', part }],
+	});
+	const gl = (path: string, line: number, message: string): GuardrailViolation => ({
+		tool: 'gitleaks',
+		rule: RULE,
+		path,
+		line,
+		message,
+	});
+
+	test('нарушения шага после находок инструментов, порядок путь, строка', () => {
+		const got = outcome(
+			{ ...TOOL, violations: [gl('z.ts', 1, 'in tree')] },
+			{
+				heading: 'abcdefabcdef..HEAD',
+				violations: [
+					gl('b.ts', 2, `${DESCRIPTION} (commit 111111111111)`),
+					gl('a.ts', 9, 'x'),
+					gl('b.ts', 1, 'y'),
+				],
+			},
+		);
+		expect(checkGuardrails(got)).toStrictEqual([
+			{ code: 'guardrails-violation', target: 'z.ts:1', message: `gitleaks ${RULE}: in tree` },
+			{ code: 'guardrails-violation', target: 'a.ts:9', message: `gitleaks ${RULE}: x` },
+			{ code: 'guardrails-violation', target: 'b.ts:1', message: `gitleaks ${RULE}: y` },
+			{
+				code: 'guardrails-violation',
+				target: 'b.ts:2',
+				message: `gitleaks ${RULE}: ${DESCRIPTION} (commit 111111111111)`,
+			},
+		]);
+		expect(guardrailsNotes(got).at(-1)).toBe(
+			'guardrails gitleaks commits abcdefabcdef..HEAD: 3 finding(s)',
+		);
+	});
+
+	test('шаг недоступен — одна находка guardrails-unavailable и пометка', () => {
+		const got = outcome(TOOL, { unavailable: 'ERR boom' });
+		expect(checkGuardrails(got)).toStrictEqual([
+			{ code: 'guardrails-unavailable', target: 'gitleaks commits', message: 'ERR boom' },
+		]);
+		expect(guardrailsNotes(got).at(-1)).toBe('guardrails gitleaks commits: unavailable');
+	});
+
+	test('шаг пропущен — без находок, пометка с причиной', () => {
+		const got = outcome(TOOL, { skipped: 'not a pull request' });
+		expect(checkGuardrails(got)).toStrictEqual([]);
+		expect(guardrailsNotes(got)).toStrictEqual([
+			'guardrails actionlint: skipped (no files)',
+			'guardrails shellcheck: skipped (no files)',
+			'guardrails gitleaks 8.30.1: 1 file(s), 0 finding(s)',
+			'guardrails hadolint: skipped (no files)',
+			'guardrails markdownlint-cli2: skipped (no files)',
+			'guardrails yamllint: skipped (no files)',
+			'guardrails gitleaks commits: skipped (not a pull request)',
+		]);
+	});
+
+	test('нулевое число находок в диапазоне — пометка с диапазоном', () => {
+		const got = outcome(TOOL, { heading: 'abcdefabcdef..HEAD', violations: [] });
+		expect(checkGuardrails(got)).toStrictEqual([]);
+		expect(guardrailsNotes(got).at(-1)).toBe(
+			'guardrails gitleaks commits abcdefabcdef..HEAD: 0 finding(s)',
+		);
+	});
 });

@@ -1,22 +1,12 @@
-import { readFileSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { parsePins } from '../../engine/src/canon.ts';
-import { spawnRunner } from '../../engine/src/guardrails-port.ts';
+import { gitleaksTool } from '../../engine/src/guardrails-gitleaks.ts';
 import type { PrBase } from '../../engine/src/pr-base.ts';
-import {
-	git,
-	gitRepo,
-	isolateGitConfig,
-	protoBin,
-	put,
-	repoDir,
-	ROOT,
-	testEnv,
-} from '../../engine/src/testkit.ts';
-import { readGuardrails } from '../../engine/src/testkit-guardrails-legacy.ts';
+import { git, gitRepo, isolateGitConfig, put, repoDir } from '../../engine/src/testkit.ts';
+import { parts, ROOT_PINS, walkReal } from '../../engine/src/testkit-walk.ts';
 import { canonFile } from './testkit-owner.ts';
 
 // 64 hex собираются во время выполнения, поэтому eth-правило канона не видит их в исходнике; в имени
@@ -29,8 +19,6 @@ const RULE = 'eth-private-key-no-prefix';
 
 const DESCRIPTION = 'Ethereum private key (32 bytes hex, with or without 0x prefix)';
 
-const ROOT_PINS = parsePins(readFileSync(join(ROOT, '.prototools'), 'utf8'));
-
 const PIN = ROOT_PINS.gitleaks ?? '';
 
 const MAIN: PrBase = { base: 'origin/main' };
@@ -39,19 +27,15 @@ const NO_BASE: PrBase = { skipped: 'no --base outside GitHub Actions' };
 
 describe('настоящий gitleaks: коммиты PR', () => {
 	const TIMEOUT = 30_000;
-	let bin = '';
 	let restore = (): void => {};
 	const dirs: string[] = [];
 	beforeAll(() => {
-		bin = protoBin('gitleaks');
 		restore = isolateGitConfig();
 	});
 	afterAll(() => {
 		restore();
 		for (const d of dirs) rmSync(d, { recursive: true, force: true });
 	});
-
-	const prototools = readFileSync(join(ROOT, '.prototools'), 'utf8');
 
 	// main с каноном gitleaks; ветка feature: A добавляет файл с секретом, B удаляет, C меняет README.md.
 	function feature(): { dir: string; a: string } {
@@ -74,11 +58,17 @@ describe('настоящий gitleaks: коммиты PR', () => {
 		return { dir, a };
 	}
 
+	// Обход [gitleaks] с базой PR на настоящем gitleaks пина корня: корень после него пуст; переменные случая — в
+	// окружение, которое получает обход. Исход — часть файлов и шаг коммитов (`commits`).
 	function scan(dir: string, pr: PrBase, over: Record<string, string> = {}) {
-		const env = testEnv({ GITLEAKS_BIN: bin, ...over });
-		const out = readGuardrails(dir, prototools, { run: spawnRunner(dir), env }, pr);
-		if ('unavailable' in out) throw new Error(out.unavailable);
-		return out;
+		const { out, leftovers } = walkReal([gitleaksTool], dir, { env: over, prBase: pr });
+		expect(leftovers).toStrictEqual([]);
+		const { tools, steps } = parts(out);
+		expect(tools.map((t) => t.name)).toStrictEqual(['gitleaks']);
+		expect(steps.map((t) => t.label)).toStrictEqual(['gitleaks commits']);
+		const commits = steps[0]?.part;
+		if (commits === undefined) throw new Error('no commits step');
+		return { tool: tools[0]?.part, commits, out };
 	}
 
 	test(
@@ -87,7 +77,7 @@ describe('настоящий gitleaks: коммиты PR', () => {
 			const { dir, a } = feature();
 			const out = scan(dir, { base: 'main' });
 			expect(out.commits).toStrictEqual({
-				range: `${git(dir, 'rev-parse', 'main').trim().slice(0, 12)}..HEAD`,
+				heading: `${git(dir, 'rev-parse', 'main').trim().slice(0, 12)}..HEAD`,
 				violations: [
 					{
 						tool: 'gitleaks',
@@ -98,9 +88,9 @@ describe('настоящий gitleaks: коммиты PR', () => {
 					},
 				],
 			});
-			expect(out.tools.gitleaks).toStrictEqual({ version: PIN, files: 3, violations: [] });
-			expect(JSON.stringify(out)).not.toContain(HEX);
-			expect(JSON.stringify(out)).not.toContain(HEX.slice(0, 16));
+			expect(out.tool).toStrictEqual({ version: PIN, files: 3, violations: [] });
+			expect(JSON.stringify(out.out)).not.toContain(HEX);
+			expect(JSON.stringify(out.out)).not.toContain(HEX.slice(0, 16));
 		},
 		TIMEOUT,
 	);
@@ -168,12 +158,12 @@ describe('настоящий gitleaks: коммиты PR', () => {
 	);
 
 	test(
-		'--base HEAD: пустой диапазон — range без нарушений',
+		'--base HEAD: пустой диапазон — heading без нарушений',
 		() => {
 			const { dir } = feature();
 			const head = git(dir, 'rev-parse', 'HEAD').trim();
 			expect(scan(dir, { base: 'HEAD' }).commits).toStrictEqual({
-				range: `${head.slice(0, 12)}..HEAD`,
+				heading: `${head.slice(0, 12)}..HEAD`,
 				violations: [],
 			});
 		},

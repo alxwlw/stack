@@ -1,16 +1,7 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { actionlintArgv, actionlintTool, parseActionlint } from './guardrails-actionlint.ts';
-import { spawnRunner } from './guardrails-port.ts';
 import { type GuardrailRun } from './guardrails-tool.ts';
-import { gitRepo, isolateGitConfig, protoBin, put, testEnv } from './testkit.ts';
-import { launchEnvironment } from './testkit-guardrails-legacy.ts';
-
-let restore = (): void => {};
-beforeAll(() => {
-	restore = isolateGitConfig();
-});
-afterAll(() => restore());
 
 const run = (code: number, out: string, err = ''): GuardrailRun => ({ code, out, err });
 const item = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -158,87 +149,6 @@ test('parseActionlint: порядок как у инструмента', () => {
 		'2:expression',
 	]);
 });
-
-// Настоящие actionlint и shellcheck, пиненные в корне стека.
-const WORKFLOW = [
-	'on: push',
-	'jobs:',
-	'  j:',
-	'    runs-on: ubuntu-latest',
-	'    steps:',
-	'      - run: echo "${{ github.event.foo( }}"',
-	'      - run: echo $FOO',
-	'      - run: for f in $(ls ./*.txt); do echo "$f"; done',
-	'      - run: |',
-	'          arr=(a b)',
-	'          echo $arr',
-	'',
-].join('\n');
-const A = '.github/workflows/a.yml';
-
-function lint(files: Record<string, string>, list: string[], shellcheck = true) {
-	const { dir } = gitRepo(files);
-	const argv = actionlintArgv(shellcheck ? protoBin('shellcheck') : undefined, list);
-	return parseActionlint(
-		spawnRunner(dir)(protoBin('actionlint'), argv, undefined, launchEnvironment(testEnv())),
-	);
-}
-const pick = (v: ReturnType<typeof lint>) =>
-	Array.isArray(v) ? v.map(({ rule, path, line }) => ({ rule, path, line })) : v;
-
-test('actionlint: настоящий бинарник, expression, error и warning, info молчит', () => {
-	expect(pick(lint({ [A]: WORKFLOW }, [A]))).toEqual([
-		{ rule: 'expression', path: A, line: 6 },
-		{ rule: 'SC2045', path: A, line: 8 },
-		{ rule: 'SC2128', path: A, line: 9 },
-	]);
-}, 30_000);
-
-test('actionlint: без пиненного shellcheck — только expression', () => {
-	const v = lint({ [A]: WORKFLOW }, [A], false);
-	expect(Array.isArray(v) ? v.map((x) => x.rule) : v).toEqual(['expression']);
-}, 30_000);
-
-test('actionlint: битый YAML — syntax-check', () => {
-	const bad = '.github/workflows/bad.yml';
-	const v = lint({ [bad]: 'jobs:\n  j:\n   x: [' }, [bad]);
-	expect(Array.isArray(v) ? v.map((x) => x.rule) : v).toEqual(['syntax-check']);
-	expect(Array.isArray(v) ? v[0]?.message.startsWith('could not parse as YAML') : v).toBe(true);
-}, 30_000);
-
-test('actionlint: игнор путей в конфиге репозитория действует для своего файла', () => {
-	const spaced = '.github/workflows/b c.yml';
-	const config = [
-		'paths:',
-		`  ${A}:`,
-		'    ignore:',
-		"      - 'shellcheck reported issue in this script: SC2045:.+'",
-		'',
-	].join('\n');
-	const v = lint({ [A]: WORKFLOW, [spaced]: WORKFLOW, '.github/actionlint.yaml': config }, [
-		A,
-		spaced,
-	]);
-	const rows = pick(v);
-	expect(Array.isArray(rows) ? rows.filter((r) => r.path === A).map((r) => r.rule) : rows).toEqual([
-		'expression',
-		'SC2128',
-	]);
-	expect(
-		Array.isArray(rows) ? rows.filter((r) => r.path === spaced).map((r) => r.rule) : rows,
-	).toEqual(['expression', 'SC2045', 'SC2128']);
-}, 30_000);
-
-test('actionlint: имя с пробелом — один аргумент, свои нарушения', () => {
-	const spaced = '.github/workflows/b c.yml';
-	const { dir } = gitRepo({ 'seed.txt': 'seed\n' });
-	put(dir, spaced, WORKFLOW);
-	const argv = actionlintArgv(protoBin('shellcheck'), [spaced]);
-	const v = parseActionlint(
-		spawnRunner(dir)(protoBin('actionlint'), argv, undefined, launchEnvironment(testEnv())),
-	);
-	expect(Array.isArray(v) ? v.map((x) => x.path) : v).toEqual([spaced, spaced, spaced]);
-}, 30_000);
 
 describe('actionlintTool', () => {
 	test('форма записи', () => {
