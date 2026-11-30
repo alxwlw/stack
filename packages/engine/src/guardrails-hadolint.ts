@@ -1,9 +1,11 @@
+import { dockerfiles } from './guardrails-files.ts';
 import {
 	failureReason,
 	type GuardrailRun,
-	type GuardrailViolation,
+	type GuardrailToolModule,
+	type ToolViolation,
 	type Unavailable,
-} from './guardrails-port.ts';
+} from './guardrails-tool.ts';
 
 // Окружение запуска hadolint без всех HADOLINT_*: они меняют уровни, игнор и формат вывода, и чужая
 // настройка из окружения сделала бы прогон другим, чем у соседа. Вход не меняется.
@@ -36,7 +38,7 @@ export function shortReason(line: string): string {
 
 // Разбор: код 0, пустой stderr и JSON-массив нужной формы; иначе недоступность. Находка — `error` и
 // `warning` (DL1000, «не разбирается», тоже `error`).
-export function parseHadolint(run: GuardrailRun): GuardrailViolation[] | Unavailable {
+export function parseHadolint(run: GuardrailRun): ToolViolation<'hadolint'>[] | Unavailable {
 	if (run.code !== 0) return { unavailable: shortReason(failureReason(run)) };
 	if (run.err.trim() !== '') {
 		const first = run.err
@@ -52,7 +54,7 @@ export function parseHadolint(run: GuardrailRun): GuardrailViolation[] | Unavail
 		return { unavailable: 'output is not JSON' };
 	}
 	if (!Array.isArray(data)) return { unavailable: SHAPE };
-	const found: GuardrailViolation[] = [];
+	const found: ToolViolation<'hadolint'>[] = [];
 	for (const item of data as unknown[]) {
 		if (typeof item !== 'object' || item === null) return { unavailable: SHAPE };
 		const { code, file, level, line, message } = item as Record<string, unknown>;
@@ -71,3 +73,19 @@ export function parseHadolint(run: GuardrailRun): GuardrailViolation[] | Unavail
 	}
 	return found;
 }
+
+export const hadolintTool = {
+	name: 'hadolint',
+	files: ({ files }) => dockerfiles(files),
+	binary: {
+		proto: 'hadolint',
+		versionArgv: ['--version'],
+		version: (out) =>
+			/^Haskell Dockerfile Linter (\d+\.\d+\.\d+)$/.exec(out.split('\n')[0] ?? '')?.[1],
+	},
+	place: 'copy',
+	emptyHome: true,
+	environment: hadolintEnvironment,
+	argv: ({ set }) => hadolintArgv(set),
+	parse: parseHadolint,
+} satisfies GuardrailToolModule<'hadolint'>;

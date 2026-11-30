@@ -1,14 +1,18 @@
-import { expect, test } from 'bun:test';
+import { rmSync } from 'node:fs';
 
-import { launchEnvironment } from './guardrails.ts';
-import { type GuardrailRun, spawnRunner } from './guardrails-port.ts';
+import { describe, expect, test } from 'bun:test';
+
+import { spawnRunner } from './guardrails-port.ts';
 import {
 	parseShellcheck,
 	QUIET_LEVELS,
 	shellcheckArgv,
 	shellcheckEnvironment,
+	shellcheckTool,
 } from './guardrails-shellcheck.ts';
+import { type GuardrailRun } from './guardrails-tool.ts';
 import { protoBin, repoDir, testEnv } from './testkit.ts';
+import { launchEnvironment } from './testkit-guardrails-legacy.ts';
 
 const comment = (file: string, line: number, level: string, code: number) => ({
 	file,
@@ -161,4 +165,43 @@ test('shellcheck: source без -x — info, не находка', () => {
 test('shellcheckEnvironment срезает SHELLCHECK_OPTS и только его', () => {
 	const input = Object.freeze({ SHELLCHECK_OPTS: '-x', SHELLCHECK_BIN: '/x/sc', PATH: '/bin' });
 	expect(shellcheckEnvironment(input)).toStrictEqual({ SHELLCHECK_BIN: '/x/sc', PATH: '/bin' });
+});
+
+describe('shellcheckTool', () => {
+	test('форма записи', () => {
+		expect(shellcheckTool.name).toBe('shellcheck');
+		expect(shellcheckTool.place).toBe('root');
+		expect(shellcheckTool.binary.proto).toBe('shellcheck');
+		expect(shellcheckTool.binary.versionArgv).toStrictEqual(['--version']);
+		expect(shellcheckTool.environment).toBe(shellcheckEnvironment);
+	});
+
+	test('версия: строка `version:`', () => {
+		const { version } = shellcheckTool.binary;
+		expect(
+			version('ShellCheck - shell script analysis tool\nversion: 0.11.0\nlicense: GPL\n'),
+		).toBe('0.11.0');
+		expect(version('garbage')).toBeUndefined();
+	});
+
+	test('files: расширение .sh и шебанг оболочки', () => {
+		const root = repoDir({ 'a.sh': 'echo\n', b: '#!/bin/bash\n', 'c.txt': 'x\n' });
+		try {
+			expect(shellcheckTool.files({ root, files: ['a.sh', 'b', 'c.txt'] })).toStrictEqual([
+				'a.sh',
+				'b',
+			]);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test('argv: json1 и `--` перед путями', () => {
+		expect(shellcheckTool.argv({ set: ['a.sh'], files: [], companion: undefined })).toStrictEqual([
+			'-f',
+			'json1',
+			'--',
+			'a.sh',
+		]);
+	});
 });

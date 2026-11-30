@@ -1,8 +1,11 @@
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-
-import { failureReason, type GuardrailRun, type Unavailable } from './guardrails-port.ts';
-import { tmpRoot } from './guardrails-tmp.ts';
+import {
+	bareVersion,
+	failureReason,
+	type GuardrailRun,
+	type GuardrailToolModule,
+	type ToolViolation,
+	type Unavailable,
+} from './guardrails-tool.ts';
 
 // Код выхода «нашёл секрет». У gitleaks `--exit-code N` меняет только его: чистый скан даёт 0, а
 // фатальная ошибка (битый конфиг, нет цели) — 1 при любом N. Код 3 отделяет находку от сбоя.
@@ -142,30 +145,58 @@ export function parseGitleaks(run: GuardrailRun): GitleaksLeak[] | Unavailable {
 	return leaks;
 }
 
-// Копия файлов в новый каталог по тем же относительным путям: gitleaks `dir` берёт один путь, а cwd
-// решает, где искать конфиг засева, `[extend]` и файл игнора. Сбой — каталог удалён и `unavailable`;
-// каталог удаляет вызывающий.
-export function copyTracked(
-	root: string,
-	files: readonly string[],
-	env: NodeJS.ProcessEnv,
-): { dir: string } | Unavailable {
-	let dir: string;
-	try {
-		dir = mkdtempSync(join(tmpRoot(env), 'stack-gitleaks-'));
-	} catch (e) {
-		// Каталога нет, удалять нечего: нет или недоступен TMPDIR — недоступность, а не исключение.
-		return { unavailable: `copy: ${e instanceof Error ? e.message : String(e)}` };
-	}
-	for (const path of files) {
-		try {
-			const dst = join(dir, path);
-			mkdirSync(dirname(dst), { recursive: true });
-			copyFileSync(join(root, path), dst);
-		} catch (e) {
-			rmSync(dir, { recursive: true, force: true });
-			return { unavailable: `copy ${path}: ${e instanceof Error ? e.message : String(e)}` };
-		}
-	}
-	return { dir };
+export function mergeBaseArgv(base: string): string[] {
+	return ['merge-base', base, 'HEAD'];
 }
+
+const COMMIT = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+
+export function mergeBase(run: GuardrailRun, base: string): string | Unavailable {
+	if (run.code !== 0) return { unavailable: `git merge-base ${base} HEAD: ${failureReason(run)}` };
+	const sha = run.out.trim();
+	if (!COMMIT.test(sha)) return { unavailable: `git merge-base ${base} HEAD printed no commit` };
+	return sha;
+}
+
+export function leakViolation(leak: GitleaksLeak, suffix = ''): ToolViolation<'gitleaks'> {
+	return {
+		tool: 'gitleaks',
+		rule: leak.rule,
+		path: leak.path,
+		line: leak.line,
+		message: `${leak.description || 'secret detected'}${suffix}`,
+	};
+}
+
+export const gitleaksTool = {
+	name: 'gitleaks',
+	files: ({ files }) => [...files],
+	// Проба — `version`: вывод `--version` другой (`gitleaks version 8.x`), и его проба не принимает.
+	binary: { proto: 'gitleaks', versionArgv: ['version'], version: bareVersion },
+	place: 'copy',
+	environment: gitleaksEnvironment,
+	argv: () => gitleaksDirArgv(),
+	parse: (run) => {
+		const parsed = parseGitleaks(run);
+		return Array.isArray(parsed) ? parsed.map((leak) => leakViolation(leak)) : parsed;
+	},
+	// Коммиты PR: диапазон от merge-base базы PR до HEAD; сканируются в копии, merge-base — в корне.
+	follow: {
+		label: 'gitleaks commits',
+		run: ({ root, files, prBase, bin, launch, launchAtRoot }) => {
+			if (!('base' in prBase)) return prBase;
+			const mb = mergeBase(launchAtRoot('git', mergeBaseArgv(prBase.base)), prBase.base);
+			if (typeof mb !== 'string') return mb;
+			const parsed = parseGitleaks(
+				launch(bin, gitleaksGitArgv(root, `${mb}..HEAD`, files.includes(GITLEAKS_CONFIG_FILE))),
+			);
+			if (!Array.isArray(parsed)) return parsed;
+			return {
+				heading: `${mb.slice(0, 12)}..HEAD`,
+				violations: parsed.map((leak) =>
+					leakViolation(leak, ` (commit ${leak.commit.slice(0, 12)})`),
+				),
+			};
+		},
+	},
+} satisfies GuardrailToolModule<'gitleaks'>;

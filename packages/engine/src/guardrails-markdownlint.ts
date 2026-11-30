@@ -1,11 +1,13 @@
 import { fileURLToPath } from 'node:url';
 
+import { markdownFiles } from './guardrails-files.ts';
 import {
 	failureReason,
 	type GuardrailRun,
-	type GuardrailViolation,
+	type GuardrailToolModule,
+	type ToolViolation,
 	type Unavailable,
-} from './guardrails-port.ts';
+} from './guardrails-tool.ts';
 
 // Поля результата markdownlint-cli2, которые раннер печатает (errorContext и fixInfo — нет).
 export interface MarkdownlintResult {
@@ -78,7 +80,7 @@ function isReport(v: unknown): v is MarkdownlintReport {
 // даёт код 0, но результат есть. Всё, что не «код 0 или 1 с отчётом о результатах», — недоступность.
 export function parseMarkdownlint(
 	run: GuardrailRun,
-): { version: string; violations: GuardrailViolation[] } | Unavailable {
+): { version: string; violations: ToolViolation<'markdownlint-cli2'>[] } | Unavailable {
 	if (run.code !== 0) return { unavailable: failureReason(run) };
 	let body: unknown;
 	try {
@@ -112,3 +114,14 @@ export function parseMarkdownlint(
 		})),
 	};
 }
+
+// Раннер stack под bun: бинарник — сам bun, версия в пометке — из отчёта раннера; число файлов в пометке —
+// число кандидатов (*.md, *.mdx), а не файлов после игноров.
+export const markdownlintTool = {
+	name: 'markdownlint-cli2',
+	files: ({ files }) => markdownFiles(files),
+	binary: { command: () => markdownlintCommand().cmd },
+	place: 'copy',
+	argv: () => markdownlintCommand().argv,
+	parse: parseMarkdownlint,
+} satisfies GuardrailToolModule<'markdownlint-cli2'>;

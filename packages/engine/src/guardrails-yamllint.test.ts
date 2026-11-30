@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { toolVersion } from './guardrails-bin.ts';
 import { yamlFiles } from './guardrails-files.ts';
-import { type GuardrailRun } from './guardrails-port.ts';
+import { type GuardrailRun } from './guardrails-tool.ts';
 import {
 	parseYamllint,
 	PATHSPEC_VERSION,
@@ -11,6 +10,7 @@ import {
 	yamllintArgv,
 	yamllintConfig,
 	yamllintEnvironment,
+	yamllintTool,
 } from './guardrails-yamllint.ts';
 
 const run = (out: string, over: Partial<GuardrailRun> = {}): GuardrailRun => ({
@@ -67,13 +67,6 @@ describe('аргументы, конфиг и файлы', () => {
 			'b/c.yaml',
 			'.f.yml',
 		]);
-	});
-
-	test('toolVersion uv: первая строка uv <версия> (…)', () => {
-		expect(toolVersion('uv', 'uv 0.13.9 (x86_64-unknown-linux-gnu)\n')).toBe('0.13.9');
-		expect(toolVersion('uv', 'uv 0.13.9\n')).toBe('0.13.9');
-		expect(toolVersion('uv', '0.13.9\n')).toBeUndefined();
-		expect(toolVersion('uv', 'noise\nuv 0.13.9\n')).toBeUndefined();
 	});
 });
 
@@ -193,5 +186,50 @@ describe('yamllintEnvironment', () => {
 	test('срезает YAMLLINT_CONFIG_FILE и только его', () => {
 		const input = Object.freeze({ YAMLLINT_CONFIG_FILE: 'c', UV_OFFLINE: '1', PATH: '/bin' });
 		expect(yamllintEnvironment(input)).toStrictEqual({ UV_OFFLINE: '1', PATH: '/bin' });
+	});
+});
+
+describe('yamllintTool', () => {
+	test('форма записи: бинарник — uv, версия в пометке — константа', () => {
+		expect(yamllintTool.name).toBe('yamllint');
+		expect(yamllintTool.place).toBe('copy');
+		expect(yamllintTool.binary.proto).toBe('uv');
+		expect(yamllintTool.binary.versionArgv).toStrictEqual(['--version']);
+		expect(yamllintTool.binary.reportedVersion).toBe(YAMLLINT_VERSION);
+		expect(yamllintTool.environment).toBe(yamllintEnvironment);
+	});
+
+	test('версия uv: первая строка uv <версия> (…)', () => {
+		const { version } = yamllintTool.binary;
+		expect(version('uv 0.13.9 (x86_64-unknown-linux-gnu)\n')).toBe('0.13.9');
+		expect(version('uv 0.13.9\n')).toBe('0.13.9');
+		expect(version('0.13.9\n')).toBeUndefined();
+		expect(version('noise\nuv 0.13.9\n')).toBeUndefined();
+	});
+
+	test('precondition: без конфига среди файлов — недоступность', () => {
+		expect(yamllintTool.precondition(['a.yml'])).toStrictEqual({
+			unavailable: 'no yamllint config among tracked files (.yamllint)',
+		});
+		expect(yamllintTool.precondition(['a.yml', '.yamllint.yml'])).toBeUndefined();
+	});
+
+	test('argv: конфиг по порядку YAMLLINT_CONFIG_FILES; без конфига — бросает', () => {
+		expect(
+			yamllintTool.argv({
+				set: ['a.yml'],
+				files: ['.yamllint.yml', '.yamllint.yaml'],
+				companion: undefined,
+			}),
+		).toStrictEqual(yamllintArgv('.yamllint.yaml'));
+		expect(() =>
+			yamllintTool.argv({ set: ['a.yml'], files: ['a.yml'], companion: undefined }),
+		).toThrow(Error);
+	});
+
+	test('files — YAML по basename', () => {
+		expect(yamllintTool.files({ root: '/r', files: ['a.yml', 'b.txt', 'c/d.yaml'] })).toStrictEqual(
+			['a.yml', 'c/d.yaml'],
+		);
 	});
 });

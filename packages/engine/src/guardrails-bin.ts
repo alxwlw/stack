@@ -1,28 +1,20 @@
-// Бинарник инструмента guardrails ровно версии пина `.prototools`: путь из переменной или из
+// Бинарник инструмента группы ровно версии пина `.prototools`: путь из переменной или из
 // `proto bin`, затем всегда проба версии. Только она ловит недоверенный `.prototools` (proto молча
-// игнорирует пины) и устаревшую переменную.
+// игнорирует пины) и устаревшую переменную. Что искать и как читать версию — в записи (`ProtoBinary`).
 
 import { parsePins } from './canon.ts';
+import type { GuardrailLaunch } from './guardrails-port.ts';
 import {
 	failureReason,
-	type GuardrailLaunch,
 	type GuardrailRun,
-	type ProtoTool,
+	type ProtoBinary,
 	type Unavailable,
-} from './guardrails-port.ts';
+} from './guardrails-tool.ts';
 
 export interface LocatedTool {
 	bin: string;
 	version: string;
 }
-
-export const VERSION_ARGV: Readonly<Record<ProtoTool, readonly string[]>> = {
-	actionlint: ['-version'],
-	shellcheck: ['--version'],
-	gitleaks: ['version'],
-	hadolint: ['--version'],
-	uv: ['--version'],
-};
 
 export function repoPins(prototools: string | undefined): Record<string, string> | Unavailable {
 	if (prototools === undefined) return { unavailable: '.prototools is missing' };
@@ -34,23 +26,8 @@ export function repoPins(prototools: string | undefined): Record<string, string>
 	}
 }
 
-export function binVar(tool: ProtoTool): string {
-	return `${tool.toUpperCase()}_BIN`;
-}
-
-// actionlint и gitleaks: первая строка, если это версия (у gitleaks `version`; вывод `--version`
-// другой — `gitleaks version 8.x`, и его проба не принимает); hadolint: первая строка
-// `Haskell Dockerfile Linter <v>`; uv: первая строка `uv <v> (…)`; shellcheck: строка `version: <v>`.
-export function toolVersion(tool: ProtoTool, out: string): string | undefined {
-	if (tool === 'hadolint') {
-		return /^Haskell Dockerfile Linter (\d+\.\d+\.\d+)$/.exec(out.split('\n')[0] ?? '')?.[1];
-	}
-	if (tool === 'uv') return /^uv (\d+\.\d+\.\d+)\b/.exec(out.split('\n')[0] ?? '')?.[1];
-	if (tool === 'actionlint' || tool === 'gitleaks') {
-		const first = out.split('\n')[0]?.trim() ?? '';
-		return /^\d+\.\d+\.\d+$/.test(first) ? first : undefined;
-	}
-	return /^version:\s*(\d+\.\d+\.\d+)\s*$/m.exec(out)?.[1];
+export function binVar(proto: string): string {
+	return `${proto.toUpperCase()}_BIN`;
 }
 
 function isUnavailable(v: Record<string, string> | Unavailable): v is Unavailable {
@@ -93,12 +70,13 @@ export function protoBinPath(run: GuardrailRun): string | Unavailable {
 }
 
 export function locateTool(
-	tool: ProtoTool,
+	binary: ProtoBinary,
 	pins: Record<string, string> | Unavailable,
 	binEnv: NodeJS.ProcessEnv,
 	launch: GuardrailLaunch,
 ): LocatedTool | Unavailable {
 	if (isUnavailable(pins)) return pins;
+	const tool = binary.proto;
 	const pin = pins[tool];
 	if (pin === undefined) return { unavailable: `.prototools has no ${tool} pin` };
 
@@ -115,12 +93,12 @@ export function locateTool(
 		bin = found;
 	}
 
-	const probe = launch(bin, [...VERSION_ARGV[tool]]);
+	const probe = launch(bin, [...binary.versionArgv]);
 	if (probe.code !== 0) {
 		const origin = viaVar ? `${variable}=${bin}` : bin;
 		return { unavailable: `${origin}: ${failureReason(probe)}` };
 	}
-	const version = toolVersion(tool, probe.out);
+	const version = binary.version(probe.out);
 	if (version === undefined) return { unavailable: `${bin} printed no ${tool} version` };
 	if (version !== pin) {
 		const tail = viaVar ? ` (from ${variable})` : '';

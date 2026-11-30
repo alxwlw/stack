@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { launchEnvironment } from './guardrails.ts';
-import { actionlintArgv, parseActionlint } from './guardrails-actionlint.ts';
-import { type GuardrailRun, spawnRunner } from './guardrails-port.ts';
+import { actionlintArgv, actionlintTool, parseActionlint } from './guardrails-actionlint.ts';
+import { spawnRunner } from './guardrails-port.ts';
+import { type GuardrailRun } from './guardrails-tool.ts';
 import { gitRepo, isolateGitConfig, protoBin, put, testEnv } from './testkit.ts';
+import { launchEnvironment } from './testkit-guardrails-legacy.ts';
 
 let restore = (): void => {};
 beforeAll(() => {
@@ -238,3 +239,47 @@ test('actionlint: имя с пробелом — один аргумент, св
 	);
 	expect(Array.isArray(v) ? v.map((x) => x.path) : v).toEqual([spaced, spaced, spaced]);
 }, 30_000);
+
+describe('actionlintTool', () => {
+	test('форма записи', () => {
+		expect(actionlintTool.name).toBe('actionlint');
+		expect(actionlintTool.place).toBe('root');
+		expect(actionlintTool.companion).toBe('shellcheck');
+		expect(actionlintTool.binary.proto).toBe('actionlint');
+		expect(actionlintTool.binary.versionArgv).toStrictEqual(['-version']);
+		for (const absent of ['environment', 'emptyHome', 'precondition', 'follow']) {
+			expect(absent in actionlintTool).toBe(false);
+		}
+	});
+
+	test('files: только workflow верхнего уровня', () => {
+		expect(
+			actionlintTool.files({
+				root: '/r',
+				files: ['.github/workflows/ci.yml', 'a.yml', '.github/workflows/sub/x.yml'],
+			}),
+		).toStrictEqual(['.github/workflows/ci.yml']);
+	});
+
+	test('argv: спутник — путь shellcheck, без него флаг пуст', () => {
+		const set = ['.github/workflows/ci.yml'];
+		expect(actionlintTool.argv({ set, files: [], companion: '/x/sc' })).toStrictEqual([
+			'-format',
+			'{{json .}}',
+			'-shellcheck=/x/sc',
+			'-pyflakes=',
+			'.github/workflows/ci.yml',
+		]);
+		expect(actionlintTool.argv({ set, files: [], companion: undefined })[2]).toBe('-shellcheck=');
+	});
+
+	test('версия: голая первая строка', () => {
+		const { version } = actionlintTool.binary;
+		expect(
+			version(
+				'1.7.12\ninstalled by downloading from release page\nbuilt with go1.26.1 compiler for linux/amd64\n',
+			),
+		).toBe('1.7.12');
+		expect(version('garbage\n')).toBeUndefined();
+	});
+});

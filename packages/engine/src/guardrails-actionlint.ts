@@ -1,10 +1,13 @@
+import { workflowFiles } from './guardrails-files.ts';
+import { QUIET_LEVELS } from './guardrails-shellcheck.ts';
 import {
+	bareVersion,
 	failureReason,
 	type GuardrailRun,
-	type GuardrailViolation,
+	type GuardrailToolModule,
+	type ToolViolation,
 	type Unavailable,
-} from './guardrails-port.ts';
-import { QUIET_LEVELS } from './guardrails-shellcheck.ts';
+} from './guardrails-tool.ts';
 
 // Флаги до файлов. shellcheck — путь пиненного бинарника или пусто (явно выключен: иначе actionlint
 // берёт тот, что лежит в PATH); pyflakes не пинуется и выключен всегда.
@@ -19,7 +22,7 @@ const SHELLCHECK_MESSAGE =
 
 // Разбор `-format '{{json .}}'`: код 0 и 1 — вывод, прочее — недоступность. stderr при разобранном
 // выводе не читается. Находка shellcheck внутри actionlint проходит тот же порог, что и shellcheck сам.
-export function parseActionlint(run: GuardrailRun): GuardrailViolation[] | Unavailable {
+export function parseActionlint(run: GuardrailRun): ToolViolation<'actionlint'>[] | Unavailable {
 	if (run.code !== 0 && run.code !== 1) return { unavailable: failureReason(run) };
 	if (run.code === 0 && run.out.trim() === '') return [];
 	let data: unknown;
@@ -29,7 +32,7 @@ export function parseActionlint(run: GuardrailRun): GuardrailViolation[] | Unava
 		return { unavailable: 'output is not JSON' };
 	}
 	if (!Array.isArray(data)) return { unavailable: SHAPE };
-	const found: GuardrailViolation[] = [];
+	const found: ToolViolation<'actionlint'>[] = [];
 	for (const item of data as unknown[]) {
 		if (typeof item !== 'object' || item === null) return { unavailable: SHAPE };
 		const { message, filepath, line, kind } = item as Record<string, unknown>;
@@ -63,3 +66,18 @@ export function parseActionlint(run: GuardrailRun): GuardrailViolation[] | Unava
 	}
 	return found;
 }
+
+// actionlint берёт пиненный shellcheck спутником: запись `shellcheck` списка (companion) даёт его путь.
+export const actionlintTool = {
+	name: 'actionlint',
+	files: ({ files }) => workflowFiles(files),
+	binary: {
+		proto: 'actionlint',
+		versionArgv: ['-version'],
+		version: bareVersion,
+	},
+	place: 'root',
+	companion: 'shellcheck',
+	argv: ({ set, companion }) => actionlintArgv(companion, set),
+	parse: parseActionlint,
+} satisfies GuardrailToolModule<'actionlint'>;

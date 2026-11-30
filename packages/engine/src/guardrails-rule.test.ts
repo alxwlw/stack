@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 
 import { parsePins } from './canon.ts';
-import type { GuardrailsOutcome } from './guardrails.ts';
 import { gitleaksDirArgv } from './guardrails-gitleaks.ts';
-import type { GuardrailViolation } from './guardrails-port.ts';
+import type { GuardrailTool, GuardrailViolation } from './guardrails-list.ts';
 import { checkGuardrails, guardrailsGroup, guardrailsNotes } from './guardrails-rule.ts';
+import type { GuardrailsOutcome } from './guardrails-walk.ts';
 import { loadRepo } from './repo.ts';
 import { fakeGuardrailRunner, groupContext, repoDir, ROOT, testCanon } from './testkit.ts';
 import { TEST_RENOVATE_PRESET } from './testkit-sources.ts';
@@ -22,36 +22,45 @@ const viol = (
 const NO_FILES = { skipped: 'no files' } as const;
 
 test('checkGuardrails: порядок — инструмент, путь, строка; цель без :0, сообщение с инструментом и правилом', () => {
-	const outcome: GuardrailsOutcome = {
-		tools: {
-			actionlint: {
-				version: '1.7.12',
-				files: 2,
-				violations: [
-					viol('actionlint', '.github/workflows/b.yml', 2, 'expression'),
-					viol('actionlint', '.github/workflows/a.yml', 8, 'expression'),
-					viol('actionlint', '.github/workflows/a.yml', 3, 'syntax-check'),
-					viol('actionlint', '.github/workflows/a.yml', 0, 'shellcheck'),
-				],
+	const outcome: GuardrailsOutcome<GuardrailTool> = {
+		tools: [
+			{
+				name: 'actionlint',
+				part: {
+					version: '1.7.12',
+					files: 2,
+					violations: [
+						viol('actionlint', '.github/workflows/b.yml', 2, 'expression'),
+						viol('actionlint', '.github/workflows/a.yml', 8, 'expression'),
+						viol('actionlint', '.github/workflows/a.yml', 3, 'syntax-check'),
+						viol('actionlint', '.github/workflows/a.yml', 0, 'shellcheck'),
+					],
+				},
 			},
-			shellcheck: {
-				version: '0.11.0',
-				files: 2,
-				violations: [
-					viol('shellcheck', 'z.sh', 1, 'SC2086'),
-					viol('shellcheck', 'a.sh', 5, 'SC2046'),
-				],
+			{
+				name: 'shellcheck',
+				part: {
+					version: '0.11.0',
+					files: 2,
+					violations: [
+						viol('shellcheck', 'z.sh', 1, 'SC2086'),
+						viol('shellcheck', 'a.sh', 5, 'SC2046'),
+					],
+				},
 			},
-			gitleaks: {
-				version: '8.30.1',
-				files: 4,
-				violations: [viol('gitleaks', 'src/b.ts', 2, 'eth-private-key-no-prefix')],
+			{
+				name: 'gitleaks',
+				part: {
+					version: '8.30.1',
+					files: 4,
+					violations: [viol('gitleaks', 'src/b.ts', 2, 'eth-private-key-no-prefix')],
+				},
 			},
-			hadolint: NO_FILES,
-			'markdownlint-cli2': NO_FILES,
-			yamllint: NO_FILES,
-		},
-		commits: { skipped: 'no files' },
+			{ name: 'hadolint', part: NO_FILES },
+			{ name: 'markdownlint-cli2', part: NO_FILES },
+			{ name: 'yamllint', part: NO_FILES },
+		],
+		steps: [{ label: 'gitleaks commits', part: NO_FILES }],
 	};
 	const got = checkGuardrails(outcome);
 	expect(got).toStrictEqual([
@@ -86,27 +95,35 @@ test('checkGuardrails: порядок — инструмент, путь, стр
 	expect(got).toHaveLength(7);
 });
 
-test('checkGuardrails: порядок инструментов не зависит от порядка ключей исхода', () => {
-	// Порядок ключей в исходе не влияет: порядок задаёт GUARDRAIL_TOOLS.
-	const outcome: GuardrailsOutcome = {
-		tools: {
-			gitleaks: { version: '8.30.1', files: 1, violations: [viol('gitleaks', 'a.env', 1)] },
-			hadolint: NO_FILES,
-			'markdownlint-cli2': NO_FILES,
-			yamllint: NO_FILES,
-			shellcheck: { version: '0.11.0', files: 1, violations: [viol('shellcheck', 'a.sh', 1)] },
-			actionlint: {
-				version: '1.7.12',
-				files: 1,
-				violations: [viol('actionlint', '.github/workflows/a.yml', 1)],
+test('checkGuardrails: порядок находок — порядок частей исхода', () => {
+	const outcome: GuardrailsOutcome<GuardrailTool> = {
+		tools: [
+			{
+				name: 'gitleaks',
+				part: { version: '8.30.1', files: 1, violations: [viol('gitleaks', 'a.env', 1)] },
 			},
-		},
-		commits: { skipped: 'no files' },
+			{ name: 'hadolint', part: NO_FILES },
+			{ name: 'markdownlint-cli2', part: NO_FILES },
+			{ name: 'yamllint', part: NO_FILES },
+			{
+				name: 'shellcheck',
+				part: { version: '0.11.0', files: 1, violations: [viol('shellcheck', 'a.sh', 1)] },
+			},
+			{
+				name: 'actionlint',
+				part: {
+					version: '1.7.12',
+					files: 1,
+					violations: [viol('actionlint', '.github/workflows/a.yml', 1)],
+				},
+			},
+		],
+		steps: [{ label: 'gitleaks commits', part: NO_FILES }],
 	};
 	expect(checkGuardrails(outcome).map((f) => f.target)).toStrictEqual([
-		'.github/workflows/a.yml:1',
-		'a.sh:1',
 		'a.env:1',
+		'a.sh:1',
+		'.github/workflows/a.yml:1',
 	]);
 });
 
@@ -120,15 +137,15 @@ test('checkGuardrails: недоступность всей группы, час�
 	]);
 	expect(
 		checkGuardrails({
-			tools: {
-				actionlint: NO_FILES,
-				shellcheck: { unavailable: '.prototools has no shellcheck pin' },
-				gitleaks: NO_FILES,
-				hadolint: NO_FILES,
-				'markdownlint-cli2': NO_FILES,
-				yamllint: NO_FILES,
-			},
-			commits: { skipped: 'no files' },
+			tools: [
+				{ name: 'actionlint', part: NO_FILES },
+				{ name: 'shellcheck', part: { unavailable: '.prototools has no shellcheck pin' } },
+				{ name: 'gitleaks', part: NO_FILES },
+				{ name: 'hadolint', part: NO_FILES },
+				{ name: 'markdownlint-cli2', part: NO_FILES },
+				{ name: 'yamllint', part: NO_FILES },
+			],
+			steps: [{ label: 'gitleaks commits', part: NO_FILES }],
 		}),
 	).toStrictEqual([
 		{
@@ -139,15 +156,15 @@ test('checkGuardrails: недоступность всей группы, час�
 	]);
 	expect(
 		checkGuardrails({
-			tools: {
-				actionlint: { unavailable: 'gone' },
-				shellcheck: NO_FILES,
-				gitleaks: { unavailable: 'no gl' },
-				hadolint: NO_FILES,
-				'markdownlint-cli2': NO_FILES,
-				yamllint: NO_FILES,
-			},
-			commits: { skipped: 'no files' },
+			tools: [
+				{ name: 'actionlint', part: { unavailable: 'gone' } },
+				{ name: 'shellcheck', part: NO_FILES },
+				{ name: 'gitleaks', part: { unavailable: 'no gl' } },
+				{ name: 'hadolint', part: NO_FILES },
+				{ name: 'markdownlint-cli2', part: NO_FILES },
+				{ name: 'yamllint', part: NO_FILES },
+			],
+			steps: [{ label: 'gitleaks commits', part: NO_FILES }],
 		}),
 	).toStrictEqual([
 		{ code: 'guardrails-unavailable', target: 'actionlint', message: 'gone' },
@@ -155,28 +172,28 @@ test('checkGuardrails: недоступность всей группы, час�
 	]);
 	expect(
 		checkGuardrails({
-			tools: {
-				actionlint: NO_FILES,
-				shellcheck: NO_FILES,
-				gitleaks: NO_FILES,
-				hadolint: NO_FILES,
-				'markdownlint-cli2': NO_FILES,
-				yamllint: NO_FILES,
-			},
-			commits: { skipped: 'no files' },
+			tools: [
+				{ name: 'actionlint', part: NO_FILES },
+				{ name: 'shellcheck', part: NO_FILES },
+				{ name: 'gitleaks', part: NO_FILES },
+				{ name: 'hadolint', part: NO_FILES },
+				{ name: 'markdownlint-cli2', part: NO_FILES },
+				{ name: 'yamllint', part: NO_FILES },
+			],
+			steps: [{ label: 'gitleaks commits', part: NO_FILES }],
 		}),
 	).toStrictEqual([]);
 	expect(
 		checkGuardrails({
-			tools: {
-				actionlint: { version: '1.7.12', files: 1, violations: [] },
-				shellcheck: { version: '0.11.0', files: 1, violations: [] },
-				gitleaks: { version: '8.30.1', files: 1, violations: [] },
-				hadolint: NO_FILES,
-				'markdownlint-cli2': NO_FILES,
-				yamllint: NO_FILES,
-			},
-			commits: { skipped: 'no files' },
+			tools: [
+				{ name: 'actionlint', part: { version: '1.7.12', files: 1, violations: [] } },
+				{ name: 'shellcheck', part: { version: '0.11.0', files: 1, violations: [] } },
+				{ name: 'gitleaks', part: { version: '8.30.1', files: 1, violations: [] } },
+				{ name: 'hadolint', part: NO_FILES },
+				{ name: 'markdownlint-cli2', part: NO_FILES },
+				{ name: 'yamllint', part: NO_FILES },
+			],
+			steps: [{ label: 'gitleaks commits', part: NO_FILES }],
 		}),
 	).toStrictEqual([]);
 });
@@ -184,19 +201,25 @@ test('checkGuardrails: недоступность всей группы, час�
 test('guardrailsNotes: строка на инструмент в порядке GUARDRAIL_TOOLS', () => {
 	expect(
 		guardrailsNotes({
-			tools: {
-				actionlint: {
-					version: '1.7.12',
-					files: 1,
-					violations: [viol('actionlint', 'a.yml', 1), viol('actionlint', 'a.yml', 2)],
+			tools: [
+				{
+					name: 'actionlint',
+					part: {
+						version: '1.7.12',
+						files: 1,
+						violations: [viol('actionlint', 'a.yml', 1), viol('actionlint', 'a.yml', 2)],
+					},
 				},
-				shellcheck: NO_FILES,
-				gitleaks: { version: '8.30.1', files: 5, violations: [viol('gitleaks', 'a.env', 1)] },
-				hadolint: NO_FILES,
-				'markdownlint-cli2': NO_FILES,
-				yamllint: NO_FILES,
-			},
-			commits: { skipped: 'no files' },
+				{ name: 'shellcheck', part: NO_FILES },
+				{
+					name: 'gitleaks',
+					part: { version: '8.30.1', files: 5, violations: [viol('gitleaks', 'a.env', 1)] },
+				},
+				{ name: 'hadolint', part: NO_FILES },
+				{ name: 'markdownlint-cli2', part: NO_FILES },
+				{ name: 'yamllint', part: NO_FILES },
+			],
+			steps: [{ label: 'gitleaks commits', part: NO_FILES }],
 		}),
 	).toStrictEqual([
 		'guardrails actionlint 1.7.12: 1 file(s), 2 finding(s)',
@@ -209,15 +232,15 @@ test('guardrailsNotes: строка на инструмент в порядке 
 	]);
 	expect(
 		guardrailsNotes({
-			tools: {
-				actionlint: NO_FILES,
-				shellcheck: { version: '0.11.0', files: 3, violations: [] },
-				gitleaks: NO_FILES,
-				hadolint: NO_FILES,
-				'markdownlint-cli2': NO_FILES,
-				yamllint: NO_FILES,
-			},
-			commits: { skipped: 'no files' },
+			tools: [
+				{ name: 'actionlint', part: NO_FILES },
+				{ name: 'shellcheck', part: { version: '0.11.0', files: 3, violations: [] } },
+				{ name: 'gitleaks', part: NO_FILES },
+				{ name: 'hadolint', part: NO_FILES },
+				{ name: 'markdownlint-cli2', part: NO_FILES },
+				{ name: 'yamllint', part: NO_FILES },
+			],
+			steps: [{ label: 'gitleaks commits', part: NO_FILES }],
 		}),
 	).toStrictEqual([
 		'guardrails actionlint: skipped (no files)',
@@ -230,15 +253,15 @@ test('guardrailsNotes: строка на инструмент в порядке 
 	]);
 	expect(
 		guardrailsNotes({
-			tools: {
-				actionlint: NO_FILES,
-				shellcheck: { unavailable: 'x' },
-				gitleaks: NO_FILES,
-				hadolint: NO_FILES,
-				'markdownlint-cli2': NO_FILES,
-				yamllint: NO_FILES,
-			},
-			commits: { skipped: 'no files' },
+			tools: [
+				{ name: 'actionlint', part: NO_FILES },
+				{ name: 'shellcheck', part: { unavailable: 'x' } },
+				{ name: 'gitleaks', part: NO_FILES },
+				{ name: 'hadolint', part: NO_FILES },
+				{ name: 'markdownlint-cli2', part: NO_FILES },
+				{ name: 'yamllint', part: NO_FILES },
+			],
+			steps: [{ label: 'gitleaks commits', part: NO_FILES }],
 		}),
 	).toStrictEqual([
 		'guardrails actionlint: skipped (no files)',
@@ -252,7 +275,7 @@ test('guardrailsNotes: строка на инструмент в порядке 
 	expect(guardrailsNotes({ unavailable: 'x' })).toStrictEqual([]);
 });
 
-test('guardrailsGroup: .prototools репозитория доходит до читателя, находки и пометки в отчёте', () => {
+test('guardrailsGroup: .prototools репозитория доходит до обхода, находки и пометки в отчёте', () => {
 	// Канон ведёт .prototools, поэтому загрузчик его читает; пины берутся из файла репозитория.
 	const gitleaksPin = parsePins(readFileSync(join(ROOT, '.prototools'), 'utf8')).gitleaks;
 	const prototools = `shellcheck = "0.11.0"\ngitleaks = "${gitleaksPin}"\n`;

@@ -1,12 +1,13 @@
 import { expect, test } from 'bun:test';
 
-import { readGuardrails } from './guardrails.ts';
 import { actionlintArgv } from './guardrails-actionlint.ts';
 import { markdownlintCommand, type MarkdownlintReport } from './guardrails-markdownlint.ts';
-import { type GuardrailRun, type GuardrailsPort } from './guardrails-port.ts';
+import { type GuardrailsPort } from './guardrails-port.ts';
 import { shellcheckArgv } from './guardrails-shellcheck.ts';
+import { type GuardrailRun } from './guardrails-tool.ts';
 import { prBase } from './pr-base.ts';
 import { repoDir } from './testkit.ts';
+import { readGuardrails } from './testkit-guardrails-legacy.ts';
 
 const NO_PR = prBase(undefined, {});
 
@@ -155,8 +156,8 @@ test('файл из git, которого нет на диске, инструм
 	});
 	expect(f.calls).toStrictEqual([
 		['git', ['ls-files', '-z']],
-		['/x/sc', ['--version']],
 		['/x/al', ['-version']],
+		['/x/sc', ['--version']],
 		[
 			'/x/al',
 			['-format', '{{json .}}', '-shellcheck=/x/sc', '-pyflakes=', '.github/workflows/ci.yml'],
