@@ -1,0 +1,110 @@
+import { rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+
+import { shellcheckTool } from './guardrails-shellcheck.ts';
+import { bareVersion, type GuardrailToolModule } from './guardrails-tool.ts';
+import { gitRepo, isolateGitConfig, protoBin } from './testkit.ts';
+import { cleanMade, fakeTool, keyOf, OK, parts, walk, walkReal } from './testkit-walk.ts';
+
+afterAll(cleanMade);
+
+describe('walk', () => {
+	test('проба пина — с versionArgv его записи, вывод — probes по имени пина', () => {
+		walk(
+			{
+				files: { 'a.alpha': 'x' },
+				tools: [
+					fakeTool('alpha', {
+						binary: { proto: 'alpha', versionArgv: ['-V', 'short'], version: bareVersion },
+					}),
+				],
+				prototools: 'alpha = "4.5.6"',
+				probes: { alpha: '4.5.6\n' },
+				rows: { '/bin/alpha a.alpha': OK() },
+			},
+			({ out, calls }) => {
+				expect(calls.map(keyOf)).toStrictEqual([
+					'git ls-files -z',
+					'proto bin alpha',
+					'/bin/alpha -V short',
+					'/bin/alpha a.alpha',
+				]);
+				expect(parts(out).tools).toStrictEqual([
+					{ name: 'alpha', part: { version: '4.5.6', files: 1, violations: [] } },
+				]);
+			},
+		);
+	});
+});
+
+describe('walkReal', () => {
+	const dirs: string[] = [];
+	let restoreGit = (): void => {};
+	beforeAll(() => {
+		restoreGit = isolateGitConfig();
+	});
+	afterAll(() => {
+		restoreGit();
+		for (const d of dirs) rmSync(d, { recursive: true, force: true });
+	});
+
+	// Раннер `/bin/sh` в копии: печатает каталог запуска и переменные окружения прогона, оставляет файл
+	// в корне временных каталогов; шаг отдаёт базу PR, с которой его позвал обход.
+	let printed: string[] = [];
+	const shTool: GuardrailToolModule<string> = {
+		name: 'sh',
+		files: ({ files }) => files.filter((f) => f.endsWith('.probe')),
+		binary: { command: () => '/bin/sh' },
+		place: 'copy',
+		argv: () => [
+			'-c',
+			'printf "%s\\n" "$(pwd -P)" "$(cd "$TMPDIR" && pwd -P)" "$TMPDIR" "$MARK" "$SHELLCHECK_BIN" "$GIT_CONFIG_GLOBAL"; : > "$TMPDIR/left"',
+		],
+		parse: (run) => {
+			printed = run.out.split('\n');
+			return { version: '0.0.0', violations: [] };
+		},
+		follow: { label: 'base', run: ({ prBase }) => ({ skipped: JSON.stringify(prBase) }) },
+	};
+	// Proto-запись без своих файлов: её путь в окружении есть, поиска и запуска нет.
+	const idle: GuardrailToolModule<string> = { ...shellcheckTool, files: () => [] };
+
+	test('окружение — testEnv, TMPDIR приватного корня, <NAME>_BIN пина корня и o.env поверх; leftovers — корень', () => {
+		const { dir, remote } = gitRepo({ 'a.probe': 'x\n' });
+		dirs.push(dir, remote);
+		const { out, leftovers } = walkReal([shTool, idle], dir, { env: { MARK: 'mark-1' } });
+		const [cwd, realTmp, tmp, mark, bin, gitConfig] = printed;
+		expect(cwd?.startsWith(`${realTmp}/stack-gitleaks-`)).toBe(true);
+		expect(tmp?.startsWith(join(tmpdir(), 'stack-private-tmp-'))).toBe(true);
+		expect([mark, bin, gitConfig]).toStrictEqual([
+			'mark-1',
+			protoBin('shellcheck'),
+			process.env.GIT_CONFIG_GLOBAL,
+		]);
+		expect(leftovers).toStrictEqual(['left']);
+		expect(parts(out)).toStrictEqual({
+			tools: [
+				{ name: 'sh', part: { version: '0.0.0', files: 1, violations: [] } },
+				{ name: 'shellcheck', part: { skipped: 'no files' } },
+			],
+			steps: [
+				{
+					label: 'base',
+					part: { skipped: JSON.stringify({ skipped: 'no --base outside GitHub Actions' }) },
+				},
+			],
+		});
+	}, 30_000);
+
+	test('o.prBase доходит до шага', () => {
+		const { dir, remote } = gitRepo({ 'b.probe': 'y\n' });
+		dirs.push(dir, remote);
+		const { out } = walkReal([shTool], dir, { prBase: { base: 'origin/dev' } });
+		expect(parts(out).steps).toStrictEqual([
+			{ label: 'base', part: { skipped: JSON.stringify({ base: 'origin/dev' }) } },
+		]);
+	}, 30_000);
+});
