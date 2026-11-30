@@ -169,7 +169,7 @@ describe('shellcheck: запуск через обход', () => {
 
 describe('настоящий shellcheck', () => {
 	const TIMEOUT = 30_000;
-	const X_SH = [
+	const BASH_SCRIPT = [
 		'#!/bin/bash',
 		'for f in $(ls ./*.txt); do echo "$f"; done',
 		'arr=(a b); echo $arr',
@@ -215,7 +215,7 @@ describe('настоящий shellcheck', () => {
 	test(
 		'error и warning, info и style молчат',
 		() => {
-			const { part, runs } = check({ 'x.sh': X_SH });
+			const { part, runs } = check({ 'x.sh': BASH_SCRIPT });
 			expect(hits(part, 1)).toStrictEqual([
 				{ rule: 'SC2045', path: 'x.sh', line: 2 },
 				{ rule: 'SC2128', path: 'x.sh', line: 3 },
@@ -230,7 +230,7 @@ describe('настоящий shellcheck', () => {
 	test(
 		'.shellcheckrc и директива действуют',
 		() => {
-			const x = X_SH.replace('for f', '# shellcheck disable=SC2045\nfor f');
+			const x = BASH_SCRIPT.replace('for f', '# shellcheck disable=SC2045\nfor f');
 			const { part, runs } = check({ 'x.sh': x, '.shellcheckrc': 'disable=SC2128\n' });
 			expect(hits(part, 1)).toStrictEqual([]);
 			// Код 1: info и style (SC2086, SC2006) остались, ниже порога разбора; находок нет.
@@ -281,7 +281,7 @@ describe('настоящий shellcheck', () => {
 		'SHELLCHECK_OPTS прогона не гасит находки: поправка записи срезает переменную',
 		() => {
 			// -S error спрятал бы warning SC2128, если бы переменная дошла до запуска.
-			const { part } = check({ 'x.sh': X_SH }, { SHELLCHECK_OPTS: '-S error' });
+			const { part } = check({ 'x.sh': BASH_SCRIPT }, { SHELLCHECK_OPTS: '-S error' });
 			expect(hits(part, 1).map((r) => r.rule)).toStrictEqual(['SC2045', 'SC2128']);
 		},
 		TIMEOUT,
