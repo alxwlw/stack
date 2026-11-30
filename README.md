@@ -333,6 +333,18 @@ not each time the base moves: otherwise Renovate rebases it on every run and a b
 source, branch reuse: `determineRebaseWhenValue`). It merges at most two PRs per run in a repo: after a merge it restarts
 the repo job once (Renovate source, repository run: "Restarting repository job after automerge result").
 
+### Night window
+
+An optional third preset, `github>alxwlw/stack//renovate/night.json5#v1`, sets `schedule: ['before 7am']` in
+`Europe/Warsaw`: Renovate creates and rebases branches only at night, so the CI wave of its PRs lands on idle runners.
+Add it after the automerge preset. A repo's own `schedule` replaces it whole. Vulnerability PRs ignore any schedule
+(Renovate's design), and automerge still happens on runs outside the window.
+
+The window needs a run inside it. In some accounts GitHub starts the canon's 06:00 UTC cron 9–13 hours late
+(measured 2026-11-30), so a repo there needs its own night dispatch: a host timer running
+`gh workflow run renovate.yml` at 02:00 UTC, for example. Without a run inside the window the preset stops regular
+updates.
+
 ## Exceptions
 
 A drifted or missing canon **file**, a gitleaks, oxlint or tsconfig seed that no longer extends the canon, a catalog entry that's missing or off-version, or a Dockerfile or workflow
