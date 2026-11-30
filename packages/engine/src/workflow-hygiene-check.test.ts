@@ -40,7 +40,7 @@ test('группа выключена — гигиены нет', () => {
 	expect(got.filter((f) => f.code === 'workflow-hygiene')).toStrictEqual([]);
 });
 
-test('гигиена идёт после находок читателя и не зависит от его исхода', () => {
+test('гигиена идёт после находок обхода и не зависит от его исхода', () => {
 	const repo = testRepo(on, { [BUILD]: BARE_WORKFLOW });
 	expect(guardrailsGroup(groupContext(repo), FAILED).findings).toStrictEqual([
 		{

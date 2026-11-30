@@ -115,7 +115,8 @@ export function parseMarkdownlint(
 	};
 }
 
-// Раннер stack под bun: бинарник — сам bun, версия в пометке — из отчёта раннера.
+// Раннер stack под bun: бинарник — сам bun, версия в пометке — из отчёта раннера; число файлов в пометке —
+// число кандидатов (*.md, *.mdx), а не файлов после игноров.
 export const markdownlintTool = {
 	name: 'markdownlint-cli2',
 	files: ({ files }) => markdownFiles(files),

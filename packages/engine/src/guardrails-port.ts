@@ -4,7 +4,7 @@ import { GUARDRAIL_TOOLS, type GuardrailTool } from './guardrails-list.ts';
 import type { GuardrailRun, GuardrailToolModule } from './guardrails-tool.ts';
 
 // Общие типы группы guardrails. Внешние вызовы идут через один порт: боевой адаптер — spawnRunner
-// ниже, окружение каждого вызова передаёт читатель, тесты подставляют значения.
+// ниже, окружение каждого вызова передаёт обход, тесты подставляют значения.
 
 // cwd — каталог процесса; без него корень репозитория (spawnRunner). env — полное окружение
 // запуска: порт его не правит.
@@ -15,7 +15,7 @@ export type GuardrailRunner = (
 	env: NodeJS.ProcessEnv,
 ) => GuardrailRun;
 
-// Запуск с окружением группы (его собирает читатель); extra идёт поверх.
+// Запуск с окружением группы (его собирает обход); extra идёт поверх.
 export type GuardrailLaunch = (
 	cmd: string,
 	argv: string[],

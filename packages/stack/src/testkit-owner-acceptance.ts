@@ -44,7 +44,7 @@ export function syncDir(dir: string): { out: string; err: string } {
 }
 
 /** `stack check` в процессе: checkRepo с pnpmPeers, inProcessRepoRules и spawnRunner(dir), затем
- *  checkOutput. env = testEnv(opts.env) идёт только в checkRepo: читатель guardrails собирает из него
+ *  checkOutput. env = testEnv(opts.env) идёт только в checkRepo: обход guardrails собирает из него
  *  окружение запусков. */
 export function checkDir(
 	dir: string,

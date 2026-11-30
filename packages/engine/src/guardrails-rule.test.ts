@@ -275,7 +275,7 @@ test('guardrailsNotes: строка на инструмент в порядке 
 	expect(guardrailsNotes({ unavailable: 'x' })).toStrictEqual([]);
 });
 
-test('guardrailsGroup: .prototools репозитория доходит до читателя, находки и пометки в отчёте', () => {
+test('guardrailsGroup: .prototools репозитория доходит до обхода, находки и пометки в отчёте', () => {
 	// Канон ведёт .prototools, поэтому загрузчик его читает; пины берутся из файла репозитория.
 	const gitleaksPin = parsePins(readFileSync(join(ROOT, '.prototools'), 'utf8')).gitleaks;
 	const prototools = `shellcheck = "0.11.0"\ngitleaks = "${gitleaksPin}"\n`;
