@@ -24,6 +24,9 @@ runs:
     - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0
       with:
         auto-install: true
+        # На self-hosted раннере ~/.proto живёт между джобами, и proto install без кэша идёт за секунды. Кэш
+        # Actions там только перекачивает то же из Azure Blob: 30.11.2026 — 0,45 МБ/с, шаг 10–18 мин на джоб.
+        cache: ${{ runner.environment == 'github-hosted' }}
     - name: токен реестра в npmrc джоба
       if: inputs.registry != '' || inputs.registry-token-var != ''
       shell: bash
