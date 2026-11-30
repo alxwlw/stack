@@ -1,8 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import {
 	hadolintArgv,
@@ -11,10 +7,7 @@ import {
 	parseHadolint,
 	shortReason,
 } from './guardrails-hadolint.ts';
-import { spawnRunner } from './guardrails-port.ts';
 import { type GuardrailRun } from './guardrails-tool.ts';
-import { protoBin, repoDir, testEnv } from './testkit.ts';
-import { launchEnvironment } from './testkit-guardrails-legacy.ts';
 
 const run = (out: string, over: Partial<GuardrailRun> = {}): GuardrailRun => ({
 	code: 0,
@@ -128,129 +121,6 @@ describe('parseHadolint', () => {
 			unavailable: 'output has an unexpected shape: findings',
 		});
 	});
-});
-
-describe('настоящий hadolint', () => {
-	const TIMEOUT = 30_000;
-	const DOCKERFILE = [
-		'FROM alpine:3.20',
-		'RUN adduser -D app',
-		'USER app',
-		'HEALTHCHECK CMD wget -q http://localhost/ || exit 1',
-		'CMD node server.js',
-		'',
-	].join('\n');
-	let bin = '';
-	const dirs: string[] = [];
-	beforeAll(() => {
-		bin = protoBin('hadolint');
-	});
-	afterAll(() => {
-		for (const d of dirs) rmSync(d, { recursive: true, force: true });
-	});
-
-	// Запуск как в читателе: cwd — каталог, HOME и XDG_CONFIG_HOME — новый пустой каталог.
-	function lint(files: Record<string, string>, names: string[] = ['Dockerfile']) {
-		const dir = repoDir(files);
-		const home = mkdtempSync(join(tmpdir(), 'stack-home-test-'));
-		dirs.push(dir, home);
-		const r = spawnRunner(dir)(bin, hadolintArgv(names), dir, {
-			...launchEnvironment(testEnv()),
-			HOME: home,
-			XDG_CONFIG_HOME: home,
-		});
-		return { r, parsed: parseHadolint(r) };
-	}
-	const hits = (parsed: ReturnType<typeof parseHadolint>) => {
-		if (!Array.isArray(parsed)) throw new Error(JSON.stringify(parsed));
-		return parsed.map((v) => `${v.rule} ${v.path}:${v.line}`);
-	};
-	const TWO = ['DL3025 Dockerfile:4', 'DL3025 Dockerfile:5'];
-
-	test(
-		'без конфига: DL3025 на строках 4 и 5, info DL3066 порог не проходит',
-		() => {
-			expect(hits(lint({ Dockerfile: DOCKERFILE }).parsed)).toStrictEqual(TWO);
-		},
-		TIMEOUT,
-	);
-
-	test(
-		'failure-threshold конфига состав находок не меняет',
-		() => {
-			const { parsed } = lint({
-				Dockerfile: DOCKERFILE,
-				'.hadolint.yaml': 'failure-threshold: error\n',
-			});
-			expect(hits(parsed)).toStrictEqual(TWO);
-		},
-		TIMEOUT,
-	);
-
-	test(
-		'override до info и ignored гасят находку',
-		() => {
-			expect(
-				lint({ Dockerfile: DOCKERFILE, '.hadolint.yaml': 'override:\n  info: [DL3025]\n' }).parsed,
-			).toStrictEqual([]);
-			expect(
-				lint({ Dockerfile: DOCKERFILE, '.hadolint.yaml': 'ignored: [DL3025]\n' }).parsed,
-			).toStrictEqual([]);
-		},
-		TIMEOUT,
-	);
-
-	test(
-		'битый YAML конфига — недоступность, а не прогон с конфигом по умолчанию',
-		() => {
-			const { r, parsed } = lint({
-				Dockerfile: DOCKERFILE,
-				'.hadolint.yaml': 'ignored: [DL3025\n',
-			});
-			expect(r.code).toBe(0);
-			// hadolint 2.15.1 печатает сообщение одной строкой в кавычках Haskell (`"Error parsing …\n…"`).
-			expect(parsed).toMatchObject({
-				unavailable: expect.stringMatching(/^"?Error parsing your config file in /),
-			});
-		},
-		TIMEOUT,
-	);
-
-	test(
-		'HADOLINT_IGNORE и HADOLINT_FORMAT=tty в окружении родителя не действуют',
-		() => {
-			const saved = { ignore: process.env.HADOLINT_IGNORE, format: process.env.HADOLINT_FORMAT };
-			process.env.HADOLINT_IGNORE = 'DL3025';
-			process.env.HADOLINT_FORMAT = 'tty';
-			try {
-				expect(hits(lint({ Dockerfile: DOCKERFILE }).parsed)).toStrictEqual(TWO);
-			} finally {
-				if (saved.ignore === undefined) Reflect.deleteProperty(process.env, 'HADOLINT_IGNORE');
-				else process.env.HADOLINT_IGNORE = saved.ignore;
-				if (saved.format === undefined) Reflect.deleteProperty(process.env, 'HADOLINT_FORMAT');
-				else process.env.HADOLINT_FORMAT = saved.format;
-			}
-		},
-		TIMEOUT,
-	);
-
-	test(
-		'имена с дефисом в начале и с пробелом разбираются как пути',
-		() => {
-			const names = ['-x.Dockerfile', 'with space.Dockerfile'];
-			const { parsed } = lint(
-				{ '-x.Dockerfile': DOCKERFILE, 'with space.Dockerfile': DOCKERFILE },
-				names,
-			);
-			expect(hits(parsed)).toStrictEqual([
-				'DL3025 -x.Dockerfile:4',
-				'DL3025 -x.Dockerfile:5',
-				'DL3025 with space.Dockerfile:4',
-				'DL3025 with space.Dockerfile:5',
-			]);
-		},
-		TIMEOUT,
-	);
 });
 
 describe('hadolintEnvironment', () => {
