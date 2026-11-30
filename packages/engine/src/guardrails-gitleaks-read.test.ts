@@ -1,5 +1,4 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'bun:test';
@@ -9,7 +8,7 @@ import { readGuardrails } from './guardrails.ts';
 import { gitleaksDirArgv, gitleaksGitArgv } from './guardrails-gitleaks.ts';
 import { type GuardrailRun, type GuardrailsPort } from './guardrails-port.ts';
 import { prBase } from './pr-base.ts';
-import { repoDir, ROOT, withPrivateTmpdir } from './testkit.ts';
+import { repoDir, ROOT, withTmpRoot } from './testkit.ts';
 
 const NO_PR = prBase(undefined, {});
 
@@ -31,7 +30,8 @@ const PROTOTOOLS = `gitleaks = "${PIN}"\n`;
 
 const NO_FILES = { skipped: 'no files' } as const;
 
-const copies = (): string[] => readdirSync(tmpdir()).filter((n) => n.startsWith('stack-gitleaks-'));
+const copies = (dir: string): string[] =>
+	readdirSync(dir).filter((n) => n.startsWith('stack-gitleaks-'));
 
 type Row = GuardrailRun | ((cwd: string | undefined) => GuardrailRun);
 
@@ -39,10 +39,10 @@ type Call = [string, string[]];
 
 // Порт-фальшивка: таблица «команда + аргументы → результат или функция от cwd», вызов вне таблицы
 // бросает; вызовы записаны.
-function fakePort(table: Record<string, Row>) {
+function fakePort(table: Record<string, Row>, env: NodeJS.ProcessEnv = {}) {
 	const calls: Call[] = [];
 	const port: GuardrailsPort = {
-		env: { GITLEAKS_BIN: '/x/gl' },
+		env: { GITLEAKS_BIN: '/x/gl', ...env },
 		run: (cmd, argv, cwd) => {
 			calls.push([cmd, argv]);
 			const hit = table[[cmd, ...argv].join(' ')];
@@ -92,35 +92,40 @@ describe('читатель с портом-таблицей', () => {
 		// На диске лежит ещё и неотслеживаемый .env: git его не печатает, в копию он не попадает.
 		const root = repo({ 'README.txt': '# acme\n', '.env': LINE });
 		let seen: { cwd: string | undefined; listing: string[] } | undefined;
-		const f = fakePort({
-			[GIT]: tracked('README.txt'),
-			[VERSION]: ok(`${PIN}\n`),
-			[DIR]: (cwd) => {
-				seen = { cwd, listing: cwd === undefined ? [] : readdirSync(cwd) };
-				return ok('[]');
-			},
+		withTmpRoot((tmp) => {
+			const f = fakePort(
+				{
+					[GIT]: tracked('README.txt'),
+					[VERSION]: ok(`${PIN}\n`),
+					[DIR]: (cwd) => {
+						seen = { cwd, listing: cwd === undefined ? [] : readdirSync(cwd) };
+						return ok('[]');
+					},
+				},
+				{ TMPDIR: tmp },
+			);
+			const out = readGuardrails(root, PROTOTOOLS, f.port, NO_PR);
+			expect(out).toStrictEqual({
+				tools: {
+					actionlint: NO_FILES,
+					shellcheck: NO_FILES,
+					gitleaks: { version: PIN, files: 1, violations: [] },
+					hadolint: NO_FILES,
+					'markdownlint-cli2': NO_FILES,
+					yamllint: NO_FILES,
+				},
+				commits: { skipped: 'no --base outside GitHub Actions' },
+			});
+			expect(f.calls).toStrictEqual([
+				['git', ['ls-files', '-z']],
+				['/x/gl', ['version']],
+				['/x/gl', gitleaksDirArgv()],
+			]);
+			expect(seen?.cwd).not.toBe(root);
+			expect(seen?.cwd?.startsWith(join(tmp, 'stack-gitleaks-'))).toBe(true);
+			expect(seen?.listing).toStrictEqual(['README.txt']);
+			expect(existsSync(seen?.cwd ?? root)).toBe(false);
 		});
-		const out = readGuardrails(root, PROTOTOOLS, f.port, NO_PR);
-		expect(out).toStrictEqual({
-			tools: {
-				actionlint: NO_FILES,
-				shellcheck: NO_FILES,
-				gitleaks: { version: PIN, files: 1, violations: [] },
-				hadolint: NO_FILES,
-				'markdownlint-cli2': NO_FILES,
-				yamllint: NO_FILES,
-			},
-			commits: { skipped: 'no --base outside GitHub Actions' },
-		});
-		expect(f.calls).toStrictEqual([
-			['git', ['ls-files', '-z']],
-			['/x/gl', ['version']],
-			['/x/gl', gitleaksDirArgv()],
-		]);
-		expect(seen?.cwd).not.toBe(root);
-		expect(seen?.cwd?.startsWith(join(tmpdir(), 'stack-gitleaks-'))).toBe(true);
-		expect(seen?.listing).toStrictEqual(['README.txt']);
-		expect(existsSync(seen?.cwd ?? root)).toBe(false);
 	});
 
 	test('код 3 с находкой — нарушение gitleaks, files по числу скопированных', () => {
@@ -172,15 +177,15 @@ describe('читатель с портом-таблицей', () => {
 			.filter(([name]) => name !== 'gitleaks')
 			.map(([name, version]) => `${name} = "${version}"\n`)
 			.join('');
-		withPrivateTmpdir(() => {
-			const before = copies();
-			const f = fakePort({ [GIT]: tracked('README.txt') });
+		withTmpRoot((tmp) => {
+			const before = copies(tmp);
+			const f = fakePort({ [GIT]: tracked('README.txt') }, { TMPDIR: tmp });
 			const out = readGuardrails(root, withoutGitleaks, f.port, NO_PR);
 			expect('tools' in out && out.tools.gitleaks).toStrictEqual({
 				unavailable: '.prototools has no gitleaks pin',
 			});
 			expect(f.calls).toStrictEqual([['git', ['ls-files', '-z']]]);
-			expect(copies()).toStrictEqual(before);
+			expect(copies(tmp)).toStrictEqual(before);
 		});
 	});
 
@@ -251,17 +256,13 @@ describe('читатель с портом-таблицей', () => {
 
 	test('TMPDIR недоступен — gitleaks недоступен с copy:, скан не запускается и корень не сканируется', () => {
 		const root = repo({ 'README.txt': '# acme\n', '.env': LINE });
-		const f = fakePort({ [GIT]: tracked('README.txt'), [VERSION]: ok(`${PIN}\n`) });
-		const saved = process.env.TMPDIR;
-		process.env.TMPDIR = '/nonexistent';
-		try {
-			const out = readGuardrails(root, PROTOTOOLS, f.port, NO_PR);
-			const part = 'tools' in out ? out.tools.gitleaks : undefined;
-			expect(part !== undefined && 'unavailable' in part && part.unavailable).toStartWith('copy: ');
-		} finally {
-			if (saved === undefined) Reflect.deleteProperty(process.env, 'TMPDIR');
-			else process.env.TMPDIR = saved;
-		}
+		const f = fakePort(
+			{ [GIT]: tracked('README.txt'), [VERSION]: ok(`${PIN}\n`) },
+			{ TMPDIR: '/nonexistent' },
+		);
+		const out = readGuardrails(root, PROTOTOOLS, f.port, NO_PR);
+		const part = 'tools' in out ? out.tools.gitleaks : undefined;
+		expect(part !== undefined && 'unavailable' in part && part.unavailable).toStartWith('copy: ');
 		expect(f.calls).toStrictEqual([
 			['git', ['ls-files', '-z']],
 			['/x/gl', ['version']],

@@ -1,5 +1,4 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'bun:test';
@@ -11,7 +10,7 @@ import { gitleaksDirArgv, gitleaksGitArgv } from './guardrails-gitleaks.ts';
 import { type GuardrailRun, type GuardrailsPort } from './guardrails-port.ts';
 import { checkGuardrails, guardrailsNotes } from './guardrails-rule.ts';
 import type { PrBase } from './pr-base.ts';
-import { repoDir, ROOT } from './testkit.ts';
+import { repoDir, ROOT, withTmpRoot } from './testkit.ts';
 
 const RULE = 'eth-private-key-no-prefix';
 
@@ -161,10 +160,10 @@ describe('читатель с портом-таблицей', () => {
 	};
 
 	// Порт-фальшивка: вызовы вне таблицы бросают; записаны команда, аргументы и cwd.
-	function fakePort(table: Record<string, Row>) {
+	function fakePort(table: Record<string, Row>, env: NodeJS.ProcessEnv = {}) {
 		const calls: [string, string[], string | undefined][] = [];
 		const port: GuardrailsPort = {
-			env: { GITLEAKS_BIN: '/x/gl' },
+			env: { GITLEAKS_BIN: '/x/gl', ...env },
 			run: (cmd, argv, cwd) => {
 				calls.push([cmd, argv, cwd]);
 				const hit = table[[cmd, ...argv].join(' ')];
@@ -196,44 +195,49 @@ describe('читатель с портом-таблицей', () => {
 		['конфиг в наборе', ['README.txt', '.gitleaks.toml'], true],
 		['конфига нет', ['README.txt'], false],
 	])('PR: gitleaks git в каталоге копии, как dir — %s', (_name, paths, withConfig) => {
-		const root = repo(Object.fromEntries(paths.map((p) => [p, 'x\n'])));
-		const range = `${SHA}..HEAD`;
-		const GIT_RUN = `/x/gl ${gitleaksGitArgv(root, range, withConfig).join(' ')}`;
-		const f = fakePort({
-			[GIT]: tracked(...paths),
-			[VERSION]: ok(`${PIN}\n`),
-			[DIR]: ok('[]'),
-			[MB]: ok(`${SHA}\n`),
-			[GIT_RUN]: { code: 3, out: leak, err: '' },
-		});
-		const out = readGuardrails(root, PROTOTOOLS, f.port, MAIN);
-		expect('tools' in out && out.commits).toStrictEqual({
-			range: `${SHA.slice(0, 12)}..HEAD`,
-			violations: [
+		withTmpRoot((tmp) => {
+			const root = repo(Object.fromEntries(paths.map((p) => [p, 'x\n'])));
+			const range = `${SHA}..HEAD`;
+			const GIT_RUN = `/x/gl ${gitleaksGitArgv(root, range, withConfig).join(' ')}`;
+			const f = fakePort(
 				{
-					tool: 'gitleaks',
-					rule: RULE,
-					path: 'leak.ts',
-					line: 3,
-					message: `${DESCRIPTION} (commit ${'f'.repeat(12)})`,
+					[GIT]: tracked(...paths),
+					[VERSION]: ok(`${PIN}\n`),
+					[DIR]: ok('[]'),
+					[MB]: ok(`${SHA}\n`),
+					[GIT_RUN]: { code: 3, out: leak, err: '' },
 				},
-			],
+				{ TMPDIR: tmp },
+			);
+			const out = readGuardrails(root, PROTOTOOLS, f.port, MAIN);
+			expect('tools' in out && out.commits).toStrictEqual({
+				range: `${SHA.slice(0, 12)}..HEAD`,
+				violations: [
+					{
+						tool: 'gitleaks',
+						rule: RULE,
+						path: 'leak.ts',
+						line: 3,
+						message: `${DESCRIPTION} (commit ${'f'.repeat(12)})`,
+					},
+				],
+			});
+			expect(f.calls.map(([cmd, argv]) => [cmd, argv[0]])).toStrictEqual([
+				['git', 'ls-files'],
+				['/x/gl', 'version'],
+				['/x/gl', 'dir'],
+				['git', 'merge-base'],
+				['/x/gl', 'git'],
+			]);
+			// merge-base идёт в корне репозитория, оба запуска gitleaks — в одной и той же копии.
+			const [, , dirCall, mbCall, gitCall] = f.calls;
+			expect(mbCall?.[2]).toBe(root);
+			expect(dirCall?.[2]).toStartWith(join(tmp, 'stack-gitleaks-'));
+			expect(gitCall?.[2]).toBe(dirCall?.[2]);
+			expect(gitCall?.[2]).not.toBe(root);
+			expect(f.calls[4]?.[1].includes('--config')).toBe(withConfig);
+			expect(existsSync(gitCall?.[2] ?? root)).toBe(false);
 		});
-		expect(f.calls.map(([cmd, argv]) => [cmd, argv[0]])).toStrictEqual([
-			['git', 'ls-files'],
-			['/x/gl', 'version'],
-			['/x/gl', 'dir'],
-			['git', 'merge-base'],
-			['/x/gl', 'git'],
-		]);
-		// merge-base идёт в корне репозитория, оба запуска gitleaks — в одной и той же копии.
-		const [, , dirCall, mbCall, gitCall] = f.calls;
-		expect(mbCall?.[2]).toBe(root);
-		expect(dirCall?.[2]).toStartWith(join(tmpdir(), 'stack-gitleaks-'));
-		expect(gitCall?.[2]).toBe(dirCall?.[2]);
-		expect(gitCall?.[2]).not.toBe(root);
-		expect(f.calls[4]?.[1].includes('--config')).toBe(withConfig);
-		expect(existsSync(gitCall?.[2] ?? root)).toBe(false);
 	});
 
 	test('--base при push: merge-base от него, копия одна и удаляется после обоих запусков', () => {
@@ -297,16 +301,12 @@ describe('читатель с портом-таблицей', () => {
 
 	test('сбой копии (TMPDIR) — commits skipped, merge-base не зовётся', () => {
 		const root = repo({ 'README.txt': 'x\n' });
-		const f = fakePort({ [GIT]: tracked('README.txt'), [VERSION]: ok(`${PIN}\n`) });
-		const saved = process.env.TMPDIR;
-		process.env.TMPDIR = '/nonexistent';
-		try {
-			const out = readGuardrails(root, PROTOTOOLS, f.port, MAIN);
-			expect('tools' in out && out.commits).toStrictEqual({ skipped: 'gitleaks unavailable' });
-		} finally {
-			if (saved === undefined) Reflect.deleteProperty(process.env, 'TMPDIR');
-			else process.env.TMPDIR = saved;
-		}
+		const f = fakePort(
+			{ [GIT]: tracked('README.txt'), [VERSION]: ok(`${PIN}\n`) },
+			{ TMPDIR: '/nonexistent' },
+		);
+		const out = readGuardrails(root, PROTOTOOLS, f.port, MAIN);
+		expect('tools' in out && out.commits).toStrictEqual({ skipped: 'gitleaks unavailable' });
 		expect(f.calls.map(([cmd, argv]) => [cmd, argv[0]])).toStrictEqual([
 			['git', 'ls-files'],
 			['/x/gl', 'version'],

@@ -1,8 +1,8 @@
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { failureReason, type GuardrailRun, type Unavailable } from './guardrails-port.ts';
+import { tmpRoot } from './guardrails-tmp.ts';
 
 // Код выхода «нашёл секрет». У gitleaks `--exit-code N` меняет только его: чистый скан даёт 0, а
 // фатальная ошибка (битый конфиг, нет цели) — 1 при любом N. Код 3 отделяет находку от сбоя.
@@ -145,10 +145,14 @@ export function parseGitleaks(run: GuardrailRun): GitleaksLeak[] | Unavailable {
 // Копия файлов в новый каталог по тем же относительным путям: gitleaks `dir` берёт один путь, а cwd
 // решает, где искать конфиг засева, `[extend]` и файл игнора. Сбой — каталог удалён и `unavailable`;
 // каталог удаляет вызывающий.
-export function copyTracked(root: string, files: readonly string[]): { dir: string } | Unavailable {
+export function copyTracked(
+	root: string,
+	files: readonly string[],
+	env: NodeJS.ProcessEnv,
+): { dir: string } | Unavailable {
 	let dir: string;
 	try {
-		dir = mkdtempSync(join(tmpdir(), 'stack-gitleaks-'));
+		dir = mkdtempSync(join(tmpRoot(env), 'stack-gitleaks-'));
 	} catch (e) {
 		// Каталога нет, удалять нечего: нет или недоступен TMPDIR — недоступность, а не исключение.
 		return { unavailable: `copy: ${e instanceof Error ? e.message : String(e)}` };

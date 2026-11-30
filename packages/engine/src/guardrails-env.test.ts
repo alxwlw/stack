@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
@@ -10,7 +10,7 @@ import { markdownlintCommand, type MarkdownlintReport } from './guardrails-markd
 import { type GuardrailRun } from './guardrails-port.ts';
 import { shellcheckArgv } from './guardrails-shellcheck.ts';
 import { yamllintArgv } from './guardrails-yamllint.ts';
-import { fakeGuardrailRunner, type GuardrailRow, repoDir } from './testkit.ts';
+import { fakeGuardrailRunner, type GuardrailRow, repoDir, withTmpRoot } from './testkit.ts';
 
 const ok = (out: string): GuardrailRun => ({ code: 0, out, err: '' });
 const key = (cmd: string, argv: string[]) => [cmd, ...argv].join(' ');
@@ -95,34 +95,37 @@ function table(root: string): Record<string, GuardrailRow> {
 test('окружение каждого запуска — прежнее', () => {
 	const root = repoDir(Object.fromEntries(FILES.map((f) => [f, 'x\n'])));
 	const fake = fakeGuardrailRunner(table(root));
-	const out = readGuardrails(
-		root,
-		PROTOTOOLS,
-		{ run: fake.run, env: RUN_ENV },
-		{ base: 'origin/main' },
-	);
-	if ('unavailable' in out) throw new Error(out.unavailable);
-	for (const [name, part] of Object.entries(out.tools)) {
-		expect(part, name).not.toHaveProperty('unavailable');
-		expect(part, name).not.toHaveProperty('skipped');
-	}
-	expect(out.commits).toHaveProperty('range', `${SHA.slice(0, 12)}..HEAD`);
-	// Вызовы журнала — ровно строки таблицы (порядок проверяют тесты читателя).
-	expect(fake.calls.map((c) => key(c.cmd, c.argv)).sort()).toStrictEqual(
-		Object.keys(table(root)).sort(),
-	);
-	const hadolintCalls = fake.calls.filter((c) => c.cmd === '/x/hadolint' && c.argv[0] === '-f');
-	expect(hadolintCalls).toHaveLength(1);
-	for (const call of fake.calls) {
-		if (call === hadolintCalls[0]) {
-			const h = call.env.HOME;
-			expect(typeof h).toBe('string');
-			expect(h).not.toBe('/home/run');
-			expect(call.env).toStrictEqual({ ...LAUNCH_ENV, HOME: h, XDG_CONFIG_HOME: h });
-		} else {
-			expect(call.env).toStrictEqual(LAUNCH_ENV);
+	withTmpRoot((dir) => {
+		const out = readGuardrails(
+			root,
+			PROTOTOOLS,
+			{ run: fake.run, env: { ...RUN_ENV, TMPDIR: dir } },
+			{ base: 'origin/main' },
+		);
+		if ('unavailable' in out) throw new Error(out.unavailable);
+		for (const [name, part] of Object.entries(out.tools)) {
+			expect(part, name).not.toHaveProperty('unavailable');
+			expect(part, name).not.toHaveProperty('skipped');
 		}
-	}
+		expect(out.commits).toHaveProperty('range', `${SHA.slice(0, 12)}..HEAD`);
+		// Вызовы журнала — ровно строки таблицы (порядок проверяют тесты читателя).
+		expect(fake.calls.map((c) => key(c.cmd, c.argv)).sort()).toStrictEqual(
+			Object.keys(table(root)).sort(),
+		);
+		const hadolintCalls = fake.calls.filter((c) => c.cmd === '/x/hadolint' && c.argv[0] === '-f');
+		expect(hadolintCalls).toHaveLength(1);
+		for (const call of fake.calls) {
+			if (call === hadolintCalls[0]) {
+				const h = call.env.HOME;
+				expect(typeof h).toBe('string');
+				expect(h).not.toBe('/home/run');
+				expect(h).toStartWith(join(dir, 'stack-home-'));
+				expect(call.env).toStrictEqual({ ...LAUNCH_ENV, TMPDIR: dir, HOME: h, XDG_CONFIG_HOME: h });
+			} else {
+				expect(call.env).toStrictEqual({ ...LAUNCH_ENV, TMPDIR: dir });
+			}
+		}
+	});
 });
 
 test('HADOLINT_BIN окружения прогона находит hadolint без `proto bin`', () => {

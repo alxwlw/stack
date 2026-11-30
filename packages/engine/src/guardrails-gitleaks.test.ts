@@ -1,5 +1,4 @@
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'bun:test';
@@ -11,7 +10,7 @@ import {
 	gitleaksGitArgv,
 	parseGitleaks,
 } from './guardrails-gitleaks.ts';
-import { repoDir, withPrivateTmpdir } from './testkit.ts';
+import { repoDir, withTmpRoot } from './testkit.ts';
 
 // 64 hex собираются во время выполнения, поэтому eth-правило канона не видит их в исходнике; в имени
 // нет слов key, secret, token, которые ищет generic-api-key из правил по умолчанию.
@@ -198,7 +197,8 @@ function listAll(dir: string, prefix = ''): string[] {
 	return found;
 }
 
-const copies = (): string[] => readdirSync(tmpdir()).filter((n) => n.startsWith('stack-gitleaks-'));
+const copies = (dir: string): string[] =>
+	readdirSync(dir).filter((n) => n.startsWith('stack-gitleaks-'));
 
 describe('copyTracked', () => {
 	const made: string[] = [];
@@ -206,40 +206,34 @@ describe('copyTracked', () => {
 		for (const d of made) rmSync(d, { recursive: true, force: true });
 	});
 
-	test('ровно перечисленные файлы с содержимым, в новом каталоге', () => {
+	test('ровно перечисленные файлы с содержимым, в новом каталоге под корнем окружения', () => {
 		const names = ['a.ts', 'dir/b c.ts', 'файл.ts', '-x.ts', 'deep/er/z.ts'];
 		const src = repoDir({ ...Object.fromEntries(names.map((n) => [n, `c:${n}`])), 'skip.ts': 's' });
 		made.push(src);
-		const r = copyTracked(src, names);
-		if ('unavailable' in r) throw new Error(r.unavailable);
-		made.push(r.dir);
-		expect(r.dir.startsWith(join(tmpdir(), 'stack-gitleaks-'))).toBe(true);
-		expect(listAll(r.dir).sort()).toStrictEqual([...names].sort());
-		for (const n of names) expect(readFileSync(join(r.dir, n), 'utf8')).toBe(`c:${n}`);
+		withTmpRoot((tmp) => {
+			const r = copyTracked(src, names, { TMPDIR: tmp });
+			if ('unavailable' in r) throw new Error(r.unavailable);
+			expect(r.dir.startsWith(join(tmp, 'stack-gitleaks-'))).toBe(true);
+			expect(listAll(r.dir).sort()).toStrictEqual([...names].sort());
+			for (const n of names) expect(readFileSync(join(r.dir, n), 'utf8')).toBe(`c:${n}`);
+		});
 	});
 
-	test('TMPDIR недоступен — unavailable, а не исключение', () => {
+	test('корень окружения недоступен — unavailable, а не исключение', () => {
 		const src = repoDir({ 'a.ts': 'a' });
 		made.push(src);
-		const saved = process.env.TMPDIR;
-		process.env.TMPDIR = '/nonexistent';
-		try {
-			const r = copyTracked(src, ['a.ts']);
-			expect('unavailable' in r && r.unavailable.startsWith('copy: ')).toBe(true);
-		} finally {
-			if (saved === undefined) delete process.env.TMPDIR;
-			else process.env.TMPDIR = saved;
-		}
+		const r = copyTracked(src, ['a.ts'], { TMPDIR: '/nonexistent' });
+		expect('unavailable' in r && r.unavailable.startsWith('copy: ')).toBe(true);
 	});
 
 	test('нет файла — unavailable с путём и без нового каталога', () => {
 		const src = repoDir({ 'a.ts': 'a' });
 		made.push(src);
-		withPrivateTmpdir(() => {
-			const before = copies();
-			const r = copyTracked(src, ['a.ts', 'gone.ts']);
+		withTmpRoot((tmp) => {
+			const before = copies(tmp);
+			const r = copyTracked(src, ['a.ts', 'gone.ts'], { TMPDIR: tmp });
 			expect('unavailable' in r && r.unavailable.startsWith('copy gone.ts: ')).toBe(true);
-			expect(copies()).toStrictEqual(before);
+			expect(copies(tmp)).toStrictEqual(before);
 		});
 	});
 });

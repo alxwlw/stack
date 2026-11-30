@@ -4,7 +4,6 @@
 // guardrails-rule.ts.
 
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { actionlintArgv, parseActionlint } from './guardrails-actionlint.ts';
@@ -39,6 +38,7 @@ import {
 	type Unavailable,
 } from './guardrails-port.ts';
 import { parseShellcheck, shellcheckArgv, shellcheckEnvironment } from './guardrails-shellcheck.ts';
+import { tmpRoot } from './guardrails-tmp.ts';
 import {
 	parseYamllint,
 	YAMLLINT_CONFIG_FILES,
@@ -85,9 +85,10 @@ function runPart(
 function withTrackedCopy<T>(
 	root: string,
 	files: readonly string[],
+	env: NodeJS.ProcessEnv,
 	fn: (dir: string) => T,
 ): T | Unavailable {
-	const copy = copyTracked(root, files);
+	const copy = copyTracked(root, files, env);
 	if (isUnavailable(copy)) return copy;
 	try {
 		return fn(copy.dir);
@@ -157,10 +158,11 @@ function readHadolint(
 	hadolint: { bin: string; version: string },
 	dir: string,
 	launch: GuardrailLaunch,
+	env: NodeJS.ProcessEnv,
 ): ToolPart {
 	let home: string;
 	try {
-		home = mkdtempSync(join(tmpdir(), 'stack-home-'));
+		home = mkdtempSync(join(tmpRoot(env), 'stack-home-'));
 	} catch (e) {
 		// Как в copyTracked: нет или недоступен TMPDIR — недоступность, а не исключение из читателя.
 		return { unavailable: `home: ${e instanceof Error ? e.message : String(e)}` };
@@ -338,7 +340,7 @@ export function readGuardrails(
 		markdownSet.length > 0 ||
 		uvReady !== undefined
 	) {
-		const copied = withTrackedCopy(root, files, (dir) => {
+		const copied = withTrackedCopy(root, files, port.env, (dir) => {
 			if (gitleaksReady !== undefined) {
 				({ part: gitleaksPart, commits } = readGitleaks(
 					root,
@@ -350,7 +352,7 @@ export function readGuardrails(
 				));
 			}
 			if (hadolintReady !== undefined) {
-				hadolintPart = readHadolint(dockerSet, hadolintReady, dir, launch);
+				hadolintPart = readHadolint(dockerSet, hadolintReady, dir, launch, port.env);
 			}
 			if (markdownSet.length > 0) {
 				markdownlintPart = readMarkdownlint(markdownSet, dir, launch);
