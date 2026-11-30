@@ -76,8 +76,8 @@ describe('walkReal', () => {
 		dirs.push(dir, remote);
 		const { out, leftovers, runs } = walkReal([shTool, idle], dir, { env: { MARK: 'mark-1' } });
 		expect(runs).toStrictEqual([
-			{ cmd: 'git', argv: ['ls-files', '-z'], code: 0, err: '' },
-			{ cmd: '/bin/sh', argv: ['-c', SCRIPT], code: 3, err: 'note\n' },
+			{ cmd: 'git', argv: ['ls-files', '-z'], code: 0, out: 'a.probe\0', err: '' },
+			{ cmd: '/bin/sh', argv: ['-c', SCRIPT], code: 3, out: printed.join('\n'), err: 'note\n' },
 		]);
 		const [cwd, realTmp, tmp, mark, bin, gitConfig] = printed;
 		expect(cwd?.startsWith(`${realTmp}/stack-gitleaks-`)).toBe(true);

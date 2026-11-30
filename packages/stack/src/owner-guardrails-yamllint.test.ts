@@ -39,7 +39,7 @@ describe('настоящий uv и yamllint', () => {
 	// Три YAML-файла в наборе: два с находками и один под игнором (игнор действует внутри yamllint).
 	const YAML_FILES = 3;
 
-	// Обход [yamllint] на закоммиченных файлах: cwd, HOME и argv собирает обход; корень после него пуст.
+	// Обход [yamllint] на закоммиченных файлах: cwd и argv собирает обход; корень после него пуст.
 	const lint = (files: Record<string, string>, env?: Record<string, string>) => {
 		const { dir, remote } = gitRepo(files);
 		dirs.push(dir, remote);

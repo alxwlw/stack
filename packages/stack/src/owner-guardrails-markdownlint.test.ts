@@ -133,9 +133,12 @@ describe('настоящий раннер', () => {
 				'a.md': BAD,
 			});
 			expect(hits(part, 1)).toStrictEqual(['MD040 a.md:3']);
-			// Раннер вышел с 0; отчёт с кодом 0 и результатом warning — разбор иначе дал бы недоступность
-			// (код 1 без ошибки и код 0 с ошибкой отвергаются), поэтому часть с находкой доказывает code 0.
-			expect(runs.at(-1)?.code).toBe(0);
+			// Отчёт раннера (stdout запуска): код main 0, результаты напечатаны, степень — warning.
+			expect(JSON.parse(runs.at(-1)?.out ?? '')).toMatchObject({
+				code: 0,
+				formatted: true,
+				results: [{ severity: 'warning' }],
+			});
 		},
 		TIMEOUT,
 	);
@@ -150,7 +153,8 @@ describe('настоящий раннер', () => {
 				'a.md': FIXABLE,
 				'b.md': FIXABLE,
 			});
-			// Находки остались: исправленное раннер не показал бы.
+			// Находки остались: исправленное раннер не показал бы. Запуск идёт в копии: проверки корня ниже
+			// охраняют только сам корень.
 			expect(hits(part, 2)).toStrictEqual(['MD018 a.md:1', 'MD018 b.md:1']);
 			expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(FIXABLE);
 			expect(readFileSync(join(dir, 'b.md'), 'utf8')).toBe(FIXABLE);

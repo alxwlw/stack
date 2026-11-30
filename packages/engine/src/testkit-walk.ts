@@ -142,11 +142,12 @@ function rootBin(proto: string): string {
 	return bin;
 }
 
-// Запуск порта, как его увидел процесс: код и stderr, которых исход обхода не показывает.
+// Запуск порта, как его увидел процесс: код, stdout и stderr, которых исход обхода не показывает.
 export interface RealRun {
 	cmd: string;
 	argv: string[];
 	code: number;
+	out: string;
 	err: string;
 }
 
@@ -170,7 +171,7 @@ export function walkReal<N extends string>(
 	const runs: RealRun[] = [];
 	const run: GuardrailRunner = (cmd, argv, cwd, env) => {
 		const r = spawn(cmd, argv, cwd, env);
-		runs.push({ cmd, argv, code: r.code, err: r.err });
+		runs.push({ cmd, argv, code: r.code, out: r.out, err: r.err });
 		return r;
 	};
 	return withTmpRoot((tmp) => {
