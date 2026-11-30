@@ -465,6 +465,23 @@ describe('walkGuardrails: шаги', () => {
 		});
 	});
 
+	test('запись нужна только как спутник: её часть и шаг — skipped (no files), шаг не запускается', () => {
+		walk(
+			{
+				files: { 'a.alpha': 'x' },
+				tools: [
+					fakeTool('alpha', { companion: 'beta' }),
+					fakeTool('beta', { follow: stepNever() }),
+				],
+				rows: { '/bin/alpha a.alpha': OK() },
+			},
+			({ out }) => {
+				expect(parts(out).tools[1]).toStrictEqual({ name: 'beta', part: { skipped: 'no files' } });
+				expect(parts(out).steps).toStrictEqual([{ label: 'step', part: { skipped: 'no files' } }]);
+			},
+		);
+	});
+
 	test('шаг при недоступной первой части: сбой HOME', () => {
 		const dir = repoDir({ 'a.alpha': 'x', 'b.beta': 'y' });
 		made.push(dir);
