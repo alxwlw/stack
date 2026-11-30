@@ -12,6 +12,8 @@ const CASES: [NodeJS.ProcessEnv, string][] = [
 	[{ TMPDIR: 'rel/x/' }, 'rel/x'],
 	[{ TMPDIR: '', TMP: '/t/' }, '/t'],
 	[{ TMP: '', TEMP: '/e' }, '/e'],
+	[{ TMPDIR: '/a', TMP: '/t', TEMP: '/e' }, '/a'],
+	[{ TMP: '/t', TEMP: '/e' }, '/t'],
 	[{}, '/tmp'],
 ];
 
