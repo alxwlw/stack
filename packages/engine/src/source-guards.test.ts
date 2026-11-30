@@ -191,15 +191,16 @@ test.each(["mkdtempSync(join(root, 'stack-gitleaks-'))", 'guardrails'])(
 	},
 );
 
-// Подставной порт группы — только `fakeGuardrailRunner` testkit: в тестах guardrails нет местного
-// `fakePort` и таблиц по `[cmd, ...argv].join(' ')`; ключ записи журнала — `keyOf` / `rowKey` testkit-walk.
+// Подставной порт группы — только `fakeGuardrailRunner` testkit: в тестах guardrails нет местных
+// портов-таблиц и таблиц по `[cmd, ...argv].join(' ')`; ключ записи журнала — `keyOf` / `rowKey` testkit-walk.
 const FAKE_PORT = /\bfakePort\b|\[\s*[\w.]+\s*,\s*\.\.\.\s*[\w.]+\s*\]\s*\.join\(\s*['"] ['"]\s*\)/;
-const GUARDRAIL_TESTS = readdirSync(import.meta.dir).filter(
+const ENGINE_SRC = join(ROOT, 'packages', 'engine', 'src');
+const GUARDRAIL_TESTS = readdirSync(ENGINE_SRC).filter(
 	(f) => f.startsWith('guardrails') && f.endsWith('.test.ts'),
 );
 
 test.each(GUARDRAIL_TESTS)('подставной порт группы — только в testkit: %s', (file) => {
-	expect(FAKE_PORT.test(readFileSync(join(import.meta.dir, file), 'utf8'))).toBe(false);
+	expect(FAKE_PORT.test(readFileSync(join(ENGINE_SRC, file), 'utf8'))).toBe(false);
 });
 
 test('список файлов сторожа подставного порта', () => {
@@ -209,7 +210,7 @@ test('список файлов сторожа подставного порта
 });
 
 test.each([
-	'function fakePort(table) {',
+	`function ${'fake'}Port(table) {`,
 	"table[[cmd, ...argv].join(' ')]",
 	"[c.cmd, ...c.argv].join(' ')",
 ])('сторож подставного порта ловит: %s', (sample) => {
