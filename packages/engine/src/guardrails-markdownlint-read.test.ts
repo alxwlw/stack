@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'bun:test';
 
 import { parsePins } from './canon.ts';
-import { readGuardrails } from './guardrails.ts';
 import { gitleaksDirArgv } from './guardrails-gitleaks.ts';
 import {
 	markdownlintCommand,
@@ -12,10 +11,10 @@ import {
 	type MarkdownlintResult,
 } from './guardrails-markdownlint.ts';
 import { type GuardrailsPort } from './guardrails-port.ts';
-import { guardrailsNotes } from './guardrails-rule.ts';
 import { type GuardrailRun } from './guardrails-tool.ts';
 import { prBase } from './pr-base.ts';
 import { repoDir, ROOT, withTmpRoot } from './testkit.ts';
+import { guardrailsNotes, readGuardrails } from './testkit-guardrails-legacy.ts';
 
 const NO_PR = prBase(undefined, {});
 

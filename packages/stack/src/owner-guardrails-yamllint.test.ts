@@ -4,7 +4,6 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { launchEnvironment } from '../../engine/src/guardrails.ts';
 import { spawnRunner } from '../../engine/src/guardrails-port.ts';
 import {
 	parseYamllint,
@@ -12,6 +11,7 @@ import {
 	yamllintArgv,
 } from '../../engine/src/guardrails-yamllint.ts';
 import { protoBin, repoDir, testEnv } from '../../engine/src/testkit.ts';
+import { launchEnvironment } from '../../engine/src/testkit-guardrails-legacy.ts';
 import { canonFile } from './testkit-owner.ts';
 
 describe('настоящий uv и yamllint', () => {

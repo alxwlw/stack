@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
+import { ROOT } from './testkit.ts';
+
 // Код функции команды и боевых портов получает окружение, cwd и argv параметрами: прочитанное из процесса
 // делает тест в процессе зависимым от места запуска (в GitHub Actions GITHUB_ACTIONS=true меняет группы).
 const NO_PROCESS = [
@@ -134,7 +136,7 @@ test.each(GROUP_MODULES)('%s не читает процесс и os: ни proces
 });
 
 test('сторож группы видит модули группы', () => {
-	expect(GROUP_MODULES).toContain('guardrails.ts');
+	expect(GROUP_MODULES).toContain('guardrails-walk.ts');
 	expect(GROUP_MODULES).toContain('guardrails-tmp.ts');
 });
 
@@ -158,5 +160,33 @@ test.each(['tmpRoot(env)', 'cmd: process.execPath,', 'const t = tmpRoot(env);'])
 	'сторож группы не ловит: %s',
 	(sample) => {
 		expect(GROUP_PROCESS_STATE.test(sample)).toBe(false);
+	},
+);
+
+// Обход и правило не знают имён инструментов: они читают записи списка. Единственное имя в этих
+// файлах — префикс временного каталога копии.
+const WALK_FILES = [
+	'guardrails-walk.ts',
+	'guardrails-tool.ts',
+	'guardrails-bin.ts',
+	'guardrails-tmp.ts',
+	'guardrails-rule.ts',
+];
+const TOOL_NAME = /actionlint|shellcheck|gitleaks|hadolint|markdownlint|yamllint|\buv\b/i;
+const withoutCopyPrefix = (text: string): string => text.replaceAll('stack-gitleaks-', '');
+
+test.each(WALK_FILES)('обход и правило не знают имён инструментов: %s', (file) => {
+	const text = readFileSync(join(ROOT, 'packages', 'engine', 'src', file), 'utf8');
+	expect(withoutCopyPrefix(text).match(new RegExp(TOOL_NAME, 'gi')) ?? []).toStrictEqual([]);
+});
+
+test.each(['// spawn hadolint', "proto: 'uv'"])('сторож имён инструментов ловит: %s', (sample) => {
+	expect(TOOL_NAME.test(withoutCopyPrefix(sample))).toBe(true);
+});
+
+test.each(["mkdtempSync(join(root, 'stack-gitleaks-'))", 'guardrails'])(
+	'сторож имён инструментов не ловит: %s',
+	(sample) => {
+		expect(TOOL_NAME.test(withoutCopyPrefix(sample))).toBe(false);
 	},
 );

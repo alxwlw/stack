@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 
 import { parsePins } from './canon.ts';
-import { launchEnvironment } from './guardrails.ts';
 import { actionlintTool } from './guardrails-actionlint.ts';
 import { binVar, locateTool, protoBinPath, repoPins } from './guardrails-bin.ts';
 import { gitleaksTool } from './guardrails-gitleaks.ts';
@@ -12,6 +11,7 @@ import { type GuardrailLaunch, type GuardrailsPort, spawnRunner } from './guardr
 import { shellcheckTool } from './guardrails-shellcheck.ts';
 import { type GuardrailRun } from './guardrails-tool.ts';
 import { ROOT, testEnv } from './testkit.ts';
+import { launchEnvironment } from './testkit-guardrails-legacy.ts';
 
 type Call = [string, string[]];
 

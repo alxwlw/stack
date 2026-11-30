@@ -2,7 +2,6 @@ import { join, resolve } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { readGuardrails } from './guardrails.ts';
 import { actionlintArgv } from './guardrails-actionlint.ts';
 import { gitleaksDirArgv, gitleaksGitArgv } from './guardrails-gitleaks.ts';
 import { hadolintArgv } from './guardrails-hadolint.ts';
@@ -11,6 +10,7 @@ import { shellcheckArgv } from './guardrails-shellcheck.ts';
 import { type GuardrailRun } from './guardrails-tool.ts';
 import { yamllintArgv } from './guardrails-yamllint.ts';
 import { fakeGuardrailRunner, type GuardrailRow, repoDir, withTmpRoot } from './testkit.ts';
+import { readGuardrails } from './testkit-guardrails-legacy.ts';
 
 const ok = (out: string): GuardrailRun => ({ code: 0, out, err: '' });
 const key = (cmd: string, argv: string[]) => [cmd, ...argv].join(' ');

@@ -14,13 +14,13 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'bun:test';
 
 import { parsePins } from './canon.ts';
-import { readGuardrails } from './guardrails.ts';
 import { gitleaksDirArgv } from './guardrails-gitleaks.ts';
 import { hadolintArgv } from './guardrails-hadolint.ts';
 import { type GuardrailsPort } from './guardrails-port.ts';
 import { type GuardrailRun } from './guardrails-tool.ts';
 import { prBase } from './pr-base.ts';
 import { repoDir, ROOT, withTmpRoot } from './testkit.ts';
+import { readGuardrails } from './testkit-guardrails-legacy.ts';
 
 const NO_PR = prBase(undefined, {});
 

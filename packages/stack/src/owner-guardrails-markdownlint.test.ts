@@ -4,13 +4,13 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'bun:test';
 
-import { launchEnvironment } from '../../engine/src/guardrails.ts';
 import {
 	markdownlintCommand,
 	parseMarkdownlint,
 } from '../../engine/src/guardrails-markdownlint.ts';
 import { spawnRunner } from '../../engine/src/guardrails-port.ts';
 import { repoDir, testEnv } from '../../engine/src/testkit.ts';
+import { launchEnvironment } from '../../engine/src/testkit-guardrails-legacy.ts';
 import { canonFile } from './testkit-owner.ts';
 
 const DEPENDENCY = (

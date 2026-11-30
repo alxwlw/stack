@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { launchEnvironment } from './guardrails.ts';
 import { actionlintArgv, actionlintTool, parseActionlint } from './guardrails-actionlint.ts';
 import { spawnRunner } from './guardrails-port.ts';
 import { type GuardrailRun } from './guardrails-tool.ts';
 import { gitRepo, isolateGitConfig, protoBin, put, testEnv } from './testkit.ts';
+import { launchEnvironment } from './testkit-guardrails-legacy.ts';
 
 let restore = (): void => {};
 beforeAll(() => {

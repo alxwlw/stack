@@ -60,6 +60,7 @@ export interface Setup {
 	files: Record<string, string>;
 	tools: GuardrailToolModule<string>[];
 	pins?: string[]; // имена пинов; по умолчанию пины всех proto-записей
+	prototools?: string; // .prototools целиком; по умолчанию — пины pins версии 1.2.3
 	rows?: Record<string, GuardrailRow>;
 	env?: NodeJS.ProcessEnv;
 	prBase?: { base: string };
@@ -94,7 +95,7 @@ export function walk(
 		const fake = fakeGuardrailRunner(table);
 		const out = walkGuardrails(o.tools, {
 			repoRoot: dir,
-			prototools: names(...pins),
+			prototools: o.prototools ?? names(...pins),
 			port: { run: fake.run, env },
 			prBase: o.prBase ?? { base: 'origin/main' },
 		});

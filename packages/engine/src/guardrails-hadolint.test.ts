@@ -4,7 +4,6 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { launchEnvironment } from './guardrails.ts';
 import {
 	hadolintArgv,
 	hadolintEnvironment,
@@ -15,6 +14,7 @@ import {
 import { spawnRunner } from './guardrails-port.ts';
 import { type GuardrailRun } from './guardrails-tool.ts';
 import { protoBin, repoDir, testEnv } from './testkit.ts';
+import { launchEnvironment } from './testkit-guardrails-legacy.ts';
 
 const run = (out: string, over: Partial<GuardrailRun> = {}): GuardrailRun => ({
 	code: 0,

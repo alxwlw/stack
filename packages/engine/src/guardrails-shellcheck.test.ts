@@ -2,7 +2,6 @@ import { rmSync } from 'node:fs';
 
 import { describe, expect, test } from 'bun:test';
 
-import { launchEnvironment } from './guardrails.ts';
 import { spawnRunner } from './guardrails-port.ts';
 import {
 	parseShellcheck,
@@ -13,6 +12,7 @@ import {
 } from './guardrails-shellcheck.ts';
 import { type GuardrailRun } from './guardrails-tool.ts';
 import { protoBin, repoDir, testEnv } from './testkit.ts';
+import { launchEnvironment } from './testkit-guardrails-legacy.ts';
 
 const comment = (file: string, line: number, level: string, code: number) => ({
 	file,

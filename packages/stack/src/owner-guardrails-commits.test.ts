@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { parsePins } from '../../engine/src/canon.ts';
-import { readGuardrails } from '../../engine/src/guardrails.ts';
 import { spawnRunner } from '../../engine/src/guardrails-port.ts';
 import type { PrBase } from '../../engine/src/pr-base.ts';
 import {
@@ -17,6 +16,7 @@ import {
 	ROOT,
 	testEnv,
 } from '../../engine/src/testkit.ts';
+import { readGuardrails } from '../../engine/src/testkit-guardrails-legacy.ts';
 import { canonFile } from './testkit-owner.ts';
 
 // 64 hex собираются во время выполнения, поэтому eth-правило канона не видит их в исходнике; в имени
