@@ -1,7 +1,7 @@
 import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 
-import { failureReason, type GuardrailRun, type Unavailable } from './guardrails-port.ts';
+import { failureReason, type GuardrailRun, type Unavailable } from './guardrails-tool.ts';
 import { pinSiteKind } from './toolchain-pins.ts';
 
 // Отслеживаемые файлы: `git ls-files -z` в корне репозитория, зовётся как run('git', TRACKED_FILES_ARGV).

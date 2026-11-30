@@ -10,9 +10,10 @@ import {
 	markdownlintCommand,
 	type MarkdownlintReport,
 	type MarkdownlintResult,
+	markdownlintTool,
 	parseMarkdownlint,
 } from './guardrails-markdownlint.ts';
-import { type GuardrailRun } from './guardrails-port.ts';
+import { type GuardrailRun } from './guardrails-tool.ts';
 
 const result = (over: Partial<MarkdownlintResult> = {}): MarkdownlintResult => ({
 	fileName: 'README.md',
@@ -161,5 +162,22 @@ describe('parseMarkdownlint', () => {
 		expect(parseMarkdownlint(run(report({ code: 0 })))).toStrictEqual({
 			unavailable: 'markdownlint-cli2 exited with 0 and reported an error',
 		});
+	});
+});
+
+describe('markdownlintTool', () => {
+	test('форма записи: бинарник — раннер без proto', () => {
+		expect(markdownlintTool.name).toBe('markdownlint-cli2');
+		expect(markdownlintTool.place).toBe('copy');
+		expect(markdownlintTool.binary.command()).toBe(process.execPath);
+		expect('proto' in markdownlintTool.binary).toBe(false);
+	});
+
+	test('argv — команда раннера, files — Markdown', () => {
+		expect(markdownlintTool.argv()).toStrictEqual(markdownlintCommand().argv);
+		expect(
+			markdownlintTool.files({ root: '/r', files: ['a.md', 'b.txt', 'c/d.mdx'] }),
+		).toStrictEqual(markdownFiles(['a.md', 'b.txt', 'c/d.mdx']));
+		expect(markdownFiles(['a.md', 'b.txt', 'c/d.mdx'])).toStrictEqual(['a.md', 'c/d.mdx']);
 	});
 });

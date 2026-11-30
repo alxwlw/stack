@@ -8,8 +8,10 @@ import {
 	gitleaksDirArgv,
 	gitleaksEnvironment,
 	gitleaksGitArgv,
+	gitleaksTool,
 	parseGitleaks,
 } from './guardrails-gitleaks.ts';
+import type { GuardrailRun } from './guardrails-tool.ts';
 import { repoDir, withTmpRoot } from './testkit.ts';
 
 // 64 hex собираются во время выполнения, поэтому eth-правило канона не видит их в исходнике; в имени
@@ -290,4 +292,144 @@ describe('gitleaksEnvironment', () => {
 			expect(gitleaksEnvironment(input)).toStrictEqual({ GIT_CONFIG_COUNT: '5', ...NEUTRAL(0) });
 		},
 	);
+});
+
+describe('gitleaksTool', () => {
+	const run = (code: number, out: string, err = ''): GuardrailRun => ({ code, out, err });
+	const SHA = 'a'.repeat(40);
+
+	test('форма записи', () => {
+		expect(gitleaksTool.name).toBe('gitleaks');
+		expect(gitleaksTool.place).toBe('copy');
+		expect(gitleaksTool.binary.proto).toBe('gitleaks');
+		expect(gitleaksTool.binary.versionArgv).toStrictEqual(['version']);
+		expect(gitleaksTool.environment).toBe(gitleaksEnvironment);
+		expect(gitleaksTool.follow.label).toBe('gitleaks commits');
+	});
+
+	test('версия: голая первая строка; вывод `--version` не принимается', () => {
+		const { version } = gitleaksTool.binary;
+		expect(version('8.30.1\n')).toBe('8.30.1');
+		expect(version('gitleaks version 8.30.1\n')).toBeUndefined();
+		expect(version('garbage\n')).toBeUndefined();
+	});
+
+	test('files — все файлы новым массивом, argv — скан каталога', () => {
+		const files = ['a', 'b'];
+		const got = gitleaksTool.files({ root: '/r', files });
+		expect(got).toStrictEqual(['a', 'b']);
+		expect(got).not.toBe(files);
+		expect(gitleaksTool.argv()).toStrictEqual(gitleaksDirArgv());
+	});
+
+	test('parse: находка без описания — secret detected; недоступность как у parseGitleaks', () => {
+		const out = JSON.stringify([
+			fullItem({ Description: '', RuleID: 'r1', File: 'f.txt', StartLine: 4 }),
+		]);
+		expect(gitleaksTool.parse(run(3, out))).toStrictEqual([
+			{ tool: 'gitleaks', rule: 'r1', path: 'f.txt', line: 4, message: 'secret detected' },
+		]);
+		expect(gitleaksTool.parse(run(3, 'x'))).toStrictEqual({
+			unavailable: 'output is not JSON',
+		});
+	});
+
+	describe('follow', () => {
+		function fakes(mergeBaseRun: GuardrailRun, gitRun: GuardrailRun = run(0, '[]')) {
+			const calls: string[][] = [];
+			return {
+				calls,
+				launch: (cmd: string, argv: string[]) => {
+					calls.push(['launch', cmd, ...argv]);
+					return gitRun;
+				},
+				launchAtRoot: (cmd: string, argv: string[]) => {
+					calls.push(['root', cmd, ...argv]);
+					return mergeBaseRun;
+				},
+			};
+		}
+		const input = (
+			f: ReturnType<typeof fakes>,
+			prBase: Parameters<typeof gitleaksTool.follow.run>[0]['prBase'],
+			files: string[] = [],
+		) => ({
+			root: '/repo',
+			files,
+			prBase,
+			bin: '/x/gl',
+			launch: f.launch,
+			launchAtRoot: f.launchAtRoot,
+		});
+
+		test('пропуск и недоступность базы возвращаются как есть, без вызовов', () => {
+			const f = fakes(run(0, SHA));
+			expect(gitleaksTool.follow.run(input(f, { skipped: 'not a pull request' }))).toStrictEqual({
+				skipped: 'not a pull request',
+			});
+			expect(gitleaksTool.follow.run(input(f, { unavailable: 'x' }))).toStrictEqual({
+				unavailable: 'x',
+			});
+			expect(f.calls).toStrictEqual([]);
+		});
+
+		test('merge-base в корне, затем скан диапазона в копии; находка с коммитом', () => {
+			const commit = 'b'.repeat(40);
+			const f = fakes(
+				run(0, `${SHA}\n`),
+				run(
+					3,
+					JSON.stringify([
+						fullItem({
+							Description: 'D',
+							Commit: commit,
+							RuleID: 'r1',
+							File: 'f.txt',
+							StartLine: 4,
+						}),
+					]),
+				),
+			);
+			const got = gitleaksTool.follow.run(input(f, { base: 'origin/main' }, ['.gitleaks.toml']));
+			expect(f.calls).toStrictEqual([
+				['root', 'git', 'merge-base', 'origin/main', 'HEAD'],
+				['launch', '/x/gl', ...gitleaksGitArgv('/repo', `${SHA}..HEAD`, true)],
+			]);
+			expect(got).toStrictEqual({
+				heading: `${SHA.slice(0, 12)}..HEAD`,
+				violations: [
+					{
+						tool: 'gitleaks',
+						rule: 'r1',
+						path: 'f.txt',
+						line: 4,
+						message: `D (commit ${commit.slice(0, 12)})`,
+					},
+				],
+			});
+		});
+
+		test('без конфига среди файлов — запуск без --config', () => {
+			const f = fakes(run(0, SHA));
+			gitleaksTool.follow.run(input(f, { base: 'origin/main' }));
+			expect(f.calls[1]).toStrictEqual([
+				'launch',
+				'/x/gl',
+				...gitleaksGitArgv('/repo', `${SHA}..HEAD`, false),
+			]);
+		});
+
+		test('сбой merge-base и не-sha — недоступность, скан не зван', () => {
+			const a = fakes(run(128, '', 'fatal: x'));
+			expect(gitleaksTool.follow.run(input(a, { base: 'origin/main' }))).toStrictEqual({
+				unavailable: 'git merge-base origin/main HEAD: fatal: x',
+			});
+			expect(a.calls.length).toBe(1);
+			const b = fakes(run(0, 'nope\n'));
+			expect(gitleaksTool.follow.run(input(b, { base: 'origin/main' }))).toStrictEqual({
+				unavailable: 'git merge-base origin/main HEAD printed no commit',
+			});
+			expect(b.calls.length).toBe(1);
+		});
+	});
 });

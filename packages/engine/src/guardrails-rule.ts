@@ -5,11 +5,8 @@
 
 import type { Finding } from './findings.ts';
 import { type GuardrailsOutcome, readGuardrails } from './guardrails.ts';
-import {
-	GUARDRAIL_TOOLS,
-	type GuardrailRunner,
-	type GuardrailViolation,
-} from './guardrails-port.ts';
+import { GUARDRAIL_TOOLS, type GuardrailViolation } from './guardrails-list.ts';
+import type { GuardrailRunner } from './guardrails-port.ts';
 import type { RuleGroupModule } from './rule-group.ts';
 import { checkWorkflowHygiene } from './workflow-hygiene.ts';
 
@@ -26,7 +23,7 @@ export function checkGuardrails(outcome: GuardrailsOutcome): Finding[] {
 		];
 	}
 	const findings: Finding[] = [];
-	for (const tool of GUARDRAIL_TOOLS) {
+	for (const { name: tool } of GUARDRAIL_TOOLS) {
 		const part = outcome.tools[tool];
 		if ('skipped' in part) continue;
 		if ('unavailable' in part) {
@@ -63,7 +60,7 @@ export function checkGuardrails(outcome: GuardrailsOutcome): Finding[] {
 // Строка на инструмент в порядке GUARDRAIL_TOOLS, последней — строка коммитов PR (commits); выход пометки не меняют.
 export function guardrailsNotes(outcome: GuardrailsOutcome): string[] {
 	if ('unavailable' in outcome) return [];
-	const lines = GUARDRAIL_TOOLS.map((tool) => {
+	const lines = GUARDRAIL_TOOLS.map(({ name: tool }) => {
 		const part = outcome.tools[tool];
 		if ('skipped' in part) return `guardrails ${tool}: skipped (no files)`;
 		if ('unavailable' in part) return `guardrails ${tool}: unavailable`;

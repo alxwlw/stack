@@ -1,13 +1,10 @@
 import { spawnSync } from 'node:child_process';
 
+import { GUARDRAIL_TOOLS, type GuardrailTool } from './guardrails-list.ts';
+import type { GuardrailRun, GuardrailToolModule } from './guardrails-tool.ts';
+
 // Общие типы группы guardrails. Внешние вызовы идут через один порт: боевой адаптер — spawnRunner
 // ниже, окружение каждого вызова передаёт читатель, тесты подставляют значения.
-
-export interface GuardrailRun {
-	code: number;
-	out: string;
-	err: string;
-}
 
 // cwd — каталог процесса; без него корень репозитория (spawnRunner). env — полное окружение
 // запуска: порт его не правит.
@@ -32,40 +29,13 @@ export interface GuardrailsPort {
 	env: NodeJS.ProcessEnv;
 }
 
-// То, что ставит proto и что экспортирует setup action (пути *_BIN).
-export const PROTO_GUARDRAIL_TOOLS = ['actionlint', 'shellcheck', 'gitleaks', 'hadolint'] as const;
-export type ProtoTool = (typeof PROTO_GUARDRAIL_TOOLS)[number] | 'uv';
-// Порядок находок и пометок.
-export const GUARDRAIL_TOOLS = [
-	'actionlint',
-	'shellcheck',
-	'gitleaks',
-	'hadolint',
-	'markdownlint-cli2',
-	'yamllint',
-] as const;
-export type GuardrailTool = (typeof GUARDRAIL_TOOLS)[number];
-
-export interface GuardrailViolation {
-	tool: GuardrailTool;
-	rule: string;
-	path: string;
-	line: number;
-	message: string;
-}
-
-export interface Unavailable {
-	unavailable: string;
-}
-
-// Первая непустая строка stderr (обрезанная), иначе `exited with <code>`.
-export function failureReason(run: GuardrailRun): string {
-	const first = run.err
-		.split('\n')
-		.map((l) => l.trim())
-		.find((l) => l !== '');
-	return first ?? `exited with ${run.code}`;
-}
+// То, что ставит proto и что экспортирует setup action (пути *_BIN): записи списка, чей бинарник —
+// пин proto под своим именем. Порядок списка.
+export const PROTO_GUARDRAIL_TOOLS: readonly GuardrailTool[] = (
+	GUARDRAIL_TOOLS as readonly GuardrailToolModule[]
+)
+	.filter((t) => 'proto' in t.binary && t.binary.proto === t.name)
+	.map((t) => t.name as GuardrailTool);
 
 // Адаптер порта: процесс в корне репозитория (или в cwd вызова) с данным окружением как есть.
 // Не запустился — код -1 и причина в stderr.

@@ -5,13 +5,12 @@ import { expect, test } from 'bun:test';
 
 import { parsePins } from './canon.ts';
 import { launchEnvironment } from './guardrails.ts';
-import { binVar, locateTool, protoBinPath, repoPins, toolVersion } from './guardrails-bin.ts';
-import {
-	type GuardrailLaunch,
-	type GuardrailRun,
-	type GuardrailsPort,
-	spawnRunner,
-} from './guardrails-port.ts';
+import { actionlintTool } from './guardrails-actionlint.ts';
+import { binVar, locateTool, protoBinPath, repoPins } from './guardrails-bin.ts';
+import { gitleaksTool } from './guardrails-gitleaks.ts';
+import { type GuardrailLaunch, type GuardrailsPort, spawnRunner } from './guardrails-port.ts';
+import { shellcheckTool } from './guardrails-shellcheck.ts';
+import { type GuardrailRun } from './guardrails-tool.ts';
 import { ROOT, testEnv } from './testkit.ts';
 
 type Call = [string, string[]];
@@ -62,18 +61,6 @@ test('binVar: имя переменной', () => {
 	expect(binVar('shellcheck')).toBe('SHELLCHECK_BIN');
 });
 
-test('toolVersion: actionlint, shellcheck, мусор', () => {
-	expect(
-		toolVersion(
-			'actionlint',
-			'1.7.12\ninstalled by downloading from release page\nbuilt with go1.26.1 compiler for linux/amd64\n',
-		),
-	).toBe('1.7.12');
-	expect(toolVersion('shellcheck', SC_OUT)).toBe('0.11.0');
-	expect(toolVersion('shellcheck', 'garbage')).toBeUndefined();
-	expect(toolVersion('actionlint', 'garbage\n')).toBeUndefined();
-});
-
 test('protoBinPath: голый путь, NDJSON, ошибки', () => {
 	expect(protoBinPath(ok('/p/actionlint\n'))).toBe('/p/actionlint');
 	expect(protoBinPath(ok(`${AGENT_LINE}\n{"type":"message","message":"/p/actionlint"}\n`))).toBe(
@@ -104,13 +91,13 @@ test('protoBinPath: голый путь, NDJSON, ошибки', () => {
 
 test('locateTool: нет пина или пины недоступны — порт не вызван', () => {
 	const a = fakePort({});
-	expect(locateTool('shellcheck', { actionlint: '1.7.12' }, a.env, a.launch)).toEqual({
+	expect(locateTool(shellcheckTool.binary, { actionlint: '1.7.12' }, a.env, a.launch)).toEqual({
 		unavailable: '.prototools has no shellcheck pin',
 	});
 	expect(a.calls).toEqual([]);
 	const b = fakePort({});
 	expect(
-		locateTool('shellcheck', { unavailable: '.prototools is missing' }, b.env, b.launch),
+		locateTool(shellcheckTool.binary, { unavailable: '.prototools is missing' }, b.env, b.launch),
 	).toEqual({
 		unavailable: '.prototools is missing',
 	});
@@ -119,7 +106,7 @@ test('locateTool: нет пина или пины недоступны — по�
 
 test('locateTool: путь из переменной, proto не зовётся; пустая переменная — proto bin', () => {
 	const a = fakePort({ '/x/sc --version': ok(SC_OUT) }, { SHELLCHECK_BIN: '/x/sc' });
-	expect(locateTool('shellcheck', PINS, a.env, a.launch)).toEqual({
+	expect(locateTool(shellcheckTool.binary, PINS, a.env, a.launch)).toEqual({
 		bin: '/x/sc',
 		version: '0.11.0',
 	});
@@ -128,7 +115,7 @@ test('locateTool: путь из переменной, proto не зовётся;
 		{ 'proto bin shellcheck': ok('/p/sc\n'), '/p/sc --version': ok(SC_OUT) },
 		{ SHELLCHECK_BIN: '' },
 	);
-	expect(locateTool('shellcheck', PINS, b.env, b.launch)).toEqual({
+	expect(locateTool(shellcheckTool.binary, PINS, b.env, b.launch)).toEqual({
 		bin: '/p/sc',
 		version: '0.11.0',
 	});
@@ -143,7 +130,7 @@ test('locateTool: proto отдаёт NDJSON-путь, версия совпал�
 		'proto bin actionlint': ok(`${AGENT_LINE}\n{"type":"message","message":"/p/actionlint"}\n`),
 		'/p/actionlint -version': ok('1.7.12\nbuilt with go\n'),
 	});
-	expect(locateTool('actionlint', PINS, env, launch)).toEqual({
+	expect(locateTool(actionlintTool.binary, PINS, env, launch)).toEqual({
 		bin: '/p/actionlint',
 		version: '1.7.12',
 	});
@@ -158,21 +145,21 @@ test('locateTool: proto отдал другую версию, чем пин (н�
 		'proto bin actionlint': ok('/p/actionlint\n'),
 		'/p/actionlint -version': ok('1.7.12\n'),
 	});
-	expect(locateTool('actionlint', { actionlint: '1.7.11' }, env, launch)).toEqual({
+	expect(locateTool(actionlintTool.binary, { actionlint: '1.7.11' }, env, launch)).toEqual({
 		unavailable: 'actionlint 1.7.12 at /p/actionlint, .prototools pins 1.7.11',
 	});
 });
 
 test('locateTool: устаревшая переменная — версия и путь, который не запускается', () => {
 	const old = fakePort({ '/x/sc --version': ok('version: 0.10.0\n') }, { SHELLCHECK_BIN: '/x/sc' });
-	expect(locateTool('shellcheck', PINS, old.env, old.launch)).toEqual({
+	expect(locateTool(shellcheckTool.binary, PINS, old.env, old.launch)).toEqual({
 		unavailable: 'shellcheck 0.10.0 at /x/sc, .prototools pins 0.11.0 (from SHELLCHECK_BIN)',
 	});
 	const gone = fakePort(
 		{ '/x/sc --version': { code: -1, out: '', err: '/x/sc: spawnSync /x/sc ENOENT' } },
 		{ SHELLCHECK_BIN: '/x/sc' },
 	);
-	expect(locateTool('shellcheck', PINS, gone.env, gone.launch)).toEqual({
+	expect(locateTool(shellcheckTool.binary, PINS, gone.env, gone.launch)).toEqual({
 		unavailable: 'SHELLCHECK_BIN=/x/sc: /x/sc: spawnSync /x/sc ENOENT',
 	});
 });
@@ -181,21 +168,21 @@ test('locateTool: proto упал; проба печатает мусор; про
 	const a = fakePort({
 		'proto bin actionlint': { code: 1, out: '', err: 'Error: proto::boom\n' },
 	});
-	expect(locateTool('actionlint', PINS, a.env, a.launch)).toEqual({
+	expect(locateTool(actionlintTool.binary, PINS, a.env, a.launch)).toEqual({
 		unavailable: 'proto bin actionlint: Error: proto::boom',
 	});
 	const b = fakePort({
 		'proto bin actionlint': ok('/p/actionlint\n'),
 		'/p/actionlint -version': ok('hello\n'),
 	});
-	expect(locateTool('actionlint', PINS, b.env, b.launch)).toEqual({
+	expect(locateTool(actionlintTool.binary, PINS, b.env, b.launch)).toEqual({
 		unavailable: '/p/actionlint printed no actionlint version',
 	});
 	const c = fakePort({
 		'proto bin actionlint': ok('/p/actionlint\n'),
 		'/p/actionlint -version': { code: 3, out: '', err: '' },
 	});
-	expect(locateTool('actionlint', PINS, c.env, c.launch)).toEqual({
+	expect(locateTool(actionlintTool.binary, PINS, c.env, c.launch)).toEqual({
 		unavailable: '/p/actionlint: exited with 3',
 	});
 });
@@ -205,8 +192,8 @@ test('настоящий proto: бинарники ровно версий пи�
 	if ('unavailable' in pins) throw new Error(pins.unavailable);
 	const binEnv = testEnv({ ACTIONLINT_BIN: '', SHELLCHECK_BIN: '' });
 	const launch = realLaunch();
-	const a = locateTool('actionlint', pins, binEnv, launch);
-	const s = locateTool('shellcheck', pins, binEnv, launch);
+	const a = locateTool(actionlintTool.binary, pins, binEnv, launch);
+	const s = locateTool(shellcheckTool.binary, pins, binEnv, launch);
 	if ('unavailable' in a || 'unavailable' in s) {
 		throw new Error(JSON.stringify({ a, s }));
 	}
@@ -221,28 +208,24 @@ const GL_PIN = ROOT_PINS.gitleaks ?? '';
 
 test('gitleaks: имя переменной и проба версии — первая строка `version`', () => {
 	expect(binVar('gitleaks')).toBe('GITLEAKS_BIN');
-	expect(toolVersion('gitleaks', `${GL_PIN}\n`)).toBe(GL_PIN);
-	// Вывод `--version` — не та проба: `gitleaks version <v>` версией не считается.
-	expect(toolVersion('gitleaks', `gitleaks version ${GL_PIN}\n`)).toBeUndefined();
-	expect(toolVersion('gitleaks', 'garbage\n')).toBeUndefined();
 });
 
 test('locateTool gitleaks: проба — `version`, версия не пина — недоступен', () => {
 	const a = fakePort({ '/x/gl version': ok(`${GL_PIN}\n`) }, { GITLEAKS_BIN: '/x/gl' });
-	expect(locateTool('gitleaks', { gitleaks: GL_PIN }, a.env, a.launch)).toEqual({
+	expect(locateTool(gitleaksTool.binary, { gitleaks: GL_PIN }, a.env, a.launch)).toEqual({
 		bin: '/x/gl',
 		version: GL_PIN,
 	});
 	expect(a.calls).toEqual([['/x/gl', ['version']]]);
 	const b = fakePort({ '/x/gl version': ok('0.0.1\n') }, { GITLEAKS_BIN: '/x/gl' });
-	expect(locateTool('gitleaks', { gitleaks: GL_PIN }, b.env, b.launch)).toEqual({
+	expect(locateTool(gitleaksTool.binary, { gitleaks: GL_PIN }, b.env, b.launch)).toEqual({
 		unavailable: `gitleaks 0.0.1 at /x/gl, .prototools pins ${GL_PIN} (from GITLEAKS_BIN)`,
 	});
 });
 
 test('настоящий proto: gitleaks ровно версии пина корня репозитория', () => {
 	const g = locateTool(
-		'gitleaks',
+		gitleaksTool.binary,
 		repoPins(readFileSync(join(ROOT, '.prototools'), 'utf8')),
 		testEnv({ GITLEAKS_BIN: '' }),
 		realLaunch(),

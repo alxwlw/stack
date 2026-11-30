@@ -1,9 +1,11 @@
+import { yamlFiles } from './guardrails-files.ts';
 import {
 	failureReason,
 	type GuardrailRun,
-	type GuardrailViolation,
+	type GuardrailToolModule,
+	type ToolViolation,
 	type Unavailable,
-} from './guardrails-port.ts';
+} from './guardrails-tool.ts';
 
 // Окружение запуска yamllint без YAMLLINT_CONFIG_FILE: переменная подставляет чужой конфиг, и прогон
 // стал бы другим, чем у соседа. UV_* не трогаются: прокси, зеркала и кэш uv нужны в CI. Вход не
@@ -73,11 +75,11 @@ function reason(run: GuardrailRun): string {
 
 // Разбор: код 0 или 1 и пустой stderr; иначе недоступность. Каждая непустая строка stdout — находка
 // (`[error]` и `[warning]`); код 1 есть тогда и только тогда, когда есть `[error]`.
-export function parseYamllint(run: GuardrailRun): GuardrailViolation[] | Unavailable {
+export function parseYamllint(run: GuardrailRun): ToolViolation<'yamllint'>[] | Unavailable {
 	if (run.err.trim() !== '' || (run.code !== 0 && run.code !== 1)) {
 		return { unavailable: reason(run) };
 	}
-	const found: GuardrailViolation[] = [];
+	const found: ToolViolation<'yamllint'>[] = [];
 	let errors = 0;
 	for (const text of run.out.split('\n')) {
 		if (text.trim() === '') continue;
@@ -97,3 +99,29 @@ export function parseYamllint(run: GuardrailRun): GuardrailViolation[] | Unavail
 	if (run.code === 0 && errors > 0) return { unavailable: 'exited with 0 and reported an error' };
 	return found;
 }
+
+// Запускается через uv из пина: бинарник — uv, версия в пометке — константа YAMLLINT_VERSION.
+export const yamllintTool = {
+	name: 'yamllint',
+	files: ({ files }) => yamlFiles(files),
+	binary: {
+		proto: 'uv',
+		versionArgv: ['--version'],
+		version: (out) => /^uv (\d+\.\d+\.\d+)\b/.exec(out.split('\n')[0] ?? '')?.[1],
+		reportedVersion: YAMLLINT_VERSION,
+	},
+	// Набор YAML непуст, а конфига среди отслеживаемых файлов нет: уже сказано как недоступность.
+	precondition: (files) =>
+		yamllintConfig(files) === undefined
+			? { unavailable: `no yamllint config among tracked files (${YAMLLINT_CONFIG_FILES[0]})` }
+			: undefined,
+	place: 'copy',
+	environment: yamllintEnvironment,
+	argv: ({ files }) => {
+		const config = yamllintConfig(files);
+		if (config === undefined)
+			throw new Error('yamllint config is missing: check precondition first');
+		return yamllintArgv(config);
+	},
+	parse: parseYamllint,
+} satisfies GuardrailToolModule<'yamllint'>;

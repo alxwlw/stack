@@ -11,8 +11,9 @@ import {
 	type MarkdownlintReport,
 	type MarkdownlintResult,
 } from './guardrails-markdownlint.ts';
-import { type GuardrailRun, type GuardrailsPort } from './guardrails-port.ts';
+import { type GuardrailsPort } from './guardrails-port.ts';
 import { guardrailsNotes } from './guardrails-rule.ts';
+import { type GuardrailRun } from './guardrails-tool.ts';
 import { prBase } from './pr-base.ts';
 import { repoDir, ROOT, withTmpRoot } from './testkit.ts';
 

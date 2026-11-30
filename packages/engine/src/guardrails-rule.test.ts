@@ -6,7 +6,7 @@ import { expect, test } from 'bun:test';
 import { parsePins } from './canon.ts';
 import type { GuardrailsOutcome } from './guardrails.ts';
 import { gitleaksDirArgv } from './guardrails-gitleaks.ts';
-import type { GuardrailViolation } from './guardrails-port.ts';
+import type { GuardrailViolation } from './guardrails-list.ts';
 import { checkGuardrails, guardrailsGroup, guardrailsNotes } from './guardrails-rule.ts';
 import { loadRepo } from './repo.ts';
 import { fakeGuardrailRunner, groupContext, repoDir, ROOT, testCanon } from './testkit.ts';

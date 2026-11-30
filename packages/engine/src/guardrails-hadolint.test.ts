@@ -5,14 +5,15 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { launchEnvironment } from './guardrails.ts';
-import { toolVersion } from './guardrails-bin.ts';
 import {
 	hadolintArgv,
 	hadolintEnvironment,
+	hadolintTool,
 	parseHadolint,
 	shortReason,
 } from './guardrails-hadolint.ts';
-import { type GuardrailRun, spawnRunner } from './guardrails-port.ts';
+import { spawnRunner } from './guardrails-port.ts';
+import { type GuardrailRun } from './guardrails-tool.ts';
 import { protoBin, repoDir, testEnv } from './testkit.ts';
 
 const run = (out: string, over: Partial<GuardrailRun> = {}): GuardrailRun => ({
@@ -126,14 +127,6 @@ describe('parseHadolint', () => {
 		expect(parseHadolint(run(out))).toStrictEqual({
 			unavailable: 'output has an unexpected shape: findings',
 		});
-	});
-});
-
-describe('toolVersion hadolint', () => {
-	test('первая строка Haskell Dockerfile Linter <версия>; голая версия не принимается', () => {
-		expect(toolVersion('hadolint', 'Haskell Dockerfile Linter 2.15.1\n')).toBe('2.15.1');
-		expect(toolVersion('hadolint', '2.15.1\n')).toBeUndefined();
-		expect(toolVersion('hadolint', 'noise\nHaskell Dockerfile Linter 2.15.1\n')).toBeUndefined();
 	});
 });
 
@@ -270,5 +263,32 @@ describe('hadolintEnvironment', () => {
 			PATH: '/bin',
 		});
 		expect(hadolintEnvironment(input)).toStrictEqual({ HADOLINTX: 'keep', PATH: '/bin' });
+	});
+});
+
+describe('hadolintTool', () => {
+	test('форма записи', () => {
+		expect(hadolintTool.name).toBe('hadolint');
+		expect(hadolintTool.place).toBe('copy');
+		expect(hadolintTool.emptyHome).toBe(true);
+		expect(hadolintTool.binary.proto).toBe('hadolint');
+		expect(hadolintTool.binary.versionArgv).toStrictEqual(['--version']);
+		expect(hadolintTool.environment).toBe(hadolintEnvironment);
+	});
+
+	test('версия: первая строка Haskell Dockerfile Linter <версия>; голая версия не принимается', () => {
+		const { version } = hadolintTool.binary;
+		expect(version('Haskell Dockerfile Linter 2.15.1\n')).toBe('2.15.1');
+		expect(version('2.15.1\n')).toBeUndefined();
+		expect(version('noise\nHaskell Dockerfile Linter 2.15.1\n')).toBeUndefined();
+	});
+
+	test('files — Dockerfile любого вида, argv — hadolintArgv набора', () => {
+		expect(
+			hadolintTool.files({ root: '/r', files: ['Dockerfile', 'a.txt', 'x/app.Dockerfile'] }),
+		).toStrictEqual(['Dockerfile', 'x/app.Dockerfile']);
+		expect(
+			hadolintTool.argv({ set: ['Dockerfile'], files: [], companion: undefined }),
+		).toStrictEqual(hadolintArgv(['Dockerfile']));
 	});
 });

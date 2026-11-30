@@ -5,10 +5,15 @@ import { afterAll, describe, expect, test } from 'bun:test';
 
 import { parsePins } from './canon.ts';
 import { readGuardrails } from './guardrails.ts';
-import { mergeBase, mergeBaseArgv } from './guardrails-commits.ts';
-import { gitleaksDirArgv, gitleaksGitArgv } from './guardrails-gitleaks.ts';
-import { type GuardrailRun, type GuardrailsPort } from './guardrails-port.ts';
+import {
+	gitleaksDirArgv,
+	gitleaksGitArgv,
+	mergeBase,
+	mergeBaseArgv,
+} from './guardrails-gitleaks.ts';
+import { type GuardrailsPort } from './guardrails-port.ts';
 import { checkGuardrails, guardrailsNotes } from './guardrails-rule.ts';
+import { type GuardrailRun } from './guardrails-tool.ts';
 import type { PrBase } from './pr-base.ts';
 import { repoDir, ROOT, withTmpRoot } from './testkit.ts';
 

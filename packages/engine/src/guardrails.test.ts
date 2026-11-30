@@ -3,8 +3,9 @@ import { expect, test } from 'bun:test';
 import { readGuardrails } from './guardrails.ts';
 import { actionlintArgv } from './guardrails-actionlint.ts';
 import { markdownlintCommand, type MarkdownlintReport } from './guardrails-markdownlint.ts';
-import { type GuardrailRun, type GuardrailsPort } from './guardrails-port.ts';
+import { type GuardrailsPort } from './guardrails-port.ts';
 import { shellcheckArgv } from './guardrails-shellcheck.ts';
+import { type GuardrailRun } from './guardrails-tool.ts';
 import { prBase } from './pr-base.ts';
 import { repoDir } from './testkit.ts';
 

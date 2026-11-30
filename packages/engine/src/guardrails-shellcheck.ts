@@ -1,9 +1,11 @@
+import { shellScripts } from './guardrails-files.ts';
 import {
 	failureReason,
 	type GuardrailRun,
-	type GuardrailViolation,
+	type GuardrailToolModule,
+	type ToolViolation,
 	type Unavailable,
-} from './guardrails-port.ts';
+} from './guardrails-tool.ts';
 
 // Окружение запуска shellcheck без SHELLCHECK_OPTS: переменная подменяет порог и флаги, и чужая
 // настройка из окружения сделала бы прогон другим, чем у соседа. Вход не меняется.
@@ -26,7 +28,7 @@ export function shellcheckArgv(files: readonly string[]): string[] {
 const SHAPE = 'output has an unexpected shape: comments';
 
 // Разбор json1: код 0 и 1 — вывод, прочее — недоступность. stderr при разобранном выводе не читается.
-export function parseShellcheck(run: GuardrailRun): GuardrailViolation[] | Unavailable {
+export function parseShellcheck(run: GuardrailRun): ToolViolation<'shellcheck'>[] | Unavailable {
 	if (run.code !== 0 && run.code !== 1) return { unavailable: failureReason(run) };
 	let data: unknown;
 	try {
@@ -39,7 +41,7 @@ export function parseShellcheck(run: GuardrailRun): GuardrailViolation[] | Unava
 			? (data as { comments?: unknown }).comments
 			: undefined;
 	if (!Array.isArray(comments)) return { unavailable: SHAPE };
-	const found: GuardrailViolation[] = [];
+	const found: ToolViolation<'shellcheck'>[] = [];
 	for (const item of comments as unknown[]) {
 		if (typeof item !== 'object' || item === null) return { unavailable: SHAPE };
 		const c = item as Record<string, unknown>;
@@ -61,3 +63,17 @@ export function parseShellcheck(run: GuardrailRun): GuardrailViolation[] | Unava
 	}
 	return found;
 }
+
+export const shellcheckTool = {
+	name: 'shellcheck',
+	files: ({ root, files }) => shellScripts(root, files),
+	binary: {
+		proto: 'shellcheck',
+		versionArgv: ['--version'],
+		version: (out) => /^version:\s*(\d+\.\d+\.\d+)\s*$/m.exec(out)?.[1],
+	},
+	place: 'root',
+	environment: shellcheckEnvironment,
+	argv: ({ set }) => shellcheckArgv(set),
+	parse: parseShellcheck,
+} satisfies GuardrailToolModule<'shellcheck'>;
