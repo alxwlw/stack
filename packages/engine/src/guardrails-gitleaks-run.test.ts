@@ -160,7 +160,6 @@ describe('gitleaks: запуск через обход, файлы', () => {
 				files: {},
 				tools: [gitleaksTool],
 				prBase: { base: 'origin/main' },
-				pins: [],
 				rows: { [GIT]: OK('') },
 			},
 			({ out, calls }) => {
