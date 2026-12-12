@@ -1,0 +1,51 @@
+name: site docs
+# PR с правкой Markdown собирает сайт с документами этого PR (задание check), пуш в main, затрагивающий файлы карты,
+# дёргает Deploy Hook сайта (задание rebuild). Список push.paths повторяет карту lib/products.ts репозитория
+# alxwlw/alxwlw-com: файл карты, которого здесь нет, не пересоберёт сайт.
+on:
+  pull_request:
+    paths:
+      - '**.md'
+      - '.github/workflows/site-docs.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'README.md'
+      - 'GLOSSARY.md'
+      - 'docs/release.md'
+      - 'packages/oxlint-config/README.md'
+      - 'packages/repo-rules/README.md'
+      - 'packages/tsconfig/README.md'
+      - '.github/workflows/site-docs.yml'
+# Секреты задание check не получает, токену хватает contents: read; у rebuild токен не нужен вовсе.
+permissions:
+  contents: read
+# PR отменяет свой прежний прогон, push в main не отменяется: группа с run_id уникальна.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    uses: alxwlw/alxwlw-com/.github/workflows/docs-check.yml@main
+    with:
+      product: stack
+  rebuild:
+    if: github.event_name == 'push' && github.repository == 'alxwlw/stack'
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      # Адрес хука — секрет: curl без -v, тело ответа уходит в /dev/null, --show-error печатает только текст ошибки
+      # без адреса; set -x в шаге нет.
+      - name: Call the deploy hook of the site
+        env:
+          SITE_DEPLOY_HOOK_URL: ${{ secrets.SITE_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$SITE_DEPLOY_HOOK_URL" ]; then
+            echo '::error::the secret SITE_DEPLOY_HOOK_URL is not set'
+            exit 1
+          fi
+          curl --fail --silent --show-error --output /dev/null \
+            --retry 3 --max-time 30 --request POST "$SITE_DEPLOY_HOOK_URL"
+          echo 'the site rebuild is queued'
