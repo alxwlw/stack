@@ -808,6 +808,13 @@ whether it needs dependencies. A failing `proto install`, install, dedupe or hoo
 the script the command only runs `proto install`, the install and the dedupe; without a `package.json` it does
 nothing of that.
 
+## Docs
+
+This README, the glossary, the release guide and the READMEs of the packages are published at
+[alxwlw.com/docs/stack](https://alxwlw.com/docs/stack). A push to `main` that changes one of them rebuilds the
+site. A pull request that changes a Markdown file first builds the site with the documents of that pull request,
+and a broken link fails the check: [`site-docs.yml`](.github/workflows/site-docs.yml).
+
 ## License
 
 MIT — see each package's own `LICENSE`. `@alxwlw/oxlint-config` additionally ships a `NOTICE` for one
