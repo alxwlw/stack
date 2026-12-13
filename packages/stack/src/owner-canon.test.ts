@@ -216,6 +216,51 @@ test('moon-tasks: форма потребителей — Bun, tsc --noEmit от
 	}
 });
 
+// Входы задач: всё, что задача читает (lock, пины тулчейна, манифесты, конфиги), иначе moon отдаёт
+// кеш после правки этого. Необязательные файлы — фигурные глобы: перечисленный файл, которого нет,
+// moon помечает WARN на каждой задаче, а глоб без совпадений молчит.
+const TASK_INPUTS: Record<string, { task: string; inputs: string[] }> = {
+	'bun-test': {
+		task: 'test',
+		inputs: [
+			'/pnpm-lock.yaml',
+			'/{.prototools,package.json}',
+			'{package.json,bunfig.toml,tsconfig.json}',
+		],
+	},
+	oxlint: {
+		task: 'lint',
+		inputs: [
+			'@group(tests)',
+			'/pnpm-lock.yaml',
+			'/{.prototools,.gitignore,package.json}',
+			'{package.json,bunfig.toml}',
+		],
+	},
+	oxfmt: {
+		task: 'format',
+		inputs: [
+			'**/*',
+			'/pnpm-lock.yaml',
+			'/{.prototools,.editorconfig}',
+			'{.gitignore,.prettierignore}',
+		],
+	},
+	typescript: {
+		task: 'typecheck',
+		inputs: ['/pnpm-lock.yaml', '/{.prototools,package.json}', '{package.json,bunfig.toml}'],
+	},
+};
+
+test('moon-tasks: задачи хешируют lock, .prototools и манифесты', () => {
+	for (const [name, { task, inputs }] of Object.entries(TASK_INPUTS)) {
+		const doc = parseYaml(canonFile(`.moon/tasks/${name}.yml`)) as {
+			tasks: Record<string, { inputs: string[] }>;
+		};
+		expect([name, doc.tasks[task]?.inputs]).toEqual([name, expect.arrayContaining(inputs)]);
+	}
+});
+
 // Задачу из .moon/tasks/ наследует каждый проект воркспейса, а .stack.jsonc лежит в корне: засев
 // запускает stack check из корня, входы — от корня. Команда — как в check.yml: pnpm exec в
 // pnpm-воркспейсе, bunx у infra (там нет package.json и node_modules).
