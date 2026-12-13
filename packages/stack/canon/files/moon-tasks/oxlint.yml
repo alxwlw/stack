@@ -34,6 +34,6 @@ tasks:
       - '/pnpm-lock.yaml'
       - '/.oxlintrc.json'
       - '/{.prototools,.gitignore,package.json}'
-      - '{package.json,bunfig.toml}'
+      - '{package.json,bunfig.toml,.gitignore}'
     options:
       runFromWorkspaceRoot: false

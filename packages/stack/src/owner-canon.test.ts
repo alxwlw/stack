@@ -234,17 +234,12 @@ const TASK_INPUTS: Record<string, { task: string; inputs: string[] }> = {
 			'@group(tests)',
 			'/pnpm-lock.yaml',
 			'/{.prototools,.gitignore,package.json}',
-			'{package.json,bunfig.toml}',
+			'{package.json,bunfig.toml,.gitignore}',
 		],
 	},
 	oxfmt: {
 		task: 'format',
-		inputs: [
-			'**/*',
-			'/pnpm-lock.yaml',
-			'/{.prototools,.editorconfig}',
-			'{.gitignore,.prettierignore}',
-		],
+		inputs: ['**/*', '/pnpm-lock.yaml', '/{.prototools,.editorconfig,.gitignore}'],
 	},
 	typescript: {
 		task: 'typecheck',

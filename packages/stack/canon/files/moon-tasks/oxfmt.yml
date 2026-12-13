@@ -14,7 +14,6 @@ tasks:
       - '/.oxfmtrc.jsonc'
       - '/.prettierignore'
       - '/pnpm-lock.yaml'
-      - '/{.prototools,.editorconfig}'
-      - '{.gitignore,.prettierignore}'
+      - '/{.prototools,.editorconfig,.gitignore}'
     options:
       runFromWorkspaceRoot: false

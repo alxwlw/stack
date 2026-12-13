@@ -56,9 +56,8 @@ function sample(dir: string): void {
 	);
 	put('app/src/index.ts', 'export const ok: number = 1;\n');
 	put('.gitignore', 'node_modules\n.moon/cache\ndist\n');
-	// Входы остальных трёх задач: lock, пины, тест.
+	// Входы остальных трёх задач: lock и тест (.prototools приходит из синхронизации канона).
 	put('pnpm-lock.yaml', "lockfileVersion: '9.0'\n");
-	put('.prototools', 'bun = "1.4.5"\n');
 	put(
 		'app/tests/ok.test.ts',
 		'import { expect, test } from "bun:test";\n\ntest("ok", () => {\n  expect(1).toBe(1);\n});\n',
@@ -186,15 +185,30 @@ test('moon-tasks: правка lock-файла и .prototools меняет хе�
 		for (const name of TASK_NAMES)
 			expect(afterPins[name], `.prototools → ${name}`).not.toBe(afterLock[name]);
 
+		// Правка исходника проекта меняет все четыре хеша (отрицательный вход вроде '!src/**/*' это сломает).
+		edit('app/src/index.ts', 'export const two: number = 2;\n');
+		const afterSrc = step();
+		for (const name of TASK_NAMES)
+			expect(afterSrc[name], `src → ${name}`).not.toBe(afterPins[name]);
+
 		// Необязательные файлы проекта, когда они появились, попадают в хеш через фигурные глобы.
 		edit('app/bunfig.toml', '# bun\n');
+		const afterBunfig = step();
+		for (const name of ['test', 'lint', 'typecheck'] as const)
+			expect(afterBunfig[name], `bunfig → ${name}`).not.toBe(afterSrc[name]);
 		edit('app/package.json', '{}\n');
 		const afterManifest = step();
 		for (const name of ['test', 'lint', 'typecheck'] as const)
-			expect(afterManifest[name], `bunfig, package.json → ${name}`).not.toBe(afterPins[name]);
+			expect(afterManifest[name], `package.json → ${name}`).not.toBe(afterBunfig[name]);
+
+		// .gitignore читают и oxfmt (корневой, из каталога проекта), и oxlint (проектный).
+		edit('.gitignore', 'tmp-ignored\n');
+		const afterRootIgnore = step();
+		expect(afterRootIgnore.format, 'root .gitignore → format').not.toBe(afterManifest.format);
 		edit('app/.gitignore', 'out\n');
 		const afterIgnore = step();
-		expect(afterIgnore.format, '.gitignore → format').not.toBe(afterManifest.format);
+		expect(afterIgnore.lint, 'app/.gitignore → lint').not.toBe(afterRootIgnore.lint);
+		expect(afterIgnore.format, 'app/.gitignore → format').not.toBe(afterRootIgnore.format);
 
 		// git-игнорируемые файлы проекта (dist) в хеш format не входят: их содержимое зависит от прогонов.
 		mkdirSync(join(dir, 'app/dist'), { recursive: true });
