@@ -201,8 +201,9 @@ test('moon-tasks: четыре файла задач синхронизирую�
 test('moon-tasks: форма потребителей — Bun, tsc --noEmit от корня, lint с отчётом о лишних disable', () => {
 	const read = (name: string): string => canonFile(`.moon/tasks/${name}.yml`);
 	expect(read('typescript')).toContain(
-		"'$workspaceRoot/node_modules/typescript/bin/tsc', '--noEmit'",
+		`'"$MOON_WORKSPACE_ROOT/node_modules/typescript/bin/tsc"', '--noEmit'`,
 	);
+	expect(read('typescript')).toMatch(/^\s+shell: true$/mu);
 	expect(read('oxlint')).toContain("'--type-aware'");
 	expect(read('oxlint')).toContain("'--report-unused-disable-directives'");
 	expect(read('oxlint')).not.toContain('lint-fix');
@@ -211,6 +212,7 @@ test('moon-tasks: форма потребителей — Bun, tsc --noEmit от
 	for (const name of MOON_TASKS) {
 		expect(read(name)).toContain('sync-managed');
 		expect(read(name)).not.toContain('create-if-absent');
+		expect(read(name)).not.toMatch(/\$(?:workspaceRoot|projectRoot)\b/u);
 	}
 });
 
