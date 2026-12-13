@@ -19,6 +19,6 @@ tasks:
       - '@group(tests)'
       - '/pnpm-lock.yaml'
       - '/{.prototools,package.json}'
-      - '{package.json,bunfig.toml,tsconfig.json}'
+      - '{tsconfig.json,package.json,bunfig.toml}'
     options:
       runFromWorkspaceRoot: false

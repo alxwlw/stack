@@ -225,7 +225,7 @@ const TASK_INPUTS: Record<string, { task: string; inputs: string[] }> = {
 		inputs: [
 			'/pnpm-lock.yaml',
 			'/{.prototools,package.json}',
-			'{package.json,bunfig.toml,tsconfig.json}',
+			'{tsconfig.json,package.json,bunfig.toml}',
 		],
 	},
 	oxlint: {
