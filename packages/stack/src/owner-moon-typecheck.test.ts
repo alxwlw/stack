@@ -1,7 +1,9 @@
 import {
+	appendFileSync,
 	chmodSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	symlinkSync,
@@ -47,23 +49,33 @@ function sample(dir: string): void {
 	put('package.json', JSON.stringify({ name: 'repo', private: true }));
 	put(MOON_WORKSPACE, "projects:\n  app: 'app'\nvcs:\n  defaultBranch: main\n");
 	put('tsconfig.options.json', '{}');
+	// Файлы образца потом форматирует oxfmt по конфигу канона (задача format красная иначе).
 	put(
 		'app/tsconfig.json',
-		JSON.stringify({
-			compilerOptions: { strict: true, noEmit: true, types: [] },
-			include: ['src'],
-		}),
+		'{ "compilerOptions": { "strict": true, "noEmit": true, "types": [] }, "include": ["src"] }\n',
 	);
 	put('app/src/index.ts', 'export const ok: number = 1;\n');
-	put('.gitignore', 'node_modules\n.moon/cache\n');
+	put('.gitignore', 'node_modules\n.moon/cache\ndist\n');
+	// Входы остальных трёх задач: lock и тест (.prototools приходит из синхронизации канона).
+	put('pnpm-lock.yaml', "lockfileVersion: '9.0'\n");
+	put(
+		'app/tests/ok.test.ts',
+		'import { expect, test } from "bun:test";\n\ntest("ok", () => {\n  expect(1).toBe(1);\n});\n',
+	);
+	// Корневой node_modules образца — ссылки на все пакеты и .bin этого репозитория (typescript, oxlint, oxfmt).
 	mkdirSync(join(dir, 'node_modules'), { recursive: true });
-	symlinkSync(join(ROOT, 'node_modules', 'typescript'), join(dir, 'node_modules', 'typescript'));
+	for (const name of readdirSync(join(ROOT, 'node_modules')))
+		symlinkSync(join(ROOT, 'node_modules', name), join(dir, 'node_modules', name));
 	put('app/node_modules/.bin/tsc', '#!/bin/sh\necho decoy\nexit 0\n');
 	chmodSync(join(dir, 'app/node_modules/.bin/tsc'), 0o755);
 	git(dir, 'init', '-b', 'main');
 	initConfig(dir, OWNER_SOURCE, { profile: 'node', with: ['moon-tasks'] });
 	const cfg = readStackConfig(dir, OWNER_SOURCE.settings);
 	syncRepo(dir, loadCanon(cfg), cfg.exceptions);
+	// Канонический .oxlintrc.json расширяет пресеты @alxwlw/oxlint-config, которых в образце нет.
+	put('.oxlintrc.json', '{ "options": { "typeAware": true } }\n');
+	const fmt = runTool(join(ROOT, 'node_modules/.bin/oxfmt'), ['.'], dir, moonEnv());
+	if (fmt.status !== 0) throw new Error(fmt.ctx);
 	git(dir, 'add', '-A');
 	git(dir, 'commit', '-m', 'sync');
 }
@@ -119,3 +131,98 @@ test('moon-tasks typecheck: хеш одинаков в каталогах раз
 		rmSync(tmp, { recursive: true, force: true });
 	}
 }, 120_000);
+
+// Текст предупреждения moon 2.6.5 о перечисленном входе, которого нет.
+const MISSING_INPUT = 'Attempted to hash input';
+const TASK_NAMES = ['test', 'lint', 'format', 'typecheck'] as const;
+const runAll = (dir: string) =>
+	runTool(protoBin('moon'), ['run', ...TASK_NAMES.map((n) => `app:${n}`)], dir, moonEnv());
+const hashesOf = (dir: string): Record<string, string> =>
+	Object.fromEntries(
+		TASK_NAMES.map((name) => [
+			name,
+			(
+				JSON.parse(
+					readFileSync(join(dir, `.moon/cache/states/app/${name}/lastRun.json`), 'utf8'),
+				) as { hash: string }
+			).hash,
+		]),
+	);
+
+test('moon-tasks: правка lock-файла и .prototools меняет хеш test, lint, format и typecheck, правка вне проекта — нет', () => {
+	const tmp = mkdtempSync(join(tmpdir(), 'stack-inputs-'));
+	try {
+		const dir = join(tmp, 'repo');
+		mkdirSync(dir, { recursive: true });
+		sample(dir);
+		const step = (): Record<string, string> => {
+			const run = runAll(dir);
+			expect(run.status, run.ctx).toBe(0);
+			// Вход, которого нет, moon помечает WARN на каждой задаче; необязательные файлы — фигурные глобы.
+			expect(run.stdout + run.stderr, run.ctx).not.toContain(MISSING_INPUT);
+			return hashesOf(dir);
+		};
+		const edit = (path: string, text: string): void => {
+			mkdirSync(join(dir, path, '..'), { recursive: true });
+			appendFileSync(join(dir, path), text);
+			git(dir, 'add', '-A');
+			git(dir, 'commit', '-m', path);
+		};
+
+		const base = step();
+		for (const name of TASK_NAMES) expect(base[name], name).toMatch(/^[0-9a-f]{64}$/u);
+
+		// Контроль: файл за пределами проекта хеш не трогает, иначе «хеш изменился» ничего не доказывает.
+		edit('other/x.txt', 'x\n');
+		expect(step()).toEqual(base);
+
+		edit('pnpm-lock.yaml', '# changed\n');
+		const afterLock = step();
+		for (const name of TASK_NAMES) expect(afterLock[name], `lock → ${name}`).not.toBe(base[name]);
+
+		edit('.prototools', '# changed\n');
+		const afterPins = step();
+		for (const name of TASK_NAMES)
+			expect(afterPins[name], `.prototools → ${name}`).not.toBe(afterLock[name]);
+
+		// Правка исходника проекта меняет все четыре хеша (отрицательный вход вроде '!src/**/*' это сломает).
+		edit('app/src/index.ts', 'export const two: number = 2;\n');
+		const afterSrc = step();
+		for (const name of TASK_NAMES)
+			expect(afterSrc[name], `src → ${name}`).not.toBe(afterPins[name]);
+
+		// Необязательные файлы проекта, когда они появились, попадают в хеш через фигурные глобы.
+		edit('app/bunfig.toml', '# bun\n');
+		const afterBunfig = step();
+		for (const name of ['test', 'lint', 'typecheck'] as const)
+			expect(afterBunfig[name], `bunfig → ${name}`).not.toBe(afterSrc[name]);
+		edit('app/package.json', '{}\n');
+		const afterManifest = step();
+		for (const name of ['test', 'lint', 'typecheck'] as const)
+			expect(afterManifest[name], `package.json → ${name}`).not.toBe(afterBunfig[name]);
+
+		// .gitignore читают и oxfmt (корневой, из каталога проекта), и oxlint (проектный).
+		edit('.gitignore', 'tmp-ignored\n');
+		const afterRootIgnore = step();
+		expect(afterRootIgnore.format, 'root .gitignore → format').not.toBe(afterManifest.format);
+		edit('app/.gitignore', 'out\n');
+		const afterIgnore = step();
+		expect(afterIgnore.lint, 'app/.gitignore → lint').not.toBe(afterRootIgnore.lint);
+		expect(afterIgnore.format, 'app/.gitignore → format').not.toBe(afterRootIgnore.format);
+
+		// git-игнорируемые файлы проекта (dist) в хеш format не входят: их содержимое зависит от прогонов.
+		mkdirSync(join(dir, 'app/dist'), { recursive: true });
+		writeFileSync(join(dir, 'app/dist/out.js'), 'a\n');
+		expect(step()).toEqual(afterIgnore);
+		writeFileSync(join(dir, 'app/dist/out.js'), 'b\n');
+		expect(step()).toEqual(afterIgnore);
+
+		// Контроль текста предупреждения: настоящий пропавший вход его печатает.
+		const task = join(dir, '.moon/tasks/oxfmt.yml');
+		writeFileSync(task, readFileSync(task, 'utf8').replace("'/pnpm-lock.yaml'", "'/absent.txt'"));
+		const warned = runAll(dir);
+		expect(warned.stdout + warned.stderr, warned.ctx).toContain(MISSING_INPUT);
+	} finally {
+		rmSync(tmp, { recursive: true, force: true });
+	}
+}, 240_000);
