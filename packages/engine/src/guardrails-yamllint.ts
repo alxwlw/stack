@@ -22,7 +22,7 @@ export const YAMLLINT_VERSION = '1.38.0';
 
 // Зависимости yamllint, закреплённые так же: без них uv берёт свежие в момент запуска, и вывод
 // инструмента зависит от дня. Строки читает customManagers Renovate, правило то же.
-export const PYYAML_VERSION = '6.0.4';
+export const PYYAML_VERSION = '6.0.5';
 export const PATHSPEC_VERSION = '1.1.1';
 
 // Порядок поиска конфига среди отслеживаемых файлов.
