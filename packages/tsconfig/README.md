@@ -17,7 +17,7 @@ directly from `packages/tsconfig/`).
 | `bun.json`     | `base`  | A Bun-native script or CLI: bundler resolution, `types: ["bun"]`, `noEmit`, `allowImportingTsExtensions`.                                                                                                                                               |
 
 `lib` follows the ES edition, not a runtime: under ES2026 the types include APIs a runtime may lack.
-`Math.sumPrecise` is missing on Node 26.13.1 (the canon's Node pin), and Node 24 also lacks
+`Math.sumPrecise` is missing on Node 26.15.1 (the canon's Node pin), and Node 24 also lacks
 `Uint8Array.fromBase64` and the static `concat` of `Iterator`. Check the runtime before relying on them.
 
 ## Usage
