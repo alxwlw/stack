@@ -18,7 +18,7 @@ directly from `packages/tsconfig/`).
 
 `lib` follows the ES edition, not a runtime: under ES2026 the types include APIs a runtime may lack.
 `Math.sumPrecise` is missing on Node 26.13.1 (the canon's Node pin), and Node 24 also lacks
-`Uint8Array.fromBase64` and `Iterator.concat`. Check the runtime before relying on them.
+`Uint8Array.fromBase64` and the static `concat` of `Iterator`. Check the runtime before relying on them.
 
 ## Usage
 
