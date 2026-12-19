@@ -45,7 +45,9 @@ describe('waitVisible', () => {
 		await waitVisible([], registry, {
 			attempts: 3,
 			intervalMs: 1,
-			sleep: async () => void slept++,
+			sleep: async () => {
+				slept++;
+			},
 		});
 		expect(calls).toEqual([]);
 		expect(slept).toBe(0);
@@ -82,7 +84,13 @@ describe('waitVisible', () => {
 					{ name: '@acme/c', version: '2.0.0' },
 				],
 				registry,
-				{ attempts: 3, intervalMs: 5, sleep: async () => void slept++ },
+				{
+					attempts: 3,
+					intervalMs: 5,
+					sleep: async () => {
+						slept++;
+					},
+				},
 			),
 		).rejects.toThrow(
 			'за 3 попыток в реестре не появились версии: @acme/b@2.0.0 (нет в packument), @acme/c@2.0.0 (нет в packument)',

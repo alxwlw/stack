@@ -1,6 +1,6 @@
 # @alxwlw/tsconfig
 
-TypeScript 7 `tsconfig` presets for the canon. Each preset is a plain `.json` file — extend it by
+TypeScript ≥ 7.1 `tsconfig` presets for the canon (7.0 rejects `ES2026` in `target`/`lib` with TS6046). Each preset is a plain `.json` file — extend it by
 package specifier (published consumers) or by path (this repo, which extends its own presets
 directly from `packages/tsconfig/`).
 
@@ -9,14 +9,20 @@ directly from `packages/tsconfig/`).
 | Preset         | Extends | Use it for                                                                                                                                                                                                                                              |
 | -------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `base.json`    | —       | Never extended directly by an app. Strict TS7 defaults every other preset builds on: `strict`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `declaration`.                                                                                       |
-| `node.json`    | `base`  | A Node-targeted package or script. Adds `lib: ["ES2025"]` and `types: ["node"]`.                                                                                                                                                                        |
+| `node.json`    | `base`  | A Node-targeted package or script. Adds `lib: ["ES2026"]` and `types: ["node"]`.                                                                                                                                                                        |
 | `library.json` | `base`  | A package that ships compiled output for others to import. `emitDeclarationOnly` — types out, no `.js` (a bundler/`tsc -p` elsewhere produces the runtime file).                                                                                        |
-| `react.json`   | `base`  | Browser/React code. `lib: ["ES2025", "DOM", "DOM.Iterable"]`, `jsx: "react-jsx"`, bundler resolution.                                                                                                                                                   |
+| `react.json`   | `base`  | Browser/React code. `lib: ["ES2026", "DOM", "DOM.Iterable"]`, `jsx: "react-jsx"`, bundler resolution.                                                                                                                                                   |
 | `refs.json`    | `node`  | A pnpm+moon **project-references** monorepo package: `composite`, `incremental`, emits only `.d.ts` into `.tsbuild/` — runtime JS comes from Bun/SWC/a bundler, not `tsc`. The moon-tasks canon `typecheck` (`--noEmit`) does not build the references. |
 | `nest.json`    | `refs`  | A NestJS package on `refs.json`'s project-references discipline: legacy decorators + `emitDecoratorMetadata`, and `verbatimModuleSyntax: false` (DI needs the type import to survive erasure — see the preset's own comment).                           |
 | `bun.json`     | `base`  | A Bun-native script or CLI: bundler resolution, `types: ["bun"]`, `noEmit`, `allowImportingTsExtensions`.                                                                                                                                               |
 
+`lib` follows the ES edition, not a runtime: under ES2026 the types include APIs a runtime may lack.
+`Math.sumPrecise` is missing on Node 26.13.1 (the canon's Node pin), and Node 24 also lacks
+`Uint8Array.fromBase64` and the static `concat` of `Iterator`. Check the runtime before relying on them.
+
 ## Usage
+
+TypeScript ≥ 7.1 is required (7.0 fails with TS6046 on the ES2026 `target`/`lib`).
 
 ```jsonc
 // tsconfig.json (repo root, or a package's own tsconfig)

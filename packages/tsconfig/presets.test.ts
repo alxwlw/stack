@@ -147,29 +147,63 @@ test('bun.json: Bun globals + .ts-extension imports typecheck under noEmit', () 
 	expect(res.status, res.out).toBe(0);
 });
 
-// ES2025 lib lock. Every preset that pins `lib` (node, react, bun, refs) or derives it from
-// `target` (base) must resolve the ES2025 surface: Set.prototype.union, Promise.try, iterator
-// helpers, RegExp.escape. Lowering lib/target below 2025 fails this with TS2550.
-const ES2025_SRC = [
+// ES2026 lib lock. Every preset that pins `lib` (node, react, bun, refs) or derives it from
+// `target` (base) must resolve the ES2026 surface: the ES2025 four (Set.prototype.union,
+// Promise.try, iterator helpers, RegExp.escape) plus Error.isError, Math.sumPrecise and
+// Uint8Array.fromBase64. Lowering lib/target below 2026 fails this with TS2550.
+const ES2026_SRC = [
 	'const u: Set<number> = new Set([1]).union(new Set([2]));',
 	'const p: Promise<number> = Promise.try(() => 1);',
 	'const doubled: number[] = [1, 2, 3].values().map((x) => x * 2).toArray();',
 	'const esc: string = RegExp.escape("a.b");',
-	'export { u, p, doubled, esc };',
+	'const isErr: boolean = Error.isError(new Error("x"));',
+	'const sum: number = Math.sumPrecise([0.1, 0.2]);',
+	'const bytes: Uint8Array = Uint8Array.fromBase64("AA==");',
+	'export { u, p, doubled, esc, isErr, sum, bytes };',
 	'',
 ].join('\n');
 
 test.each(['base.json', 'node.json', 'react.json', 'bun.json'])(
-	'%s: lib is ES2025 (Set.union, Promise.try, iterator helpers, RegExp.escape resolve)',
+	'%s: lib is ES2026 (ES2025 surface + Error.isError, Math.sumPrecise, Uint8Array.fromBase64 resolve)',
 	(preset) => {
-		const cwd = fixture(preset, { 'index.ts': ES2025_SRC }, { include: ['*.ts'] });
+		const cwd = fixture(preset, { 'index.ts': ES2026_SRC }, { include: ['*.ts'] });
 		const res = tsc(cwd, ['--noEmit', '-p', 'tsconfig.json']);
 		expect(res.status, res.out).toBe(0);
 	},
 );
 
-test('refs.json: lib is ES2025 under --build', () => {
-	const cwd = fixture('refs.json', { 'src/index.ts': ES2025_SRC });
+test('refs.json: lib is ES2026 under --build', () => {
+	const cwd = fixture('refs.json', { 'src/index.ts': ES2026_SRC });
 	const res = tsc(cwd, ['--build', 'tsconfig.json']);
 	expect(res.status, res.out).toBe(0);
+});
+
+test('lib ES2025 rejects exactly the ES2026 APIs (TS2550 x3)', () => {
+	// `types: []` keeps @types/* found by the node_modules walk from declaring these APIs.
+	const cwd = fixture(
+		'base.json',
+		{ 'index.ts': ES2026_SRC },
+		{ include: ['*.ts'], compilerOptions: { lib: ['ES2025'], types: [] } },
+	);
+	const res = tsc(cwd, ['--noEmit', '-p', 'tsconfig.json']);
+	expect(res.status).not.toBe(0);
+	expect(res.out.match(/error TS2550/g)?.length, res.out).toBe(3);
+	expect(res.out).toContain('isError');
+	expect(res.out).toContain('sumPrecise');
+	expect(res.out).toContain('fromBase64');
+});
+
+test.each([
+	'base.json',
+	'node.json',
+	'library.json',
+	'react.json',
+	'refs.json',
+	'nest.json',
+	'bun.json',
+])('%s: target resolves to es2026', (preset) => {
+	const cwd = fixture(preset, { 'index.ts': 'export {};\n' }, { include: ['*.ts'] });
+	const res = tsc(cwd, ['--showConfig', '-p', 'tsconfig.json']);
+	expect(res.status, res.out).toBe(0);
+	expect(JSON.parse(res.out).compilerOptions.target).toBe('es2026');
 });
