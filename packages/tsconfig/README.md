@@ -1,6 +1,6 @@
 # @alxwlw/tsconfig
 
-TypeScript 7 `tsconfig` presets for the canon. Each preset is a plain `.json` file — extend it by
+TypeScript ≥ 7.1 `tsconfig` presets for the canon (7.0 rejects `ES2026` in `target`/`lib` with TS6046). Each preset is a plain `.json` file — extend it by
 package specifier (published consumers) or by path (this repo, which extends its own presets
 directly from `packages/tsconfig/`).
 
@@ -16,7 +16,13 @@ directly from `packages/tsconfig/`).
 | `nest.json`    | `refs`  | A NestJS package on `refs.json`'s project-references discipline: legacy decorators + `emitDecoratorMetadata`, and `verbatimModuleSyntax: false` (DI needs the type import to survive erasure — see the preset's own comment).                           |
 | `bun.json`     | `base`  | A Bun-native script or CLI: bundler resolution, `types: ["bun"]`, `noEmit`, `allowImportingTsExtensions`.                                                                                                                                               |
 
+`lib` follows the ES edition, not a runtime: under ES2026 the types include APIs a runtime may lack.
+`Math.sumPrecise` is missing on Node 26.13.1 (the canon's Node pin), and Node 24 also lacks
+`Uint8Array.fromBase64` and `Iterator.concat`. Check the runtime before relying on them.
+
 ## Usage
+
+TypeScript ≥ 7.1 is required (7.0 fails with TS6046 on the ES2026 `target`/`lib`).
 
 ```jsonc
 // tsconfig.json (repo root, or a package's own tsconfig)
