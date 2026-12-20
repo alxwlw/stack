@@ -243,7 +243,7 @@ importers:
   packages/engine:
     dependencies:
       '@alxwlw/repo-rules':
-        specifier: 1.22.0
+        specifier: 1.22.1
         version: link:../repo-rules
       json5:
         specifier: ^2.2.3
@@ -279,10 +279,10 @@ importers:
   packages/stack:
     dependencies:
       '@alxwlw/repo-rules':
-        specifier: 1.22.0
+        specifier: 1.22.1
         version: link:../repo-rules
       '@alxwlw/stack-engine':
-        specifier: 1.22.0
+        specifier: 1.22.1
         version: link:../engine
     devDependencies:
       json5:
