@@ -13,6 +13,9 @@
 	// это давало 403, и Renovate бросал весь прогон («Repository has changed during renovation»).
 	// Отбор версий по возрасту от статуса не зависит (internalChecksFilter strict по умолчанию).
 	statusCheckNames: { minimumReleaseAge: null },
+	// Уязвимости из osv.dev, как в пресете канона (он здесь не подключён). Каталоги канона у потребителей выключены:
+	// исправление закреплённой каноном версии приходит только отсюда, с релизом.
+	osvVulnerabilityAlerts: true,
 	proto: {
 		// Дополняет '**/.prototools' по умолчанию: канон-файл назван без точки.
 		managerFilePatterns: ['/^packages/stack/canon/files/prototools$/'],

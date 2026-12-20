@@ -20,6 +20,7 @@ const AUTOMERGE_PRESET = 'github>alxwlw/stack//renovate/automerge.json5#v1';
 // proto и каталог dev — ровно то, что здесь нужно поднимать.
 const ownRenovate = JSON5.parse(readFileSync(join(ROOT, 'renovate.json5'), 'utf8')) as {
 	extends?: string[];
+	osvVulnerabilityAlerts?: unknown;
 	proto?: { managerFilePatterns?: string[] };
 	customManagers?: {
 		customType?: string;
@@ -53,6 +54,12 @@ test('свой renovate.json5: без пресета канона', () => {
 	expect(
 		(ownRenovate.extends ?? []).some((e) => e.includes('alxwlw/stack') && e !== AUTOMERGE_PRESET),
 	).toBe(false);
+});
+
+// Пресет канона выключает у потребителя каталоги канона, и исправления уязвимостей в них бот там не предлагает:
+// закреплённую каноном версию двигает только этот репо. Опцию даёт пресет канона, а здесь он не подключён.
+test('свой renovate.json5: уязвимости берутся из OSV', () => {
+	expect(ownRenovate.osvVulnerabilityAlerts).toBe(true);
 });
 
 test('свой renovate.json5: свои пакеты и ссылки на стек выключены одним правилом', () => {
