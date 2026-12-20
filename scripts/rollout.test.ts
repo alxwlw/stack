@@ -636,7 +636,11 @@ test('listConsumers: имена по алфавиту и счётчики в log
 		{ id: 1, repos: [{ fullName: 'acme/app' }] },
 	]);
 	const discovery = await listConsumers(SECRETS, h.github, h.out);
-	expect(h.logs).toEqual(['acme/app', 'other-org/app', 'installations: 2, consumers: 2, failed: 0']);
+	expect(h.logs).toEqual([
+		'acme/app',
+		'other-org/app',
+		'installations: 2, consumers: 2, failed: 0',
+	]);
 	expect(h.summaries).toEqual([]);
 	expect(h.calls.some((c) => c.startsWith('dispatchSync'))).toBe(false);
 	expect(discovery.consumers.map((c) => c.repo).toSorted()).toEqual(['acme/app', 'other-org/app']);
@@ -672,7 +676,11 @@ test('listConsumers: нет одного из секретов — ошибка 
 test('run: --list — список, без аргументов — рассылка', async () => {
 	const list = harness();
 	expect(await run(['--list'], SECRETS, list.github, list.out)).toBe(0);
-	expect(list.logs).toEqual(['acme/app', 'other-org/app', 'installations: 2, consumers: 2, failed: 0']);
+	expect(list.logs).toEqual([
+		'acme/app',
+		'other-org/app',
+		'installations: 2, consumers: 2, failed: 0',
+	]);
 	expect(list.dispatched).toEqual([]);
 
 	const rollout = harness();
@@ -710,9 +718,7 @@ test('run: код 1, когда --list нашёл сбой обхода или �
 test('rollout.ts как скрипт: --list печатает имена, /dispatches не запрошен, код 0', () => {
 	// Фейк отвечает на /dispatches 500: вызов покрасил бы код выхода.
 	const res = runScript({ ...keys(), FAKE_MODE: 'dispatch500' }, ['--list']);
-	expect(res.stdout).toBe(
-		'acme/secret-internal-name\ninstallations: 1, consumers: 1, failed: 0\n',
-	);
+	expect(res.stdout).toBe('acme/secret-internal-name\ninstallations: 1, consumers: 1, failed: 0\n');
 	expect(res.exitCode).toBe(0);
 });
 
