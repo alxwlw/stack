@@ -387,6 +387,38 @@ describe('CLI', () => {
 		expect(r.stderr.toString()).toContain('version is not semver: "v1.2"');
 	});
 
+	test('sync-version берёт версию манифестов и доводит до неё каталог канона', () => {
+		// Так зовёт `release:version`: changeset version уже записал версию в package.json, о catalogs.json он не знает.
+		const root = fixtureRoot();
+		for (const { dir } of releasePackages(root)) {
+			const path = join(root, 'packages', dir, 'package.json');
+			const data = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+			writeFileSync(path, JSON.stringify({ ...data, version: '3.4.5' }));
+		}
+		const r = Bun.spawnSync(['bun', join(REPO_ROOT, 'scripts/release.ts'), 'sync-version'], {
+			cwd: root,
+		});
+		expect(r.stderr.toString()).toBe('');
+		expect(r.exitCode).toBe(0);
+		const catalogs = JSON.parse(
+			readFileSync(join(root, 'packages/stack/canon/catalogs.json'), 'utf8'),
+		) as Record<string, Record<string, string>>;
+		expect(catalogs.dev?.['@alxwlw/stack']).toBe('3.4.5');
+		expect(pkgVersion(root, 'stack')).toBe('3.4.5');
+	});
+
+	test('sync-version отказывает, когда версии пакетов расходятся', () => {
+		const root = fixtureRoot();
+		const path = join(root, 'packages/engine/package.json');
+		const data = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+		writeFileSync(path, JSON.stringify({ ...data, version: '0.0.1' }));
+		const r = Bun.spawnSync(['bun', join(REPO_ROOT, 'scripts/release.ts'), 'sync-version'], {
+			cwd: root,
+		});
+		expect(r.exitCode).toBe(1);
+		expect(r.stderr.toString()).toContain('engine=0.0.1');
+	});
+
 	test('version пишет в дерево из cwd, а не в репозиторий', () => {
 		const root = fixtureRoot();
 		const r = Bun.spawnSync(['bun', join(REPO_ROOT, 'scripts/release.ts'), 'version', '3.4.5'], {

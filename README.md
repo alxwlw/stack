@@ -733,7 +733,8 @@ double scan, not a conflict.
 
 ## Releases
 
-All five packages share one semver version, tagged `vX.Y.Z`. Publishing runs through npm's trusted
+All five packages share one semver version, tagged `vX.Y.Z`. What changed is in each package's
+`CHANGELOG.md`, from the first release after 1.22.0. Publishing runs through npm's trusted
 publishing (OIDC from GitHub Actions — no long-lived npm token in CI), and a floating `v1` tag tracks
 the latest `v1.x.y` for consumers pinning a major:
 

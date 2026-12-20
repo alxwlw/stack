@@ -14,23 +14,50 @@ package and nothing is published; and `rollout.yml` would dispatch any successfu
 
 - Bump the minor when a consumer's `check` can turn red after the update, or when the canon gained an
   input or a group. Anything else is a patch.
-- Nobody edits a version by hand: `scripts/release.ts` writes it, and the publish workflow refuses a tag
-  that disagrees with any package.
+- Nobody edits a version by hand: `pnpm run release:version` writes it, and the publish workflow refuses a
+  tag that disagrees with any package.
+
+## Changesets
+
+A change a consumer will notice ships with a file in `.changeset/`, in the same PR:
+
+```bash
+pnpm changeset --minor @alxwlw/stack -m 'The canon gains the `foo` input.'
+```
+
+- **Package**: the one whose behaviour changed. The other four get the same version through the `fixed`
+  group in `.changeset/config.json`.
+- **Level**: the minor and patch rule above. `--major` starts a new major, see
+  [A new major](#a-new-major).
+- **Text**: what the consumer has to know, or do, after the update. This repository is public: no names of
+  consumers, people or internal tasks.
+
+[Changesets](https://github.com/changesets/changesets) collects these files into the next version and into
+`packages/*/CHANGELOG.md`. `pnpm changeset status` shows what is waiting. `changeset publish` and
+`changeset git-tag` are not used: they tag each package, and `publish.yml` runs on one tag for all five.
 
 ## Cut a release
 
 1. Branch from a fresh `main`.
-2. Run `bun scripts/release.ts version X.Y.Z`. It writes `version` into every `packages/*/package.json`,
-   the same version into every dependency one of these packages has on another, and the same version
-   into each `@alxwlw/*` entry of `canon/catalogs.json`. `release.ts` finds every `packages/*`
-   directory with a `package.json` by itself, and the `publish` job publishes whatever it finds, so a
-   new package needs no workflow edit, except the first release of a new package name (see
+2. Run `pnpm run release:version`. It runs three steps:
+   - `changeset version` takes the version from the changesets, writes it into every `packages/*/package.json`
+     and into every dependency one of these packages has on another, adds an entry to each
+     `packages/*/CHANGELOG.md` and deletes the used changesets. Without a changeset it fails and changes
+     nothing.
+   - `bun scripts/release.ts sync-version` writes the same version into each `@alxwlw/*` entry of
+     `canon/catalogs.json`, which Changesets does not know about.
+   - `pnpm install --lockfile-only`: the lockfile stores the specifier of a dependency between the
+     packages, and CI with `--frozen-lockfile` fails on a stale one.
+
+   `bun scripts/release.ts version X.Y.Z` still sets an explicit version everywhere, without a changelog.
+
+3. Read the diff: the version and the changelog texts. A new package needs nothing extra here: `release.ts`
+   finds every `packages/*` directory with a `package.json` by itself, and the `publish` job publishes whatever it finds, so
+   there is no workflow edit, except the first release of a new package name (see
    [First release of a new package name](#first-release-of-a-new-package-name)). Nothing else lists the packages: the consumer-side wait covers
    `@alxwlw/stack` and every Own package among its dependencies, and `stack sync-pr`
    waits for the Own packages, the `@alxwlw/*` entries of the `dev` catalog and the `@alxwlw/*`
    dependencies of `@alxwlw/stack`.
-3. Run `pnpm install --lockfile-only`: the lockfile stores the specifier of a dependency between the
-   packages, and CI with `--frozen-lockfile` fails on a stale one.
 4. Run the repository gates: `bun test`, `pnpm exec oxlint --type-aware`, `pnpm exec oxfmt --check .`,
    `pnpm exec tsc --build`, `proto run actionlint -- -color`.
 5. Open a PR titled `chore(release): X.Y.Z` and merge it.
