@@ -773,6 +773,12 @@ merge any other one at a time by hand. Renovate rebases the remaining ones on it
 `workflow_dispatch`. Merging changes nothing for consumers until a release: tag it, and the rollout
 below carries the new pins out.
 
+Vulnerabilities come from osv.dev here too (`osvVulnerabilityAlerts`). The canon preset switches the canon's catalogs off
+in consumers, so a fix for a pinned version starts in this repo: Renovate opens a `[SECURITY]` PR per package, outside
+the `canon pins` group and without the release-age wait, and a patch fix is merged like any other patch. Consumers get
+it with the next release. Renovate checks npm and PyPI versions this way, not the tools taken from GitHub releases
+(actionlint, shellcheck, gitleaks, hadolint).
+
 ### Rollout to consumers
 
 A release pushes itself out. When `publish` succeeds, the canon dispatches `stack-sync.yml` in every
