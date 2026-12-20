@@ -113,7 +113,7 @@ finding, and `sync` then leaves that file alone.
 
 Not a pin copy, and never touched: a tag without a version (`node:lts`) or built from a variable
 (`node:${NODE_VERSION}`), an image pinned by digest, an image under a registry or another namespace, an image
-named in `COPY --from`, a version range (`26.x`, `latest`), a list of versions or an expression (`${{ … }}`),
+named in `COPY --from`, a version range (`26.x`), `latest` (a copy only when the canon turns the `latest` parameter on, and then only for a tool with a pin of the form N.N.N), a list of versions or an expression (`${{ … }}`),
 `node-version-file` and a matrix entry.
 
 The canon can extend the rule with `toolchain-pin` parameters in its settings: `latest`, `sites` and `images`. With

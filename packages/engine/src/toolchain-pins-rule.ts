@@ -2,7 +2,13 @@ import { type Canon, parsePins } from './canon.ts';
 import type { Exception } from './exceptions.ts';
 import type { Drift } from './findings.ts';
 import type { Repo } from './repo.ts';
-import { pinSiteKind, rewritePinCopies, type ToolchainPinParams } from './toolchain-pins.ts';
+import {
+	NO_SCAN,
+	type PinScan,
+	pinSiteKind,
+	rewritePinCopies,
+	type ToolchainPinParams,
+} from './toolchain-pins.ts';
 
 // Пины, с которыми сверяются копии. Исключение на .prototools — репозиторий держит свой тулчейн:
 // берутся строки его собственного файла (нет файла или он не разбирается — пинов нет). Иначе — пины
@@ -29,17 +35,18 @@ function pinsFor(
 export function planToolchainPins(
 	repo: Repo,
 	canon: Canon,
-	_params: ToolchainPinParams,
+	params: ToolchainPinParams,
 	exceptions: readonly Exception[],
 ): Drift[] {
 	const pins = pinsFor(repo, canon, exceptions);
+	const scan: PinScan = { ...NO_SCAN, latest: params.latest ?? false };
 	const owned = new Set(canon.files.map((f) => f.dest));
 	const drifts: Drift[] = [];
 	for (const path of [...repo.files.keys()].sort()) {
 		const kind = pinSiteKind(path);
 		if (kind === undefined || owned.has(path)) continue;
 		const text = repo.files.get(path) as string;
-		const { text: content, changes } = rewritePinCopies(kind, text, pins);
+		const { text: content, changes } = rewritePinCopies(kind, text, pins, scan);
 		if (changes.length === 0) continue;
 		const moves = new Set(changes.map((c) => `${c.tool} ${c.from} → ${c.to}`));
 		drifts.push({

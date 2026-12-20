@@ -35,10 +35,27 @@ export interface ToolchainPinParams {
 export type PinSiteKind = 'dockerfile' | 'workflow';
 export type PinnedTool = 'node' | 'bun' | 'pnpm' | 'proto';
 
+/** Образ, тег которого следует версии; version — значение записи каталога, undefined — сверять не с чем. */
+export interface ImageTarget {
+	readonly image: string;
+	readonly tagPrefix: string;
+	readonly version: string | undefined;
+}
+
+/** Что читать сверх встроенных мест. */
+export interface PinScan {
+	readonly latest: boolean;
+	readonly sites: readonly PinSite[];
+	readonly images: readonly ImageTarget[];
+}
+
+export const NO_SCAN: PinScan = { latest: false, sites: [], images: [] };
+
 /** Копия пина: версия пинованного инструмента, записанная в тексте файла. */
 export interface PinCopy {
-	tool: PinnedTool;
-	/** Как записана: 1–3 числа через точку, без суффикса тега и без хэша. */
+	/** Встроенные места дают имена PinnedTool, места из параметров — свои. */
+	tool: string;
+	/** Как записана: 1–3 числа через точку, без суффикса тега и без хэша; 'latest' — при scan.latest. */
 	version: string;
 	/** Номер строки, с 1. */
 	line: number;
@@ -51,7 +68,7 @@ export interface PinCopy {
 }
 
 export interface PinChange {
-	tool: PinnedTool;
+	tool: string;
 	line: number;
 	from: string;
 	to: string;
@@ -59,9 +76,11 @@ export interface PinChange {
 
 const VERSION = /^\d+(?:\.\d+){0,2}$/;
 const DOCKER_IMAGE = /^(node|oven\/bun):(\d+(?:\.\d+){0,2})(?:-[A-Za-z0-9._-]+)?$/;
+const DOCKER_IMAGE_LATEST = /^(node|oven\/bun):(\d+(?:\.\d+){0,2}|latest)(?:-[A-Za-z0-9._-]+)?$/;
 const DOCKER_FROM = /^\s*FROM((?:\s+--[A-Za-z][\w-]*=\S*)*)\s+(\S+)/i;
 // Перед `pnpm@` нет символа имени пакета; за версией и хэшем нет продолжения имени версии.
 const PNPM_LITERAL = /(?<![\w@/.-])pnpm@(\d+(?:\.\d+){0,2})(\+[^\s"']*)?(?![\w.+-])/g;
+const PNPM_LITERAL_LATEST = /(?<![\w@/.-])pnpm@(\d+(?:\.\d+){0,2}|latest)(\+[^\s"']*)?(?![\w.+-])/g;
 const WORKFLOW_KEYS: Readonly<Record<string, PinnedTool>> = {
 	'proto-version': 'proto',
 	'node-version': 'node',
@@ -79,7 +98,7 @@ export function pinSiteKind(path: string): PinSiteKind | undefined {
 	return undefined;
 }
 
-function dockerfileCopies(text: string): PinCopy[] {
+function dockerfileCopies(text: string, latest: boolean): PinCopy[] {
 	const copies: PinCopy[] = [];
 	let offset = 0;
 	let line = 0;
@@ -90,7 +109,8 @@ function dockerfileCopies(text: string): PinCopy[] {
 		if (raw.trimStart().startsWith('#')) continue;
 		const from = DOCKER_FROM.exec(raw);
 		const token = from?.[2];
-		const image = token === undefined ? undefined : DOCKER_IMAGE.exec(token);
+		const image =
+			token === undefined ? undefined : (latest ? DOCKER_IMAGE_LATEST : DOCKER_IMAGE).exec(token);
 		if (
 			from !== null &&
 			token !== undefined &&
@@ -108,7 +128,7 @@ function dockerfileCopies(text: string): PinCopy[] {
 				plain: false,
 			});
 		}
-		for (const m of raw.matchAll(PNPM_LITERAL)) {
+		for (const m of raw.matchAll(latest ? PNPM_LITERAL_LATEST : PNPM_LITERAL)) {
 			const version = m[1];
 			if (version === undefined) continue;
 			const start = lineStart + m.index + 'pnpm@'.length;
@@ -125,7 +145,7 @@ function dockerfileCopies(text: string): PinCopy[] {
 	return copies.toSorted((a, b) => a.start - b.start);
 }
 
-function workflowCopies(text: string): PinCopy[] {
+function workflowCopies(text: string, latest: boolean): PinCopy[] {
 	const doc = parseDocument(text);
 	if (doc.errors.length > 0) return [];
 	const copies: PinCopy[] = [];
@@ -143,7 +163,8 @@ function workflowCopies(text: string): PinCopy[] {
 			if (value.type !== 'PLAIN' && value.type !== 'QUOTE_SINGLE' && value.type !== 'QUOTE_DOUBLE')
 				return;
 			const source: unknown = value.source;
-			if (typeof source !== 'string' || !VERSION.test(source)) return;
+			if (typeof source !== 'string' || !(VERSION.test(source) || (latest && source === 'latest')))
+				return;
 			const plain = value.type === 'PLAIN';
 			const start = value.range[0] + (plain ? 0 : 1);
 			// YAML-escape в двойных кавычках: `source` короче сырого текста, замена по смещениям испортила бы строку.
@@ -162,8 +183,16 @@ function workflowCopies(text: string): PinCopy[] {
 }
 
 /** Все копии в тексте, в порядке строк. */
-export function pinCopies(kind: PinSiteKind, text: string): PinCopy[] {
-	return kind === 'dockerfile' ? dockerfileCopies(text) : workflowCopies(text);
+export function pinCopies(kind: PinSiteKind, text: string, scan: PinScan = NO_SCAN): PinCopy[] {
+	return kind === 'dockerfile'
+		? dockerfileCopies(text, scan.latest)
+		: workflowCopies(text, scan.latest);
+}
+
+// `latest` — пин целиком; цифровая копия — пин, обрезанный до её точности.
+function pinFor(found: string, pin: string): string | undefined {
+	if (found !== 'latest') return alignToPin(found, pin);
+	return /^\d+\.\d+\.\d+$/.test(pin) ? pin : undefined;
 }
 
 /** Пин, обрезанный до числа компонентов found; undefined — пин не вида N.N.N. */
@@ -182,12 +211,13 @@ export function rewritePinCopies(
 	kind: PinSiteKind,
 	text: string,
 	pins: Readonly<Record<string, string | undefined>>,
+	scan: PinScan = NO_SCAN,
 ): { text: string; changes: PinChange[] } {
 	const changes: PinChange[] = [];
 	const edits: { start: number; end: number; with: string }[] = [];
-	for (const copy of pinCopies(kind, text)) {
+	for (const copy of pinCopies(kind, text, scan)) {
 		const pin = pins[copy.tool];
-		const to = pin === undefined ? undefined : alignToPin(copy.version, pin);
+		const to = pin === undefined ? undefined : pinFor(copy.version, pin);
 		if (to === undefined || to === copy.version) continue;
 		changes.push({ tool: copy.tool, line: copy.line, from: copy.version, to });
 		edits.push({
