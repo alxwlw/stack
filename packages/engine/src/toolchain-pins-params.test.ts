@@ -141,6 +141,8 @@ test('чтение канона: образ, чья запись не лежит
 test('чтение канона: группа и запись образа ищутся без цепочки прототипов', () => {
 	const params = { images: [{ image: 'i', catalog: 'constructor', package: 'name' }] };
 	expect(() => readWith(params, PINS, { dev: {} })).toThrow('does not hold');
+	const entry = { images: [{ image: 'i', catalog: 'dev', package: 'constructor' }] };
+	expect(() => readWith(entry, PINS, { dev: {} })).toThrow('does not hold');
 });
 
 test('{} даёт прежние находки: новые места не читаются', () => {
