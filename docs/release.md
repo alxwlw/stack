@@ -64,6 +64,10 @@ pnpm changeset --minor @alxwlw/stack -m 'The canon gains the `foo` input.'
 
 ## First release of a new package name
 
+The npm page is built from the package alone, not from the root README: a new package brings its own
+`README.md`, `description`, `keywords` and `repository.directory` (`scripts/npm-page.test.ts`). The page
+changes only with a release.
+
 `publish.yml` publishes through trusted publishing, and trusted publishing is configured on an existing
 package. So before the first tag that carries a new package, the owner publishes a stub `0.0.0-bootstrap.0`
 with the dist-tag `bootstrap` from their own account and sets up `npm trust github <name> …` for
