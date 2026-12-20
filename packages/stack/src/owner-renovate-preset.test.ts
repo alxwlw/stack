@@ -27,6 +27,8 @@ const preset = JSON5.parse(readFileSync(join(ROOT, 'renovate', 'canon.json5'), '
 	extends?: unknown;
 	ignorePaths?: unknown;
 	statusCheckNames?: unknown;
+	osvVulnerabilityAlerts?: unknown;
+	vulnerabilityAlerts?: unknown;
 };
 const rules = preset.packageRules ?? [];
 const matchKeys = (r: Rule): string[] => Object.keys(r).filter((k) => k.startsWith('match'));
@@ -158,4 +160,9 @@ test('пресет: в match*-списках нет отрицаний (знач
 	}
 	// Непустой обход: иначе тест молчал бы при пустом пресете.
 	expect(checked).toBeGreaterThan(0);
+});
+
+test('пресет: уязвимости берутся из OSV, настройки PR по уязвимостям остаются за потребителем', () => {
+	expect(preset.osvVulnerabilityAlerts).toBe(true);
+	expect(preset.vulnerabilityAlerts).toBeUndefined();
 });

@@ -222,8 +222,7 @@ files:
 - `.github/workflows/renovate.yml` (canon, overwritten) runs Renovate every day at 06:00 UTC and on
   demand (`workflow_dispatch`, with a `debug` log level when a run needs explaining). It calls the
   reusable `alxwlw/stack/.github/workflows/renovate.yml@v1` under a GitHub App (`RENOVATE_APP_ID`, `RENOVATE_APP_PRIVATE_KEY`;
-  Repository: Checks, Commit statuses, Contents, Issues, Pull requests, Workflows read and write; Administration, Dependabot
-  alerts, Metadata read; Organization: Members read). There is no PAT fallback since 1.19.0: without the App secrets the run fails. A fine-grained PAT has no Checks permission, so auto-merge never worked under one, and a PAT in Actions secrets is the owner's account in every workflow that can read them. The reusable workflow still declares the unused `token` secret, so a caller from an older canon that passes `RENOVATE_TOKEN` stays valid until its sync-PR. The workflow sets `RENOVATE_IGNORE_PR_AUTHOR` and `RENOVATE_GIT_IGNORED_AUTHORS` (Renovate's default commit author), so PRs opened under the old PAT stay managed and their branches don't read as edited by someone else.
+  Repository: Checks, Commit statuses, Contents, Issues, Pull requests, Workflows read and write; Administration, Metadata read; Organization: Members read). There is no PAT fallback since 1.19.0: without the App secrets the run fails. A fine-grained PAT has no Checks permission, so auto-merge never worked under one, and a PAT in Actions secrets is the owner's account in every workflow that can read them. The reusable workflow still declares the unused `token` secret, so a caller from an older canon that passes `RENOVATE_TOKEN` stays valid until its sync-PR. The workflow sets `RENOVATE_IGNORE_PR_AUTHOR` and `RENOVATE_GIT_IGNORED_AUTHORS` (Renovate's default commit author), so PRs opened under the old PAT stay managed and their branches don't read as edited by someone else.
 - `renovate.json5` (seeded once, yours to edit) extends `config:recommended`, the canon preset
   `github>alxwlw/stack//renovate/canon.json5#v1` and the automerge preset
   `github>alxwlw/stack//renovate/automerge.json5#v1` (see Automerge below). It isn't seeded when the repo already has a
@@ -235,6 +234,10 @@ group), `packageManager`, `engines`, the `.prototools` pins and their copies: th
 of Dockerfiles and the `node-version`, `bun-version` and `proto-version` inputs of workflow steps. Without it the bot and the rollout would fight: Renovate bumps a pin, the next `stack sync` reverts it. The preset
 is read from the floating `v1` tag, so a release updates it everywhere without a PR: the update arrives once the
 release moves the `v1` tag, and until then `#v1` and `@v1` still point at the previous release.
+
+Vulnerabilities come from osv.dev (`osvVulnerabilityAlerts`), so the App needs no Dependabot alerts permission. The
+option is experimental and sees direct dependencies only. What the preset switches off stays off for vulnerability
+fixes too: those versions move with a canon release.
 
 One rule is not a switch-off: npm versions younger than a day are not proposed (`minimumReleaseAge: '1 day'`).
 Where `pnpm-workspace.yaml` sets `minimumReleaseAge` itself (strict mode), pnpm refuses a fresher version, so a
@@ -332,6 +335,12 @@ above (a fine-grained PAT has no Checks permission). The branch is rebased only 
 not each time the base moves: otherwise Renovate rebases it on every run and a busy `main` outruns the merge (Renovate
 source, branch reuse: `determineRebaseWhenValue`). It merges at most two PRs per run in a repo: after a merge it restarts
 the repo job once (Renovate source, repository run: "Restarting repository job after automerge result").
+
+A pull request that fixes a vulnerability does not wait the 3 days: the vulnerability rule is appended after all other
+rules and carries `force: { ...vulnerabilityAlerts }`, whose default holds `minimumReleaseAge: null`, and a forced option
+is re-applied over the config after every rule merge (Renovate source, `vulnerabilities.ts` and `mergeChildConfig`). The
+default holds no `automerge`, so a patch fix merges by itself like any other patch. A dependency the preset switches off
+(`enabled: false`) stays skipped: the vulnerability rule does not set `enabled`, so nothing lifts the skip.
 
 ### Night window
 
