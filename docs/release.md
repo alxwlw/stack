@@ -107,7 +107,7 @@ it before the first release tag that carries it). Check with `npm view <name> di
 When `publish` succeeds, which means every tarball is already served, `rollout.yml` runs `bun scripts/rollout.ts`. It signs a JWT for the GitHub App,
 walks the installations of the GitHub App with their installation tokens, and dispatches the `stack-sync`
 workflow, with the version as input, on the default branch of every consumer. A consumer is a repository of
-an installation that is not archived, not disabled and has an active `stack-sync.yml`; there is no list to
+an installation that is not archived, not disabled and has an active sync workflow; there is no list to
 join. An installation the account owner suspended is skipped on purpose and is not counted. The App
 credentials are `STACK_BOT_APP_ID` and `STACK_BOT_PRIVATE_KEY`.
 
@@ -177,7 +177,7 @@ literal and the tag in the same release.
 ## After a release
 
 - Compare `consumers` in the rollout run with the previous rollout: a drop means a repository lost the App
-  or its `stack-sync.yml`. A red run means a delivery that did not happen; re-run one consumer with the
+  or its sync workflow. A red run means a delivery that did not happen; re-run one consumer with the
   command below.
 - Check the `stack-sync` run of each consumer.
 - Re-run one consumer by hand:

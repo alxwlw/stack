@@ -765,7 +765,7 @@ below carries the new pins out.
 ### Rollout to consumers
 
 A release pushes itself out. When `publish` succeeds, the canon dispatches `stack-sync.yml` in every
-repository where the App is installed and `stack-sync.yml` is active; that workflow runs `stack sync-pr` for the new version
+repository where the App is installed and the sync workflow is active; that workflow runs `stack sync-pr` for the new version
 (`bunx @alxwlw/stack@<version> sync-pr`) and, if anything changed, opens a PR on branch
 `stack/v<version>`. Re-dispatching the same version force-updates that
 branch and reuses the open PR instead of opening a second one. After a rollout the consumer is left with at most one sync-PR on its base,
@@ -783,7 +783,7 @@ which a consumer installs on its own repositories. It asks for exactly what open
 else. Tokens are minted per installation and expire within the hour, so the canon never holds a
 long-lived credential for a consumer.
 
-A repository becomes a consumer when the App is installed on it and the first sync has put `stack-sync.yml`
+A repository becomes a consumer when the App is installed on it and the first sync has put the sync workflow
 on its default branch: the dispatch target is itself a canon file, so the first adoption is a PR you open
 yourself with `stack init` and `stack sync`. The canon reads the consumers from the installations of the App
 (not archived, not disabled, workflow active) and dispatches on each default branch; a suspended installation
