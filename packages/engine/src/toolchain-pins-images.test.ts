@@ -111,3 +111,34 @@ test('правило: запись каталога под исключение�
 	const bare = testCanon({ catalogs: {}, pins: { bun: '1.4.5' } });
 	expect(planToolchainPins(repo, bare, { images: [IMAGE] }, [])).toStrictEqual([]);
 });
+
+test('образ: точка в имени — не любой символ', () => {
+	const scan: PinScan = {
+		...NO_SCAN,
+		images: [{ image: 'a.b/c', tagPrefix: 'v', version: '2.0.0' }],
+	};
+	expect(pinCopies('dockerfile', 'FROM aXb/c:v1.0.0\n', scan)).toStrictEqual([]);
+	expect(pinCopies('dockerfile', 'FROM a.b/c:v1.0.0\n', scan)).toHaveLength(1);
+});
+
+test.each(['v+', '(', 'v.'])(
+	'префикс %s с метасимволом читается дословно, смещение верное',
+	(prefix) => {
+		const scan: PinScan = {
+			...NO_SCAN,
+			images: [{ image: 'a.b/c', tagPrefix: prefix, version: '2.0.0' }],
+		};
+		const text = `FROM a.b/c:${prefix}1.0.0\n`;
+		const [copy] = pinCopies('dockerfile', text, scan);
+		expect(text.slice(copy?.start, copy?.end)).toBe('1.0.0');
+		expect(rewritePinCopies('dockerfile', text, {}, scan).text).toBe(`FROM a.b/c:${prefix}2.0.0\n`);
+		// префикс как регулярка не должен совпасть: `v+` не читает `vv`, `v.` не читает `vX`
+		expect(
+			pinCopies(
+				'dockerfile',
+				`FROM a.b/c:${prefix === 'v+' ? 'vv' : prefix === 'v.' ? 'vX' : 'x'}1.0.0\n`,
+				scan,
+			),
+		).toStrictEqual([]);
+	},
+);
