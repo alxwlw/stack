@@ -180,7 +180,9 @@ function checkPins(settings: CanonSettings, entries: CanonSource['entries']): vo
 	const needs: [string, readonly string[]][] = [];
 	for (const name of RULE_NAMES) {
 		const pins = RULE_PINS[name];
-		if (settings.rules[name] !== undefined && pins !== null) needs.push([`"rules.${name}"`, pins]);
+		if (settings.rules[name] === undefined || pins === null) continue;
+		const sites = name === 'toolchain-pin' ? (settings.rules['toolchain-pin']?.sites ?? []) : [];
+		needs.push([`"rules.${name}"`, [...new Set([...pins, ...sites.map((s) => s.tool)])]]);
 	}
 	for (const group of RULE_GROUPS) {
 		const pins = GROUP_PINS[group];
@@ -208,6 +210,19 @@ function checkPins(settings: CanonSettings, entries: CanonSource['entries']): vo
 			}
 		}
 	}
+}
+
+// Образ следует записи каталога: группа и запись должны лежать в catalogs.json, иначе опечатка молча
+// выключила бы проверку образа.
+function checkImages(settings: CanonSettings, catalogs: CanonCatalogs): void {
+	const images = settings.rules['toolchain-pin']?.images ?? [];
+	images.forEach((img, i) => {
+		if (!Object.hasOwn(catalogs[img.catalog] ?? {}, img.package)) {
+			throw new Error(
+				`canon settings: "rules.toolchain-pin.images[${i}]" follows ${JSON.stringify(img.package)} of catalog ${JSON.stringify(img.catalog)}, which the canon's catalogs.json does not hold`,
+			);
+		}
+	});
 }
 
 // Единственное место, где canon/ читается с диска: manifest.json, settings.json и catalogs.json по разу,
@@ -246,6 +261,7 @@ export function readCanonSource(pkg: CanonPackage): CanonSource {
 		}
 	}
 	checkPins(settings, entries);
+	checkImages(settings, catalogs);
 	return {
 		settings,
 		entries,

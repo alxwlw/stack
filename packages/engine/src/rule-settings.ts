@@ -2,6 +2,7 @@
 // Лист: импортирует только тип FindingCode (canon-settings.ts импортирует его, а модули правил — canon.ts).
 // Нарушение — дефект пакета канона: обычная Error с тем же префиксом, что у canon-settings.ts.
 import type { FindingCode } from './findings.ts';
+import type { CatalogImage, PinSite, ToolchainPinParams } from './toolchain-pins.ts';
 
 // Группа правила включает правило `stack check`, файлов и каталогов не даёт.
 export const RULE_GROUPS = ['peers', 'repo-rules', 'guardrails'] as const;
@@ -115,7 +116,7 @@ export interface RuleParams {
 	'moon-toolchain-version': NoParams;
 	'moon-v1-toolchain': NoParams;
 	'moon-default-branch': { readonly branch: string; readonly reason: string };
-	'toolchain-pin': NoParams;
+	'toolchain-pin': ToolchainPinParams;
 }
 
 /** Включённые правила канона: имя → его параметры. */
@@ -156,6 +157,89 @@ function checkSeed(raw: unknown, dest: string, at: string): SeedSpec {
 		return bad(`${head} needs a non-empty "message"`);
 	}
 	return { kind: 'json-extends', package: pkg, message };
+}
+
+const NO_SPACE = /^\S+$/;
+const isWord = (v: unknown): v is string => typeof v === 'string' && NO_SPACE.test(v);
+
+function checkSite(raw: unknown, at: string): PinSite {
+	if (!isRecord(raw)) return bad(`"${at}" must be an object`);
+	const { kind } = raw;
+	if (kind !== 'action-input' && kind !== 'installer' && kind !== 'package-literal') {
+		return bad(`"${at}.kind" must be one of: action-input, installer, package-literal`);
+	}
+	const own = {
+		'action-input': ['action', 'input'],
+		installer: ['url'],
+		'package-literal': ['package'],
+	}[kind];
+	onlyKeys(raw, at, ['kind', 'tool', ...own]);
+	const { tool } = raw;
+	if (!isWord(tool)) return bad(`"${at}.tool" must be a non-empty string without whitespace`);
+	if (kind === 'package-literal') {
+		const { package: pkg } = raw;
+		if (typeof pkg !== 'string' || !PACKAGE_NAME.test(pkg)) {
+			return bad(`"${at}.package" must be a package name`);
+		}
+		return { kind, tool, package: pkg };
+	}
+	if (kind === 'installer') {
+		const { url } = raw;
+		if (typeof url !== 'string' || !/^https:\/\/\S+$/.test(url)) {
+			return bad(`"${at}.url" must be an https:// address without whitespace`);
+		}
+		return { kind, tool, url };
+	}
+	const { action, input } = raw;
+	if (!isWord(action) || action.includes('@')) {
+		return bad(`"${at}.action" must be an action name without a ref: no whitespace, no "@"`);
+	}
+	if (!isWord(input)) return bad(`"${at}.input" must be a non-empty string without whitespace`);
+	return { kind, tool, action, input };
+}
+
+function checkImage(raw: unknown, at: string): CatalogImage {
+	if (!isRecord(raw)) return bad(`"${at}" must be an object`);
+	onlyKeys(raw, at, ['image', 'tagPrefix', 'catalog', 'package']);
+	const { image, tagPrefix = '', catalog, package: pkg } = raw;
+	if (
+		!isWord(image) ||
+		image.includes('@') ||
+		image.slice(image.lastIndexOf('/') + 1).includes(':')
+	) {
+		return bad(`"${at}.image" must be an image name without tag or digest`);
+	}
+	if (!isWord(catalog)) return bad(`"${at}.catalog" must be a non-empty string without whitespace`);
+	if (typeof pkg !== 'string' || !PACKAGE_NAME.test(pkg)) {
+		return bad(`"${at}.package" must be a package name`);
+	}
+	if (typeof tagPrefix !== 'string' || /\s/.test(tagPrefix)) {
+		return bad(`"${at}.tagPrefix" must be a string without whitespace`);
+	}
+	return { image, tagPrefix, catalog, package: pkg };
+}
+
+function checkList<T>(
+	raw: unknown,
+	at: string,
+	item: (entry: unknown, at: string) => T,
+): readonly T[] {
+	if (!Array.isArray(raw)) return bad(`"${at}" must be an array of objects`);
+	return raw.map((entry, i) => item(entry, `${at}[${i}]`));
+}
+
+// Ключи не добавляются, пока их нет в настройках: `{}` остаётся `{}`.
+function checkToolchainPin(raw: Record<string, unknown>, at: string): ToolchainPinParams {
+	onlyKeys(raw, at, ['latest', 'sites', 'images']);
+	const out: { latest?: boolean; sites?: readonly PinSite[]; images?: readonly CatalogImage[] } =
+		{};
+	if (Object.hasOwn(raw, 'latest')) {
+		if (typeof raw.latest !== 'boolean') return bad(`"${at}.latest" must be true or false`);
+		out.latest = raw.latest;
+	}
+	if (Object.hasOwn(raw, 'sites')) out.sites = checkList(raw.sites, `${at}.sites`, checkSite);
+	if (Object.hasOwn(raw, 'images')) out.images = checkList(raw.images, `${at}.images`, checkImage);
+	return out;
 }
 
 const PARAMS_CHECKS: {
@@ -200,7 +284,7 @@ const PARAMS_CHECKS: {
 		}
 		return { branch, reason };
 	},
-	'toolchain-pin': noParams,
+	'toolchain-pin': checkToolchainPin,
 };
 
 // Включённые правила: имя из RULE_NAMES → объект параметров (пустой законен, если параметров нет).

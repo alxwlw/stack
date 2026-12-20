@@ -61,5 +61,5 @@ test('корневой package.json#packageManager — pnpm на пине кан
 
 test('в этом репозитории разошедшихся копий пинов нет', () => {
 	const canon = loadCanon({ profile: 'node', with: [], exceptions: [] });
-	expect(planToolchainPins(loadRepo(ROOT, canon), canon, [])).toStrictEqual([]);
+	expect(planToolchainPins(loadRepo(ROOT, canon), canon, {}, [])).toStrictEqual([]);
 });

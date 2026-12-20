@@ -24,7 +24,7 @@ const codes = <F extends { code: string }>(found: F[], code: string) =>
 
 test('Dockerfile с двумя разошедшимися копиями — одна находка и одна правка всего файла', () => {
 	const repo = testRepo(canon, { 'apps/api/Dockerfile': DOCKERFILE });
-	expect(planToolchainPins(repo, canon, [])).toStrictEqual([
+	expect(planToolchainPins(repo, canon, {}, [])).toStrictEqual([
 		{
 			code: 'toolchain-pin',
 			target: 'apps/api/Dockerfile',
@@ -39,8 +39,10 @@ test('Dockerfile с двумя разошедшимися копиями — о�
 });
 
 test('чистые файлы и репозиторий без копий — находок нет', () => {
-	expect(planToolchainPins(testRepo(canon, { Dockerfile: SYNCED }), canon, [])).toStrictEqual([]);
-	expect(planToolchainPins(testRepo(canon), canon, [])).toStrictEqual([]);
+	expect(planToolchainPins(testRepo(canon, { Dockerfile: SYNCED }), canon, {}, [])).toStrictEqual(
+		[],
+	);
+	expect(planToolchainPins(testRepo(canon), canon, {}, [])).toStrictEqual([]);
 });
 
 test('находки идут по пути файла; повторы в fix схлопнуты, в message — каждая копия', () => {
@@ -49,7 +51,7 @@ test('находки идут по пути файла; повторы в fix с
 		'.github/workflows/ci.yml': WORKFLOW,
 		'a/Dockerfile': SYNCED,
 	});
-	const found = planToolchainPins(repo, canon, []);
+	const found = planToolchainPins(repo, canon, {}, []);
 	expect(found.map((d) => d.target)).toStrictEqual(['.github/workflows/ci.yml', 'b/Dockerfile']);
 	expect(found[0]?.fix).toBe('.github/workflows/ci.yml: proto 0.60.2 → 0.64.0');
 	expect(found[1]?.message).toBe(
@@ -63,7 +65,7 @@ test('отставший .prototools без исключения: копии с�
 		'.prototools': 'node = "26.11.1"\npnpm = "11.28.5"\n',
 		Dockerfile: DOCKERFILE,
 	});
-	expect(planToolchainPins(repo, canon, []).map((d) => d.change)).toStrictEqual([
+	expect(planToolchainPins(repo, canon, {}, []).map((d) => d.change)).toStrictEqual([
 		{ kind: 'write', file: 'Dockerfile', content: SYNCED },
 	]);
 });
@@ -74,10 +76,10 @@ test('удержанный .prototools: сверка с пинами собст�
 		'.prototools': own,
 		Dockerfile: 'FROM node:26-slim\nFROM oven/bun:1.3-slim\n',
 	});
-	expect(planToolchainPins(repo, canon, HOLD).map((d) => d.fix)).toStrictEqual([
+	expect(planToolchainPins(repo, canon, {}, HOLD).map((d) => d.fix)).toStrictEqual([
 		'Dockerfile: node 26 → 24',
 	]);
-	expect(planToolchainPins(repo, canon, []).map((d) => d.fix)).toStrictEqual([
+	expect(planToolchainPins(repo, canon, {}, []).map((d) => d.fix)).toStrictEqual([
 		'Dockerfile: bun 1.3 → 1.4',
 	]);
 });
@@ -87,14 +89,14 @@ test.each([
 	['файл не разбирается', 'node = = "24"\n'],
 ])('удержанный .prototools, %s: пинов нет — находок нет', (_name, own) => {
 	const repo = testRepo(canon, { '.prototools': own, Dockerfile: 'FROM node:24-slim\n' });
-	expect(planToolchainPins(repo, canon, HOLD)).toStrictEqual([]);
+	expect(planToolchainPins(repo, canon, {}, HOLD)).toStrictEqual([]);
 });
 
 test('файл, которым владеет канон, правило не смотрит', () => {
 	const dest = '.github/workflows/stack-check.yml';
 	const owned = testCanon({ pins: PINS, files: [{ dest, content: 'jobs: {}\n' }] });
 	const repo = testRepo(owned, { [dest]: WORKFLOW });
-	expect(planToolchainPins(repo, owned, [])).toStrictEqual([]);
+	expect(planToolchainPins(repo, owned, {}, [])).toStrictEqual([]);
 	expect(plan(repo, owned).map((d) => d.code)).toStrictEqual(['file-drift']);
 });
 

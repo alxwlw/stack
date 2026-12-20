@@ -116,6 +116,12 @@ Not a pin copy, and never touched: a tag without a version (`node:lts`) or built
 named in `COPY --from`, a version range (`26.x`, `latest`), a list of versions or an expression (`${{ … }}`),
 `node-version-file` and a matrix entry.
 
+The canon can extend the rule with `toolchain-pin` parameters in its settings: `latest`, `sites` and `images`. With
+`{}`, as in the canon today, only the places above are read. A `sites` entry names a tool, and that tool must be a
+pin of the canon's `.prototools`; an `images` entry follows a package of a `catalogs.json` group, and that group must
+hold the package. A tool without a pin or an image without a catalog entry is an error of the canon package, raised
+when the canon is read.
+
 When `pnpm-workspace.yaml` sets `minimumReleaseAge` above zero, `sync` also keeps
 `minimumReleaseAgeExclude` covering every Own package's version, including the packages that arrive
 transitively as dependencies of `@alxwlw/stack`, so a rollout on the day of publication is not

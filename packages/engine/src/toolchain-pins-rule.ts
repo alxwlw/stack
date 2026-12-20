@@ -2,7 +2,7 @@ import { type Canon, parsePins } from './canon.ts';
 import type { Exception } from './exceptions.ts';
 import type { Drift } from './findings.ts';
 import type { Repo } from './repo.ts';
-import { pinSiteKind, rewritePinCopies } from './toolchain-pins.ts';
+import { pinSiteKind, rewritePinCopies, type ToolchainPinParams } from './toolchain-pins.ts';
 
 // Пины, с которыми сверяются копии. Исключение на .prototools — репозиторий держит свой тулчейн:
 // берутся строки его собственного файла (нет файла или он не разбирается — пинов нет). Иначе — пины
@@ -29,6 +29,7 @@ function pinsFor(
 export function planToolchainPins(
 	repo: Repo,
 	canon: Canon,
+	_params: ToolchainPinParams,
 	exceptions: readonly Exception[],
 ): Drift[] {
 	const pins = pinsFor(repo, canon, exceptions);

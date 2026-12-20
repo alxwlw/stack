@@ -6,6 +6,32 @@ import { isMap, isPair, isScalar, parseDocument, visit } from 'yaml';
 // из дерева: так кавычки, комментарии, отступы и концы строк остаются как были, а в диффе sync
 // меняются одни цифры версии.
 
+// Форма параметров правила `toolchain-pin`: места и образы, которые канон добавляет к встроенным.
+// Проверку формы делает rule-settings.ts, сверку с каноном — canon.ts; механизмы чтения мест — ниже.
+export type PinSite =
+	| { readonly kind: 'package-literal'; readonly tool: string; readonly package: string }
+	| {
+			readonly kind: 'action-input';
+			readonly tool: string;
+			readonly action: string;
+			readonly input: string;
+	  }
+	| { readonly kind: 'installer'; readonly tool: string; readonly url: string };
+
+export interface CatalogImage {
+	readonly image: string;
+	/** Текст тега перед версией; после проверки всегда строка, '' по умолчанию. */
+	readonly tagPrefix: string;
+	readonly catalog: string;
+	readonly package: string;
+}
+
+export interface ToolchainPinParams {
+	readonly latest?: boolean;
+	readonly sites?: readonly PinSite[];
+	readonly images?: readonly CatalogImage[];
+}
+
 export type PinSiteKind = 'dockerfile' | 'workflow';
 export type PinnedTool = 'node' | 'bun' | 'pnpm' | 'proto';
 

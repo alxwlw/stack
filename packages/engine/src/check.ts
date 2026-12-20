@@ -45,7 +45,7 @@ export const RULE_MODULES = {
 		report: (repo, _canon, params) => checkMoonDefaultBranch(repo, params.branch, params.reason),
 	},
 	'toolchain-pin': {
-		plan: (repo, canon, _params, exceptions) => planToolchainPins(repo, canon, exceptions),
+		plan: (repo, canon, params, exceptions) => planToolchainPins(repo, canon, params, exceptions),
 	},
 } satisfies RuleTable;
 
