@@ -154,6 +154,32 @@ corrected once. With `latest` on, `latest` in these places is a copy too. For ex
 
 Here `tool-a` and `tool-b` are pins of the canon's `.prototools`.
 
+An `images` entry (`image`, `tagPrefix`, `catalog`, `package`) makes the tag of an image in a Dockerfile `FROM` follow
+a catalog entry instead of a pin: `<image>:<tagPrefix><version>` with an optional `-<suffix>`, where `image` matches
+the whole name and `tagPrefix` (default none) is the text before the version. The version is one to three numbers,
+written at the precision of the entry's own, and the suffix stays. A tag without the prefix, `latest`, a tag built
+from a variable, an image pinned by digest (with or without a tag), an image under another registry and an image in
+`COPY --from` are not copies. When an exception `{ catalog, name }` holds the entry, the repo keeps its own version and
+the tag is not compared. For example, with `dev` holding `@scope/e2e` at `1.66.1`:
+
+```json
+{
+	"toolchain-pin": {
+		"images": [
+			{
+				"image": "registry.example/e2e",
+				"tagPrefix": "v",
+				"catalog": "dev",
+				"package": "@scope/e2e"
+			}
+		]
+	}
+}
+```
+
+`FROM registry.example/e2e:v1.65.2-slim` then becomes `FROM registry.example/e2e:v1.66.1-slim`, and the finding ends
+with `the tag of registry.example/e2e follows @scope/e2e of catalog dev`.
+
 When `pnpm-workspace.yaml` sets `minimumReleaseAge` above zero, `sync` also keeps
 `minimumReleaseAgeExclude` covering every Own package's version, including the packages that arrive
 transitively as dependencies of `@alxwlw/stack`, so a rollout on the day of publication is not

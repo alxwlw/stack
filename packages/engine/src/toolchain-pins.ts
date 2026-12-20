@@ -65,6 +65,8 @@ export interface PinCopy {
 	end: number;
 	/** Версия без кавычек в YAML: число, которое парсер мог бы прочитать иначе. */
 	plain: boolean;
+	/** Только у тега образа: версия записи каталога вместо пина по tool; undefined — сверять не с чем. */
+	catalog?: { target: string | undefined };
 }
 
 export interface PinChange {
@@ -72,6 +74,8 @@ export interface PinChange {
 	line: number;
 	from: string;
 	to: string;
+	/** Только у правки тега образа: цель — запись каталога, не пин. */
+	follows?: 'catalog';
 }
 
 const VERSION = /^\d+(?:\.\d+){0,2}$/;
@@ -102,8 +106,12 @@ export function pinSiteKind(path: string): PinSiteKind | undefined {
 }
 
 // Литерал `<пакет>@<версия>` — те же границы, что у `pnpm@`: группы — `<пакет>@`, версия, хэш.
+function escapeRegex(text: string): string {
+	return text.replaceAll(/[$()*+.?[\\\]^{|}-]/g, String.raw`\$&`);
+}
+
 function packageLiteral(name: string, latest: boolean): RegExp {
-	const escaped = name.replaceAll(/[$()*+.?[\\\]^{|}-]/g, String.raw`\$&`);
+	const escaped = escapeRegex(name);
 	const version = latest ? String.raw`\d+(?:\.\d+){0,2}|latest` : String.raw`\d+(?:\.\d+){0,2}`;
 	return new RegExp(
 		String.raw`(?<![\w@/.-])(${escaped}@)(${version})(\+[^\s"']*)?(?![\w.+-])`,
@@ -119,6 +127,13 @@ function dockerfileCopies(text: string, scan: PinScan): PinCopy[] {
 			? [{ tool: site.tool, regex: packageLiteral(site.package, latest) }]
 			: [],
 	);
+	// Тег образа каталога: образ целиком, префикс, 1–3 числа, необязательный суффикс; ни дайджеста, ни переменной.
+	const images = scan.images.map((target) => ({
+		target,
+		regex: new RegExp(
+			String.raw`^${escapeRegex(target.image)}:${escapeRegex(target.tagPrefix)}(\d+(?:\.\d+){0,2})(?:-[A-Za-z0-9._-]+)?$`,
+		),
+	}));
 	let offset = 0;
 	let line = 0;
 	for (const raw of text.split('\n')) {
@@ -127,6 +142,29 @@ function dockerfileCopies(text: string, scan: PinScan): PinCopy[] {
 		offset += raw.length + 1;
 		if (raw.trimStart().startsWith('#')) continue;
 		const from = DOCKER_FROM.exec(raw);
+		const imageToken = from?.[2];
+		if (from !== null && imageToken !== undefined) {
+			for (const { target, regex } of images) {
+				const version = regex.exec(imageToken)?.[1];
+				if (version === undefined) continue;
+				const start =
+					lineStart +
+					from[0].length -
+					imageToken.length +
+					target.image.length +
+					1 +
+					target.tagPrefix.length;
+				copies.push({
+					tool: target.image,
+					version,
+					line,
+					start,
+					end: start + version.length,
+					plain: false,
+					catalog: { target: target.version },
+				});
+			}
+		}
 		const token = from?.[2];
 		const image =
 			token === undefined ? undefined : (latest ? DOCKER_IMAGE_LATEST : DOCKER_IMAGE).exec(token);
@@ -338,10 +376,16 @@ export function rewritePinCopies(
 	const changes: PinChange[] = [];
 	const edits: { start: number; end: number; with: string }[] = [];
 	for (const copy of pinCopies(kind, text, scan)) {
-		const pin = pins[copy.tool];
+		const pin = copy.catalog === undefined ? pins[copy.tool] : copy.catalog.target;
 		const to = pin === undefined ? undefined : pinFor(copy.version, pin);
 		if (to === undefined || to === copy.version) continue;
-		changes.push({ tool: copy.tool, line: copy.line, from: copy.version, to });
+		changes.push({
+			tool: copy.tool,
+			line: copy.line,
+			from: copy.version,
+			to,
+			...(copy.catalog === undefined ? {} : { follows: 'catalog' as const }),
+		});
 		edits.push({
 			start: copy.start,
 			end: copy.end,
