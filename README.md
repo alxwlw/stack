@@ -237,10 +237,13 @@ is read from the floating `v1` tag, so a release updates it everywhere without a
 release moves the `v1` tag, and until then `#v1` and `@v1` still point at the previous release.
 
 Vulnerabilities come from osv.dev (`osvVulnerabilityAlerts`), so the App needs no Dependabot alerts permission. The
-option is experimental and sees direct dependencies only. What the preset switches off stays off for vulnerability
-fixes too: those versions move with a canon release.
+option is experimental, and compared with Dependabot alerts the repository loses advisories for GitHub Actions (osv.dev
+has no ecosystem for them). What the preset switches off stays off for vulnerability fixes too: those versions move
+with a canon release.
 
-One rule is not a switch-off: npm versions younger than a day are not proposed (`minimumReleaseAge: '1 day'`).
+One rule is not a switch-off: npm versions younger than a day are not proposed (`minimumReleaseAge: '1 day'`), except
+vulnerability fixes, which skip the wait; for a repo that sets `minimumReleaseAge` itself Renovate adds the fixed
+version to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` in that PR.
 Where `pnpm-workspace.yaml` sets `minimumReleaseAge` itself (strict mode), pnpm refuses a fresher version, so a
 Renovate PR for it would leave the lock file stale and fail its checks; elsewhere pnpm 12's built-in 1-day
 default is non-strict and falls back to an older version. The automerge preset, which comes later in `extends`,

@@ -40,7 +40,7 @@
 			enabled: false,
 		},
 		{
-			description: 'Где pnpm-workspace.yaml сам задаёт minimumReleaseAge (строгий режим), pnpm 12 не ставит npm-версию моложе этого срока: Renovate не предлагает её раньше, иначе лок не обновится и PR покраснеет; без явного значения встроенные сутки pnpm нестрогие и откатываются на прежнюю версию',
+			description: 'Где pnpm-workspace.yaml сам задаёт minimumReleaseAge (строгий режим), pnpm 12 не ставит npm-версию моложе этого срока: Renovate не предлагает её раньше, иначе лок не обновится и PR покраснеет; без явного значения встроенные сутки pnpm нестрогие и откатываются на прежнюю версию. Исправления уязвимостей срок не ждут (vulnerabilityAlerts сбрасывает его); у репозитория со своим minimumReleaseAge Renovate сам добавляет исправленную версию в minimumReleaseAgeExclude в том же PR',
 			matchDatasources: ['npm'],
 			minimumReleaseAge: '1 day',
 		},

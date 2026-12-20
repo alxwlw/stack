@@ -426,6 +426,45 @@ test('getInstallations: читает страницы, suspended_at → suspende
 	]);
 });
 
+// Срок запроса: `AbortSignal.timeout` подменён на уже сработавший сигнал и записывает срок, так
+// что тест не ждёт 30 секунд; подмена `fetch` отвечает отказом, когда сигнал сработал.
+test('запрос к GitHub несёт срок 30 секунд: зависший ответ — исключение, а не ожидание', async () => {
+	const originalTimeout = AbortSignal.timeout;
+	const deadlines: number[] = [];
+	AbortSignal.timeout = ((ms: number) => {
+		deadlines.push(ms);
+		return AbortSignal.abort();
+	}) as typeof AbortSignal.timeout;
+	let error: unknown;
+	try {
+		await withFetchHanging(async () => {
+			try {
+				await isSyncActive('acme/app', 't');
+			} catch (e) {
+				error = e;
+			}
+		});
+	} finally {
+		AbortSignal.timeout = originalTimeout;
+	}
+	expect(deadlines).toStrictEqual([30_000]);
+	expect(error).toBeInstanceOf(Error);
+});
+
+async function withFetchHanging(run: () => Promise<void>): Promise<void> {
+	const original = globalThis.fetch;
+	globalThis.fetch = ((_input: string | URL | Request, init?: RequestInit) =>
+		new Promise<Response>((_resolve, reject) => {
+			init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+			if (init?.signal?.aborted) reject(new Error('aborted'));
+		})) as typeof fetch;
+	try {
+		await run();
+	} finally {
+		globalThis.fetch = original;
+	}
+}
+
 test('isSyncActive: active — true; disabled_manually и 404 — false; 403 и 500 — исключение', async () => {
 	const ask = async (status: number, body?: unknown) => {
 		let answer: boolean | undefined;

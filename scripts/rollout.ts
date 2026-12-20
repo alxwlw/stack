@@ -95,6 +95,9 @@ export function signAppJwt(
 	return `${signingInput}.${base64url(signature)}`;
 }
 
+/** Срок одного запроса: зависший ответ считается сбоем, а не держит рассылку до конца задачи. */
+const REQUEST_TIMEOUT_MS = 30_000;
+
 async function githubFetch(
 	path: string,
 	jwtOrToken: string,
@@ -103,6 +106,7 @@ async function githubFetch(
 ): Promise<Response> {
 	return await fetch(`https://api.github.com${path}`, {
 		method,
+		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 		headers: {
 			authorization: `Bearer ${jwtOrToken}`,
 			accept: 'application/vnd.github+json',
