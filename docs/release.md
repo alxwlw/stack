@@ -105,13 +105,17 @@ it before the first release tag that carries it). Check with `npm view <name> di
 ## Rollout
 
 When `publish` succeeds, which means every tarball is already served, `rollout.yml` runs `bun scripts/rollout.ts`. It signs a JWT for the GitHub App,
-takes the App's installation token for each consumer's owner, and dispatches the `stack-sync` workflow on the
-consumer's `main` with the version as input. The consumers are the lines of the `STACK_CONSUMERS`
-secret (`owner/repo`, one per line); the App credentials are `STACK_BOT_APP_ID` and
-`STACK_BOT_PRIVATE_KEY`. An empty list is not an error: the run logs that there is nothing to roll out.
+walks the installations of the GitHub App with their installation tokens, and dispatches the `stack-sync`
+workflow, with the version as input, on the default branch of every consumer. A consumer is a repository of
+an installation that is not archived, not disabled and has an active `stack-sync.yml`; there is no list to
+join. An installation the account owner suspended is skipped on purpose and is not counted. The App
+credentials are `STACK_BOT_APP_ID` and `STACK_BOT_PRIVATE_KEY`.
 
-This repository is public, so the log carries counters only: `dispatched: N, failed: M`. A failed
-dispatch is counted and its message is dropped, because it can name the consumer.
+This repository is public, so the log carries counters only:
+`installations: 2, consumers: 3, dispatched: 3, failed: 0`. `failed` counts every installation whose token or
+repository list could not be read, every repository whose workflow could not be read and every failed
+dispatch; the message of each is dropped, because it can name the consumer. A run with `failed > 0` or with
+`consumers: 0` ends red.
 
 On the consumer side the reusable `sync.yml` keeps a short safety wait (12 attempts) for
 `@alxwlw/stack@X.Y.Z` and for every Own package among its dependencies, which `bunx` installs, in case
@@ -172,8 +176,9 @@ literal and the tag in the same release.
 
 ## After a release
 
-- Compare `dispatched` and `failed` in the rollout run with the previous rollout. A rise in `failed`
-  means a consumer without an App installation, or a typo in the `STACK_CONSUMERS` secret.
+- Compare `consumers` in the rollout run with the previous rollout: a drop means a repository lost the App
+  or its `stack-sync.yml`. A red run means a delivery that did not happen; re-run one consumer with the
+  command below.
 - Check the `stack-sync` run of each consumer.
 - Re-run one consumer by hand:
 
