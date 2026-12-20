@@ -1,10 +1,22 @@
 {
 	"name": "@alxwlw/tsconfig",
 	"version": "1.22.0",
+	"description": "TypeScript ≥ 7.1 tsconfig presets: base, node, library, react, refs (project references), nest and bun.",
+	"keywords": [
+		"tsconfig",
+		"typescript",
+		"typescript-7",
+		"project-references",
+		"node",
+		"react",
+		"nestjs",
+		"bun"
+	],
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/alxwlw/stack.git"
+		"url": "git+https://github.com/alxwlw/stack.git",
+		"directory": "packages/tsconfig"
 	},
 	"files": [
 		"*.json"

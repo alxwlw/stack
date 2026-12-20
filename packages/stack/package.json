@@ -1,10 +1,27 @@
 {
 	"name": "@alxwlw/stack",
 	"version": "1.22.0",
+	"description": "Toolchain canon for pnpm + moon repositories and the CLI that keeps it in sync: lint, format, tsconfig, CI workflows and pinned versions, with a drift check for CI.",
+	"keywords": [
+		"toolchain",
+		"monorepo",
+		"config-sync",
+		"drift",
+		"cli",
+		"pnpm",
+		"moon",
+		"proto",
+		"oxlint",
+		"oxfmt",
+		"tsconfig",
+		"renovate",
+		"bun"
+	],
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/alxwlw/stack.git"
+		"url": "git+https://github.com/alxwlw/stack.git",
+		"directory": "packages/stack"
 	},
 	"bin": {
 		"stack": "src/cli.ts"

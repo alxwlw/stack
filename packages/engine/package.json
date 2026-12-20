@@ -2,10 +2,21 @@
 	"name": "@alxwlw/stack-engine",
 	"version": "1.22.0",
 	"description": "Engine that checks and syncs a repository against the canon its canon package brings.",
+	"keywords": [
+		"toolchain",
+		"monorepo",
+		"config-sync",
+		"drift",
+		"canon",
+		"lint",
+		"ci",
+		"bun"
+	],
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/alxwlw/stack.git"
+		"url": "git+https://github.com/alxwlw/stack.git",
+		"directory": "packages/engine"
 	},
 	"exports": {
 		".": "./src/main.ts",
