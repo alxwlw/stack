@@ -186,7 +186,8 @@ function lockstepVersion(pkgs: ReleasePackage[]): string {
 
 if (import.meta.main) {
 	const [command, arg = ''] = Bun.argv.slice(2);
-	const usage = 'usage: bun scripts/release.ts version <X.Y.Z> | check-tag <tag> | publish';
+	const usage =
+		'usage: bun scripts/release.ts version <X.Y.Z> | sync-version | check-tag <tag> | publish';
 	if (command === 'publish') {
 		const npm = process.env.NPM;
 		if (npm === undefined || npm === '') {
@@ -199,6 +200,16 @@ if (import.meta.main) {
 			const registry = npmRegistry(npm, process.cwd());
 			await publishAll(pkgs, registry);
 			await waitPublished(pkgs, version, registry, WAIT_BUDGET);
+		} catch (e) {
+			console.error(e instanceof Error ? e.message : String(e));
+			process.exit(1);
+		}
+		process.exit(0);
+	}
+	if (command === 'sync-version') {
+		// Шаг `release:version` после `changeset version`: тот пишет package.json, а про catalogs.json не знает.
+		try {
+			setVersion(process.cwd(), lockstepVersion(releasePackages(process.cwd())));
 		} catch (e) {
 			console.error(e instanceof Error ? e.message : String(e));
 			process.exit(1);

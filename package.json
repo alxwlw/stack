@@ -5,9 +5,11 @@
 	"scripts": {
 		"test": "bun test",
 		"lint": "oxlint --type-aware",
-		"format": "oxfmt ."
+		"format": "oxfmt .",
+		"release:version": "changeset version && bun scripts/release.ts sync-version && pnpm install --lockfile-only"
 	},
 	"devDependencies": {
+		"@changesets/cli": "3.2.0",
 		"@types/bun": "catalog:dev",
 		"@types/node": "catalog:dev",
 		"dependency-cruiser": "catalog:dev",
