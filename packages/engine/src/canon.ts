@@ -217,7 +217,8 @@ function checkPins(settings: CanonSettings, entries: CanonSource['entries']): vo
 function checkImages(settings: CanonSettings, catalogs: CanonCatalogs): void {
 	const images = settings.rules['toolchain-pin']?.images ?? [];
 	images.forEach((img, i) => {
-		if (!Object.hasOwn(catalogs[img.catalog] ?? {}, img.package)) {
+		const group = Object.hasOwn(catalogs, img.catalog) ? catalogs[img.catalog] : undefined;
+		if (group === undefined || !Object.hasOwn(group, img.package)) {
 			throw new Error(
 				`canon settings: "rules.toolchain-pin.images[${i}]" follows ${JSON.stringify(img.package)} of catalog ${JSON.stringify(img.catalog)}, which the canon's catalogs.json does not hold`,
 			);

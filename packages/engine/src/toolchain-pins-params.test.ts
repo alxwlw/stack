@@ -138,6 +138,11 @@ test('чтение канона: образ, чья запись не лежит
 	expect(() => readWith(params, PINS, { dev: { '@playwright/test': '1.66.1' } })).not.toThrow();
 });
 
+test('чтение канона: группа и запись образа ищутся без цепочки прототипов', () => {
+	const params = { images: [{ image: 'i', catalog: 'constructor', package: 'name' }] };
+	expect(() => readWith(params, PINS, { dev: {} })).toThrow('does not hold');
+});
+
 test('{} даёт прежние находки: новые места не читаются', () => {
 	const canon = testCanon({
 		pins: { bun: '1.4.5', moon: '2.6.10', uv: '0.14.0' },
