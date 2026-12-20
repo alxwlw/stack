@@ -338,7 +338,7 @@ the repo job once (Renovate source, repository run: "Restarting repository job a
 
 A pull request that fixes a vulnerability does not wait the 3 days: the vulnerability rule is appended after all other
 rules and carries `force: { ...vulnerabilityAlerts }`, whose default holds `minimumReleaseAge: null`, and a forced option
-is re-applied over the config after every rule merge (Renovate source, `vulnerabilities.ts` and `mergeChildConfig`). The
+is re-applied over the config after every rule merge (Renovate source: the vulnerability rules and the config merge). The
 default holds no `automerge`, so a patch fix merges by itself like any other patch. A dependency the preset switches off
 (`enabled: false`) stays skipped: the vulnerability rule does not set `enabled`, so nothing lifts the skip.
 
