@@ -34,12 +34,25 @@ test('dockerfile: @moonrepo/cli@<версия> → пин, точность со
 		'# RUN npm i -g @moonrepo/cli@1.0.0',
 		'RUN npm i @moonrepo/cli-extra@1.0.0',
 		'RUN npm i @moonrepo/cli@2.6.1.4',
+		'RUN npm i foo/@moonrepo/cli@2.6.1',
+		'RUN npm i x@moonrepo/cli@2.6.1',
 		'',
 	].join('\n');
 	const first = rewritePinCopies('dockerfile', text, PINS, SCAN);
 	expect(first.text).toBe(text.replace('cli@2.6.1\n', 'cli@2.6.10\n'));
 	expect(first.changes).toStrictEqual([{ tool: 'moon', line: 2, from: '2.6.1', to: '2.6.10' }]);
 	expect(rewritePinCopies('dockerfile', first.text, PINS, SCAN).changes).toStrictEqual([]);
+});
+
+test('dockerfile: точка в имени пакета места — не любой символ', () => {
+	const scan: PinScan = {
+		...NO_SCAN,
+		sites: [{ kind: 'package-literal', tool: 'moon', package: '@s/a.b' }],
+	};
+	const text = 'RUN npm i @s/a.b@1.0.0\nRUN npm i @s/aXb@1.0.0\n';
+	const result = rewritePinCopies('dockerfile', text, PINS, scan);
+	expect(result.text).toBe('RUN npm i @s/a.b@2.6.10\nRUN npm i @s/aXb@1.0.0\n');
+	expect(result.changes).toStrictEqual([{ tool: 'moon', line: 1, from: '1.0.0', to: '2.6.10' }]);
 });
 
 test('action: version шага astral-sh/setup-uv → пин; по SHA тоже; version другого action и выражение — нет', () => {
