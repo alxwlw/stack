@@ -105,13 +105,19 @@ it before the first release tag that carries it). Check with `npm view <name> di
 ## Rollout
 
 When `publish` succeeds, which means every tarball is already served, `rollout.yml` runs `bun scripts/rollout.ts`. It signs a JWT for the GitHub App,
-takes the App's installation token for each consumer's owner, and dispatches the `stack-sync` workflow on the
-consumer's `main` with the version as input. The consumers are the lines of the `STACK_CONSUMERS`
-secret (`owner/repo`, one per line); the App credentials are `STACK_BOT_APP_ID` and
-`STACK_BOT_PRIVATE_KEY`. An empty list is not an error: the run logs that there is nothing to roll out.
+walks its installations with their installation tokens, and dispatches the `stack-sync`
+workflow, with the version as input, on the default branch of every consumer. A consumer is a repository of
+an installation that is not archived, not disabled and has an active sync workflow; there is no list to
+join. An installation the account owner suspended is skipped on purpose and is not counted. The App
+credentials are `STACK_BOT_APP_ID` and `STACK_BOT_PRIVATE_KEY`.
+The script takes no arguments except `--list`; any other argument is an error raised before the first request, so a
+mistyped flag never starts a real rollout.
 
-This repository is public, so the log carries counters only: `dispatched: N, failed: M`. A failed
-dispatch is counted and its message is dropped, because it can name the consumer.
+This repository is public, so the log carries counters only:
+`installations: 2, consumers: 3, dispatched: 3, failed: 0`. `failed` counts every installation whose token or
+repository list could not be read, every repository whose workflow could not be read and every failed
+dispatch; the message of each is dropped, because it can name the consumer. A run with `failed > 0` or with
+`consumers: 0` ends red.
 
 On the consumer side the reusable `sync.yml` keeps a short safety wait (12 attempts) for
 `@alxwlw/stack@X.Y.Z` and for every Own package among its dependencies, which `bunx` installs, in case
@@ -119,6 +125,15 @@ the consumer's runner sees the registry later than the publisher did, then runs
 `bunx @alxwlw/stack@X.Y.Z sync-pr`; the command waits for every Own package, the `@alxwlw/*` entries of
 the canon's `dev` catalog and the `@alxwlw/*` dependencies of `@alxwlw/stack` (12 attempts) before
 `pnpm install`, then opens the PR.
+
+### List the consumers
+
+`bun scripts/rollout.ts --list`, with `STACK_BOT_APP_ID` and `STACK_BOT_PRIVATE_KEY` in the environment, prints the
+repositories the next rollout would reach, one per line and sorted, then
+`installations: 2, consumers: 3, failed: 0`. It dispatches nothing and needs no `VERSION`. Run it before tagging
+a release whenever the set of consumers changed. It exits 1 on the same conditions as the rollout (a walk failure
+or no consumer). It refuses to run in Actions (`GITHUB_ACTIONS` set), because the log of this repository is public
+and this is the one mode that prints repository names.
 
 ### VERSION arrives with the tag prefix
 
@@ -172,8 +187,11 @@ literal and the tag in the same release.
 
 ## After a release
 
-- Compare `dispatched` and `failed` in the rollout run with the previous rollout. A rise in `failed`
-  means a consumer without an App installation, or a typo in the `STACK_CONSUMERS` secret.
+- Compare `consumers` in the rollout run with the previous rollout: a drop can mean a repository lost the App
+  or its sync workflow, was archived, lost its installation to a suspension, or failed to read. A red run
+  means a delivery that did not happen, and its log names nobody: run `bun scripts/rollout.ts --list` (it
+  needs the App credentials), then look for the consumer with no `stack-sync` run of this version, and re-run
+  it with the command below.
 - Check the `stack-sync` run of each consumer.
 - Re-run one consumer by hand:
 

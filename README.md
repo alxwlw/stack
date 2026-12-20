@@ -222,8 +222,8 @@ files:
 - `.github/workflows/renovate.yml` (canon, overwritten) runs Renovate every day at 06:00 UTC and on
   demand (`workflow_dispatch`, with a `debug` log level when a run needs explaining). It calls the
   reusable `alxwlw/stack/.github/workflows/renovate.yml@v1` under a GitHub App (`RENOVATE_APP_ID`, `RENOVATE_APP_PRIVATE_KEY`;
-  Repository: Checks, Commit statuses, Contents, Issues, Pull requests, Workflows read and write; Administration, Dependabot
-  alerts, Metadata read; Organization: Members read). There is no PAT fallback since 1.19.0: without the App secrets the run fails. A fine-grained PAT has no Checks permission, so auto-merge never worked under one, and a PAT in Actions secrets is the owner's account in every workflow that can read them. The reusable workflow still declares the unused `token` secret, so a caller from an older canon that passes `RENOVATE_TOKEN` stays valid until its sync-PR. The workflow sets `RENOVATE_IGNORE_PR_AUTHOR` and `RENOVATE_GIT_IGNORED_AUTHORS` (Renovate's default commit author), so PRs opened under the old PAT stay managed and their branches don't read as edited by someone else.
+  Repository: Checks, Commit statuses, Contents, Issues, Pull requests, Workflows read and write; Administration,
+  Metadata read; Organization: Members read). There is no PAT fallback since 1.19.0: without the App secrets the run fails. A fine-grained PAT has no Checks permission, so auto-merge never worked under one, and a PAT in Actions secrets is the owner's account in every workflow that can read them. The reusable workflow still declares the unused `token` secret, so a caller from an older canon that still passes a PAT through it stays valid until its sync-PR. The workflow sets `RENOVATE_IGNORE_PR_AUTHOR` and `RENOVATE_GIT_IGNORED_AUTHORS` (Renovate's default commit author), so PRs opened under the old PAT stay managed and their branches don't read as edited by someone else.
 - `renovate.json5` (seeded once, yours to edit) extends `config:recommended`, the canon preset
   `github>alxwlw/stack//renovate/canon.json5#v1` and the automerge preset
   `github>alxwlw/stack//renovate/automerge.json5#v1` (see Automerge below). It isn't seeded when the repo already has a
@@ -236,7 +236,14 @@ of Dockerfiles and the `node-version`, `bun-version` and `proto-version` inputs 
 is read from the floating `v1` tag, so a release updates it everywhere without a PR: the update arrives once the
 release moves the `v1` tag, and until then `#v1` and `@v1` still point at the previous release.
 
-One rule is not a switch-off: npm versions younger than a day are not proposed (`minimumReleaseAge: '1 day'`).
+Vulnerabilities come from osv.dev (`osvVulnerabilityAlerts`), so the App needs no Dependabot alerts permission. The
+option is experimental, and compared with Dependabot alerts the repository loses advisories for GitHub Actions (osv.dev
+has no ecosystem for them). What the preset switches off stays off for vulnerability fixes too: those versions move
+with a canon release.
+
+One rule is not a switch-off: npm versions younger than a day are not proposed (`minimumReleaseAge: '1 day'`), except
+vulnerability fixes, which skip the wait; for a repo that sets `minimumReleaseAge` itself Renovate adds the fixed
+version to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` in that PR.
 Where `pnpm-workspace.yaml` sets `minimumReleaseAge` itself (strict mode), pnpm refuses a fresher version, so a
 Renovate PR for it would leave the lock file stale and fail its checks; elsewhere pnpm 12's built-in 1-day
 default is non-strict and falls back to an older version. The automerge preset, which comes later in `extends`,
@@ -332,6 +339,10 @@ above (a fine-grained PAT has no Checks permission). The branch is rebased only 
 not each time the base moves: otherwise Renovate rebases it on every run and a busy `main` outruns the merge (Renovate
 source, branch reuse: `determineRebaseWhenValue`). It merges at most two PRs per run in a repo: after a merge it restarts
 the repo job once (Renovate source, repository run: "Restarting repository job after automerge result").
+
+A pull request that fixes a vulnerability does not wait the 3 days, and a patch fix merges by itself on the next run once
+its checks are green. The reason is in Renovate's source: the vulnerability rule forces the `minimumReleaseAge: null` of
+`vulnerabilityAlerts` over every other rule, and that default sets no `automerge`.
 
 ### Night window
 
@@ -765,7 +776,7 @@ below carries the new pins out.
 ### Rollout to consumers
 
 A release pushes itself out. When `publish` succeeds, the canon dispatches `stack-sync.yml` in every
-repository on its consumer list; that workflow runs `stack sync-pr` for the new version
+repository where the App is installed and the sync workflow is active; that workflow runs `stack sync-pr` for the new version
 (`bunx @alxwlw/stack@<version> sync-pr`) and, if anything changed, opens a PR on branch
 `stack/v<version>`. Re-dispatching the same version force-updates that
 branch and reuses the open PR instead of opening a second one. After a rollout the consumer is left with at most one sync-PR on its base,
@@ -783,11 +794,12 @@ which a consumer installs on its own repositories. It asks for exactly what open
 else. Tokens are minted per installation and expire within the hour, so the canon never holds a
 long-lived credential for a consumer.
 
-A repository joins the list after its first sync lands: the dispatch target
-(`.github/workflows/stack-sync.yml`) is itself a canon file, so the first adoption is a PR you open
-yourself with `stack init` and `stack sync`.
+A repository becomes a consumer when the App is installed on it and the first sync has put the sync workflow
+on its default branch: the dispatch target is itself a canon file, so the first adoption is a PR you open
+yourself with `stack init` and `stack sync`. The canon reads the consumers from the installations of the App
+(not archived, not disabled, workflow active) and dispatches on each default branch; a suspended installation
+is skipped.
 
-The consumer list is the `STACK_CONSUMERS` secret of this repository (`owner/repo`, one per line).
 A consumer tunes its sync with one repository variable: `STACK_SYNC_BASE` opens the PR against that
 branch instead of the default one (for a repo whose default branch only takes merges from another).
 `STACK_SYNC_INSTALL` is no longer read: the repository decides itself — a root `package.json` means the

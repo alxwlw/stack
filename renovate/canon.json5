@@ -1,13 +1,16 @@
 // Канон alxwlw/stack для Renovate: всё, что двигает `stack sync`, бот у потребителя не трогает —
 // иначе его PR разводят репо с каноном, а следующий sync откатывает их обратно.
 // Подключение: extends: ['config:recommended', 'github>alxwlw/stack//renovate/canon.json5#v1'].
-// Только `enabled: false` и выдержка npm, которую диктует pnpm канона: группы, расписание, ignorePaths и прочее
+// Только `enabled: false`, выдержка npm, которую диктует pnpm канона, и `osvVulnerabilityAlerts`: группы, расписание, ignorePaths и прочее
 // остаются за потребителем.
 {
 	$schema: 'https://docs.renovatebot.com/renovate-schema.json',
 	// Статус renovate/stability-days выключен с тех пор, когда Renovate шёл под PAT без права на commit statuses
 	// (403, и Renovate бросал весь прогон). Выдержка работает и без статуса.
 	statusCheckNames: { minimumReleaseAge: null },
+	// Dependabot alerts у потребителей не нужны: база osv.dev читается без прав GitHub. Опция экспериментальная и
+	// видит только прямые зависимости.
+	osvVulnerabilityAlerts: true,
 	packageRules: [
 		{
 			description: 'Пакеты канона и ссылки на workflow/action стека (alxwlw/stack/...@v1) двигает stack sync',
@@ -37,7 +40,7 @@
 			enabled: false,
 		},
 		{
-			description: 'Где pnpm-workspace.yaml сам задаёт minimumReleaseAge (строгий режим), pnpm 12 не ставит npm-версию моложе этого срока: Renovate не предлагает её раньше, иначе лок не обновится и PR покраснеет; без явного значения встроенные сутки pnpm нестрогие и откатываются на прежнюю версию',
+			description: 'Где pnpm-workspace.yaml сам задаёт minimumReleaseAge (строгий режим), pnpm 12 не ставит npm-версию моложе этого срока: Renovate не предлагает её раньше, иначе лок не обновится и PR покраснеет; без явного значения встроенные сутки pnpm нестрогие и откатываются на прежнюю версию. Исправления уязвимостей срок не ждут (vulnerabilityAlerts сбрасывает его); у репозитория со своим minimumReleaseAge Renovate сам добавляет исправленную версию в minimumReleaseAgeExclude в том же PR',
 			matchDatasources: ['npm'],
 			minimumReleaseAge: '1 day',
 		},

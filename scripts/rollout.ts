@@ -4,63 +4,77 @@ import { appendFileSync } from 'node:fs';
 import { stripTagPrefix } from './release.ts';
 
 export const DISPATCH_WORKFLOW = 'stack-sync.yml';
-const DISPATCH_REF = 'main';
 
 export interface Installation {
 	id: number;
-	login: string;
+	suspended: boolean;
+}
+
+export interface Repository {
+	fullName: string;
+	defaultBranch: string;
+	archived: boolean;
+	disabled: boolean;
+}
+
+/** Потребитель: репозиторий, ветка вызова и токен его установки. Токен нигде не печатается. */
+export interface Consumer {
+	repo: string;
+	ref: string;
+	token: string;
+}
+
+export interface Discovery {
+	installations: number;
+	consumers: Consumer[];
+	failed: number;
 }
 
 export interface RolloutResult {
+	installations: number;
+	consumers: number;
 	dispatched: number;
 	failed: number;
 }
 
-export interface RolloutDeps {
-	getToken: (installationId: number) => Promise<string>;
-	dispatch: (repo: string, token: string, version: string) => Promise<void>;
-}
-
-/** Установка App, чей `account.login` совпадает с владельцем `owner/repo`, — токеном одной
- * установки нельзя разослать в обе организации потребителей сразу. GitHub гарантирует
- * уникальность логина без учёта регистра, поэтому сравнение регистронезависимое: иначе опечатка
- * в регистре в `STACK_CONSUMERS` молча уходит в `failed`, неотличимо от отсутствующей установки
- * (правило K — без имён в логе диагностировать нечем). */
-export function pickInstallation(
-	installations: Installation[],
-	repo: string,
-): Installation | undefined {
-	const owner = repo.split('/')[0]?.toLowerCase();
-	return installations.find((i) => i.login.toLowerCase() === owner);
-}
-
 /**
- * Рассылает `workflow_dispatch` каждому потребителю из `consumers` (`owner/repo` построчно).
- * Печатает и возвращает только счётчики: **ни имя репозитория, ни текст ошибки dispatch не
- * должны попасть в лог публичного репозитория** (репозиторий публичный, см. docs/release.md, «Rollout»).
- * Поэтому per-repo сбой гасится в `failed`, а не пробрасывается или логируется.
+ * Обходит установки приложения и собирает потребителей: репозиторий не архивный, не выключенный
+ * и с активным workflow синхронизации. Приостановленная установка пропускается и не считается: её
+ * владелец выключил приложение намеренно. Любой сбой обхода — `failed`, без текста ошибки
+ * (правило публичного лога: имя репозитория может быть в сообщении). Ошибка `getInstallations`
+ * пробрасывается: без списка установок обходить нечего.
  */
-export async function rollout(
-	consumers: string[],
-	installations: Installation[],
-	version: string,
-	deps: RolloutDeps,
-): Promise<RolloutResult> {
-	let dispatched = 0;
+export async function discover(github: GitHubApi, jwt: string): Promise<Discovery> {
+	const installations = (await github.getInstallations(jwt)).filter((i) => !i.suspended);
+	const consumers: Consumer[] = [];
 	let failed = 0;
-	for (const repo of consumers) {
+	for (const installation of installations) {
+		let token: string;
+		let repositories: Repository[];
 		try {
-			const installation = pickInstallation(installations, repo);
-			if (!installation) throw new Error('no installation for owner');
-			const token = await deps.getToken(installation.id);
-			await deps.dispatch(repo, token, version);
-			dispatched += 1;
+			token = await github.getInstallationToken(installation.id, jwt);
+			repositories = await github.getRepositories(token);
 		} catch {
-			// Ошибка (в т.ч. её message) может нести имя репозитория — не логируем её нигде.
 			failed += 1;
+			continue;
+		}
+		for (const repository of repositories) {
+			if (repository.archived || repository.disabled) continue;
+			try {
+				if (await github.isSyncActive(repository.fullName, token)) {
+					consumers.push({ repo: repository.fullName, ref: repository.defaultBranch, token });
+				}
+			} catch {
+				failed += 1;
+			}
 		}
 	}
-	return { dispatched, failed };
+	return { installations: installations.length, consumers, failed };
+}
+
+/** Код выхода: недоставка и пустой список красят прогон. */
+export function exitCode(result: { consumers: number; failed: number }): 0 | 1 {
+	return result.failed > 0 || result.consumers === 0 ? 1 : 0;
 }
 
 function base64url(input: Buffer | string): string {
@@ -81,14 +95,18 @@ export function signAppJwt(
 	return `${signingInput}.${base64url(signature)}`;
 }
 
-async function githubRequest(
+/** Срок одного запроса: зависший ответ считается сбоем, а не держит рассылку до конца задачи. */
+const REQUEST_TIMEOUT_MS = 30_000;
+
+async function githubFetch(
 	path: string,
 	jwtOrToken: string,
 	method: 'GET' | 'POST',
 	body?: unknown,
-) {
-	const res = await fetch(`https://api.github.com${path}`, {
+): Promise<Response> {
+	return await fetch(`https://api.github.com${path}`, {
 		method,
+		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 		headers: {
 			authorization: `Bearer ${jwtOrToken}`,
 			accept: 'application/vnd.github+json',
@@ -96,14 +114,40 @@ async function githubRequest(
 		},
 		...(body === undefined ? {} : { body: JSON.stringify(body) }),
 	});
+}
+
+async function githubRequest(
+	path: string,
+	jwtOrToken: string,
+	method: 'GET' | 'POST',
+	body?: unknown,
+) {
+	const res = await githubFetch(path, jwtOrToken, method, body);
 	if (!res.ok) throw new Error(`GitHub API ${method} ${path}: ${res.status}`);
 	return res;
 }
 
+/** Читает все страницы: следующая запрашивается, пока заголовок `link` несёт `rel="next"`. */
+async function getPages<T>(
+	path: string,
+	jwtOrToken: string,
+	items: (body: unknown) => T[],
+): Promise<T[]> {
+	const all: T[] = [];
+	for (let page = 1; ; page += 1) {
+		const res = await githubRequest(`${path}?per_page=100&page=${page}`, jwtOrToken, 'GET');
+		all.push(...items(await res.json()));
+		if (!/rel="next"/.test(res.headers.get('link') ?? '')) return all;
+	}
+}
+
 export async function getInstallations(jwt: string): Promise<Installation[]> {
-	const res = await githubRequest('/app/installations', jwt, 'GET');
-	const body = (await res.json()) as { id: number; account: { login: string } }[];
-	return body.map((i) => ({ id: i.id, login: i.account.login }));
+	return await getPages('/app/installations', jwt, (body) =>
+		(body as { id: number; suspended_at: string | null }[]).map((i) => ({
+			id: i.id,
+			suspended: i.suspended_at !== null,
+		})),
+	);
 }
 
 export async function getInstallationToken(installationId: number, jwt: string): Promise<string> {
@@ -116,22 +160,53 @@ export async function getInstallationToken(installationId: number, jwt: string):
 	return body.token;
 }
 
-export function dispatchRequest(version: string): { ref: string; inputs: Record<string, string> } {
-	return { ref: DISPATCH_REF, inputs: { version } };
+export async function getRepositories(token: string): Promise<Repository[]> {
+	return await getPages('/installation/repositories', token, (body) =>
+		(
+			body as {
+				repositories: {
+					full_name: string;
+					default_branch: string;
+					archived: boolean;
+					disabled: boolean;
+				}[];
+			}
+		).repositories.map((r) => ({
+			fullName: r.full_name,
+			defaultBranch: r.default_branch,
+			archived: r.archived,
+			disabled: r.disabled,
+		})),
+	);
 }
 
-export async function dispatchSync(repo: string, token: string, version: string): Promise<void> {
+/** 200 и `active` — да; 200 с другим состоянием и 404 — нет; любой другой ответ — исключение. */
+export async function isSyncActive(repo: string, token: string): Promise<boolean> {
+	const path = `/repos/${repo}/actions/workflows/${DISPATCH_WORKFLOW}`;
+	const res = await githubFetch(path, token, 'GET');
+	if (res.status === 404) return false;
+	if (!res.ok) throw new Error(`GitHub API GET ${path}: ${res.status}`);
+	return ((await res.json()) as { state: string }).state === 'active';
+}
+
+export function dispatchRequest(
+	version: string,
+	ref: string,
+): { ref: string; inputs: Record<string, string> } {
+	return { ref, inputs: { version } };
+}
+
+export async function dispatchSync(consumer: Consumer, version: string): Promise<void> {
 	await githubRequest(
-		`/repos/${repo}/actions/workflows/${DISPATCH_WORKFLOW}/dispatches`,
-		token,
+		`/repos/${consumer.repo}/actions/workflows/${DISPATCH_WORKFLOW}/dispatches`,
+		consumer.token,
 		'POST',
-		dispatchRequest(version),
+		dispatchRequest(version, consumer.ref),
 	);
 }
 
 export interface RolloutEnv {
 	VERSION?: string;
-	CONSUMERS?: string;
 	STACK_BOT_APP_ID?: string;
 	STACK_BOT_PRIVATE_KEY?: string;
 	// Индексная сигнатура: `process.env` (ProcessEnv) иначе не проходит проверку слабого типа.
@@ -143,7 +218,9 @@ export interface GitHubApi {
 	signAppJwt(appId: string, key: string): string;
 	getInstallations(jwt: string): Promise<Installation[]>;
 	getInstallationToken(id: number, jwt: string): Promise<string>;
-	dispatchSync(repo: string, token: string, version: string): Promise<void>;
+	getRepositories(token: string): Promise<Repository[]>;
+	isSyncActive(repo: string, token: string): Promise<boolean>;
+	dispatchSync(consumer: Consumer, version: string): Promise<void>;
 }
 
 /** Вывод рассылки: `log` — лог раннера, `summary` — Job Summary. */
@@ -156,6 +233,8 @@ export const githubApi: GitHubApi = {
 	signAppJwt,
 	getInstallations,
 	getInstallationToken,
+	getRepositories,
+	isSyncActive,
 	dispatchSync,
 };
 
@@ -168,47 +247,93 @@ export function consoleOutput(summaryPath: string | undefined): RolloutOutput {
 	};
 }
 
-/** Вход рассылки. `null` — потребителей нет, GitHub не вызывался. Ошибки `getInstallations` и
- * подписи JWT пробрасываются как есть (имени потребителя в них нет); сбои отдельных
- * потребителей гасит `rollout()` в `failed`. */
-export async function runRollout(
-	env: RolloutEnv,
-	github: GitHubApi,
-	out: RolloutOutput,
-): Promise<RolloutResult | null> {
-	const version = stripTagPrefix(env.VERSION ?? '');
-	const consumers = (env.CONSUMERS ?? '')
-		.split('\n')
-		.map((line) => line.trim())
-		.filter(Boolean);
-
-	// Пустой список потребителей — законное состояние, а не сбой: они появляются по мере
-	// внедрения канона. Проверка идёт ДО требования секретов приложения, иначе каждый релиз
-	// до первого потребителя даёт красный прогон рассылки. Если потребители есть, а секретов
-	// нет — это настоящая ошибка, и она по-прежнему громкая.
-	if (consumers.length === 0) {
-		out.log('no consumers configured — nothing to roll out');
-		return null;
-	}
+/** Секреты приложения — общее чтение для рассылки и `--list`. */
+function readSecrets(env: RolloutEnv): { appId: string; privateKey: string } {
 	const appId = env.STACK_BOT_APP_ID;
 	const privateKey = env.STACK_BOT_PRIVATE_KEY;
 	if (!appId || !privateKey) {
 		throw new Error('STACK_BOT_APP_ID/STACK_BOT_PRIVATE_KEY are not set');
 	}
+	return { appId, privateKey };
+}
+
+/** Вход рассылки. Ошибки `getInstallations` и подписи JWT пробрасываются как есть (имени
+ * потребителя в них нет); сбои обхода и вызова считаются в `failed`, их текст не печатается. */
+export async function runRollout(
+	env: RolloutEnv,
+	github: GitHubApi,
+	out: RolloutOutput,
+): Promise<RolloutResult> {
+	const version = stripTagPrefix(env.VERSION ?? '');
+	const { appId, privateKey } = readSecrets(env);
 
 	const jwt = github.signAppJwt(appId, privateKey);
-	const installations = await github.getInstallations(jwt);
-	const result = await rollout(consumers, installations, version, {
-		getToken: (id) => github.getInstallationToken(id, jwt),
-		dispatch: (repo, token, v) => github.dispatchSync(repo, token, v),
-	});
+	const discovery = await discover(github, jwt);
+	let dispatched = 0;
+	let failed = discovery.failed;
+	for (const consumer of discovery.consumers) {
+		try {
+			await github.dispatchSync(consumer, version);
+			dispatched += 1;
+		} catch {
+			// Ошибка (в т.ч. её message) может нести имя репозитория — не логируем её нигде.
+			failed += 1;
+		}
+	}
 
-	const line = `dispatched: ${result.dispatched}, failed: ${result.failed}`;
+	const result: RolloutResult = {
+		installations: discovery.installations,
+		consumers: discovery.consumers.length,
+		dispatched,
+		failed,
+	};
+	const line = `installations: ${result.installations}, consumers: ${result.consumers}, dispatched: ${result.dispatched}, failed: ${result.failed}`;
 	out.log(line);
 	out.summary(line);
 	return result;
 }
 
+/**
+ * `--list`: печатает имена потребителей (единственный режим, где имена выводятся) и счётчики, ничего
+ * не вызывает. В Actions отказывается: журнал публичный. Только `log`, `summary` не трогается.
+ */
+export async function listConsumers(
+	env: RolloutEnv,
+	github: GitHubApi,
+	out: RolloutOutput,
+): Promise<Discovery> {
+	if (env.GITHUB_ACTIONS !== undefined) {
+		throw new Error('--list prints repository names and does not run in CI');
+	}
+	const { appId, privateKey } = readSecrets(env);
+	const discovery = await discover(github, github.signAppJwt(appId, privateKey));
+	for (const name of discovery.consumers.map((c) => c.repo).toSorted()) out.log(name);
+	out.log(
+		`installations: ${discovery.installations}, consumers: ${discovery.consumers.length}, failed: ${discovery.failed}`,
+	);
+	return discovery;
+}
+
+/** Разбор аргументов: без них — рассылка, ровно `--list` — список, остальное — ошибка до запросов. */
+export async function run(
+	argv: string[],
+	env: RolloutEnv,
+	github: GitHubApi,
+	out: RolloutOutput,
+): Promise<0 | 1> {
+	if (argv.length === 0) return exitCode(await runRollout(env, github, out));
+	if (argv.length === 1 && argv[0] === '--list') {
+		const discovery = await listConsumers(env, github, out);
+		return exitCode({ consumers: discovery.consumers.length, failed: discovery.failed });
+	}
+	throw new Error(`unknown arguments: ${argv.join(' ')}`);
+}
+
 if (import.meta.main) {
-	await runRollout(process.env, githubApi, consoleOutput(process.env.GITHUB_STEP_SUMMARY));
+	process.exitCode = await run(
+		process.argv.slice(2),
+		process.env,
+		githubApi,
+		consoleOutput(process.env.GITHUB_STEP_SUMMARY),
+	);
 }

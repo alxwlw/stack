@@ -309,12 +309,24 @@ describe('dispatch из scripts/rollout.ts в рамках workflow_dispatch к�
 			step: null,
 			target: dest,
 			ref: null,
-			with: Object.keys(dispatchRequest('1.2.3').inputs),
+			with: Object.keys(dispatchRequest('1.2.3', 'main').inputs),
 			secrets: [],
 			env: {},
 		};
 		expect(callProblems(call, contract)).toStrictEqual([]);
 	});
+});
+
+test('rollout.yml: шаг рассылки передаёт ровно VERSION и ключи приложения', () => {
+	const wf = parseYaml(readFileSync(join(ROOT, '.github/workflows/rollout.yml'), 'utf8')) as {
+		jobs?: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }>;
+	};
+	const step = wf.jobs?.dispatch?.steps?.find((st) => st.run === 'bun scripts/rollout.ts');
+	expect(Object.keys(step?.env ?? {}).sort()).toEqual([
+		'STACK_BOT_APP_ID',
+		'STACK_BOT_PRIVATE_KEY',
+		'VERSION',
+	]);
 });
 
 test('sync.yml: вход install объявлен — его передают копии канон-файла до 1.12.0', () => {
