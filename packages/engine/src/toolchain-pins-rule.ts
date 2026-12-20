@@ -39,7 +39,7 @@ export function planToolchainPins(
 	exceptions: readonly Exception[],
 ): Drift[] {
 	const pins = pinsFor(repo, canon, exceptions);
-	const scan: PinScan = { ...NO_SCAN, latest: params.latest ?? false };
+	const scan: PinScan = { ...NO_SCAN, latest: params.latest ?? false, sites: params.sites ?? [] };
 	const owned = new Set(canon.files.map((f) => f.dest));
 	const drifts: Drift[] = [];
 	for (const path of [...repo.files.keys()].sort()) {

@@ -1,0 +1,162 @@
+import { expect, test } from 'bun:test';
+
+import { testCanon, testRepo } from './testkit.ts';
+import {
+	NO_SCAN,
+	pinCopies,
+	type PinScan,
+	type PinSite,
+	rewritePinCopies,
+} from './toolchain-pins.ts';
+import { planToolchainPins } from './toolchain-pins-rule.ts';
+
+const SITES: PinSite[] = [
+	{ kind: 'package-literal', tool: 'moon', package: '@moonrepo/cli' },
+	{ kind: 'action-input', tool: 'uv', action: 'astral-sh/setup-uv', input: 'version' },
+	{ kind: 'installer', tool: 'moon', url: 'https://moonrepo.dev/install/moon.sh' },
+];
+const PINS = { moon: '2.6.10', uv: '0.14.0', bun: '1.4.5', pnpm: '12.30.1' };
+const SCAN: PinScan = { ...NO_SCAN, sites: SITES };
+const LATEST_SCAN: PinScan = { ...SCAN, latest: true };
+
+const SHA = 'a'.repeat(40);
+const INSTALL = 'curl -fsSL https://moonrepo.dev/install/moon.sh | bash';
+
+const stepsOf = (...steps: string[]) => `jobs:\n  a:\n    steps:\n${steps.join('')}`;
+const uvStep = (uses: string, version: string) =>
+	`      - uses: ${uses}\n        with:\n          version: ${version}\n`;
+
+test('dockerfile: @moonrepo/cli@<версия> → пин, точность сохраняется, комментарий и соседние имена не тронуты', () => {
+	const text = [
+		'FROM base',
+		'RUN npm install -g @moonrepo/cli@2.6.1',
+		'RUN npm install -g @moonrepo/cli@2',
+		'# RUN npm i -g @moonrepo/cli@1.0.0',
+		'RUN npm i @moonrepo/cli-extra@1.0.0',
+		'RUN npm i @moonrepo/cli@2.6.1.4',
+		'',
+	].join('\n');
+	const first = rewritePinCopies('dockerfile', text, PINS, SCAN);
+	expect(first.text).toBe(text.replace('cli@2.6.1\n', 'cli@2.6.10\n'));
+	expect(first.changes).toStrictEqual([{ tool: 'moon', line: 2, from: '2.6.1', to: '2.6.10' }]);
+	expect(rewritePinCopies('dockerfile', first.text, PINS, SCAN).changes).toStrictEqual([]);
+});
+
+test('action: version шага astral-sh/setup-uv → пин; по SHA тоже; version другого action и выражение — нет', () => {
+	const text = stepsOf(
+		uvStep('astral-sh/setup-uv@v10.4.2', "'0.13.9'"),
+		uvStep(`astral-sh/setup-uv@${SHA} # v10.4.2`, '0.13.9'),
+		uvStep('pnpm/action-setup@v4', '9.1.0'),
+		uvStep('astral-sh/setup-uv@v10.4.2', '${{ steps.pins.outputs.uv }}'),
+		uvStep('astral-sh/setup-uv@v10.4.2', "'>=0.13'"),
+		`      - uses: astral-sh/setup-uv@v10.4.2\n        with:\n          python-version: '3.12'\n`,
+	);
+	const result = rewritePinCopies('workflow', text, PINS, SCAN);
+	expect(result.text).toBe(
+		stepsOf(
+			uvStep('astral-sh/setup-uv@v10.4.2', "'0.14.0'"),
+			uvStep(`astral-sh/setup-uv@${SHA} # v10.4.2`, '0.14.0'),
+			uvStep('pnpm/action-setup@v4', '9.1.0'),
+			uvStep('astral-sh/setup-uv@v10.4.2', '${{ steps.pins.outputs.uv }}'),
+			uvStep('astral-sh/setup-uv@v10.4.2', "'>=0.13'"),
+			`      - uses: astral-sh/setup-uv@v10.4.2\n        with:\n          python-version: '3.12'\n`,
+		),
+	);
+	expect(result.changes).toStrictEqual([
+		{ tool: 'uv', line: 6, from: '0.13.9', to: '0.14.0' },
+		{ tool: 'uv', line: 9, from: '0.13.9', to: '0.14.0' },
+	]);
+});
+
+test('run: версия установщика после -- → пин; комментарии и вызов без версии — не копии', () => {
+	const text = [
+		'jobs:',
+		'  a:',
+		'    steps:',
+		'      - run: |',
+		`          ${INSTALL} -s -- 2.6.5`,
+		`          # was: ${INSTALL} -s -- 2.5.2`,
+		`      # ${INSTALL} -s -- 2.4.0`,
+		`      - run: ${INSTALL}`,
+		`      - run: ${INSTALL} -s -- 2.6.5`,
+		`      - run: "${INSTALL} -s -- 2.6.5"`,
+		'',
+	].join('\n');
+	const result = rewritePinCopies('workflow', text, PINS, SCAN);
+	expect(result.text).toBe(text.replaceAll('-- 2.6.5', '-- 2.6.10'));
+	expect(result.changes).toStrictEqual([
+		{ tool: 'moon', line: 5, from: '2.6.5', to: '2.6.10' },
+		{ tool: 'moon', line: 9, from: '2.6.5', to: '2.6.10' },
+		{ tool: 'moon', line: 10, from: '2.6.5', to: '2.6.10' },
+	]);
+	expect(rewritePinCopies('workflow', result.text, PINS, SCAN).changes).toStrictEqual([]);
+});
+
+test('latest в местах из параметров — копия только при scan.latest', () => {
+	const docker = 'RUN npm i -g @moonrepo/cli@latest\n';
+	const action = stepsOf(uvStep('astral-sh/setup-uv@v10.4.2', 'latest'));
+	const run = stepsOf(`      - run: ${INSTALL} -s -- latest\n`);
+	for (const [kind, text, to] of [
+		['dockerfile', docker, docker.replace('latest', '2.6.10')],
+		['workflow', action, action.replace('latest', '0.14.0')],
+		['workflow', run, run.replace('latest', '2.6.10')],
+	] as const) {
+		expect(rewritePinCopies(kind, text, PINS, SCAN).changes).toStrictEqual([]);
+		expect(rewritePinCopies(kind, text, PINS, LATEST_SCAN).text).toBe(to);
+	}
+});
+
+test('место, совпавшее со встроенным, правит участок один раз', () => {
+	const extra: PinScan = {
+		...NO_SCAN,
+		sites: [
+			...SITES,
+			{ kind: 'package-literal', tool: 'pnpm', package: 'pnpm' },
+			{ kind: 'action-input', tool: 'bun', action: 'oven-sh/setup-bun', input: 'bun-version' },
+		],
+	};
+	const docker = 'RUN npm i -g pnpm@9.1.0+sha512.abc\n';
+	const workflow = `jobs:\n  a:\n    steps:\n      - uses: oven-sh/setup-bun@v2\n        with:\n          bun-version: 1.2.0\n`;
+	for (const [kind, text] of [
+		['dockerfile', docker],
+		['workflow', workflow],
+	] as const) {
+		const base = rewritePinCopies(kind, text, PINS);
+		expect(base.changes).toHaveLength(1);
+		expect(rewritePinCopies(kind, text, PINS, extra)).toStrictEqual(base);
+		expect(pinCopies(kind, text, extra)).toStrictEqual(pinCopies(kind, text));
+	}
+});
+
+test('правило: находка на файл с правками moon и uv; пины мест — из .prototools репозитория при исключении', () => {
+	const canon = testCanon({ pins: PINS });
+	const repo = testRepo(canon, {
+		'apps/api/Dockerfile': 'RUN npm i -g @moonrepo/cli@2.6.1\n',
+		'.github/actions/setup/action.yml': stepsOf(
+			uvStep('astral-sh/setup-uv@v10.4.2', "'0.13.9'"),
+			`      - run: ${INSTALL} -s -- 2.6.5\n`,
+		),
+	});
+	const found = planToolchainPins(repo, canon, { sites: SITES }, []);
+	expect(found.map((d) => [d.target, d.message, d.fix])).toStrictEqual([
+		[
+			'.github/actions/setup/action.yml',
+			'uv 0.13.9 instead of 0.14.0 (line 6), moon 2.6.5 instead of 2.6.10 (line 7): pin copies follow .prototools',
+			'.github/actions/setup/action.yml: uv 0.13.9 → 0.14.0, moon 2.6.5 → 2.6.10',
+		],
+		[
+			'apps/api/Dockerfile',
+			'moon 2.6.1 instead of 2.6.10 (line 1): pin copies follow .prototools',
+			'apps/api/Dockerfile: moon 2.6.1 → 2.6.10',
+		],
+	]);
+	expect(planToolchainPins(repo, canon, {}, [])).toStrictEqual([]);
+
+	const hold = [{ file: '.prototools', reason: 'own toolchain' }];
+	const own = testRepo(canon, {
+		'.prototools': 'uv = "0.13.9"\n',
+		'apps/api/Dockerfile': 'RUN npm i -g @moonrepo/cli@2.6.1\n',
+		'.github/actions/setup/action.yml': stepsOf(uvStep('astral-sh/setup-uv@v10.4.2', "'0.13.9'")),
+	});
+	expect(planToolchainPins(own, canon, { sites: SITES }, hold)).toStrictEqual([]);
+});

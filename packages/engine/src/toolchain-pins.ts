@@ -81,6 +81,9 @@ const DOCKER_FROM = /^\s*FROM((?:\s+--[A-Za-z][\w-]*=\S*)*)\s+(\S+)/i;
 // Перед `pnpm@` нет символа имени пакета; за версией и хэшем нет продолжения имени версии.
 const PNPM_LITERAL = /(?<![\w@/.-])pnpm@(\d+(?:\.\d+){0,2})(\+[^\s"']*)?(?![\w.+-])/g;
 const PNPM_LITERAL_LATEST = /(?<![\w@/.-])pnpm@(\d+(?:\.\d+){0,2}|latest)(\+[^\s"']*)?(?![\w.+-])/g;
+// Версия установщика: 1–3 числа (или `latest`), за ней нет продолжения имени версии.
+const INSTALLER_VERSION = /^(\d+(?:\.\d+){0,2})(?![\w.+-])/;
+const INSTALLER_VERSION_LATEST = /^(\d+(?:\.\d+){0,2}|latest)(?![\w.+-])/;
 const WORKFLOW_KEYS: Readonly<Record<string, PinnedTool>> = {
 	'proto-version': 'proto',
 	'node-version': 'node',
@@ -98,8 +101,24 @@ export function pinSiteKind(path: string): PinSiteKind | undefined {
 	return undefined;
 }
 
-function dockerfileCopies(text: string, latest: boolean): PinCopy[] {
+// Литерал `<пакет>@<версия>` — те же границы, что у `pnpm@`: группы — `<пакет>@`, версия, хэш.
+function packageLiteral(name: string, latest: boolean): RegExp {
+	const escaped = name.replaceAll(/[$()*+.?[\\\]^{|}-]/g, String.raw`\$&`);
+	const version = latest ? String.raw`\d+(?:\.\d+){0,2}|latest` : String.raw`\d+(?:\.\d+){0,2}`;
+	return new RegExp(
+		String.raw`(?<![\w@/.-])(${escaped}@)(${version})(\+[^\s"']*)?(?![\w.+-])`,
+		'g',
+	);
+}
+
+function dockerfileCopies(text: string, scan: PinScan): PinCopy[] {
+	const { latest } = scan;
 	const copies: PinCopy[] = [];
+	const literals = scan.sites.flatMap((site) =>
+		site.kind === 'package-literal'
+			? [{ tool: site.tool, regex: packageLiteral(site.package, latest) }]
+			: [],
+	);
 	let offset = 0;
 	let line = 0;
 	for (const raw of text.split('\n')) {
@@ -141,52 +160,155 @@ function dockerfileCopies(text: string, latest: boolean): PinCopy[] {
 				plain: false,
 			});
 		}
+		for (const { tool, regex } of literals) {
+			for (const m of raw.matchAll(regex)) {
+				const head = m[1];
+				const version = m[2];
+				if (head === undefined || version === undefined) continue;
+				const start = lineStart + m.index + head.length;
+				copies.push({
+					tool,
+					version,
+					line,
+					start,
+					end: start + version.length + (m[3]?.length ?? 0),
+					plain: false,
+				});
+			}
+		}
 	}
-	return copies.toSorted((a, b) => a.start - b.start);
+	return uniqueByStart(copies);
 }
 
-function workflowCopies(text: string, latest: boolean): PinCopy[] {
+// Копии с одним началом — одно место, названное дважды (встроенное и из параметров): берётся первая,
+// иначе две правки одного участка испортили бы файл.
+function uniqueByStart(copies: readonly PinCopy[]): PinCopy[] {
+	const seen = new Set<number>();
+	return copies
+		.filter((copy) => {
+			if (seen.has(copy.start)) return false;
+			seen.add(copy.start);
+			return true;
+		})
+		.toSorted((a, b) => a.start - b.start);
+}
+
+// Скаляр без кавычек или в кавычках, равный версии (или `latest`): откуда начать правку и как записан.
+function versionScalar(
+	value: unknown,
+	text: string,
+	latest: boolean,
+): { version: string; start: number; plain: boolean } | undefined {
+	if (!isScalar(value) || value.range === null || value.range === undefined) return undefined;
+	if (value.type !== 'PLAIN' && value.type !== 'QUOTE_SINGLE' && value.type !== 'QUOTE_DOUBLE')
+		return undefined;
+	const source: unknown = value.source;
+	if (typeof source !== 'string' || !(VERSION.test(source) || (latest && source === 'latest')))
+		return undefined;
+	const plain = value.type === 'PLAIN';
+	const start = value.range[0] + (plain ? 0 : 1);
+	// YAML-escape в двойных кавычках: `source` короче сырого текста, замена по смещениям испортила бы строку.
+	if (text.slice(start, start + source.length) !== source) return undefined;
+	return { version: source, start, plain };
+}
+
+// Копии из значения ключа `run`: строки, не начинающиеся с `#`, где после адреса установщика
+// идёт `-- <версия>`. Смещения — в сыром тексте значения, в файле они сдвинуты на `base`.
+function installerCopies(
+	raw: string,
+	base: number,
+	urls: ReadonlyMap<string, string>,
+	latest: boolean,
+) {
+	const found: { tool: string; version: string; start: number }[] = [];
+	let offset = 0;
+	for (const row of raw.split('\n')) {
+		const rowStart = offset;
+		offset += row.length + 1;
+		if (row.trimStart().startsWith('#')) continue;
+		for (const [url, tool] of urls) {
+			const at = row.indexOf(url);
+			if (at === -1) continue;
+			const after = at + url.length;
+			const dashes = /\s--\s+/.exec(row.slice(after));
+			if (dashes === null) continue;
+			const from = after + dashes.index + dashes[0].length;
+			const version = (latest ? INSTALLER_VERSION_LATEST : INSTALLER_VERSION).exec(row.slice(from));
+			if (version?.[1] === undefined) continue;
+			found.push({ tool, version: version[1], start: base + rowStart + from });
+		}
+	}
+	return found;
+}
+
+function workflowCopies(text: string, scan: PinScan): PinCopy[] {
+	const { latest } = scan;
 	const doc = parseDocument(text);
 	if (doc.errors.length > 0) return [];
 	const copies: PinCopy[] = [];
+	const urls = new Map<string, string>();
+	for (const site of scan.sites) {
+		if (site.kind === 'installer' && !urls.has(site.url)) urls.set(site.url, site.tool);
+	}
+	const lineOf = (start: number) => text.slice(0, start).split('\n').length;
 	visit(doc, {
 		Pair: (_key, pair, path) => {
 			if (!isScalar(pair.key) || typeof pair.key.value !== 'string') return;
-			if (!Object.hasOwn(WORKFLOW_KEYS, pair.key.value)) return;
-			const tool = WORKFLOW_KEYS[pair.key.value] as PinnedTool;
+			const key = pair.key.value;
+			if (key === 'run') {
+				const value = pair.value;
+				if (urls.size === 0 || !isScalar(value) || !value.range) return;
+				if (typeof value.value !== 'string') return;
+				const raw = text.slice(value.range[0], value.range[1]);
+				for (const found of installerCopies(raw, value.range[0], urls, latest)) {
+					copies.push({
+						tool: found.tool,
+						version: found.version,
+						line: lineOf(found.start),
+						start: found.start,
+						end: found.start + found.version.length,
+						plain: false,
+					});
+				}
+				return;
+			}
 			// Ключ лежит прямо в карте под ключом `with`: шаг, composite action или вызов reusable workflow.
 			const owner = path.at(-2);
 			if (!isMap(path.at(-1)) || !isPair(owner)) return;
 			if (!isScalar(owner.key) || owner.key.value !== 'with') return;
-			const value = pair.value;
-			if (!isScalar(value) || value.range === null || value.range === undefined) return;
-			if (value.type !== 'PLAIN' && value.type !== 'QUOTE_SINGLE' && value.type !== 'QUOTE_DOUBLE')
-				return;
-			const source: unknown = value.source;
-			if (typeof source !== 'string' || !(VERSION.test(source) || (latest && source === 'latest')))
-				return;
-			const plain = value.type === 'PLAIN';
-			const start = value.range[0] + (plain ? 0 : 1);
-			// YAML-escape в двойных кавычках: `source` короче сырого текста, замена по смещениям испортила бы строку.
-			if (text.slice(start, start + source.length) !== source) return;
-			copies.push({
-				tool,
-				version: source,
-				line: text.slice(0, start).split('\n').length,
-				start,
-				end: start + source.length,
-				plain,
-			});
+			const found = versionScalar(pair.value, text, latest);
+			if (found === undefined) return;
+			// Встроенное место раньше мест из параметров: у одной копии одно начало.
+			const tools: string[] = Object.hasOwn(WORKFLOW_KEYS, key)
+				? [WORKFLOW_KEYS[key] as string]
+				: [];
+			// Карта шага, которой принадлежит этот `with`: её `uses` называет action до первого `@`.
+			const step = path.at(-3);
+			const uses: unknown = isMap(step) ? step.get('uses') : undefined;
+			const action = typeof uses === 'string' ? uses.split('@')[0] : undefined;
+			for (const site of scan.sites) {
+				if (site.kind === 'action-input' && site.input === key && site.action === action) {
+					tools.push(site.tool);
+				}
+			}
+			for (const tool of tools) {
+				copies.push({
+					tool,
+					version: found.version,
+					line: lineOf(found.start),
+					start: found.start,
+					end: found.start + found.version.length,
+					plain: found.plain,
+				});
+			}
 		},
 	});
-	return copies.toSorted((a, b) => a.start - b.start);
+	return uniqueByStart(copies);
 }
 
 /** Все копии в тексте, в порядке строк. */
 export function pinCopies(kind: PinSiteKind, text: string, scan: PinScan = NO_SCAN): PinCopy[] {
-	return kind === 'dockerfile'
-		? dockerfileCopies(text, scan.latest)
-		: workflowCopies(text, scan.latest);
+	return kind === 'dockerfile' ? dockerfileCopies(text, scan) : workflowCopies(text, scan);
 }
 
 // `latest` — пин целиком; цифровая копия — пин, обрезанный до её точности.

@@ -123,6 +123,37 @@ pin of the canon's `.prototools`; an `images` entry follows a package of a `cata
 hold the package. A tool without a pin or an image without a catalog entry is an error of the canon package, raised
 when the canon is read.
 
+A `sites` entry is one of three kinds, and a `tool` that names the pin the copy follows:
+
+- `package-literal` (`package`): `<package>@<version>` in a Dockerfile, with the same borders as `pnpm@<version>`;
+  `@scope/name-extra@1.0.0` and `@scope/name@1.2.3.4` are not copies.
+- `action-input` (`action`, `input`): the `input` key directly under the `with` of a step whose `uses` names the
+  `action` before its first `@`, by tag or by SHA with a version comment; the same input of another action is not a copy.
+- `installer` (`url`): in the value of a `run` key, the version after `--` that follows the `url` on a line;
+  a line that starts with `#` is not read.
+
+A place that a built-in one already reads (`pnpm@` as a `package-literal`, `bun-version` as an `action-input`) is
+corrected once. With `latest` on, `latest` in these places is a copy too. For example:
+
+```json
+{
+	"toolchain-pin": {
+		"sites": [
+			{ "kind": "package-literal", "tool": "tool-a", "package": "@scope/cli" },
+			{
+				"kind": "action-input",
+				"tool": "tool-b",
+				"action": "owner/setup-tool",
+				"input": "version"
+			},
+			{ "kind": "installer", "tool": "tool-a", "url": "https://example.test/install.sh" }
+		]
+	}
+}
+```
+
+Here `tool-a` and `tool-b` are pins of the canon's `.prototools`.
+
 When `pnpm-workspace.yaml` sets `minimumReleaseAge` above zero, `sync` also keeps
 `minimumReleaseAgeExclude` covering every Own package's version, including the packages that arrive
 transitively as dependencies of `@alxwlw/stack`, so a rollout on the day of publication is not
