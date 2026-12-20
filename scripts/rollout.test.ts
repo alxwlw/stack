@@ -20,7 +20,9 @@ import {
 	type GitHubApi,
 	githubApi,
 	isSyncActive,
+	listConsumers,
 	type RolloutOutput,
+	run,
 	runRollout,
 	signAppJwt,
 } from './rollout.ts';
@@ -556,20 +558,21 @@ const FAKE_FETCH = `globalThis.fetch = (async (input: string | URL | Request) =>
 	}
 	if (url.endsWith('/actions/workflows/stack-sync.yml')) return json({ state: 'active' });
 	if (url.endsWith('/dispatches')) {
+		if (mode === 'dispatch500') return new Response('boom', { status: 500 });
 		return mode === 'dispatch422' ? new Response('acme/secret-internal-name', { status: 422 }) : new Response(null, { status: 204 });
 	}
 	return new Response('unexpected ' + url, { status: 500 });
 }) as typeof fetch;
 `;
 
-function runScript(env: Record<string, string>) {
+function runScript(env: Record<string, string>, args: string[] = []) {
 	const dir = mkdtempSync(join(tmpdir(), 'stack-rollout-e2e-'));
 	try {
 		const preload = join(dir, 'fake-fetch.ts');
 		writeFileSync(preload, FAKE_FETCH);
 		const summary = join(dir, 'summary.md');
 		const script = fileURLToPath(new URL('./rollout.ts', import.meta.url));
-		const res = Bun.spawnSync([process.execPath, '--preload', preload, script], {
+		const res = Bun.spawnSync([process.execPath, '--preload', preload, script, ...args], {
 			env: { PATH: process.env.PATH ?? '', GITHUB_STEP_SUMMARY: summary, ...env },
 			stdout: 'pipe',
 			stderr: 'pipe',
@@ -625,4 +628,97 @@ test('rollout.ts как скрипт: нет секретов — ненулев
 	const res = runScript({ VERSION: 'v1.2.3', FAKE_MODE: 'ok' });
 	expect(res.stderr).toContain('are not set');
 	expect(res.exitCode).not.toBe(0);
+});
+
+test('listConsumers: имена по алфавиту и счётчики в log, dispatch и summary не вызваны, VERSION не нужна', async () => {
+	const h = harness([
+		{ id: 2, repos: [{ fullName: 'other-org/app' }] },
+		{ id: 1, repos: [{ fullName: 'acme/app' }] },
+	]);
+	const discovery = await listConsumers(SECRETS, h.github, h.out);
+	expect(h.logs).toEqual(['acme/app', 'other-org/app', 'installations: 2, consumers: 2, failed: 0']);
+	expect(h.summaries).toEqual([]);
+	expect(h.calls.some((c) => c.startsWith('dispatchSync'))).toBe(false);
+	expect(discovery.consumers.map((c) => c.repo).toSorted()).toEqual(['acme/app', 'other-org/app']);
+});
+
+test('listConsumers: токен установки не попадает в log', async () => {
+	const h = harness();
+	await listConsumers(SECRETS, h.github, h.out);
+	expect(h.logs.join('\n')).not.toContain('token-');
+});
+
+test('listConsumers: GITHUB_ACTIONS в окружении — отказ до вызова GitHub, ничего не напечатано', async () => {
+	for (const value of ['true', '']) {
+		const h = harness();
+		await expect(
+			listConsumers({ ...SECRETS, GITHUB_ACTIONS: value }, h.github, h.out),
+		).rejects.toThrow('--list prints repository names and does not run in CI');
+		expect(h.calls).toEqual([]);
+		expect(h.logs).toEqual([]);
+	}
+});
+
+test('listConsumers: нет одного из секретов — ошибка до вызова GitHub', async () => {
+	for (const env of [{ STACK_BOT_APP_ID: '1' }, { STACK_BOT_PRIVATE_KEY: 'pem' }, {}]) {
+		const h = harness();
+		await expect(listConsumers(env, h.github, h.out)).rejects.toThrow(
+			'STACK_BOT_APP_ID/STACK_BOT_PRIVATE_KEY are not set',
+		);
+		expect(h.calls).toEqual([]);
+	}
+});
+
+test('run: --list — список, без аргументов — рассылка', async () => {
+	const list = harness();
+	expect(await run(['--list'], SECRETS, list.github, list.out)).toBe(0);
+	expect(list.logs).toEqual(['acme/app', 'other-org/app', 'installations: 2, consumers: 2, failed: 0']);
+	expect(list.dispatched).toEqual([]);
+
+	const rollout = harness();
+	expect(await run([], { VERSION: '1.2.3', ...SECRETS }, rollout.github, rollout.out)).toBe(0);
+	expect(rollout.dispatched.map((d) => d.consumer.repo)).toEqual(['acme/app', 'other-org/app']);
+	expect(rollout.logs).toEqual(['installations: 2, consumers: 2, dispatched: 2, failed: 0']);
+});
+
+test('run: неизвестный аргумент, в том числе --lst и --list с лишним словом, — ошибка до вызова GitHub', async () => {
+	for (const argv of [['--lst'], ['--list', 'extra'], ['list'], ['--list', '--list']]) {
+		const h = harness();
+		await expect(run(argv, { VERSION: '1.2.3', ...SECRETS }, h.github, h.out)).rejects.toThrow(
+			`unknown arguments: ${argv.join(' ')}`,
+		);
+		expect(h.calls).toEqual([]);
+		expect(h.logs).toEqual([]);
+	}
+});
+
+test('run: код 1, когда --list нашёл сбой обхода или ни одного потребителя', async () => {
+	const failing = harness(WORLD, {
+		getInstallationToken: async (id) => {
+			if (id === 2) throw new Error('boom');
+			return `token-${id}`;
+		},
+	});
+	expect(await run(['--list'], SECRETS, failing.github, failing.out)).toBe(1);
+	expect(failing.logs).toEqual(['acme/app', 'installations: 2, consumers: 1, failed: 1']);
+
+	const empty = harness([]);
+	expect(await run(['--list'], SECRETS, empty.github, empty.out)).toBe(1);
+	expect(empty.logs).toEqual(['installations: 0, consumers: 0, failed: 0']);
+});
+
+test('rollout.ts как скрипт: --list печатает имена, /dispatches не запрошен, код 0', () => {
+	// Фейк отвечает на /dispatches 500: вызов покрасил бы код выхода.
+	const res = runScript({ ...keys(), FAKE_MODE: 'dispatch500' }, ['--list']);
+	expect(res.stdout).toBe(
+		'acme/secret-internal-name\ninstallations: 1, consumers: 1, failed: 0\n',
+	);
+	expect(res.exitCode).toBe(0);
+});
+
+test('rollout.ts как скрипт: --list при GITHUB_ACTIONS=true — ненулевой код, имени нет ни в stdout, ни в stderr', () => {
+	const res = runScript({ ...keys(), FAKE_MODE: 'ok', GITHUB_ACTIONS: 'true' }, ['--list']);
+	expect(res.exitCode).not.toBe(0);
+	expect(res.stderr).toContain('does not run in CI');
+	expect(res.stdout + res.stderr).not.toContain('secret-internal-name');
 });

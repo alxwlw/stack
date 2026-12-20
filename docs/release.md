@@ -110,6 +110,8 @@ workflow, with the version as input, on the default branch of every consumer. A 
 an installation that is not archived, not disabled and has an active sync workflow; there is no list to
 join. An installation the account owner suspended is skipped on purpose and is not counted. The App
 credentials are `STACK_BOT_APP_ID` and `STACK_BOT_PRIVATE_KEY`.
+The script takes no arguments except `--list`; any other argument is an error raised before the first request, so a
+mistyped flag never starts a real rollout.
 
 This repository is public, so the log carries counters only:
 `installations: 2, consumers: 3, dispatched: 3, failed: 0`. `failed` counts every installation whose token or
@@ -123,6 +125,15 @@ the consumer's runner sees the registry later than the publisher did, then runs
 `bunx @alxwlw/stack@X.Y.Z sync-pr`; the command waits for every Own package, the `@alxwlw/*` entries of
 the canon's `dev` catalog and the `@alxwlw/*` dependencies of `@alxwlw/stack` (12 attempts) before
 `pnpm install`, then opens the PR.
+
+### List the consumers
+
+`bun scripts/rollout.ts --list`, with `STACK_BOT_APP_ID` and `STACK_BOT_PRIVATE_KEY` in the environment, prints the
+repositories the next rollout would reach, one per line and sorted, then
+`installations: 2, consumers: 3, failed: 0`. It dispatches nothing and needs no `VERSION`. Run it before tagging
+a release whenever the set of consumers changed. It exits 1 on the same conditions as the rollout (a walk failure
+or no consumer). It refuses to run in Actions (`GITHUB_ACTIONS` set), because the log of this repository is public
+and this is the one mode that prints repository names.
 
 ### VERSION arrives with the tag prefix
 

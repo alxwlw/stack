@@ -243,6 +243,16 @@ export function consoleOutput(summaryPath: string | undefined): RolloutOutput {
 	};
 }
 
+/** Секреты приложения — общее чтение для рассылки и `--list`. */
+function readSecrets(env: RolloutEnv): { appId: string; privateKey: string } {
+	const appId = env.STACK_BOT_APP_ID;
+	const privateKey = env.STACK_BOT_PRIVATE_KEY;
+	if (!appId || !privateKey) {
+		throw new Error('STACK_BOT_APP_ID/STACK_BOT_PRIVATE_KEY are not set');
+	}
+	return { appId, privateKey };
+}
+
 /** Вход рассылки. Ошибки `getInstallations` и подписи JWT пробрасываются как есть (имени
  * потребителя в них нет); сбои обхода и вызова считаются в `failed`, их текст не печатается. */
 export async function runRollout(
@@ -251,11 +261,7 @@ export async function runRollout(
 	out: RolloutOutput,
 ): Promise<RolloutResult> {
 	const version = stripTagPrefix(env.VERSION ?? '');
-	const appId = env.STACK_BOT_APP_ID;
-	const privateKey = env.STACK_BOT_PRIVATE_KEY;
-	if (!appId || !privateKey) {
-		throw new Error('STACK_BOT_APP_ID/STACK_BOT_PRIVATE_KEY are not set');
-	}
+	const { appId, privateKey } = readSecrets(env);
 
 	const jwt = github.signAppJwt(appId, privateKey);
 	const discovery = await discover(github, jwt);
@@ -283,11 +289,47 @@ export async function runRollout(
 	return result;
 }
 
+/**
+ * `--list`: печатает имена потребителей (единственный режим, где имена выводятся) и счётчики, ничего
+ * не вызывает. В Actions отказывается: журнал публичный. Только `log`, `summary` не трогается.
+ */
+export async function listConsumers(
+	env: RolloutEnv,
+	github: GitHubApi,
+	out: RolloutOutput,
+): Promise<Discovery> {
+	if (env.GITHUB_ACTIONS !== undefined) {
+		throw new Error('--list prints repository names and does not run in CI');
+	}
+	const { appId, privateKey } = readSecrets(env);
+	const discovery = await discover(github, github.signAppJwt(appId, privateKey));
+	for (const name of discovery.consumers.map((c) => c.repo).toSorted()) out.log(name);
+	out.log(
+		`installations: ${discovery.installations}, consumers: ${discovery.consumers.length}, failed: ${discovery.failed}`,
+	);
+	return discovery;
+}
+
+/** Разбор аргументов: без них — рассылка, ровно `--list` — список, остальное — ошибка до запросов. */
+export async function run(
+	argv: string[],
+	env: RolloutEnv,
+	github: GitHubApi,
+	out: RolloutOutput,
+): Promise<0 | 1> {
+	if (argv.length === 0) return exitCode(await runRollout(env, github, out));
+	if (argv.length === 1 && argv[0] === '--list') {
+		const discovery = await listConsumers(env, github, out);
+		return exitCode({ consumers: discovery.consumers.length, failed: discovery.failed });
+	}
+	throw new Error(`unknown arguments: ${argv.join(' ')}`);
+}
+
 if (import.meta.main) {
-	const result = await runRollout(
+	process.exitCode = await run(
+		process.argv.slice(2),
 		process.env,
 		githubApi,
 		consoleOutput(process.env.GITHUB_STEP_SUMMARY),
 	);
-	process.exitCode = exitCode(result);
 }
