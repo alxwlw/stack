@@ -117,6 +117,9 @@ catalogs:
 
 ${OVERRIDES}`;
 
+// WS_BEFORE с ключом release-age: канон тестов его требует.
+const WS_BEFORE_AGED = WS_BEFORE.replace('catalogs:', 'minimumReleaseAge: 1440\ncatalogs:');
+
 test('check агрегирует находки из разных источников: файл и каталог одновременно', () => {
 	const codes = check(
 		testRepo(canon, { '.editorconfig': 'сломали\n', 'pnpm-workspace.yaml': WS_BEFORE }),
@@ -195,7 +198,7 @@ test('sync не трогает файл, удержанный исключени
 });
 
 test('sync оставляет запись каталога, удержанную catalog+name, и применяет остальное', () => {
-	const repo = repoDir({ ...RENOVATE, 'pnpm-workspace.yaml': WS_BEFORE });
+	const repo = repoDir({ ...RENOVATE, 'pnpm-workspace.yaml': WS_BEFORE_AGED });
 	// Вторая запись dev-каталога: соседняя запись в том же файле не должна затереть удержанную
 	// (применитель пишет pnpm-workspace.yaml целиком, один раз).
 	const twoEntries: Canon = {
@@ -279,7 +282,7 @@ test('сломанный корневой package.json — одна находк
 test('syncRepo: два дрейфа каталога, packageManager и файл — по одной записи на путь', () => {
 	const repo = repoDir({
 		...RENOVATE,
-		'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
+		'pnpm-workspace.yaml': 'packages:\n  - packages/*\nminimumReleaseAge: 1440\n',
 		'package.json': '{ "packageManager": "pnpm@1.0.0" }\n',
 	});
 	const twoEntries: Canon = {

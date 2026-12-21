@@ -30,6 +30,7 @@ catalogs:
     oxlint: 1.74.0
   product:
     lodash: 4.17.21
+minimumReleaseAge: 1440
 `;
 
 test('выставляет версии dev и сохраняет комментарии и чужие каталоги', () => {
@@ -97,7 +98,9 @@ test('создаёт узел catalogs, если его не было', () => {
 });
 
 test('план покрывает все группы канона, не только dev', () => {
-	const repo = repoDir({ 'pnpm-workspace.yaml': 'packages:\n  - packages/*\n' });
+	const repo = repoDir({
+		'pnpm-workspace.yaml': 'packages:\n  - packages/*\nminimumReleaseAge: 1440\n',
+	});
 	const applied = sync(
 		repo,
 		withCatalogs({ dev: { oxlint: '1.83.0' }, libs: { react: '19.2.7' } }),

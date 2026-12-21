@@ -6,9 +6,11 @@
 	"groups": ["peers", "repo-rules", "guardrails"],
 	"deprecatedGroups": { "renovate": "Renovate is the canon's dependency bot for every profile." },
 	"rules": {
+		"release-age": { "minutes": 1440 },
 		"release-age-exclude": {},
 		"package-manager": {},
 		"inline-version": {},
+		"catalog-source": {},
 		"engines-node": {},
 		"renovate-preset": { "preset": "github>alxwlw/stack//renovate/canon.json5#v1" },
 		"dependabot-config": {},
@@ -33,7 +35,38 @@
 			"branch": "main",
 			"reason": "the branch the canon's stack workflow runs on"
 		},
-		"toolchain-pin": {}
+		"toolchain-pin": {
+			"latest": true,
+			"sites": [
+				{ "kind": "package-literal", "tool": "moon", "package": "@moonrepo/cli" },
+				{
+					"kind": "action-input",
+					"tool": "uv",
+					"action": "astral-sh/setup-uv",
+					"input": "version"
+				},
+				{ "kind": "installer", "tool": "moon", "url": "https://moonrepo.dev/install/moon.sh" }
+			],
+			"images": [
+				{
+					"image": "mcr.microsoft.com/playwright",
+					"tagPrefix": "v",
+					"catalog": "dev",
+					"package": "@playwright/test"
+				}
+			]
+		},
+		"action-input-pin": {
+			"pins": [
+				{
+					"tool": "foundry",
+					"action": "foundry-rs/foundry-toolchain",
+					"input": "version",
+					"prefix": "v",
+					"version": "1.10.1"
+				}
+			]
+		}
 	},
 	"syncPr": {
 		"title": "chore(stack): канон {version}",

@@ -190,6 +190,12 @@ reports the exception itself as stale, next to the `unreadable-file` finding. Fo
 `FROM registry.example/e2e:v1.65.2-slim` then becomes `FROM registry.example/e2e:v1.66.1-slim`, and the finding ends
 with `the tag of registry.example/e2e follows @scope/e2e of catalog dev`.
 
+The canon of `@alxwlw/stack` turns these on: `latest`, the pin of moon (`@moonrepo/cli` in a Dockerfile and the
+`moonrepo.dev/install/moon.sh` installer) and of uv (the `version` input of `astral-sh/setup-uv`), the tag of the
+`mcr.microsoft.com/playwright` image behind `@playwright/test` of catalog `dev`, foundry in the `version` input of
+`foundry-rs/foundry-toolchain` (the number lives in the canon settings, a dependency bot moves it, so it is not written
+here), a `minimumReleaseAge` of at least 1440 minutes, and `catalog-source`.
+
 The `action-input-pin` rule keeps an input of a named action's step on a version that the canon's settings name, for
 a tool that has no pin in `.prototools` (a version of such a tool moves through the settings, and a dependency bot can
 move it there). Its one parameter is `pins`, a non-empty list of objects with `tool` (the name in the finding),

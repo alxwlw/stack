@@ -11,7 +11,7 @@ import type { Change } from './findings.ts';
 import { WORKSPACE_FILE } from './repo.ts';
 import { repoDir, testCanon, testRepo } from './testkit.ts';
 import { renderedWorkspace } from './testkit-render.ts';
-import { ACME_SETTINGS } from './testkit-sources.ts';
+import { ACME_SETTINGS, rulesWithout, TEST_SETTINGS } from './testkit-sources.ts';
 
 const KEY = 'minimumReleaseAgeExclude';
 
@@ -30,8 +30,12 @@ const rendered = (text: string, c: Canon = canon, exceptions: Exception[] = []):
 	renderedWorkspace(text, c, exceptions);
 const list = (out: string): unknown => parseDocument(out).toJS().minimumReleaseAgeExclude;
 
-test('без minimumReleaseAge находок нет', () => {
-	expect(drift(ws(''))).toEqual([]);
+test('без minimumReleaseAge и без правила release-age находок нет', () => {
+	const off = testCanon({
+		settings: { ...TEST_SETTINGS, rules: rulesWithout('release-age') },
+		catalogs: canon.catalogs,
+	});
+	expect(drift(ws(''), off)).toEqual([]);
 });
 
 test('minimumReleaseAge: 0 — находок нет', () => {

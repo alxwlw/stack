@@ -99,7 +99,7 @@
 			datasourceTemplate: 'pypi',
 		},
 		// Версия foundry в блоке pin правила action-input-pin настроек канона (в `pins` ключ action стоит раньше version).
-		// Правила в настройках канона пока нет, менеджер не находит ничего; сверяет packages/stack/src/owner-renovate-self.test.ts.
+		// Сверяет packages/stack/src/owner-renovate-self.test.ts.
 		{
 			customType: 'regex',
 			description: 'Версия foundry в настройках канона: релизы foundry-rs/foundry на GitHub',
