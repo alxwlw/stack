@@ -122,7 +122,7 @@ function fits(value: string, name: string, own: readonly string[], canon: Canon)
 	return own.some((group) => String(canon.catalogs[group]?.[name]) === value);
 }
 
-// Версия пакета в dependencies или devDependencies корневого package.json; undefined — не объявлен строкой.
+// Версия пакета в корневом package.json, которую pnpm подставит вместо `$имя`; undefined — не объявлен строкой.
 function rootSpec(repo: Repo, name: string): string | undefined {
 	const root = repo.packages.get('package.json');
 	// Порядок pnpm: optionalDependencies, dependencies, devDependencies.
@@ -135,7 +135,7 @@ function rootSpec(repo: Repo, name: string): string | undefined {
 }
 
 // Запись `overrides` с ключом — именем пакета канона. Годится то, что принимает fits, и `$<то же имя>`,
-// когда корневой package.json берёт пакет так, что годится первое или второе (pnpm читает `$имя` через него).
+// когда значение из корневого package.json само проходит fits (pnpm читает `$имя` через него).
 function overrideFinding(
 	file: string,
 	path: string,

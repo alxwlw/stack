@@ -269,12 +269,13 @@ points at a catalog the canon does not keep the package in; an entry for the sam
 `pnpm.overrides` of the root `package.json`. An `overrides` entry keyed by the name of a canon package is not reported
 when its value is `catalog:<the canon's catalog of that package>` (a reference to another canon group is reported),
 the version the canon pins, `workspace:…`, or `$<same name>` while the root `package.json` takes that package in one
-of those ways (pnpm reads `$name` through it). Anything else, such as `catalog:`, another catalog, a range, `-` or
-`$<other name>`, is reported. Prefer the `catalog:` form: a literal version has to be raised by hand with every canon
-release, because `sync` does not touch `overrides`. Keys such as `parent>package` and `package@version` are not read,
-nor are `peerDependencies` and `optionalDependencies`. The rule only reports: `sync` changes nothing for it, and a
-canon that does not list the rule gets no findings from it. A catalog group that the repository did not enable is not
-part of the canon, so its packages are not checked.
+of those ways: like pnpm, the rule looks the name up in `optionalDependencies`, then `dependencies`, then
+`devDependencies`. Anything else, such as `catalog:`, another catalog, a range, `-` or `$<other name>`, is reported.
+Prefer the `catalog:` form: a literal version has to be raised by hand with every canon release that moves the
+package, because `sync` does not touch `overrides`. Keys such as `parent>package` and `package@version` are not read,
+and references in `peerDependencies` and `optionalDependencies` are not checked. The rule only reports: `sync` changes
+nothing for it, and a canon that does not list the rule gets no findings from it. A catalog group that the repository
+did not enable is not part of the canon, so its packages are not checked.
 
 Wire `check` into CI to fail the build on drift instead of finding out later:
 

@@ -283,6 +283,15 @@ test('$имя читает optionalDependencies первыми, затем depen
 		found(
 			files(
 				root(
+					'"optionalDependencies": { "typescript": "catalog:dev" }, "dependencies": { "typescript": "7.0.2-x" }',
+				),
+			),
+		),
+	).toStrictEqual([]);
+	expect(
+		found(
+			files(
+				root(
 					'"dependencies": { "typescript": "catalog:dev" }, "devDependencies": { "typescript": "7.0.2-x" }',
 				),
 			),
