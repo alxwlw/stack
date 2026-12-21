@@ -19,6 +19,7 @@ const WORKSPACE_DEV = (catalog: string) =>
 
 // Record<RuleName, …>: имя правила без образца не компилируется.
 const SAMPLES: Record<RuleName, Sample> = {
+	'release-age': { files: { 'pnpm-workspace.yaml': 'packages:\n  - packages/*\n' } },
 	'release-age-exclude': {
 		files: {
 			'pnpm-workspace.yaml': `${WORKSPACE_DEV("    '@test/stack': 1.10.0\n")}minimumReleaseAge: 1440\nminimumReleaseAgeExclude:\n  - foo@1.0.0\n`,
@@ -82,8 +83,9 @@ test.each(RULE_NAMES)('%s: выключено — находок с его ко�
 // `satisfies` оставляет у записей свои типы: у записи без плана нет ключа `plan`, отсюда `in`.
 const PLANNED = RULE_NAMES.filter((n) => 'plan' in RULE_MODULES[n]);
 
-test('правила с планом — release-age-exclude, package-manager, moon-default-branch, toolchain-pin, action-input-pin', () => {
+test('правила с планом — release-age, release-age-exclude, package-manager, moon-default-branch, toolchain-pin, action-input-pin', () => {
 	expect(PLANNED).toStrictEqual([
+		'release-age',
 		'release-age-exclude',
 		'package-manager',
 		'moon-default-branch',
@@ -107,5 +109,5 @@ test('имя правила без образца и без записи в та
 	const { 'toolchain-pin': _module, ...restModules } = RULE_MODULES;
 	// @ts-expect-error — в таблице нет toolchain-pin
 	const modules: RuleTable = restModules;
-	expect([Object.keys(samples).length, Object.keys(modules).length]).toStrictEqual([11, 11]);
+	expect([Object.keys(samples).length, Object.keys(modules).length]).toStrictEqual([12, 12]);
 });

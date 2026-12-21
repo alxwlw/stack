@@ -72,6 +72,10 @@ _Avoid_: tool version input, action pin
 A package that reaches a Consumer with the Canon and matches an own-package pattern of the Canon settings (`@alxwlw/` in the owner's canon): a Catalog entry of the dev Catalog, or a dependency of the canon package. Sync keeps each in `minimumReleaseAgeExclude`, and `stack sync-pr` waits for each in the registry. `ownPackages` in `packages/engine/src/own-packages.ts`.
 _Avoid_: internal package, scoped package
 
+**Release age**:
+The key `minimumReleaseAge` of `pnpm-workspace.yaml`, in minutes. The rule `release-age` requires it to be set and at least `minutes`, a parameter of the canon settings; an absent or empty key is one Finding whose Change writes the number (`yaml-set`), a smaller value or one that is not a whole number of minutes is one Finding with no Change, fixed by hand or held by an Exception on the file. An explicit key makes pnpm refuse a version younger than the age that `minimumReleaseAgeExclude` does not cover. `releaseAge`, `planReleaseAge`, `checkReleaseAge` in `packages/engine/src/release-age.ts`.
+_Avoid_: release delay, cooldown, quarantine
+
 ### Verdicts
 
 **Finding**:

@@ -55,7 +55,7 @@ test.each([
 	[[], '"rules" must be an object'],
 	[
 		{ 'inline-versions': {} },
-		'"rules" has unknown rule "inline-versions", expected one of: action-input-pin, canon-not-extended, dependabot-config, engines-node, inline-version, moon-default-branch, moon-toolchain-version, moon-v1-toolchain, package-manager, release-age-exclude, renovate-preset, toolchain-pin',
+		'"rules" has unknown rule "inline-versions", expected one of: action-input-pin, canon-not-extended, dependabot-config, engines-node, inline-version, moon-default-branch, moon-toolchain-version, moon-v1-toolchain, package-manager, release-age, release-age-exclude, renovate-preset, toolchain-pin',
 	],
 	[{ 'inline-version': true }, '"rules.inline-version" must be an object'],
 	[{ 'inline-version': null }, '"rules.inline-version" must be an object'],
@@ -138,4 +138,24 @@ test('deprecatedGroups: имя __proto__ из JSON остаётся собств
 	const out = checkDeprecatedGroups(JSON.parse('{"__proto__": "x"}'), []);
 	expect(Object.hasOwn(out, '__proto__')).toBe(true);
 	expect(Object.getOwnPropertyDescriptor(out, '__proto__')?.value).toBe('x');
+});
+
+test('release-age: minutes — целое число минут больше нуля, как есть', () => {
+	const raw = { 'release-age': { minutes: 1440 } };
+	expect(checkRules(raw)).toStrictEqual(raw);
+});
+
+test.each([[{}], [{ minutes: 0 }], [{ minutes: -1 }], [{ minutes: 1.5 }], [{ minutes: '1440' }]])(
+	'release-age %j — ошибка пакета канона',
+	(params) => {
+		expect(() => checkRules({ 'release-age': params })).toThrow(
+			'canon settings: "rules.release-age.minutes" must be a whole number of minutes above zero',
+		);
+	},
+);
+
+test('release-age с лишним ключом — ошибка пакета канона', () => {
+	expect(() => checkRules({ 'release-age': { minutes: 1440, x: 1 } })).toThrow(
+		'canon settings: "rules.release-age" has unknown key "x"',
+	);
 });

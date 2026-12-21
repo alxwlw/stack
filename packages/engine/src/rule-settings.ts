@@ -64,6 +64,7 @@ export function checkDeprecatedGroups(
 // Правило вне групп: имя — код его находок. Канон включает правило ключом `rules` своих настроек;
 // порядок списка — порядок находок в check.
 export const RULE_NAMES = [
+	'release-age',
 	'release-age-exclude',
 	'package-manager',
 	'inline-version',
@@ -82,6 +83,7 @@ export type RuleName = (typeof RULE_NAMES)[number];
 // Что правилу нужно от .prototools канона: null — ничего; [] — запись манифеста, которая пишет .prototools;
 // непустой список — и эту запись с названными пинами (engines-node: node). Полна по RuleName: правило без записи не компилируется.
 export const RULE_PINS: { readonly [K in RuleName]: readonly string[] | null } = {
+	'release-age': null,
 	'release-age-exclude': null,
 	'package-manager': ['pnpm'],
 	'inline-version': null,
@@ -115,6 +117,7 @@ export type NoParams = Readonly<Record<string, never>>;
 
 /** Параметры правила по имени; полный по RuleName: имя без записи не компилируется. */
 export interface RuleParams {
+	'release-age': { readonly minutes: number };
 	'release-age-exclude': NoParams;
 	'package-manager': NoParams;
 	'inline-version': NoParams;
@@ -333,6 +336,14 @@ function rejectSharedInputs(rules: RuleSettings): void {
 const PARAMS_CHECKS: {
 	[K in RuleName]: (raw: Record<string, unknown>, at: string) => RuleParams[K];
 } = {
+	'release-age': (raw, at) => {
+		onlyKeys(raw, at, ['minutes']);
+		const { minutes } = raw;
+		if (typeof minutes !== 'number' || !Number.isSafeInteger(minutes) || minutes <= 0) {
+			return bad(`"${at}.minutes" must be a whole number of minutes above zero`);
+		}
+		return { minutes };
+	},
 	'release-age-exclude': noParams,
 	'package-manager': noParams,
 	'inline-version': noParams,

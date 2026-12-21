@@ -1,10 +1,11 @@
-import { isScalar, isSeq } from 'yaml';
+import { type Document, isAlias, isMap, isScalar, isSeq } from 'yaml';
 
 import type { Canon } from './canon.ts';
-import type { Drift } from './findings.ts';
+import type { Drift, Finding } from './findings.ts';
 import { type Repo, WORKSPACE_FILE } from './repo.ts';
 
 const KEY = 'minimumReleaseAgeExclude';
+const AGE_KEY = 'minimumReleaseAge';
 
 // Покрывает ли строка исключения версию пакета: голое имя, `<образец>*` (образец канона — префикс,
 // с которого начинается имя) или `<имя>@<список через ||>`.
@@ -67,4 +68,60 @@ export function planReleaseAgeExcludes(repo: Repo, canon: Canon): Drift[] {
 		});
 	}
 	return plan;
+}
+
+/**
+ * Минуты minimumReleaseAge: undefined — не задан (нет ключа, пустое значение, `~`); NaN — не целое число минут.
+ * Ссылка на якорь снимается; pnpm читает целое без знака, в том числе в кавычках и шестнадцатеричное.
+ */
+export function releaseAge(doc: Document): number | undefined {
+	let node = doc.get(AGE_KEY, true);
+	if (isAlias(node)) node = node.resolve(doc);
+	if (node == null) return undefined;
+	if (!isScalar(node)) return Number.NaN;
+	const { value } = node;
+	if (value === null || value === undefined) return undefined;
+	const n =
+		typeof value === 'number'
+			? value
+			: typeof value === 'string' && value.trim() !== ''
+				? Number(value)
+				: Number.NaN;
+	return Number.isSafeInteger(n) && n >= 0 ? n : Number.NaN;
+}
+
+const ageTarget = `${WORKSPACE_FILE}:${AGE_KEY}`;
+
+// Правило молчит без pnpm-workspace.yaml и на документе, верх которого не словарь (пустой — не помеха):
+// setIn на такой узел бросает.
+function topIsMap(doc: Document): boolean {
+	return doc.contents == null || isMap(doc.contents);
+}
+
+// Ключа нет (или он пуст) — одна правка: число на место, комментарии файла остаются. Меньше или не число
+// правка не чинит: решает человек.
+export function planReleaseAge(repo: Repo, minutes: number): Drift[] {
+	const doc = repo.workspace;
+	if (doc === undefined || !topIsMap(doc) || releaseAge(doc) !== undefined) return [];
+	return [
+		{
+			code: 'release-age',
+			target: ageTarget,
+			file: WORKSPACE_FILE,
+			message: `${AGE_KEY} is not set, the canon requires at least ${minutes} minutes`,
+			fix: `${WORKSPACE_FILE} ${AGE_KEY}: — → ${minutes}`,
+			change: { file: WORKSPACE_FILE, kind: 'yaml-set', path: [AGE_KEY], value: minutes },
+		},
+	];
+}
+
+export function checkReleaseAge(repo: Repo, minutes: number): Finding[] {
+	const doc = repo.workspace;
+	if (doc === undefined || !topIsMap(doc)) return [];
+	const age = releaseAge(doc);
+	if (age === undefined || age >= minutes) return [];
+	const message = Number.isNaN(age)
+		? `${AGE_KEY} is not a whole number of minutes, the canon requires at least ${minutes}: set it by hand`
+		: `${AGE_KEY} is ${age}, below the canon's ${minutes} minutes: raise it by hand`;
+	return [{ code: 'release-age', target: ageTarget, file: WORKSPACE_FILE, message }];
 }

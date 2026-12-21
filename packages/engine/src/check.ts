@@ -17,7 +17,7 @@ import { checkMoonDefaultBranch, planMoonDefaultBranch } from './moon-workspace.
 import { planPackageManager } from './package-manager.ts';
 import { peersGroup } from './peers-rule.ts';
 import { prBase } from './pr-base.ts';
-import { planReleaseAgeExcludes } from './release-age.ts';
+import { checkReleaseAge, planReleaseAge, planReleaseAgeExcludes } from './release-age.ts';
 import { loadRepo, type Repo } from './repo.ts';
 import { repoRulesGroup } from './repo-rules-rule.ts';
 import { planRules, reportRules, type RuleTable } from './rule.ts';
@@ -28,6 +28,10 @@ import { planToolchainPins } from './toolchain-pins-rule.ts';
 
 /** Таблица правил вне групп: имя из RULE_NAMES → модуль; имя без записи не компилируется. */
 export const RULE_MODULES = {
+	'release-age': {
+		plan: (repo, _canon, params) => planReleaseAge(repo, params.minutes),
+		report: (repo, _canon, params) => checkReleaseAge(repo, params.minutes),
+	},
 	'release-age-exclude': { plan: (repo, canon) => planReleaseAgeExcludes(repo, canon) },
 	'package-manager': { plan: (repo, canon) => planPackageManager(repo, canon) },
 	'inline-version': { report: (repo, canon) => checkInlineVersions(repo, canon) },
@@ -55,7 +59,7 @@ export const RULE_MODULES = {
 } satisfies RuleTable;
 
 // План дрейфа: всё, что sync умеет закрыть, в порядке применения — файлы, каталоги, затем правки включённых
-// правил в порядке RULE_NAMES (release-age, packageManager, ветка по умолчанию moon, копии пинов тулчейна,
+// правил в порядке RULE_NAMES (release-age, release-age-exclude, packageManager, ветка по умолчанию moon, копии пинов тулчейна,
 // входы action). Правки одного файла друг от друга не зависят: вставки разных правил sync сливает в один
 // список по смещениям, и они не пересекаются — правила не правят одно значение (названия входов в настройках
 // канона не совпадают, а литерал под якорем или за ссылкой правило входа action не заменяет). Файлы, которые
