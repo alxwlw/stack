@@ -381,7 +381,9 @@ files:
 The preset turns Renovate off for everything `stack sync` moves: `@alxwlw/*` packages and
 `alxwlw/stack/...` workflow/action refs, the canon's catalogs (`dev`, and `libs` for repos with that
 group), `packageManager`, `engines`, the `.prototools` pins and their copies: the `node` and `oven/bun` images
-of Dockerfiles and the `node-version`, `bun-version` and `proto-version` inputs of workflow steps. Without it the bot and the rollout would fight: Renovate bumps a pin, the next `stack sync` reverts it. The preset
+of Dockerfiles and the `node-version`, `bun-version` and `proto-version` inputs of workflow steps. It also switches off
+the tag of the `mcr.microsoft.com/playwright` image (it follows `@playwright/test` of catalog `dev`) and the `version`
+input of `astral-sh/setup-uv` and `foundry-rs/foundry-toolchain`; the actions themselves stay with Renovate. Without it the bot and the rollout would fight: Renovate bumps a pin, the next `stack sync` reverts it. The preset
 is read from the floating `v1` tag, so a release updates it everywhere without a PR: the update arrives once the
 release moves the `v1` tag, and until then `#v1` and `@v1` still point at the previous release.
 
@@ -406,8 +408,11 @@ For the `node` and `oven/bun` images the preset is wider than `sync`: Renovate a
 `COPY --from`, and any image in a file `sync` does not read (a Dockerfile in a hidden directory such as
 `.devcontainer`, in `dist` or `build`, a `Containerfile`) or in a file held back by an exception. The same goes
 for the three version inputs in an action file outside the `.github` directory. All of those are moved by hand.
-An image under a registry or another namespace is not a pin copy and stays with Renovate. A `pnpm@<version>`
-literal is not something Renovate reads at all.
+The same goes for the new places: Renovate also stops moving a Playwright tag without the `v` prefix, a
+`foundry-rs/foundry-toolchain` step that has no `version` input yet and any of these places in a file held back by an
+exception; a foundry version held back by an exception is moved by hand. An image under a registry or another namespace
+is not a pin copy and stays with Renovate. A `pnpm@<version>` literal is not something Renovate reads at all, and neither
+is `@moonrepo/cli@<version>` in a `RUN` line or the `moonrepo.dev/install/moon.sh` installer.
 
 `stack check` fails when the Renovate config (the first one found, in Renovate's own lookup order)
 doesn't extend the preset with exactly the `#v1` tag — no tag or `#main` would pull an unreleased

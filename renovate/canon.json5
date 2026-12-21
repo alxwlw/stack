@@ -28,15 +28,15 @@
 			enabled: false,
 		},
 		{
-			description: 'Образы node и oven/bun в Dockerfile повторяют пины .prototools: их двигает stack sync',
+			description: 'Образы node и oven/bun в Dockerfile повторяют пины .prototools, а тег образа Playwright следует за @playwright/test каталога dev: их двигает stack sync',
 			matchManagers: ['dockerfile'],
-			matchPackageNames: ['node', 'oven/bun'],
+			matchPackageNames: ['node', 'oven/bun', 'mcr.microsoft.com/playwright'],
 			enabled: false,
 		},
 		{
-			description: 'Версии node, bun и proto во входах with шагов workflow повторяют пины .prototools: их двигает stack sync',
+			description: 'Версии node, bun и proto во входах with шагов workflow повторяют пины .prototools, версия uv во входе setup-uv — пин канона, версия foundry во входе foundry-toolchain — значение в настройках канона: их двигает stack sync; сами actions бот обновляет как прежде',
 			matchDepTypes: ['uses-with'],
-			matchDepNames: ['node', 'bun', 'moonrepo/proto'],
+			matchDepNames: ['node', 'bun', 'moonrepo/proto', 'astral-sh/uv', 'foundry'],
 			enabled: false,
 		},
 		{
