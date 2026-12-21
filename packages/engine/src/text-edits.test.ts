@@ -37,6 +37,13 @@ test('spliceText: вставка без удаления и две вставк�
 	).toBe('abBc');
 });
 
+test('spliceText: вставка и замена с общим началом — вставка идёт первой, в любом порядке списка', () => {
+	const replace = { start: 0, end: 1, text: 'x' };
+	const insert = { start: 0, end: 0, text: 'i' };
+	expect(spliceText('ab', [replace, insert])).toBe('ixb');
+	expect(spliceText('ab', [insert, replace])).toBe('ixb');
+});
+
 test.each([
 	['v: a', { source: 'a', start: 3, plain: true }],
 	["v: 'a'", { source: 'a', start: 4, plain: false }],
