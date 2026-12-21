@@ -56,17 +56,22 @@ test.each([
 	expect(synced(withVersion(from))).toStrictEqual(withVersion(to));
 });
 
-test.each(['${{ matrix.foundry }}', 'v${{ env.V }}', '[v1.10.0]', '|\n            v1.10.0'])(
-	'значение %j правят руками: расхождение без вставки',
-	(value) => {
-		const text = withVersion(value);
-		const found = inputMismatches(text, [PIN]);
-		expect(found).toHaveLength(1);
-		expect(found[0]?.edit).toBeUndefined();
-		expect(found[0]?.blocked).toBe('unplain');
-		expect(synced(text)).toStrictEqual(text);
-	},
-);
+test.each([
+	'${{ matrix.foundry }}',
+	'v${{ env.V }}',
+	'[v1.10.0]',
+	'{ v: v1.10.0 }',
+	'|\n            v1.10.0',
+	"'v1.10.0'''",
+	String.raw`"\x61"`,
+	'v1.10.0\n            v1.10.1',
+])('значение %j правят руками: расхождение без вставки, строка значения', (value) => {
+	const text = withVersion(value);
+	expect(inputMismatches(text, [PIN])).toStrictEqual([
+		{ pin: PIN, found: undefined, line: 6, edit: undefined, blocked: 'unplain' },
+	]);
+	expect(synced(text)).toStrictEqual(text);
+});
 
 test.each([
 	'',
