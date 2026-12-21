@@ -82,8 +82,9 @@ and then left alone (`create-if-absent`, e.g. `.gitleaks.toml`, `.oxlintrc.json`
 from that point on). Running `sync` again with nothing changed touches nothing (idempotent).
 Anything held by an exception (see [Exceptions](#exceptions)) is left as it is: `sync` prints it
 as `allowed (<reason>): …` and moves on, and `check` reports the same item as allowed — `sync`
-never turns a held item into a stale exception. (`check`'s report-only rules — `engines.node`,
-a Renovate config without the canon preset, a leftover Dependabot config, inline versions — are not something `sync` fixes.)
+never turns a held item into a stale exception. (Among `check`'s report-only rules — `engines.node`,
+a Renovate config without the canon preset, a leftover Dependabot config, inline versions, a package of the canon
+taken from another catalog (`catalog-source`), a seed that no longer extends the canon — none is something `sync` fixes.)
 
 A seed stays under one check after that: it has to keep extending the canon. `check` reports `canon-not-extended` when one of these files is present but no longer pulls the canon in:
 
@@ -95,7 +96,8 @@ A seed stays under one check after that: it has to keep extending the canon. `ch
 
 Only the file itself is read: a seed that extends a file of the repo's own, which in turn extends the canon, is reported too. So is a seed that does not parse, and a directory in its place. A missing seed is not this finding (`sync` seeds it), and a profile whose canon has no such seed is not checked. `sync` never edits a seed, so it does not fix `canon-not-extended`: restore the link by hand, or hold the file with an exception whose `file` is the finding's target (with a `reason`).
 
-`sync` also rewrites **pin copies** — versions of node, bun, pnpm and proto repeated outside `.prototools`:
+`sync` also rewrites **pin copies** — versions of node, bun, pnpm and proto repeated outside `.prototools` (and, where the
+canon's settings name them, of moon, uv and the Playwright image tag, see the rule parameters below):
 
 - in a Dockerfile (a file named Dockerfile, `Dockerfile.<suffix>` or `<name>.Dockerfile`, but not a `.dockerignore` file, anywhere in the tree outside `node_modules`, `dist`, `build` and hidden directories): the tag of a `node` or `oven/bun` image in `FROM`, and a `pnpm@<version>` literal;
 - in the workflows and composite actions of the `.github` directory: the `proto-version`, `node-version` and
@@ -403,16 +405,20 @@ raises the age to 3 days for the updates it merges. The preset also turns off Re
 commit status (`statusCheckNames`): a PAT without the Commit statuses permission got a 403 on it and the run failed (kept
 for the App runs too).
 
-For the `node` and `oven/bun` images the preset is wider than `sync`: Renovate also stops moving the ones
-`sync` does not rewrite — an image pinned by digest, a tag built from an `ARG`, an image named in
-`COPY --from`, and any image in a file `sync` does not read (a Dockerfile in a hidden directory such as
-`.devcontainer`, in `dist` or `build`, a `Containerfile`) or in a file held back by an exception. The same goes
-for the three version inputs in an action file outside the `.github` directory. All of those are moved by hand.
-The same goes for the new places: Renovate also stops moving a Playwright tag without the `v` prefix, a
-`foundry-rs/foundry-toolchain` step that has no `version` input yet and any of these places in a file held back by an
-exception; a foundry version held back by an exception is moved by hand. An image under a registry or another namespace
-is not a pin copy and stays with Renovate. A `pnpm@<version>` literal is not something Renovate reads at all, and neither
-is `@moonrepo/cli@<version>` in a `RUN` line or the `moonrepo.dev/install/moon.sh` installer.
+The preset is wider than `sync`: Renovate stops moving some places that `sync` does not rewrite either, so nobody
+moves them and they are changed by hand. They are:
+
+- an image of `node`, `oven/bun` or `mcr.microsoft.com/playwright` pinned by digest, with a tag built from an `ARG`, named
+  in `COPY --from`, or (Playwright) with a tag that has no `v` prefix;
+- an image in a file `sync` does not read: a Dockerfile in a hidden directory such as `.devcontainer`, in `dist` or
+  `build`, or a `Containerfile`;
+- the `node-version`, `bun-version` and `proto-version` inputs, and the `version` input of `astral-sh/setup-uv` and
+  `foundry-rs/foundry-toolchain`, in an action file outside the `.github` directory;
+- any of the places above, and the foundry version, in a file held back by an exception.
+
+An image under a registry or another namespace is not a pin copy and stays with Renovate, and so do the actions
+themselves. A `pnpm@<version>` literal, `@moonrepo/cli@<version>` in a `RUN` line and the `moonrepo.dev/install/moon.sh`
+installer are not something Renovate reads at all.
 
 `stack check` fails when the Renovate config (the first one found, in Renovate's own lookup order)
 doesn't extend the preset with exactly the `#v1` tag — no tag or `#main` would pull an unreleased
@@ -453,6 +459,17 @@ The lockfile diff of that PR can also carry packages the canon does not touch: `
 was already duplicated on the base branch.
 The same release reports a moon toolchain config left under its moon 1 file name (`moon-v1-toolchain`): `sync`
 does not fix it, so delete the file in that PR, or hold it with an exception.
+
+Upgrading to the release that turns the version rules on: the first `stack/v<version>` PR rewrites by itself a missing
+`minimumReleaseAge` (written as 1440), the moon, uv and bun pin copies, the Playwright image tag, the foundry `version`
+input and a bare `latest` of any pinned tool. `check` stays red on what only a hand can fix: a `foundry-rs/foundry-toolchain`
+step without the `version` input, a `minimumReleaseAge` below 1440, and a package of the canon taken from another catalog
+(`catalog-source`: a `package.json` reference, an entry of another catalog, an `overrides` entry). In that PR, fix the
+place or hold it with an exception: `{ "file": "<path>", "rule": "<code>", "reason": "…" }`, and for a catalog entry
+`{ "catalog": "<name>", "name": "<package>", "rule": "catalog-source", "reason": "…" }` (an `overrides` entry is not held by it: fix it). An explicit `minimumReleaseAge`
+turns on the strict mode of pnpm: a package released the same day installs only when `minimumReleaseAgeExclude` names it
+without a version, otherwise the install refuses it. Build the Playwright image from the PR branch before merging, as
+for pin copies.
 
 Upgrading to the release that checks seeds: on the first `stack/v<version>` PR after it, `check` goes red on `canon-not-extended` in a repo whose gitleaks seed, `.oxlintrc.json` or `tsconfig.options.json` no longer extends the canon — typically a gitleaks config that predates the canon ruleset and still says `useDefault = true`, or a `tsconfig.options.json` that spells every option out. `sync` does not fix it. In that PR, restore the link (for gitleaks: replace `useDefault = true` with the `path` the finding names) or hold the file with an exception (`{ "file": "<path>", "reason": "…" }`). The link can also be restored before the release: it needs nothing from the new version.
 
