@@ -89,7 +89,7 @@ function writesAgeKey(repo: Repo, canon: Canon, exceptions: readonly Exception[]
 /**
  * Минуты minimumReleaseAge: undefined — не задан (нет ключа, пустое значение, `~`); NaN — не целое число минут.
  * Ссылка на якорь снимается; pnpm читает целое без знака, в том числе в кавычках и шестнадцатеричное;
- * `1440.0` и `1e3` yaml от целого не отличает, а pnpm 12 их отвергает.
+ * `60.0` и `1e3` yaml от целого не отличает, а pnpm 12 их отвергает.
  */
 export function releaseAge(doc: Document): number | undefined {
 	let node = doc.get(AGE_KEY, true);

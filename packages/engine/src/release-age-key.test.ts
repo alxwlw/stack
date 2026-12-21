@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 
-import { renderChanges } from './apply.ts';
 import type { Canon } from './canon.ts';
-import { check, plan } from './check.ts';
-import { type Exception, isHeld, resolve } from './exceptions.ts';
+import { check } from './check.ts';
+import type { Exception } from './exceptions.ts';
 import { WORKSPACE_FILE } from './repo.ts';
 import { testCanon, testRepo } from './testkit.ts';
+import { renderedWorkspace } from './testkit-render.ts';
 import { rulesOnly, TEST_SETTINGS } from './testkit-sources.ts';
 
 const BASE = 'packages:\n  - packages/*\n';
@@ -23,17 +23,8 @@ const CANON = canonOf();
 const findings = (text: string, c: Canon = CANON, exceptions: Exception[] = []) =>
 	check(testRepo(c, { [WORKSPACE_FILE]: text }), c, exceptions);
 
-// sync на значениях: план → удержание → итоговый текст файла; диск не участвует.
-function rendered(text: string, c: Canon = CANON, exceptions: Exception[] = []): string {
-	const repo = testRepo(c, { [WORKSPACE_FILE]: text });
-	const applied = resolve(plan(repo, c, exceptions), exceptions).findings.filter((d) => !isHeld(d));
-	return (
-		renderChanges(
-			repo.files,
-			applied.map((d) => d.change),
-		).get(WORKSPACE_FILE) ?? text
-	);
-}
+const rendered = (text: string, c: Canon = CANON, exceptions: Exception[] = []): string =>
+	renderedWorkspace(text, c, exceptions);
 
 test('ключа нет — одна находка с правкой, sync дописывает число последней строкой', () => {
 	const found: unknown = findings(BASE);
@@ -122,7 +113,7 @@ test.each(['-5', '1440.5', 'abc', 'true', '[1440]', '.inf', "''", "'  '"])(
 	},
 );
 
-test('параметр действует: канон с 2880 — 1440 мало, пустой файл получает 2880', () => {
+test('параметр действует: канон с 2880 — 1440 мало, файл без ключа получает 2880', () => {
 	const c = canonOf(2880);
 	expect(findings(`${BASE}minimumReleaseAge: 1440\n`, c).map((f) => f.message)).toStrictEqual([
 		"minimumReleaseAge is 1440, below the canon's 2880 minutes: raise it by hand",
@@ -140,10 +131,10 @@ test('верх файла — список: находок нет, sync файл
 	expect(rendered('- a\n')).toBe('- a\n');
 });
 
-const WHOLE_FILE: Exception = { file: WORKSPACE_FILE, rule: 'release-age', reason: 'r' };
+const RULE_ONLY: Exception = { file: WORKSPACE_FILE, rule: 'release-age', reason: 'r' };
 const ANY_RULE: Exception = { file: WORKSPACE_FILE, reason: 'r' };
 
-test.each([WHOLE_FILE, ANY_RULE])(
+test.each([RULE_ONLY, ANY_RULE])(
 	'исключение %j держит находку «меньше» и не протухает',
 	(exception) => {
 		const found = findings(`${BASE}minimumReleaseAge: 0\n`, CANON, [exception]);
@@ -151,7 +142,7 @@ test.each([WHOLE_FILE, ANY_RULE])(
 	},
 );
 
-test.each([WHOLE_FILE, ANY_RULE])('исключение %j на 1440 протухло', (exception) => {
+test.each([RULE_ONLY, ANY_RULE])('исключение %j на 1440 протухло', (exception) => {
 	const found = findings(`${BASE}minimumReleaseAge: 1440\n`, CANON, [exception]);
 	expect(found.map((f) => f.code)).toStrictEqual(['stale-exception']);
 });

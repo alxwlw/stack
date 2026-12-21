@@ -3,12 +3,12 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { renderChanges } from './apply.ts';
 import type { Canon } from './canon.ts';
-import { check, checkRepo, plan, syncRepo } from './check.ts';
-import { type Exception, isHeld, resolve } from './exceptions.ts';
+import { check, checkRepo, syncRepo } from './check.ts';
+import type { Exception } from './exceptions.ts';
 import { WORKSPACE_FILE } from './repo.ts';
 import { repoDir, testCanon, testRepo } from './testkit.ts';
+import { renderedWorkspace } from './testkit-render.ts';
 import { rulesOnly, TEST_SETTINGS } from './testkit-sources.ts';
 
 const TEXT = `packages:\n  - packages/*\n\ncatalogs:\n  dev:\n    '@test/stack': 1.10.0\n    '@test/other': 2.0.0\n`;
@@ -21,17 +21,8 @@ const canonOf = (...names: Parameters<typeof rulesOnly>): Canon =>
 
 const canon = canonOf('release-age', 'release-age-exclude');
 
-// sync на значениях: план → удержание → итоговый текст файла; диск не участвует.
-function rendered(text: string, c: Canon = canon, exceptions: Exception[] = []): string {
-	const repo = testRepo(c, { [WORKSPACE_FILE]: text });
-	const applied = resolve(plan(repo, c, exceptions), exceptions).findings.filter((d) => !isHeld(d));
-	return (
-		renderChanges(
-			repo.files,
-			applied.map((d) => d.change),
-		).get(WORKSPACE_FILE) ?? text
-	);
-}
+const rendered = (text: string, c: Canon = canon, exceptions: Exception[] = []): string =>
+	renderedWorkspace(text, c, exceptions);
 
 const found = (text: string, c: Canon = canon, exceptions: Exception[] = []) =>
 	check(testRepo(c, { [WORKSPACE_FILE]: text }), c, exceptions);
@@ -117,4 +108,16 @@ test('release-age выключен: без ключа план пуст, с кл
 
 test('release-age-exclude выключен: записан только ключ', () => {
 	expect(rendered(TEXT, canonOf('release-age'))).toBe(`${TEXT}minimumReleaseAge: 1440\n`);
+});
+
+test('release-age выключен: ссылка на якорь читается как заданный возраст, записи планируются', () => {
+	const text = `${TEXT}age: &a 1440\nminimumReleaseAge: *a\n`;
+	expect(rendered(text, canonOf('release-age-exclude'))).toBe(
+		`${text}minimumReleaseAgeExclude:\n  - '@test/stack@1.10.0'\n  - '@test/other@2.0.0'\n`,
+	);
+});
+
+test('канон с release-age: согласованный репозиторий чист', () => {
+	const c = canonOf('release-age', 'release-age-exclude');
+	expect(check(testRepo(c), c, [])).toStrictEqual([]);
 });

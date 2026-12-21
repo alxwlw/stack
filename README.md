@@ -231,11 +231,11 @@ minutes the canon names in its parameter `minutes`:
 { "release-age": { "minutes": 1440 } }
 ```
 
-When the key is absent or has no value (`minimumReleaseAge:` or `~`), `sync` writes it as the last line of the file,
-or fills the empty value in place and keeps its comment. A value below `minutes`, `0` included, and a value that is not
+When the key is absent or has no value (`minimumReleaseAge:` or `~`), `sync` writes it as a new line at the end of the file
+(after the exclude list when the same run creates one), or fills the empty value in place and keeps its comment. A value below `minutes`, `0` included, and a value that is not
 a whole number of minutes (`-5`, `1440.5`, `abc`, `true`, a list) are reported with no change: raise or fix it by hand.
 A quoted `'1440'`, a hexadecimal `0x5A0` and a reference to an anchor are read as pnpm reads them. An explicit key
-turns the strict mode of pnpm on: a version younger than the age that is not in `minimumReleaseAgeExclude` is not
+turns the strict mode of pnpm on by default (`minimumReleaseAgeStrict: false` overrides it): a version younger than the age that is not in `minimumReleaseAgeExclude` is not
 installed. An exception `{ "file": "pnpm-workspace.yaml", "rule": "release-age", "reason": "…" }` holds both the
 finding and the write; one without `rule` holds them too, with every other finding addressed to that file; a canon that does not
 list the rule in its settings gets none of its findings.
