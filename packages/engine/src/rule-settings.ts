@@ -68,6 +68,7 @@ export const RULE_NAMES = [
 	'release-age-exclude',
 	'package-manager',
 	'inline-version',
+	'catalog-source',
 	'engines-node',
 	'renovate-preset',
 	'dependabot-config',
@@ -87,6 +88,7 @@ export const RULE_PINS: { readonly [K in RuleName]: readonly string[] | null } =
 	'release-age-exclude': null,
 	'package-manager': ['pnpm'],
 	'inline-version': null,
+	'catalog-source': null,
 	'engines-node': ['node'],
 	'renovate-preset': null,
 	'dependabot-config': null,
@@ -121,6 +123,7 @@ export interface RuleParams {
 	'release-age-exclude': NoParams;
 	'package-manager': NoParams;
 	'inline-version': NoParams;
+	'catalog-source': NoParams;
 	'engines-node': NoParams;
 	'renovate-preset': { readonly preset: string };
 	'dependabot-config': NoParams;
@@ -347,6 +350,7 @@ const PARAMS_CHECKS: {
 	'release-age-exclude': noParams,
 	'package-manager': noParams,
 	'inline-version': noParams,
+	'catalog-source': noParams,
 	'engines-node': noParams,
 	'renovate-preset': (raw, at) => {
 		onlyKeys(raw, at, ['preset']);

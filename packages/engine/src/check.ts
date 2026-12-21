@@ -1,6 +1,7 @@
 import { checkActionInputPins, planActionInputPins } from './action-input-pins-rule.ts';
 import { applyChanges } from './apply.ts';
 import type { Canon } from './canon.ts';
+import { checkCatalogSource } from './catalog-source.ts';
 import { planCatalogs } from './catalogs.ts';
 import {
 	checkDependabot,
@@ -37,6 +38,7 @@ export const RULE_MODULES = {
 	},
 	'package-manager': { plan: (repo, canon) => planPackageManager(repo, canon) },
 	'inline-version': { report: (repo, canon) => checkInlineVersions(repo, canon) },
+	'catalog-source': { report: (repo, canon) => checkCatalogSource(repo, canon) },
 	'engines-node': { report: (repo, canon) => checkEnginesNode(repo, canon) },
 	'renovate-preset': {
 		report: (repo, canon, params) => checkRenovatePreset(repo, canon, params.preset),

@@ -5,7 +5,7 @@ import { type Repo, WORKSPACE_FILE } from './repo.ts';
 // doc.getIn() возвращает unknown: скаляр (обычный случай) или узел yaml-коллекции,
 // если запись каталога сломана (не скаляр). String() на объекте даёт "[object Object]" —
 // JSON.stringify честно показывает, что там на самом деле.
-function displayValue(v: unknown): string {
+export function displayValue(v: unknown): string {
 	if (v == null) return String(v);
 	if (typeof v === 'string') return v;
 	if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'bigint') return v.toString();

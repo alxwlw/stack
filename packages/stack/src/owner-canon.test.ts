@@ -401,7 +401,11 @@ describe('связки canon/bundles.json в каталогах канона', (
 });
 
 // Правило приходит в движок раньше, чем канон владельца его включает: включение — отдельная правка после замера.
-const OFF_IN_OWNER_CANON: readonly RuleName[] = ['release-age', 'action-input-pin'];
+const OFF_IN_OWNER_CANON: readonly RuleName[] = [
+	'release-age',
+	'catalog-source',
+	'action-input-pin',
+];
 
 test('канон владельца включает все правила, пресет Renovate — с тегом мажора', () => {
 	const { rules } = OWNER_SOURCE.settings;

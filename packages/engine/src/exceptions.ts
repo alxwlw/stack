@@ -91,6 +91,10 @@ const ADDRESS: { [C in FindingCode]: ((f: FindingOf<C>) => Address) | 'unsuppres
 	'catalog-drift': (f) => ({ catalog: f.catalog, name: f.name }),
 	'catalog-missing': (f) => ({ catalog: f.catalog, name: f.name }),
 	'inline-version': (f) => ({ name: f.name }),
+	// Адрес — чужой каталог (`default` для `catalog:`), а не запись канона: исключение держит и ссылку, и запись
+	// там, но не дрейф записи канона того же пакета. У записи `overrides` адрес — файл: она меняет версию у всего
+	// графа, и исключение чужого каталога (ссылка на него или запись в нём) не должно её прятать.
+	'catalog-source': (f) => ('file' in f ? { file: f.file } : { catalog: f.catalog, name: f.name }),
 	// Ключ minimumReleaseAge в pnpm-workspace.yaml; исключение по файлу держит и запись ключа, и отчёт «меньше».
 	'release-age': (f) => ({ file: f.file }),
 	// Держим пакет на своей версии — не гоним ни запись каталога, ни её исключение из release-age.

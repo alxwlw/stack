@@ -261,6 +261,22 @@ pnpm (a `+sha512…` suffix on the same version is fine) — otherwise pnpm swit
 version in the field and the `.prototools` pin silently stops applying. An exception on
 `.prototools` holds this field back too.
 
+The rule `catalog-source` reports a canon package that the repository takes from a catalog other than the one
+the canon keeps it in. It reads four places: a reference in `dependencies` or `devDependencies` of a `package.json`
+(`catalog:`, `catalog:default` and `catalog:<name>` all name a catalog, and spaces around the name do not count) that
+points at a catalog the canon does not keep the package in; an entry for the same package in such a catalog of
+`pnpm-workspace.yaml` (the `catalog` key is the catalog `default`); the `overrides` of `pnpm-workspace.yaml`; and the
+`pnpm.overrides` of the root `package.json`. An `overrides` entry keyed by the name of a canon package is not reported
+when its value is `catalog:<the canon's catalog of that package>` (a reference to another canon group is reported),
+the version the canon pins, `workspace:…`, or `$<same name>` while the root `package.json` takes that package in one
+of those ways: like pnpm, the rule looks the name up in `optionalDependencies`, then `dependencies`, then
+`devDependencies`. Anything else, such as `catalog:`, another catalog, a range, `-` or `$<other name>`, is reported.
+Prefer the `catalog:` form: a literal version has to be raised by hand with every canon release that moves the
+package, because `sync` does not touch `overrides`. Keys such as `parent>package` and `package@version` are not read,
+and references in `peerDependencies` and `optionalDependencies` are not checked. The rule only reports: `sync` changes
+nothing for it, and a canon that does not list the rule gets no findings from it. A catalog group that the repository
+did not enable is not part of the canon, so its packages are not checked.
+
 Wire `check` into CI to fail the build on drift instead of finding out later:
 
 ```bash
@@ -506,6 +522,28 @@ exceptions may name the same address, for instance narrowed to different rules),
 A `catalog`+`name` exception also covers that package declared with an inline version instead of
 `catalog:` in any `package.json`: a package held back from the canon is declared directly, and one
 reason covers both symptoms of the same decision.
+
+An exception for the rule `catalog-source` names the other catalog (`"default"` stands for `catalog:`, the
+`catalog` key and `catalogs.default`): it holds every reference to the package from that catalog and the package's
+entry in it, but neither the entry the canon keeps nor an `overrides` entry, which changes the version for the whole
+graph. Without `rule`, a `catalog`+`name` exception also holds the `inline-version` finding of that package:
+
+```jsonc
+{
+	"exceptions": [
+		{
+			"catalog": "legacy",
+			"name": "react",
+			"rule": "catalog-source",
+			"reason": "this repository still builds against the old line",
+		},
+	],
+}
+```
+
+A finding of an `overrides` entry is addressed by its file, so only an exception with `"file":
+"pnpm-workspace.yaml"` or `"file": "package.json"` holds it, and it holds the findings of every `overrides` entry in
+that file, not of one package; add `"rule": "catalog-source"` to leave the other rules of that file open.
 
 An exception can be narrowed to one rule with the optional key `rule`: the word before the colon in a finding's line
 of `check` (its code), for either form of address. Without `rule` an exception holds every finding at its address; with
