@@ -47,11 +47,12 @@ export const ACME_CANON: CanonPackage = readCanonPackage(ACME_ROOT);
 export const ACME_ENTRY: string = join(ACME_ROOT, 'src', 'cli.ts');
 
 // Запуск входа acme процессом; репозиторий — cwd, без --repo (флаг добавляет вызывающий). env — к окружению теста.
+// code — null, если процесс убит сигналом: такой прогон не равен ни одному ожидаемому коду.
 export function runAcme(
 	args: string[],
 	cwd: string,
 	env: Record<string, string> = {},
-): { code: number; out: string; err: string } {
+): { code: number | null; out: string; err: string } {
 	const r = Bun.spawnSync(['bun', ACME_ENTRY, ...args], { cwd, env: { ...testEnv(), ...env } });
 	return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
 }
