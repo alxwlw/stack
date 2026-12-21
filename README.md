@@ -414,7 +414,8 @@ moves them and they are changed by hand. They are:
   `build`, or a `Containerfile`;
 - the `node-version`, `bun-version` and `proto-version` inputs, and the `version` input of `astral-sh/setup-uv` and
   `foundry-rs/foundry-toolchain`, in an action file outside the `.github` directory;
-- any of the places above, and the foundry version, in a file held back by an exception.
+- every image and version input the preset switches off, and the foundry version, in a file held back by an
+  exception.
 
 An image under a registry or another namespace is not a pin copy and stays with Renovate, and so do the actions
 themselves. A `pnpm@<version>` literal, `@moonrepo/cli@<version>` in a `RUN` line and the `moonrepo.dev/install/moon.sh`
@@ -461,15 +462,18 @@ The same release reports a moon toolchain config left under its moon 1 file name
 does not fix it, so delete the file in that PR, or hold it with an exception.
 
 Upgrading to the release that turns the version rules on: the first `stack/v<version>` PR rewrites by itself a missing
-`minimumReleaseAge` (written as 1440), the moon, uv and bun pin copies, the Playwright image tag, the foundry `version`
-input and a bare `latest` of any pinned tool. `check` stays red on what only a hand can fix: a `foundry-rs/foundry-toolchain`
-step without the `version` input, a `minimumReleaseAge` below 1440, and a package of the canon taken from another catalog
-(`catalog-source`: a `package.json` reference, an entry of another catalog, an `overrides` entry). In that PR, fix the
-place or hold it with an exception: `{ "file": "<path>", "rule": "<code>", "reason": "…" }`, and for a catalog entry
-`{ "catalog": "<name>", "name": "<package>", "rule": "catalog-source", "reason": "…" }` (an `overrides` entry is not held by it: fix it). An explicit `minimumReleaseAge`
-turns on the strict mode of pnpm: a package released the same day installs only when `minimumReleaseAgeExclude` names it
-without a version, otherwise the install refuses it. Build the Playwright image from the PR branch before merging, as
-for pin copies.
+`minimumReleaseAge` (written as 1440), the moon, uv and bun pin copies, the Playwright image tag, the foundry
+`version` input and a bare `latest` of any pinned tool. `check` stays red on what only a hand can fix: a
+`foundry-rs/foundry-toolchain` step without the `version` input, a `minimumReleaseAge` below 1440, and a package of
+the canon taken from another catalog (`catalog-source`: a `package.json` reference, an entry of another catalog, an
+`overrides` entry). In that PR, fix the place or hold it with an exception:
+`{ "file": "<path>", "rule": "<code>", "reason": "…" }`, and for a catalog entry
+`{ "catalog": "<name>", "name": "<package>", "rule": "catalog-source", "reason": "…" }` (an `overrides` entry is not
+held by it: fix it). An explicit `minimumReleaseAge` turns on the strict mode of pnpm: a version younger than the age
+installs only when `minimumReleaseAgeExclude` lists it (an entry `name@version` or a bare `name`). `sync` writes the
+entries of the canon's own packages; for a package of your own that you install on the day it is released, a bare name
+saves editing the entry at every release. Build the Playwright image from the PR branch before merging, as for pin
+copies.
 
 Upgrading to the release that checks seeds: on the first `stack/v<version>` PR after it, `check` goes red on `canon-not-extended` in a repo whose gitleaks seed, `.oxlintrc.json` or `tsconfig.options.json` no longer extends the canon — typically a gitleaks config that predates the canon ruleset and still says `useDefault = true`, or a `tsconfig.options.json` that spells every option out. `sync` does not fix it. In that PR, restore the link (for gitleaks: replace `useDefault = true` with the `path` the finding names) or hold the file with an exception (`{ "file": "<path>", "reason": "…" }`). The link can also be restored before the release: it needs nothing from the new version.
 
