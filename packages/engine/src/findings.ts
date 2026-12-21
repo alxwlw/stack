@@ -8,7 +8,8 @@ interface FindingBase {
 }
 
 // Предмет находки — данные для сопоставления с исключением из файла настроек потребителя: файл — его dest,
-// запись каталога — catalog+name, inline-version — name. Адрес из них строит exceptions.ts;
+// запись каталога — catalog+name, inline-version — name;
+// catalog-source — по виду находки: чужой каталог (catalog+name) или файл с записью overrides (file). Адрес из них строит exceptions.ts;
 // находки без предмета не подавляются никогда.
 export type Finding = FindingBase &
 	(
@@ -21,7 +22,8 @@ export type Finding = FindingBase &
 					| 'action-input-pin'
 					| 'release-age'
 					| 'moon-v1-toolchain'
-					| 'canon-not-extended';
+					| 'canon-not-extended'
+					| 'catalog-source';
 				file: string;
 		  }
 		| {

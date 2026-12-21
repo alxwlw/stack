@@ -265,8 +265,12 @@ The rule `catalog-source` reports a canon package that the repository takes from
 the canon keeps it in. It reads two places: a reference in `dependencies` or `devDependencies` of a `package.json`
 (`catalog:`, `catalog:default` and `catalog:<name>` all name a catalog, and spaces around the name do not count)
 that points at a catalog the canon does not keep the package in, and an entry for the same package in such a
-catalog of `pnpm-workspace.yaml` (the `catalog` key is the catalog `default`). `peerDependencies`,
-`optionalDependencies` and the keys of `overrides` are not read. The rule only reports: `sync` changes nothing
+catalog of `pnpm-workspace.yaml` (the `catalog` key is the catalog `default`). It also reads the `overrides` of
+`pnpm-workspace.yaml` and the `pnpm.overrides` of the root `package.json`: an entry keyed by the name of a canon
+package is fine when it is `catalog:<group of the canon>`, the version the canon pins, or `$<same name>` while the
+root `package.json` takes that package from such a source (pnpm reads `$name` through it); anything else, such as
+`catalog:`, another catalog, a range, `-` or `$<other name>`, is reported. Keys such as `parent>package` and
+`package@version` are not read. `peerDependencies` and `optionalDependencies` are not read. The rule only reports: `sync` changes nothing
 for it, and a canon that does not list the rule gets no findings from it. A catalog group that the repository
 did not enable is not part of the canon, so its packages are not checked.
 
@@ -518,7 +522,10 @@ reason covers both symptoms of the same decision.
 
 An exception for the rule `catalog-source` names the other catalog (`"default"` stands for `catalog:`, the
 `catalog` key and `catalogs.default`): it holds every reference to the package from that catalog and the
-package's entry in it, but not the entry the canon keeps. Without `rule` it also holds the `inline-version`
+package's entry in it, but neither the entry the canon keeps nor an `overrides` entry, which changes the version
+for the whole graph; the finding of an `overrides` entry is addressed by its file, so only an exception with
+`"file": "pnpm-workspace.yaml"` or `"file": "package.json"` (and `"rule": "catalog-source"` to leave the other
+rules of that file open) holds it. Without `rule` it also holds the `inline-version`
 finding of that package:
 
 ```jsonc
