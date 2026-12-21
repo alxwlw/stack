@@ -1,5 +1,6 @@
 // Имена и параметры правил, которые канон называет в своих настройках (canon/settings.json).
-// Лист: импортирует только тип FindingCode (canon-settings.ts импортирует его, а модули правил — canon.ts).
+// Лист: из других модулей импортирует только типы (FindingCode; параметры toolchain-pin) — во время
+// выполнения не зависит ни от одного (canon-settings.ts импортирует его, а модули правил — canon.ts).
 // Нарушение — дефект пакета канона: обычная Error с тем же префиксом, что у canon-settings.ts.
 import type { FindingCode } from './findings.ts';
 import type { CatalogImage, PinSite, ToolchainPinParams } from './toolchain-pins.ts';
@@ -228,6 +229,29 @@ function checkList<T>(
 	return raw.map((entry, i) => item(entry, `${at}[${i}]`));
 }
 
+// Повтор в списке отвергается: вторая запись на то же место или образ молча терялась бы (берётся первая)
+// или правила две правки одного тега. Место, повторяющее встроенное, — не повтор: встроенное берётся первым.
+function rejectRepeats<T>(list: readonly T[], at: string, key: (entry: T) => string): void {
+	const first = new Map<string, number>();
+	for (const [i, entry] of list.entries()) {
+		const k = key(entry);
+		const earlier = first.get(k);
+		if (earlier !== undefined) {
+			return bad(`"${at}[${i}]" repeats "${at}[${earlier}]": one place or image is named once`);
+		}
+		first.set(k, i);
+	}
+}
+
+const siteKey = (site: PinSite): string =>
+	JSON.stringify(
+		site.kind === 'package-literal'
+			? [site.kind, site.package]
+			: site.kind === 'installer'
+				? [site.kind, site.url]
+				: [site.kind, site.action, site.input],
+	);
+
 // Ключи не добавляются, пока их нет в настройках: `{}` остаётся `{}`.
 function checkToolchainPin(raw: Record<string, unknown>, at: string): ToolchainPinParams {
 	onlyKeys(raw, at, ['latest', 'sites', 'images']);
@@ -237,8 +261,14 @@ function checkToolchainPin(raw: Record<string, unknown>, at: string): ToolchainP
 		if (typeof raw.latest !== 'boolean') return bad(`"${at}.latest" must be true or false`);
 		out.latest = raw.latest;
 	}
-	if (Object.hasOwn(raw, 'sites')) out.sites = checkList(raw.sites, `${at}.sites`, checkSite);
-	if (Object.hasOwn(raw, 'images')) out.images = checkList(raw.images, `${at}.images`, checkImage);
+	if (Object.hasOwn(raw, 'sites')) {
+		out.sites = checkList(raw.sites, `${at}.sites`, checkSite);
+		rejectRepeats(out.sites, `${at}.sites`, siteKey);
+	}
+	if (Object.hasOwn(raw, 'images')) {
+		out.images = checkList(raw.images, `${at}.images`, checkImage);
+		rejectRepeats(out.images, `${at}.images`, (img) => img.image);
+	}
 	return out;
 }
 
