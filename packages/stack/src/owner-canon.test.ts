@@ -416,9 +416,23 @@ test('канон владельца включает все правила, пр
 // Тексты правил живут в двух местах — в settings.json и в литерале тестов; без этого теста тесты на
 // testCanon прошли бы на тексте, которого у канона владельца уже нет. Имена тестового канона — по таблице замен
 // (scope @alxwlw/ → @test/, пресет github>alxwlw/ → github>test/): их заменой и сверяются тексты.
+//
+// Версию пина action-input-pin зеркало не сверяет: её двигает бот Renovate (renovate.json5) в одном файле,
+// settings.json, и сверка по тексту краснила бы каждый его PR, пока кто-то не поправит testkit руками.
+// Всё остальное в пине (tool, action, input, prefix) сверяется как раньше.
 test('TEST_SETTINGS — зеркало канона владельца: правила, группы, устаревшие группы', () => {
 	const mirror = (s: typeof TEST_SETTINGS) =>
-		JSON.stringify({ rules: s.rules, groups: s.groups, deprecatedGroups: s.deprecatedGroups });
+		JSON.stringify({
+			rules: {
+				...s.rules,
+				'action-input-pin': s.rules['action-input-pin'] && {
+					...s.rules['action-input-pin'],
+					pins: s.rules['action-input-pin'].pins.map(({ version: _version, ...pin }) => pin),
+				},
+			},
+			groups: s.groups,
+			deprecatedGroups: s.deprecatedGroups,
+		});
 	expect(mirror(TEST_SETTINGS)).toBe(
 		mirror(OWNER_SOURCE.settings)
 			.replaceAll('@alxwlw/', '@test/')
