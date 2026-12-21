@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { checkRepo, planRepo, syncRepo } from './check.ts';
+import { checkRepo, syncRepo } from './check.ts';
 import { type Exception, holdsItem, resolve, SUPPRESSIBLE } from './exceptions.ts';
 import type { Finding, FindingCode } from './findings.ts';
 import { repoDir, testCanon } from './testkit.ts';
@@ -125,12 +125,7 @@ test('holdsItem: суженное держит файл и запись толь
 	expect(holdsItem([{ ...c(), name: 'other' }], entry(true))).toBe(false);
 });
 
-test('holdsItem: состояние неизвестно — держит исключение, суженное до любого из двух кодов', () => {
-	const f = (rule: FindingCode): Exception => ({ file: 'x', rule, reason: 'r' });
-	const unknown = { file: 'x', present: undefined };
-	expect(holdsItem([f('file-drift')], unknown)).toBe(true);
-	expect(holdsItem([f('file-missing')], unknown)).toBe(true);
-	expect(holdsItem([f('package-manager')], unknown)).toBe(false);
+test('holdsItem: состояние записи неизвестно — держит исключение, суженное до любого из двух кодов', () => {
 	const c = (rule: FindingCode): Exception => ({ catalog: 'd', name: 'n', rule, reason: 'r' });
 	const entry = { catalog: 'd', name: 'n', present: undefined };
 	expect(holdsItem([c('catalog-drift')], entry)).toBe(true);
@@ -317,15 +312,19 @@ test.each([
 	expect(readTag(dir)).toBe(tag);
 });
 
-test.each([
-	['file-drift', false],
-	['file-missing', false],
-	['package-manager', true],
-] as const)(
-	'на диске: .prototools — каталог, rule %s — состояние файла неизвестно (копии сверяются: %s)',
-	(rule, compared) => {
-		const dir = repoDir({ '.prototools/keep': '', Dockerfile: 'FROM node:24-slim\n' });
-		const drifts = planRepo(dir, TOOLCHAIN(), [{ file: '.prototools', rule, reason: 'r' }]);
-		expect(drifts.some((d) => d.code === 'toolchain-pin')).toBe(compared);
-	},
-);
+test('на диске: .prototools — каталог: файл «отсутствует», суженное до file-drift его не держит, копии сверяются с каноном', () => {
+	const dir = repoDir({ '.prototools/keep': '', Dockerfile: 'FROM node:24-slim\n' });
+	const found = checkRepo(dir, TOOLCHAIN(), [
+		{ file: '.prototools', rule: 'file-drift', reason: 'r' },
+	]).findings;
+	const open = found.filter((f) => f.suppressedBy === undefined).map((f) => f.code);
+	expect(open).toContain('file-missing');
+	expect(open).toContain('stale-exception');
+	expect(open).toContain('toolchain-pin');
+});
+
+test('на диске: репозиторий без pnpm-workspace.yaml — запись «отсутствует», catalog-drift её не держит', () => {
+	const dir = repoDir({ 'a.Dockerfile': TAG });
+	syncRepo(dir, IMAGES(), entryHold('catalog-drift'));
+	expect(readTag(dir)).toBe('FROM example.test/tool:v1.66.1\n');
+});

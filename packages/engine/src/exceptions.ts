@@ -163,7 +163,7 @@ export function covers(e: Exception, f: Finding): boolean {
 export function holdsItem(
 	exceptions: readonly Exception[],
 	item:
-		| { file: string; present: boolean | undefined }
+		| { file: string; present: boolean }
 		| { catalog: string; name: string; present: boolean | undefined },
 ): boolean {
 	const drift: FindingCode = 'file' in item ? 'file-drift' : 'catalog-drift';

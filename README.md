@@ -111,7 +111,7 @@ after a `pnpm@<version>` that changes is dropped. The copies follow the
 `.prototools`. An exception whose `file` is the path of the Dockerfile or workflow (with a `reason`) holds its
 finding, and `sync` then leaves that file alone. An exception on `.prototools` holds the file only
 with the code that fits the file's state: when it is narrowed, `file-drift` for a file the repo has and `file-missing`
-for one it lacks (when the path exists but cannot be read, for instance a directory, either code holds it); any other code, or the other state's code, does not hold it, and the copies keep following the
+for one it lacks; any other code, or the other state's code, does not hold it, and the copies keep following the
 canon's pins. An exception narrowed to the drift of `.prototools` does not hold the `package-manager` finding either,
 so `sync` still moves the package manager to the canon's pnpm; leave `rule` out to hold both.
 

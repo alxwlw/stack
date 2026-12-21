@@ -12,12 +12,6 @@ import {
 	type ToolchainPinParams,
 } from './toolchain-pins.ts';
 
-// Есть ли файл: undefined — путь есть, но текст не прочитан (каталог на его месте, сбой чтения), состояние неизвестно.
-function filePresent(repo: Repo, path: string): boolean | undefined {
-	if (!repo.paths.has(path)) return false;
-	return repo.files.has(path) ? true : undefined;
-}
-
 // Пины, с которыми сверяются копии. Исключение на .prototools — репозиторий держит свой тулчейн:
 // берутся строки его собственного файла (нет файла или он не разбирается — пинов нет). Иначе — пины
 // канона: это пины файла, который будет у репозитория после sync, один sync двигает и их, и копии.
@@ -26,7 +20,7 @@ function pinsFor(
 	canon: Canon,
 	exceptions: readonly Exception[],
 ): Record<string, string> {
-	if (!holdsItem(exceptions, { file: '.prototools', present: filePresent(repo, '.prototools') }))
+	if (!holdsItem(exceptions, { file: '.prototools', present: repo.files.has('.prototools') }))
 		return canon.pins;
 	const own = repo.files.get('.prototools');
 	if (own === undefined) return {};
