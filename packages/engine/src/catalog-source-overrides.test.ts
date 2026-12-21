@@ -250,3 +250,76 @@ test('pnpm.overrides: запись без значения (null) — без н�
 		}),
 	).toStrictEqual([]);
 });
+
+test('workspace: в overrides и в корне при $имя — не находка', () => {
+	expect(found({ 'pnpm-workspace.yaml': ws('  oxlint: workspace:*\n') })).toStrictEqual([]);
+	expect(
+		found({
+			'pnpm-workspace.yaml': ws('  oxlint: $oxlint\n'),
+			'package.json': root('"devDependencies": { "oxlint": "workspace:*" }'),
+		}),
+	).toStrictEqual([]);
+});
+
+test('$имя читает optionalDependencies первыми, затем dependencies, затем devDependencies', () => {
+	const files = (rootJson: string) => ({
+		'pnpm-workspace.yaml': ws('  typescript: $typescript\n'),
+		'package.json': rootJson,
+	});
+	expect(
+		found(files(root('"optionalDependencies": { "typescript": "catalog:dev" }'))),
+	).toStrictEqual([]);
+	const out = found(
+		files(
+			root(
+				'"optionalDependencies": { "typescript": "catalog:legacy" }, "devDependencies": { "typescript": "catalog:dev" }',
+			),
+		),
+	);
+	expect(out.map((f) => f.message)).toStrictEqual([
+		'overrides set typescript to "$typescript" ("catalog:legacy" in package.json) instead of "catalog:dev"',
+	]);
+	expect(
+		found(
+			files(
+				root(
+					'"dependencies": { "typescript": "catalog:dev" }, "devDependencies": { "typescript": "7.0.2-x" }',
+				),
+			),
+		),
+	).toStrictEqual([]);
+});
+
+test('overrides на другую группу канона — находка', () => {
+	expect(
+		found({ 'pnpm-workspace.yaml': ws('  typescript: catalog:libs\n') }).map((f) => f.target),
+	).toStrictEqual(['pnpm-workspace.yaml:overrides.typescript']);
+});
+
+test('$другое имя при каноничном корне — находка', () => {
+	const out = found({
+		'pnpm-workspace.yaml': ws('  typescript: $oxlint\n'),
+		'package.json': root(
+			'"devDependencies": { "typescript": "catalog:dev", "oxlint": "catalog:dev" }',
+		),
+	});
+	expect(out.map((f) => f.target)).toStrictEqual(['pnpm-workspace.yaml:overrides.typescript']);
+});
+
+test('null вместо словарей в корневом package.json — без находок и падения', () => {
+	for (const body of ['"dependencies": null', '"pnpm": null', '"pnpm": { "overrides": null }']) {
+		expect(found({ 'pnpm-workspace.yaml': ws(''), 'package.json': root(body) })).toStrictEqual([]);
+	}
+	expect(
+		found({
+			'pnpm-workspace.yaml': ws('  typescript: $typescript\n'),
+			'package.json': root(
+				'"dependencies": null, "devDependencies": { "typescript": "catalog:dev" }',
+			),
+		}),
+	).toStrictEqual([]);
+});
+
+test('самоссылающийся узел значения — без падения', () => {
+	expect(found({ 'pnpm-workspace.yaml': ws('  typescript: &a [*a]\n') })).toStrictEqual([]);
+});

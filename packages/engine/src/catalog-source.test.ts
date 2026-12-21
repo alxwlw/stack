@@ -300,3 +300,11 @@ test('ссылка и запись убраны — исключение чуж�
 		),
 	).toStrictEqual([['stale-exception', 'catalogs.legacy.typescript', undefined]]);
 });
+
+test('ссылка на другую группу канона — находка', () => {
+	expect(
+		found({ 'pnpm-workspace.yaml': WS, 'package.json': pkg('"typescript": "catalog:libs"') }).map(
+			(f) => f.target,
+		),
+	).toStrictEqual(['package.json:typescript']);
+});

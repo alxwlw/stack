@@ -113,8 +113,10 @@ function checkEntries(repo: Repo, groups: ReadonlyMap<string, readonly string[]>
 	return findings;
 }
 
-// Годится ли значение записи `overrides` для пакета канона из групп `own`: ссылка на его группу или версия канона.
+// Годится ли значение записи `overrides` для пакета канона из групп `own`: ссылка на его группу, версия канона
+// или `workspace:…`.
 function fits(value: string, name: string, own: readonly string[], canon: Canon): boolean {
+	if (value.startsWith('workspace:')) return true;
 	const catalog = catalogRef(value);
 	if (catalog !== undefined) return own.includes(catalog);
 	return own.some((group) => String(canon.catalogs[group]?.[name]) === value);
@@ -123,7 +125,8 @@ function fits(value: string, name: string, own: readonly string[], canon: Canon)
 // Версия пакета в dependencies или devDependencies корневого package.json; undefined — не объявлен строкой.
 function rootSpec(repo: Repo, name: string): string | undefined {
 	const root = repo.packages.get('package.json');
-	for (const deps of [root?.dependencies, root?.devDependencies]) {
+	// Порядок pnpm: optionalDependencies, dependencies, devDependencies.
+	for (const deps of [root?.optionalDependencies, root?.dependencies, root?.devDependencies]) {
 		const spec: unknown =
 			typeof deps === 'object' && deps !== null ? Reflect.get(deps, name) : undefined;
 		if (typeof spec === 'string') return spec;
@@ -131,7 +134,7 @@ function rootSpec(repo: Repo, name: string): string | undefined {
 	return undefined;
 }
 
-// Запись `overrides` с ключом — именем пакета канона. Годится `catalog:<группа>`, версия канона и `$<то же имя>`,
+// Запись `overrides` с ключом — именем пакета канона. Годится то, что принимает fits, и `$<то же имя>`,
 // когда корневой package.json берёт пакет так, что годится первое или второе (pnpm читает `$имя` через него).
 function overrideFinding(
 	file: string,
