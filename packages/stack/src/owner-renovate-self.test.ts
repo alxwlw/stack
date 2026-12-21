@@ -231,8 +231,8 @@ describe('renovate.json5: версии инструментов guardrails', () 
 });
 
 // Версию foundry у потребителей бот ведёт сам (вход version действия), а в настройках канона её ведёт этот репо:
-// regex-менеджер читает блок pin правила action-input-pin. Пока правила в настройках канона нет, менеджер не находит
-// ничего; тест читает настоящий файл, как только правило там появится, а до тех пор — построенный образец.
+// regex-менеджер читает блок pin правила action-input-pin; тест читает настоящий файл настроек, а прочие образцы
+// строит сам.
 describe('renovate.json5: версия foundry в настройках канона', () => {
 	const SETTINGS = 'packages/stack/canon/settings.json';
 	const FOUNDRY_ACTION = 'foundry-rs/foundry-toolchain';
@@ -281,14 +281,9 @@ describe('renovate.json5: версия foundry в настройках кано�
 		expect(covers(manager ?? {}, SETTINGS)).toBe(true);
 	});
 
-	test('версия находится в настоящем файле, а до включения правила — в построенном образце', () => {
-		const text = realPin ? settingsText : withRule([foundryPin('1.10.1')], '\t');
-		const expected = realPin
-			? realPin.version
-			: (JSON.parse(text) as { rules: { 'action-input-pin': { pins: { version: string }[] } } })
-					.rules['action-input-pin'].pins[0]?.version;
-		expect(expected).toBe(realPin?.version ?? '1.10.1');
-		expect(valuesIn(text)).toStrictEqual([expected]);
+	test('версия находится в настоящих настройках канона', () => {
+		expect(realPin?.version).toMatch(/^\d+\.\d+\.\d+$/);
+		expect(valuesIn(settingsText)).toStrictEqual([realPin?.version]);
 	});
 
 	test('образец в одну строку между двумя другими pin: найдена только версия foundry', () => {

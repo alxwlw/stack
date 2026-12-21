@@ -25,7 +25,10 @@ const canonDirWith = (settings: CanonSettings, dev: Record<string, string> = {})
 		'catalogs.json': JSON.stringify({ dev }),
 	});
 
-const BASE: CanonSettings = { ...TEST_SETTINGS, rules: rulesWithout('canon-not-extended') };
+const BASE: CanonSettings = {
+	...TEST_SETTINGS,
+	rules: rulesWithout('canon-not-extended', 'toolchain-pin'),
+};
 const read = (manifest: unknown, settings: CanonSettings = BASE, dev?: Record<string, string>) =>
 	readCanonSource({ dir: canonDirWith(settings, dev), manifest });
 

@@ -36,12 +36,14 @@ export const ACME_SEEDS: Readonly<Record<string, SeedSpec>> = {
 	'.oxlintrc.json': { kind: 'json-extends', package: '@acme/lint', message: 'extend @acme/lint' },
 };
 
-// Правила тестового канона — зеркало канона владельца (его проверяет owner-canon.test.ts): правило, которое
-// канон владельца ещё не включает, живёт только в TEST_RULES.
+// Правила тестового канона — зеркало канона владельца (его проверяет owner-canon.test.ts); порядок ключей — как
+// в settings.json: тест сверяет JSON-текст.
 const MIRROR_RULES = {
+	'release-age': { minutes: 1440 },
 	'release-age-exclude': {},
 	'package-manager': {},
 	'inline-version': {},
+	'catalog-source': {},
 	'engines-node': {},
 	'renovate-preset': { preset: TEST_RENOVATE_PRESET },
 	'dependabot-config': {},
@@ -52,7 +54,33 @@ const MIRROR_RULES = {
 		branch: 'main',
 		reason: "the branch the canon's stack workflow runs on",
 	},
-	'toolchain-pin': {},
+	'toolchain-pin': {
+		latest: true,
+		sites: [
+			{ kind: 'package-literal', tool: 'moon', package: '@moonrepo/cli' },
+			{ kind: 'action-input', tool: 'uv', action: 'astral-sh/setup-uv', input: 'version' },
+			{ kind: 'installer', tool: 'moon', url: 'https://moonrepo.dev/install/moon.sh' },
+		],
+		images: [
+			{
+				image: 'mcr.microsoft.com/playwright',
+				tagPrefix: 'v',
+				catalog: 'dev',
+				package: '@playwright/test',
+			},
+		],
+	},
+	'action-input-pin': {
+		pins: [
+			{
+				tool: 'foundry',
+				action: 'foundry-rs/foundry-toolchain',
+				input: 'version',
+				prefix: 'v',
+				version: '1.10.1',
+			},
+		],
+	},
 } satisfies RuleSettings;
 
 // Имена тестового канона нарочно не имена владельца; configFile, command и тексты sync-PR прежние: они не канон владельца, а настройки.
@@ -72,22 +100,10 @@ export const TEST_SETTINGS: CanonSettings = {
 	rules: MIRROR_RULES,
 };
 
-// Параметры каждого правила движка для тестов: зеркало канона владельца и правила, которых в нём ещё нет.
+// Параметры каждого правила движка для тестов: зеркало канона владельца; отдельная константа — место для
+// следующего правила, которое канон владельца ещё не включил.
 export const TEST_RULES: Required<RuleSettings> = {
 	...MIRROR_RULES,
-	'release-age': { minutes: 1440 },
-	'catalog-source': {},
-	'action-input-pin': {
-		pins: [
-			{
-				tool: 'foundry',
-				action: 'foundry-rs/foundry-toolchain',
-				input: 'version',
-				prefix: 'v',
-				version: '1.10.1',
-			},
-		],
-	},
 };
 
 // Выборка из TEST_RULES: только названные правила / все, кроме названных.

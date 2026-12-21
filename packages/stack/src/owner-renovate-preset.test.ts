@@ -73,24 +73,81 @@ test('пресет: не задаёт extends и ignorePaths — они оста
 
 // Одного match* для копий пинов нет: имя node несут и engines, и .nvmrc, и образ в container:, а
 // matchManagers: ['dockerfile'] в одиночку выключил бы все образы. Пара сужает правило намеренно.
-test('пресет: выключает образы node и oven/bun в Dockerfile — и только их', () => {
+test('пресет: выключает образы node, oven/bun и Playwright в Dockerfile — и только их', () => {
 	expect(rules.find((r) => r.matchManagers?.includes('dockerfile'))).toStrictEqual({
 		description: expect.any(String),
 		matchManagers: ['dockerfile'],
-		matchPackageNames: ['node', 'oven/bun'],
+		matchPackageNames: ['node', 'oven/bun', 'mcr.microsoft.com/playwright'],
 		enabled: false,
 	});
 });
 
 // uses-with — depType версии во входе with у action; тем же типом идут python-version, moon-version
-// и десятки других, поэтому правило называет три имени: node, bun и moonrepo/proto (proto-version).
-test('пресет: выключает версии node, bun и proto во входах with — и только их', () => {
+// и десятки других, поэтому правило называет пять имён: node, bun, moonrepo/proto (proto-version),
+// astral-sh/uv (версия во входе setup-uv) и foundry (версия во входе foundry-toolchain).
+test('пресет: выключает версии node, bun, proto, uv и foundry во входах with — и только их', () => {
 	expect(rules.find((r) => r.matchDepTypes?.includes('uses-with'))).toStrictEqual({
 		description: expect.any(String),
 		matchDepTypes: ['uses-with'],
-		matchDepNames: ['node', 'bun', 'moonrepo/proto'],
+		matchDepNames: ['node', 'bun', 'moonrepo/proto', 'astral-sh/uv', 'foundry'],
 		enabled: false,
 	});
+});
+
+// Сами actions `astral-sh/setup-uv` и `foundry-rs/foundry-toolchain` бот двигает как прежде: правило
+// выключает версию инструмента во входе with (depName инструмента), а не обновление action.
+test('имена правила uses-with — инструменты, а не их actions', () => {
+	const actions = ['astral-sh/setup-uv', 'foundry-rs/foundry-toolchain'];
+	const usesWith = rules.find((r) => r.matchDepTypes?.includes('uses-with'));
+	for (const action of actions) {
+		expect(usesWith?.matchDepNames).not.toContain(action);
+		expect(
+			rules.filter(
+				(r) =>
+					r.enabled === false &&
+					r.matchDepTypes === undefined &&
+					(r.matchDepNames?.includes(action) === true ||
+						r.matchPackageNames?.includes(action) === true),
+			),
+		).toStrictEqual([]);
+	}
+});
+
+// Место, которое канон включил, а правило пресета не назвало, бот и sync двигали бы в разные стороны.
+// Таблица — имя, под которым Renovate видит версию во входе with; action вне таблицы роняет тест.
+test('пресет: каждое место из настроек канона, что ведёт sync, выключено для бота', () => {
+	const settings = JSON.parse(
+		readFileSync(join(ROOT, 'packages', 'stack', 'canon', 'settings.json'), 'utf8'),
+	) as {
+		rules: {
+			'toolchain-pin'?: {
+				sites?: { kind: string; action?: string }[];
+				images?: { image: string }[];
+			};
+			'action-input-pin'?: { pins?: { action: string }[] };
+		};
+	};
+	const depNameOf: Record<string, string> = {
+		'astral-sh/setup-uv': 'astral-sh/uv',
+		'foundry-rs/foundry-toolchain': 'foundry',
+	};
+	const dockerfile = rules.find((r) => r.matchManagers?.includes('dockerfile'));
+	const usesWith = rules.find((r) => r.matchDepTypes?.includes('uses-with'));
+	const images = settings.rules['toolchain-pin']?.images ?? [];
+	expect(images.length).toBeGreaterThan(0);
+	for (const { image } of images) expect(dockerfile?.matchPackageNames).toContain(image);
+	const actions = [
+		...(settings.rules['toolchain-pin']?.sites ?? [])
+			.filter((s) => s.kind === 'action-input')
+			.map((s) => s.action ?? ''),
+		...(settings.rules['action-input-pin']?.pins ?? []).map((p) => p.action),
+	];
+	expect(actions.length).toBeGreaterThan(0);
+	for (const action of actions) {
+		const depName = depNameOf[action];
+		expect(depName).toBeDefined();
+		expect(usesWith?.matchDepNames).toContain(depName);
+	}
 });
 
 // Выдержку npm диктует pnpm канона: с явным minimumReleaseAge он не ставит версию моложе суток, а Renovate
