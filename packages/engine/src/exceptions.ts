@@ -47,7 +47,7 @@ export function exceptionSchema(): Record<string, unknown> {
 }
 
 // Текст проблемы одной записи файла настроек потребителя или undefined, если запись верна. Порядок: запись — объект,
-// ключи известны, причина есть и непустая строка, форма адреса. Форма допустима, если все ключи одной
+// ключи известны, причина есть и непустая строка, rule — код из SUPPRESSIBLE, форма адреса. Форма допустима, если все ключи одной
 // формы — непустые строки, а остальные адресные ключи отсутствуют.
 export function exceptionProblem(raw: unknown): string | undefined {
 	// Запись пришла из JSON: строка, массив или null — не Exception, что бы ни обещал тип.
@@ -154,17 +154,25 @@ export function covers(e: Exception, f: Finding): boolean {
 	return 'name' in a && a.name === e.name && (!('catalog' in a) || a.catalog === e.catalog);
 }
 
-const FILE_CODES: readonly FindingCode[] = ['file-drift', 'file-missing'];
-const ENTRY_CODES: readonly FindingCode[] = ['catalog-drift', 'catalog-missing'];
-
-/** Держит ли набор сам файл или саму запись каталога: суженное до другого правила их не держит. */
+/**
+ * Держит ли набор сам файл или саму запись каталога: суженное исключение держит их только кодом, который
+ * подходит их состоянию в репозитории (`present`): нет — `file-missing` или `catalog-missing`, есть —
+ * `file-drift` или `catalog-drift`. Исключение без `rule` держит в любом состоянии.
+ */
 export function holdsItem(
 	exceptions: readonly Exception[],
-	item: { file: string } | { catalog: string; name: string },
+	item: { file: string; present: boolean } | { catalog: string; name: string; present: boolean },
 ): boolean {
+	const code: FindingCode =
+		'file' in item
+			? item.present
+				? 'file-drift'
+				: 'file-missing'
+			: item.present
+				? 'catalog-drift'
+				: 'catalog-missing';
 	return exceptions.some((e) => {
-		const codes = 'file' in item ? FILE_CODES : ENTRY_CODES;
-		if (e.rule !== undefined && !codes.includes(e.rule)) return false;
+		if (e.rule !== undefined && e.rule !== code) return false;
 		return 'file' in item
 			? e.file === item.file
 			: e.catalog === item.catalog && e.name === item.name;

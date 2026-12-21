@@ -1,4 +1,5 @@
 import { type Canon, parsePins } from './canon.ts';
+import { catalogEntry } from './catalogs.ts';
 import { type Exception, holdsItem } from './exceptions.ts';
 import type { Drift } from './findings.ts';
 import type { Repo } from './repo.ts';
@@ -19,7 +20,8 @@ function pinsFor(
 	canon: Canon,
 	exceptions: readonly Exception[],
 ): Record<string, string> {
-	if (!holdsItem(exceptions, { file: '.prototools' })) return canon.pins;
+	if (!holdsItem(exceptions, { file: '.prototools', present: repo.files.has('.prototools') }))
+		return canon.pins;
 	const own = repo.files.get('.prototools');
 	if (own === undefined) return {};
 	try {
@@ -32,6 +34,7 @@ function pinsFor(
 // Версия записи каталога для тега образа; исключение { catalog, name } держит запись — репозиторий держит
 // свою версию, тег не сверяется. Группы или записи нет — сверять не с чем.
 function imageTargets(
+	repo: Repo,
 	canon: Canon,
 	params: ToolchainPinParams,
 	exceptions: readonly Exception[],
@@ -40,7 +43,11 @@ function imageTargets(
 		const group = Object.hasOwn(canon.catalogs, img.catalog)
 			? canon.catalogs[img.catalog]
 			: undefined;
-		const held = holdsItem(exceptions, { catalog: img.catalog, name: img.package });
+		const held = holdsItem(exceptions, {
+			catalog: img.catalog,
+			name: img.package,
+			present: catalogEntry(repo, img.catalog, img.package) !== undefined,
+		});
 		const version =
 			held || group === undefined || !Object.hasOwn(group, img.package)
 				? undefined
@@ -79,7 +86,7 @@ export function planToolchainPins(
 	const scan: PinScan = {
 		latest: params.latest ?? false,
 		sites: params.sites ?? [],
-		images: imageTargets(canon, params, exceptions),
+		images: imageTargets(repo, canon, params, exceptions),
 	};
 	// Образ, названный дважды, читается по первой записи — как uniqueByStart берёт первую копию.
 	const images = new Map((params.images ?? []).toReversed().map((img) => [img.image, img]));

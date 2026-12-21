@@ -109,8 +109,11 @@ unquoted two-number value that YAML would read as another number gets quotes (`'
 after a `pnpm@<version>` that changes is dropped. The copies follow the
 `.prototools` the repo has after `sync`: the canon's pins, or the repo's own pins when an exception holds
 `.prototools`. An exception whose `file` is the path of the Dockerfile or workflow (with a `reason`) holds its
-finding, and `sync` then leaves that file alone. An exception on `.prototools` that is narrowed to a rule other than
-the drift of the file itself does not hold the file: the copies keep following the canon's pins.
+finding, and `sync` then leaves that file alone. An exception on `.prototools` holds the file only
+with the code that fits the file's state: when it is narrowed, `file-drift` for a file the repo has and `file-missing`
+for one it lacks; any other code, or the other state's code, does not hold it, and the copies keep following the
+canon's pins. An exception narrowed to the drift of `.prototools` does not hold the `package-manager` finding either,
+so `sync` still moves the package manager to the canon's pnpm; leave `rule` out to hold both.
 
 Not a pin copy, and never touched: a tag without a version (`node:lts`) or built from a variable
 (`node:${NODE_VERSION}`), an image pinned by digest, an image under a registry or another namespace, an image
@@ -164,7 +167,8 @@ the whole name and `tagPrefix` (default none) is the text before the version. Th
 written at the tag's own precision (`v1.65` becomes `v1.66`), and the suffix stays. A tag without the prefix, `latest`, a tag built
 from a variable, an image pinned by digest (with or without a tag), an image under another registry and an image in
 `COPY --from` are not copies. When an exception `{ catalog, name }` holds the entry, the repo keeps its own version and
-the tag is not compared; an exception narrowed to another rule of that entry does not hold it. For example, with `dev` holding `@scope/e2e` at `1.66.1`:
+the tag is not compared. A narrowed exception holds the entry only with the code that fits its state:
+`catalog-drift` for an entry the repo has, `catalog-missing` for one it lacks. For example, with `dev` holding `@scope/e2e` at `1.66.1`:
 
 ```json
 {
@@ -462,8 +466,8 @@ updates.
 ## Exceptions
 
 A drifted or missing canon **file**, a gitleaks, oxlint or tsconfig seed that no longer extends the canon, a catalog entry that's missing or off-version, or a Dockerfile or workflow
-whose pin copies differ from `.prototools`, can be held back by an exception in `.stack.jsonc` — one exception
-per file or per catalog entry, `reason` required on both shapes. A held item is suppressed in `check` and left untouched by `sync`:
+whose pin copies differ from `.prototools`, can be held back by an exception in `.stack.jsonc` — an exception addresses one file or one catalog entry (several
+exceptions may name the same address when they are narrowed to different rules), `reason` required on both shapes. A held item is suppressed in `check` and left untouched by `sync`:
 
 ```jsonc
 {

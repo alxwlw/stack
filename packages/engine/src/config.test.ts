@@ -213,6 +213,16 @@ const rejected: [string, string, string][] = [
 		`.stack.jsonc: exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify({ file: 'a', rule: '', reason: 'r' })}`,
 	],
 	[
+		'rule — null',
+		'{ "profile": "app", "exceptions": [{ "file": "a", "rule": null, "reason": "r" }] }',
+		`.stack.jsonc: exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify({ file: 'a', rule: null, reason: 'r' })}`,
+	],
+	[
+		'плохой rule и нет адреса — текст про rule, а не про адрес',
+		'{ "profile": "app", "exceptions": [{ "rule": "nope", "reason": "r" }] }',
+		`.stack.jsonc: exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify({ rule: 'nope', reason: 'r' })}`,
+	],
+	[
 		'$schema — не строка',
 		'{ "$schema": 1, "profile": "app" }',
 		'.stack.jsonc: "$schema" must be a string',

@@ -12,6 +12,12 @@ function displayValue(v: unknown): string {
 	return JSON.stringify(v);
 }
 
+// Версия записи каталога в файле настроек рабочей области репозитория; undefined — записи (или файла) нет.
+export function catalogEntry(repo: Repo, group: string, name: string): string | undefined {
+	const current = repo.workspace?.getIn(['catalogs', group, name]);
+	return current == null ? undefined : displayValue(current);
+}
+
 // Один проход и один предикат для check и sync — см. planFiles.
 export function planCatalogs(repo: Repo, canon: Canon): Drift[] {
 	// Документа нет: файла нет или он не разобрался (находка — в repo.unreadable).
@@ -20,10 +26,9 @@ export function planCatalogs(repo: Repo, canon: Canon): Drift[] {
 	const plan: Drift[] = [];
 	for (const [group, entries] of Object.entries(canon.catalogs)) {
 		for (const [name, version] of Object.entries(entries)) {
-			const current = doc.getIn(['catalogs', group, name]);
 			// YAML разбирает `typescript: 7` и `26.1` как числа — сравниваем строками.
-			if (current != null && displayValue(current) === version) continue;
-			const from = current == null ? undefined : displayValue(current);
+			const from = catalogEntry(repo, group, name);
+			if (from === version) continue;
 			plan.push({
 				code: from == null ? 'catalog-missing' : 'catalog-drift',
 				target: `catalogs.${group}.${name}`,
