@@ -104,7 +104,7 @@ test.each(['0', '60', '1439'])(
 	},
 );
 
-test.each(['-5', '1440.5', 'abc', 'true', '[1440]', '.inf'])(
+test.each(['-5', '1440.5', 'abc', 'true', '[1440]', '.inf', "''", "'  '"])(
 	'minimumReleaseAge: %s — не число минут: одна находка без правки, файл прежний',
 	(value) => {
 		const text = `${BASE}minimumReleaseAge: ${value}\n`;

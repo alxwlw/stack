@@ -237,7 +237,7 @@ a whole number of minutes (`-5`, `1440.5`, `abc`, `true`, a list) are reported w
 A quoted `'1440'`, a hexadecimal `0x5A0` and a reference to an anchor are read as pnpm reads them. An explicit key
 turns the strict mode of pnpm on: a version younger than the age that is not in `minimumReleaseAgeExclude` is not
 installed. An exception `{ "file": "pnpm-workspace.yaml", "rule": "release-age", "reason": "…" }` holds both the
-finding and the write, and so does one without `rule` for a file that has no other held finding; a canon that does not
+finding and the write; one without `rule` holds them too, with every other finding addressed to that file; a canon that does not
 list the rule in its settings gets none of its findings.
 
 When `pnpm-workspace.yaml` sets `minimumReleaseAge` above zero, `sync` also keeps
