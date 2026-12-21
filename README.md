@@ -256,9 +256,11 @@ the same `sync` run (it is enabled and no exception holds its finding), `sync` a
 transitively as dependencies of `@alxwlw/stack`, so a rollout on the day of publication is not
 rejected by `pnpm install`. A version counts as covered by a bare name,
 `@alxwlw/*`, or `<name>@<v1> || <v2>` containing it. Otherwise `sync` rewrites the package's own entry
-to `<name>@<version>` — the versions it listed are dropped, so the entry does not grow from release to
-release — or, when the package has no entry, adds `<name>@<version>` (creating the list if absent). An
-entry that already covers the version is left as it is, whatever else it lists. Other entries,
+to the versions of the package that `pnpm-lock.yaml` still holds plus the new one (`<name>@<locked> || <version>`),
+or, when the package has no entry, adds such an entry (creating the list if absent). The locked version has to stay:
+pnpm checks the old lock file against the age before it updates it, and refuses it when the previous release is
+younger than the age. Versions that are in neither place are dropped, so the entry does not grow from release to
+release. An entry that already covers the version is left as it is, whatever else it lists. Other entries,
 their order and comments are left alone. A `catalog: dev` + `name` exception on the package holds this
 too, for a transitive package as well. Hold the entry with that exception to keep other versions of
 an Own package excluded by hand; the same exception holds the package's `dev` catalog entry, so its

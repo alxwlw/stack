@@ -73,7 +73,7 @@ An input of a named action's step (`uses` before its first `@`) that the canon's
 _Avoid_: tool version input, action pin
 
 **Own package**:
-A package that reaches a Consumer with the Canon and matches an own-package pattern of the Canon settings (`@alxwlw/` in the owner's canon): a Catalog entry of the dev Catalog, or a dependency of the canon package. Sync keeps each in `minimumReleaseAgeExclude` once `minimumReleaseAge` is above zero or the rule `release-age` writes it in the same run, and `stack sync-pr` waits for each in the registry. `ownPackages` in `packages/engine/src/own-packages.ts`.
+A package that reaches a Consumer with the Canon and matches an own-package pattern of the Canon settings (`@alxwlw/` in the owner's canon): a Catalog entry of the dev Catalog, or a dependency of the canon package. Sync keeps each in `minimumReleaseAgeExclude`, at the canon's version and the versions the lock file still holds, once `minimumReleaseAge` is above zero or the rule `release-age` writes it in the same run, and `stack sync-pr` waits for each in the registry. `ownPackages` in `packages/engine/src/own-packages.ts`.
 _Avoid_: internal package, scoped package
 
 **Release age**:

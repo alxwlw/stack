@@ -3,7 +3,7 @@ import { type Document, isAlias, isMap, isScalar, isSeq } from 'yaml';
 import type { Canon } from './canon.ts';
 import { type Exception, isHeld, resolve } from './exceptions.ts';
 import type { Drift, Finding } from './findings.ts';
-import { type Repo, WORKSPACE_FILE } from './repo.ts';
+import { LOCKFILE, type Repo, WORKSPACE_FILE } from './repo.ts';
 
 const KEY = 'minimumReleaseAgeExclude';
 const AGE_KEY = 'minimumReleaseAge';
@@ -26,11 +26,23 @@ function covers(
 		.some((v) => v.trim() === version);
 }
 
+// Ключ пакета в pnpm-lock.yaml: `  '@scope/name@1.2.3':` или `  name@1.2.3:`; в snapshots за версией идут peers в скобках.
+// Версия не из реестра (file:, https:) с цифры не начинается.
+const LOCK_KEY = /^ {2}'?(@?[^@'\s]+)@(\d[^'():\s]*)/gm;
+
+// Версии пакета, которые сейчас стоят в локе, по одному разу и в его порядке; лока нет — пусто.
+function lockedVersions(repo: Repo, name: string): string[] {
+	const keys = (repo.files.get(LOCKFILE) ?? '').matchAll(LOCK_KEY);
+	return [...new Set([...keys].filter((m) => m[1] === name).map((m) => m[2] as string))];
+}
+
 // Пока в pnpm-workspace.yaml включён minimumReleaseAge, свежий свой пакет канона (каталог dev и
 // зависимости stack) pnpm install отвергает в день публикации: sync держит версии канона в
 // minimumReleaseAgeExclude. Чужие записи и их порядок не трогаются. Своя запись, не покрывающая
-// версию, приводится к одной текущей (список не растёт от релиза к релизу); запись, которая версию
-// уже покрывает, не трогается; нет записи — новая в конец.
+// версию, приводится к версиям лока и текущей (список не растёт от релиза к релизу: прежние версии, которых в локе
+// уже нет, уходят); запись, которая версию уже покрывает, не трогается; нет записи — новая в конец.
+// Версии лока нужны, потому что pnpm сверяет с возрастом старый лок раньше, чем его обновит: без них релиз, вышедший
+// раньше чем через сутки после прошлого, роняет `pnpm install` сразу после sync.
 // Записи нужны и тогда, когда ключа ещё нет, но этот же проход `sync` его запишет (правило release-age
 // включено в каноне и находку не удержало исключение репозитория): без записей `pnpm install` того же
 // прохода отверг бы свежие пакеты канона. Запишет ли, решает resolve над планом planReleaseAge, поля
@@ -59,21 +71,23 @@ export function planReleaseAgeExcludes(
 		// Существующие элементы не сдвигаются, новые идут в конец: индекс своей записи верен при любом
 		// подмножестве применённых правок.
 		const own = items.findIndex((s) => s !== undefined && s.trim().startsWith(`${name}@`));
+		const locked = lockedVersions(repo, name).filter((v) => v !== version);
+		const entry = `${name}@${[...locked, version].join(' || ')}`;
 		plan.push({
 			code: 'release-age-exclude',
 			target: `${KEY}.${name}`,
 			message: `${KEY} does not cover ${name}@${version}`,
 			name,
-			fix: `${KEY}: ${name}@${version}`,
+			fix: `${KEY}: ${entry}`,
 			change:
 				own >= 0
 					? {
 							kind: 'yaml-set',
 							file: WORKSPACE_FILE,
 							path: [KEY, own],
-							value: `${name}@${version}`,
+							value: entry,
 						}
-					: { kind: 'yaml-append', file: WORKSPACE_FILE, path: [KEY], value: `${name}@${version}` },
+					: { kind: 'yaml-append', file: WORKSPACE_FILE, path: [KEY], value: entry },
 		});
 	}
 	return plan;
