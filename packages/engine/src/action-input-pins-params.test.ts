@@ -104,6 +104,9 @@ test('вход из sites toolchain-pin с тем же action и input — ош�
 	expect(() =>
 		check({ pins: [PIN] }, { 'toolchain-pin': { sites: [{ ...site, action: 'owner/other' }] } }),
 	).not.toThrow();
+	expect(() =>
+		check({ pins: [PIN] }, { 'toolchain-pin': { sites: [{ ...site, input: 'cache' }] } }),
+	).not.toThrow();
 });
 
 test('без toolchain-pin в настройках тот же pin законен', () => {

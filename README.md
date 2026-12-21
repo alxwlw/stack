@@ -190,9 +190,9 @@ move it there). Its one parameter is `pins`, a non-empty list of objects with `t
 `uses` step that names the `action` before its first `@` must equal `<prefix><version>`: with the entry below, `v1.10.0`,
 `stable` and `nightly` become `v1.10.1`. `check` reports one finding per workflow or composite action file for the
 values `sync` can replace, and `sync` rewrites each of them in place, leaving quotes, comments and line endings alone.
-A step without the input, a step whose `with` holds no such key, an empty value, an expression (`${{ … }}`), a block
-scalar and a value that steps of two different pins share through a YAML anchor are left to you: a separate finding
-of the file asks for a hand edit, and `sync` does not touch them. The rule does not read a file that the canon writes.
+A step without the input, an input without a value (`version:`), an expression (`${{ … }}`), a block scalar and a value
+or a `with` that has a YAML anchor or is taken by an alias are left to you: a separate finding of the file asks for a
+hand edit, and `sync` does not touch them (an anchor on the whole step changes nothing). The rule does not read a file that the canon writes.
 
 ```json
 {

@@ -32,6 +32,15 @@ function target(node: unknown, doc: Document.Parsed): unknown {
 	return isAlias(node) ? node.resolve(doc) : node;
 }
 
+/** Значение входа, которое канон ждёт: `<prefix><version>`. */
+export function wantedValue(pin: Pick<ActionInputPin, 'prefix' | 'version'>): string {
+	return `${pin.prefix}${pin.version}`;
+}
+
+function hasAnchor(node: unknown): boolean {
+	return (node as { anchor?: string } | null)?.anchor !== undefined;
+}
+
 function rangeStart(node: unknown): number | undefined {
 	const range = (node as { range?: [number, number, number] | null } | null)?.range;
 	return range?.[0];
@@ -42,11 +51,9 @@ export function inputMismatches(text: string, pins: readonly ActionInputPin[]): 
 	const doc = parseDocument(text);
 	if (doc.errors.length > 0 || pins.length === 0) return [];
 	const lineOf = (offset: number) => text.slice(0, offset).split('\n').length;
-	const found: { mismatch: InputMismatch; node: unknown }[] = [];
+	const found: InputMismatch[] = [];
 	// Одно значение, на которое ссылаются несколько шагов одного pin, — одно расхождение.
 	const seen = new Map<ActionInputPin, Set<unknown>>(pins.map((pin) => [pin, new Set()]));
-	// Значение, до которого дошли шаги разных pin, не заменяется: версии у pin могут быть разные.
-	const reached = new Map<unknown, Set<ActionInputPin>>();
 	visit(doc, {
 		Map: (_key, step, path) => {
 			if (!isSeq(path.at(-1))) return;
@@ -57,30 +64,23 @@ export function inputMismatches(text: string, pins: readonly ActionInputPin[]): 
 			const withMap = target(step.get('with', true), doc);
 			for (const pin of pins) {
 				if (pin.action !== action) continue;
-				const value = isMap(withMap) ? target(withMap.get(pin.input, true), doc) : undefined;
+				const raw = isMap(withMap) ? withMap.get(pin.input, true) : undefined;
+				const value = target(raw, doc);
 				if (value === undefined || (isScalar(value) && value.value === null)) {
-					found.push({
-						mismatch: { pin, found: undefined, line: usesLine, edit: undefined },
-						node: undefined,
-					});
+					found.push({ pin, found: undefined, line: usesLine, edit: undefined });
 					continue;
 				}
-				reached.set(value, (reached.get(value) ?? new Set()).add(pin));
+				// Литерал под якорем (за ссылкой стоит якорь же) могут читать другой шаг, другой ключ или другое правило.
+				const shared = hasAnchor(withMap) || hasAnchor(value);
 				const done = seen.get(pin);
 				if (done?.has(value)) continue;
 				done?.add(value);
-				const mismatch = compare(value, pin, text, lineOf);
-				if (mismatch !== undefined) found.push({ mismatch, node: value });
+				const mismatch = compare(value, pin, text, lineOf, shared);
+				if (mismatch !== undefined) found.push(mismatch);
 			}
 		},
 	});
-	return found
-		.map(({ mismatch, node }) =>
-			node !== undefined && (reached.get(node)?.size ?? 0) > 1
-				? { ...mismatch, edit: undefined }
-				: mismatch,
-		)
-		.toSorted((a, b) => a.line - b.line);
+	return found.toSorted((a, b) => a.line - b.line);
 }
 
 function compare(
@@ -88,13 +88,14 @@ function compare(
 	pin: ActionInputPin,
 	text: string,
 	lineOf: (offset: number) => number,
+	shared: boolean,
 ): InputMismatch | undefined {
-	const expected = `${pin.prefix}${pin.version}`;
+	const expected = wantedValue(pin);
 	if (isScalar(value) && value.value === expected) return undefined;
 	const span = scalarSpan(value, text);
 	if (span !== undefined) {
 		if (span.source === expected) return undefined;
-		const manual = span.source.includes('${{');
+		const manual = shared || span.source.includes('${{');
 		return {
 			pin,
 			found: span.source,

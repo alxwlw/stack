@@ -229,3 +229,61 @@ test('канон, который правило не включает, нахо�
 	const dir = repoDir({ [CI]: TWO_DIVERGED });
 	expect(checkRepo(dir, off, []).findings).toStrictEqual([]);
 });
+
+test('порядок файлов — по пути, а не по порядку в снимке', () => {
+	const text = steps(...FOUNDRY_STEP, '        with:', '          version: v1.10.0');
+	const repo = testRepo(canon, {
+		'.github/workflows/c.yml': text,
+		'.github/workflows/a.yml': text,
+		'.github/workflows/b.yml': text,
+	});
+	expect(planActionInputPins(repo, canon, params).map((d) => d.target)).toStrictEqual([
+		'.github/workflows/a.yml',
+		'.github/workflows/b.yml',
+		'.github/workflows/c.yml',
+	]);
+});
+
+test('оба правила, один литерал под якорем: sync не падает, шаг foundry остаётся находкой отчёта', () => {
+	const text = [
+		'jobs:',
+		'  a:',
+		'    steps:',
+		'      - uses: oven-sh/setup-bun@v2',
+		'        with:',
+		'          bun-version: &v 1.4.1',
+		'      - uses: foundry-rs/foundry-toolchain@v1',
+		'        with:',
+		'          version: *v',
+		'',
+	].join('\n');
+	const dir = repoDir({ [CI]: text });
+	const applied = syncRepo(dir, both(), []).applied.map((d) => d.code);
+	expect(applied).toStrictEqual(['toolchain-pin']);
+	expect(readFileSync(join(dir, CI), 'utf8')).toBe(text.replace('1.4.1', '1.4.5'));
+	expect(checkRepo(dir, both(), []).findings.map((f) => [f.code, f.message])).toStrictEqual([
+		[
+			'action-input-pin',
+			'the "version" input of foundry-rs/foundry-toolchain (line 6) is not a plain value, the canon sets v1.10.1: set it by hand',
+		],
+	]);
+});
+
+test('оба правила, литерал под якорем у foundry и ссылка у другого ключа: файл этим правилом не тронут', () => {
+	const text = [
+		'jobs:',
+		'  a:',
+		'    steps:',
+		'      - uses: foundry-rs/foundry-toolchain@v1',
+		'        with:',
+		'          version: &v stable',
+		'      - uses: oven-sh/setup-bun@v2',
+		'        with:',
+		'          bun-version: *v',
+		'',
+	].join('\n');
+	const dir = repoDir({ [CI]: text });
+	const applied = syncRepo(dir, both(), []).applied.map((d) => d.code);
+	expect(applied).not.toContain('action-input-pin');
+	expect(readFileSync(join(dir, CI), 'utf8')).not.toContain('v1.10.1');
+});

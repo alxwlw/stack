@@ -1,12 +1,9 @@
-import { type ActionInputPinParams, inputMismatches } from './action-input-pins.ts';
+import { type ActionInputPinParams, inputMismatches, wantedValue } from './action-input-pins.ts';
 import type { Canon } from './canon.ts';
 import type { Drift, Finding } from './findings.ts';
 import type { Repo } from './repo.ts';
 import type { TextEdit } from './text-edits.ts';
 import { pinFiles } from './toolchain-pins-rule.ts';
-
-const expectedOf = (pin: { prefix: string; version: string }): string =>
-	`${pin.prefix}${pin.version}`;
 
 // Пустая запись печатается как "", чтобы находка не оканчивалась пробелом.
 const shown = (found: string): string => (found === '' ? '""' : found);
@@ -33,7 +30,7 @@ export function planActionInputPins(
 			fixable.map(({ m }) => `the "${m.pin.input}" input of ${m.pin.action} follows the canon`),
 		);
 		const moves = new Set(
-			fixable.map(({ m }) => `${m.pin.tool} ${shown(m.found ?? '')} → ${expectedOf(m.pin)}`),
+			fixable.map(({ m }) => `${m.pin.tool} ${shown(m.found ?? '')} → ${wantedValue(m.pin)}`),
 		);
 		const edits: TextEdit[] = fixable.map(({ edit }) => edit);
 		drifts.push({
@@ -43,7 +40,7 @@ export function planActionInputPins(
 			message: `${fixable
 				.map(
 					({ m }) =>
-						`${m.pin.tool} ${shown(m.found ?? '')} instead of ${expectedOf(m.pin)} (line ${m.line})`,
+						`${m.pin.tool} ${shown(m.found ?? '')} instead of ${wantedValue(m.pin)} (line ${m.line})`,
 				)
 				.join(', ')}: ${[...tails].join('; ')}`,
 			fix: `${path}: ${[...moves].join(', ')}`,
@@ -70,8 +67,8 @@ export function checkActionInputPins(
 			message: manual
 				.map((m) =>
 					m.found === undefined
-						? `${m.pin.action} (line ${m.line}) has no "${m.pin.input}" input, the canon sets ${expectedOf(m.pin)}: add it by hand`
-						: `the "${m.pin.input}" input of ${m.pin.action} (line ${m.line}) is not a plain value, the canon sets ${expectedOf(m.pin)}: set it by hand`,
+						? `${m.pin.action} (line ${m.line}) has no "${m.pin.input}" input, the canon sets ${wantedValue(m.pin)}: add it by hand`
+						: `the "${m.pin.input}" input of ${m.pin.action} (line ${m.line}) is not a plain value, the canon sets ${wantedValue(m.pin)}: set it by hand`,
 				)
 				.join('; '),
 		});

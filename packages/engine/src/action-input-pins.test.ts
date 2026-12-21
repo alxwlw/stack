@@ -132,11 +132,11 @@ test('шаг во вложенном parallel находится', () => {
 	expect(inputMismatches(text, [PIN]).map((m) => [m.found, m.line])).toStrictEqual([['stable', 7]]);
 });
 
-test('якорь with: одно значение — одно расхождение', () => {
+test('якорь with: одно значение — одно расхождение без вставки', () => {
 	const text =
 		'jobs:\n  a:\n    steps:\n      - uses: foundry-rs/foundry-toolchain@v1\n        with: &f\n          version: v1.10.0\n      - uses: foundry-rs/foundry-toolchain@v1\n        with: *f\n';
-	expect(inputMismatches(text, [PIN]).map((m) => [m.found, m.line])).toStrictEqual([
-		['v1.10.0', 6],
+	expect(inputMismatches(text, [PIN]).map((m) => [m.found, m.line, m.edit])).toStrictEqual([
+		['v1.10.0', 6, undefined],
 	]);
 });
 
@@ -146,12 +146,25 @@ test('якорь with: первый равен версии — второй н�
 	expect(inputMismatches(text, [PIN])).toStrictEqual([]);
 });
 
-test('якорь значения читается по месту определения, один раз', () => {
+test('якорь значения читается по месту определения, один раз, без вставки', () => {
 	const text =
 		'jobs:\n  a:\n    steps:\n      - uses: foundry-rs/foundry-toolchain@v1\n        with:\n          version: &v stable\n      - uses: foundry-rs/foundry-toolchain@v1\n        with:\n          version: *v\n';
 	const found = inputMismatches(text, [PIN]);
-	expect(found.map((m) => [m.found, m.line])).toStrictEqual([['stable', 6]]);
-	expect(found[0]?.edit).toBeDefined();
+	expect(found.map((m) => [m.found, m.line, m.edit])).toStrictEqual([['stable', 6, undefined]]);
+});
+
+test('якорь только на значении, без ссылок на него: вставки нет', () => {
+	const found = inputMismatches(withVersion('&v stable'), [PIN]);
+	expect(found.map((m) => [m.found, m.edit])).toStrictEqual([['stable', undefined]]);
+});
+
+test('якорь на всём шаге ничего не меняет: вставка есть', () => {
+	const text =
+		'jobs:\n  a:\n    steps:\n      - &s\n        uses: foundry-rs/foundry-toolchain@v1\n        with:\n          version: stable\n';
+	const start = text.indexOf('stable');
+	expect(inputMismatches(text, [PIN])).toStrictEqual([
+		{ pin: PIN, found: 'stable', line: 7, edit: { start, end: start + 6, text: 'v1.10.1' } },
+	]);
 });
 
 test('якорь with без входа: у каждого шага своё «входа нет»', () => {
