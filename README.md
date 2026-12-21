@@ -183,6 +183,38 @@ the tag is not compared. For example, with `dev` holding `@scope/e2e` at `1.66.1
 `FROM registry.example/e2e:v1.65.2-slim` then becomes `FROM registry.example/e2e:v1.66.1-slim`, and the finding ends
 with `the tag of registry.example/e2e follows @scope/e2e of catalog dev`.
 
+The `action-input-pin` rule keeps an input of a named action's step on a version that the canon's settings name, for
+a tool that has no pin in `.prototools` (a version of such a tool moves through the settings, and a dependency bot can
+move it there). Its one parameter is `pins`, a non-empty list of objects with `tool` (the name in the finding),
+`action`, `input`, `prefix` (the text before the version, default none) and `version` (exactly N.N.N). The input of the
+`uses` step that names the `action` before its first `@` must equal `<prefix><version>`: with the entry below, `v1.10.0`,
+`stable` and `nightly` become `v1.10.1`. `check` reports one finding per workflow or composite action file for the
+values `sync` can replace, and `sync` rewrites each of them in place, leaving quotes, comments and line endings alone.
+A step without the input, a step whose `with` holds no such key, an empty value, an expression (`${{ … }}`), a block
+scalar and a value that steps of two different pins share through a YAML anchor are left to you: a separate finding
+of the file asks for a hand edit, and `sync` does not touch them. The rule does not read a file that the canon writes.
+
+```json
+{
+	"action-input-pin": {
+		"pins": [
+			{
+				"tool": "tool-a",
+				"action": "owner/setup-tool",
+				"input": "version",
+				"prefix": "v",
+				"version": "1.10.1"
+			}
+		]
+	}
+}
+```
+
+Two entries for one `action` and `input` are an error of the canon package, and so is an entry for an input that
+`toolchain-pin` already reads (a built-in input such as `bun-version`, or a `sites` entry with the same `action` and
+`input`), because both rules would edit one place. A canon that does not list the rule in its settings gets none of
+its findings.
+
 When `pnpm-workspace.yaml` sets `minimumReleaseAge` above zero, `sync` also keeps
 `minimumReleaseAgeExclude` covering every Own package's version, including the packages that arrive
 transitively as dependencies of `@alxwlw/stack`, so a rollout on the day of publication is not
