@@ -43,6 +43,7 @@
 							"catalog-drift",
 							"catalog-missing",
 							"inline-version",
+							"catalog-source",
 							"release-age",
 							"release-age-exclude",
 							"package-manager",

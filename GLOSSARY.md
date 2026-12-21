@@ -52,6 +52,10 @@ _Avoid_: version list, lockfile
 One package name with its pinned version inside a catalog; the unit that drifts or is held by an exception.
 _Avoid_: dependency line
 
+**Catalog source**:
+Where a repository takes a package of the Canon from: the catalog a `catalog:` reference in a `package.json` points at, or the catalog of `pnpm-workspace.yaml` that holds an entry of the package. The rule `catalog-source` reports a source other than a catalog the Canon keeps the package in, as a Finding whose address is that other catalog (`default` for `catalog:`), so an Exception on it does not hold the drift of the Canon's own entry. Reference and entry are read only in `dependencies`, `devDependencies` and the catalogs; the rule never changes a file. `checkCatalogSource` in `packages/engine/src/catalog-source.ts`.
+_Avoid_: catalog origin
+
 **Bundle**:
 A set of catalog entries that pin each other exactly and must move together: this repository's Renovate bumps them in one branch, major and minor alike, and inside each version group they share one version within each catalog. A bundle is a record of `packages/stack/canon/bundles.json`: `match` (glob patterns of Renovate's `matchPackageNames`, no negation or regex), `required` (names every catalog holding the bundle must have) and `sameVersion` (groups of patterns with one version). Only tests read it, against `canon/catalogs.json` and the root `renovate.json5`; it is not part of `Canon`. `canonBundles` in `packages/stack/src/testkit-owner.ts`.
 _Avoid_: group (a **Group** is a slice switched on through `with`), package family

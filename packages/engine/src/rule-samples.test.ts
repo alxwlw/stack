@@ -36,6 +36,13 @@ const SAMPLES: Record<RuleName, Sample> = {
 		},
 		canon: { catalogs: { dev: { oxlint: '1.83.0' } } },
 	},
+	'catalog-source': {
+		files: {
+			'pnpm-workspace.yaml': WORKSPACE_DEV('    oxlint: 1.83.0\n'),
+			'packages/a/package.json': '{ "name": "a", "devDependencies": { "oxlint": "catalog:" } }',
+		},
+		canon: { catalogs: { dev: { oxlint: '1.83.0' } } },
+	},
 	'engines-node': { files: { 'package.json': '{ "engines": { "node": "^24" } }' } },
 	'renovate-preset': { files: {} },
 	'dependabot-config': { files: { '.github/dependabot.yml': 'version: 2\n' } },
@@ -109,5 +116,5 @@ test('имя правила без образца и без записи в та
 	const { 'toolchain-pin': _module, ...restModules } = RULE_MODULES;
 	// @ts-expect-error — в таблице нет toolchain-pin
 	const modules: RuleTable = restModules;
-	expect([Object.keys(samples).length, Object.keys(modules).length]).toStrictEqual([12, 12]);
+	expect([Object.keys(samples).length, Object.keys(modules).length]).toStrictEqual([13, 13]);
 });

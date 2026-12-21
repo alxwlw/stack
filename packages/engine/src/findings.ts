@@ -24,7 +24,11 @@ export type Finding = FindingBase &
 					| 'canon-not-extended';
 				file: string;
 		  }
-		| { code: 'catalog-drift' | 'catalog-missing'; catalog: string; name: string }
+		| {
+				code: 'catalog-drift' | 'catalog-missing' | 'catalog-source';
+				catalog: string;
+				name: string;
+		  }
 		| { code: 'inline-version' | 'release-age-exclude'; name: string }
 		| {
 				code:

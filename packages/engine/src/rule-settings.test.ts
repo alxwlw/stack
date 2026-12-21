@@ -55,7 +55,7 @@ test.each([
 	[[], '"rules" must be an object'],
 	[
 		{ 'inline-versions': {} },
-		'"rules" has unknown rule "inline-versions", expected one of: action-input-pin, canon-not-extended, dependabot-config, engines-node, inline-version, moon-default-branch, moon-toolchain-version, moon-v1-toolchain, package-manager, release-age, release-age-exclude, renovate-preset, toolchain-pin',
+		'"rules" has unknown rule "inline-versions", expected one of: action-input-pin, canon-not-extended, catalog-source, dependabot-config, engines-node, inline-version, moon-default-branch, moon-toolchain-version, moon-v1-toolchain, package-manager, release-age, release-age-exclude, renovate-preset, toolchain-pin',
 	],
 	[{ 'inline-version': true }, '"rules.inline-version" must be an object'],
 	[{ 'inline-version': null }, '"rules.inline-version" must be an object'],
@@ -157,5 +157,12 @@ test.each([[{}], [{ minutes: 0 }], [{ minutes: -1 }], [{ minutes: 1.5 }], [{ min
 test('release-age с лишним ключом — ошибка пакета канона', () => {
 	expect(() => checkRules({ 'release-age': { minutes: 1440, x: 1 } })).toThrow(
 		'canon settings: "rules.release-age" has unknown key "x"',
+	);
+});
+
+test('catalog-source: параметров нет, лишний ключ — ошибка пакета канона', () => {
+	expect(checkRules({ 'catalog-source': {} })).toStrictEqual({ 'catalog-source': {} });
+	expect(() => checkRules({ 'catalog-source': { x: 1 } })).toThrow(
+		'canon settings: "rules.catalog-source" has unknown key "x"',
 	);
 });

@@ -261,6 +261,15 @@ pnpm (a `+sha512…` suffix on the same version is fine) — otherwise pnpm swit
 version in the field and the `.prototools` pin silently stops applying. An exception on
 `.prototools` holds this field back too.
 
+The rule `catalog-source` reports a canon package that the repository takes from a catalog other than the one
+the canon keeps it in. It reads two places: a reference in `dependencies` or `devDependencies` of a `package.json`
+(`catalog:`, `catalog:default` and `catalog:<name>` all name a catalog, and spaces around the name do not count)
+that points at a catalog the canon does not keep the package in, and an entry for the same package in such a
+catalog of `pnpm-workspace.yaml` (the `catalog` key is the catalog `default`). `peerDependencies`,
+`optionalDependencies` and the keys of `overrides` are not read. The rule only reports: `sync` changes nothing
+for it, and a canon that does not list the rule gets no findings from it. A catalog group that the repository
+did not enable is not part of the canon, so its packages are not checked.
+
 Wire `check` into CI to fail the build on drift instead of finding out later:
 
 ```bash
@@ -506,6 +515,24 @@ exceptions may name the same address, for instance narrowed to different rules),
 A `catalog`+`name` exception also covers that package declared with an inline version instead of
 `catalog:` in any `package.json`: a package held back from the canon is declared directly, and one
 reason covers both symptoms of the same decision.
+
+An exception for the rule `catalog-source` names the other catalog (`"default"` stands for `catalog:`, the
+`catalog` key and `catalogs.default`): it holds every reference to the package from that catalog and the
+package's entry in it, but not the entry the canon keeps. Without `rule` it also holds the `inline-version`
+finding of that package:
+
+```jsonc
+{
+	"exceptions": [
+		{
+			"catalog": "legacy",
+			"name": "react",
+			"rule": "catalog-source",
+			"reason": "this repository still builds against the old line",
+		},
+	],
+}
+```
 
 An exception can be narrowed to one rule with the optional key `rule`: the word before the colon in a finding's line
 of `check` (its code), for either form of address. Without `rule` an exception holds every finding at its address; with

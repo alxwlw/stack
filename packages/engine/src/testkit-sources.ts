@@ -76,6 +76,7 @@ export const TEST_SETTINGS: CanonSettings = {
 export const TEST_RULES: Required<RuleSettings> = {
 	...MIRROR_RULES,
 	'release-age': { minutes: 1440 },
+	'catalog-source': {},
 	'action-input-pin': {
 		pins: [
 			{

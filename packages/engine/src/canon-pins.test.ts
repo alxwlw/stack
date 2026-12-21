@@ -50,6 +50,7 @@ test('RULE_PINS и GROUP_PINS: что правилу и группе нужно 
 		'release-age-exclude': null,
 		'package-manager': ['pnpm'],
 		'inline-version': null,
+		'catalog-source': null,
 		'engines-node': ['node'],
 		'renovate-preset': null,
 		'dependabot-config': null,
