@@ -1,6 +1,6 @@
 {
 	"name": "@alxwlw/oxlint-config",
-	"version": "1.22.1",
+	"version": "1.23.0",
 	"description": "The alxwlw oxlint canon for oxlint 1.x + oxlint-tsgolint (type-aware): base/node/nest/react/next presets, TypeScript-7-compatible (tsgolint embeds typescript-go).",
 	"keywords": [
 		"oxlint",
