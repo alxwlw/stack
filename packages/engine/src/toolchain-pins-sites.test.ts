@@ -1,13 +1,8 @@
 import { expect, test } from 'bun:test';
 
 import { testCanon, testRepo } from './testkit.ts';
-import {
-	NO_SCAN,
-	pinCopies,
-	type PinScan,
-	type PinSite,
-	rewritePinCopies,
-} from './toolchain-pins.ts';
+import { rewritePinCopies } from './testkit-pins.ts';
+import { NO_SCAN, pinCopies, type PinScan, type PinSite } from './toolchain-pins.ts';
 import { planToolchainPins } from './toolchain-pins-rule.ts';
 
 const SITES: PinSite[] = [

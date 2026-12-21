@@ -55,7 +55,7 @@ test.each([
 	[[], '"rules" must be an object'],
 	[
 		{ 'inline-versions': {} },
-		'"rules" has unknown rule "inline-versions", expected one of: canon-not-extended, dependabot-config, engines-node, inline-version, moon-default-branch, moon-toolchain-version, moon-v1-toolchain, package-manager, release-age-exclude, renovate-preset, toolchain-pin',
+		'"rules" has unknown rule "inline-versions", expected one of: action-input-pin, canon-not-extended, dependabot-config, engines-node, inline-version, moon-default-branch, moon-toolchain-version, moon-v1-toolchain, package-manager, release-age-exclude, renovate-preset, toolchain-pin',
 	],
 	[{ 'inline-version': true }, '"rules.inline-version" must be an object'],
 	[{ 'inline-version': null }, '"rules.inline-version" must be an object'],

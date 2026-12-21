@@ -53,6 +53,12 @@ const SAMPLES: Record<RuleName, Sample> = {
 		files: { 'apps/api/Dockerfile': 'FROM node:26.11.1-alpine AS base\n' },
 		canon: { pins: { node: '26.13.1', pnpm: '12.21.0' } },
 	},
+	'action-input-pin': {
+		files: {
+			'.github/workflows/ci.yml':
+				'jobs:\n  a:\n    steps:\n      - uses: foundry-rs/foundry-toolchain@v1\n        with:\n          version: v1.10.0\n',
+		},
+	},
 };
 
 function run(name: RuleName, rules: RuleSettings) {
@@ -76,12 +82,13 @@ test.each(RULE_NAMES)('%s: выключено — находок с его ко�
 // `satisfies` оставляет у записей свои типы: у записи без плана нет ключа `plan`, отсюда `in`.
 const PLANNED = RULE_NAMES.filter((n) => 'plan' in RULE_MODULES[n]);
 
-test('правила с планом — release-age-exclude, package-manager, moon-default-branch, toolchain-pin', () => {
+test('правила с планом — release-age-exclude, package-manager, moon-default-branch, toolchain-pin, action-input-pin', () => {
 	expect(PLANNED).toStrictEqual([
 		'release-age-exclude',
 		'package-manager',
 		'moon-default-branch',
 		'toolchain-pin',
+		'action-input-pin',
 	]);
 });
 
@@ -100,5 +107,5 @@ test('имя правила без образца и без записи в та
 	const { 'toolchain-pin': _module, ...restModules } = RULE_MODULES;
 	// @ts-expect-error — в таблице нет toolchain-pin
 	const modules: RuleTable = restModules;
-	expect([Object.keys(samples).length, Object.keys(modules).length]).toStrictEqual([10, 10]);
+	expect([Object.keys(samples).length, Object.keys(modules).length]).toStrictEqual([11, 11]);
 });

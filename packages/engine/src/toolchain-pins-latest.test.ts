@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 
 import { testCanon, testRepo } from './testkit.ts';
-import { NO_SCAN, pinCopies, type PinScan, rewritePinCopies } from './toolchain-pins.ts';
+import { renderedDrift, rewritePinCopies } from './testkit-pins.ts';
+import { NO_SCAN, pinCopies, type PinScan } from './toolchain-pins.ts';
 import { planToolchainPins } from './toolchain-pins-rule.ts';
 
 const LATEST: PinScan = { ...NO_SCAN, latest: true };
@@ -84,19 +85,18 @@ test('правило: { latest: true } даёт находку, {} — нет', 
 	const text = `# ci\n${stepOf('oven-sh/setup-bun@v2', 'bun-version', 'latest')}`;
 	const repo = testRepo(canon, { '.github/workflows/ci.yml': text });
 	const path = '.github/workflows/ci.yml';
-	expect(planToolchainPins(repo, canon, { latest: true }, [])).toStrictEqual([
+	const found = planToolchainPins(repo, canon, { latest: true }, []);
+	expect(found.map(({ change: _change, ...rest }) => rest)).toStrictEqual([
 		{
 			code: 'toolchain-pin',
 			target: path,
 			file: path,
 			message: 'bun latest instead of 1.4.5 (line 7): pin copies follow .prototools',
 			fix: `${path}: bun latest → 1.4.5`,
-			change: {
-				kind: 'write',
-				file: path,
-				content: text.replace('bun-version: latest', 'bun-version: 1.4.5'),
-			},
 		},
 	]);
+	expect(found[0] && renderedDrift(path, text, found[0])).toBe(
+		text.replace('bun-version: latest', 'bun-version: 1.4.5'),
+	);
 	expect(planToolchainPins(repo, canon, {}, [])).toStrictEqual([]);
 });

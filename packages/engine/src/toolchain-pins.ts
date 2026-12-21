@@ -1,7 +1,9 @@
 import { isMap, isPair, isScalar, parseDocument, visit } from 'yaml';
 
+import { lineOf, scalarSpan, type TextEdit } from './text-edits.ts';
+
 // Копии пинов тулчейна вне .prototools: версии node, bun, pnpm и proto, повторённые в Dockerfile и
-// в workflow. Модуль чистый: находит копии в тексте и переписывает их вставкой по смещениям.
+// в workflow. Модуль чистый: находит копии в тексте и отдаёт вставки по смещениям, текст не собирает.
 // Workflow разбирается `parseDocument`, но берутся только позиции скаляров, файл не пересобирается
 // из дерева: так кавычки, комментарии, отступы и концы строк остаются как были, а в диффе sync
 // меняются одни цифры версии.
@@ -88,7 +90,8 @@ const PNPM_LITERAL_LATEST = /(?<![\w@/.-])pnpm@(\d+(?:\.\d+){0,2}|latest)(\+[^\s
 // Версия установщика: 1–3 числа (или `latest`), за ней нет продолжения имени версии.
 const INSTALLER_VERSION = /^(\d+(?:\.\d+){0,2})(?![\w.+-])/;
 const INSTALLER_VERSION_LATEST = /^(\d+(?:\.\d+){0,2}|latest)(?![\w.+-])/;
-const WORKFLOW_KEYS: Readonly<Record<string, PinnedTool>> = {
+/** Ключи `with`, у которых версия — копия пина встроенного инструмента. */
+export const WORKFLOW_KEYS: Readonly<Record<string, PinnedTool>> = {
 	'proto-version': 'proto',
 	'node-version': 'node',
 	'bun-version': 'bun',
@@ -237,17 +240,10 @@ function versionScalar(
 	text: string,
 	latest: boolean,
 ): { version: string; start: number; plain: boolean } | undefined {
-	if (!isScalar(value) || value.range === null || value.range === undefined) return undefined;
-	if (value.type !== 'PLAIN' && value.type !== 'QUOTE_SINGLE' && value.type !== 'QUOTE_DOUBLE')
-		return undefined;
-	const source: unknown = value.source;
-	if (typeof source !== 'string' || !(VERSION.test(source) || (latest && source === 'latest')))
-		return undefined;
-	const plain = value.type === 'PLAIN';
-	const start = value.range[0] + (plain ? 0 : 1);
-	// YAML-escape в двойных кавычках: `source` короче сырого текста, замена по смещениям испортила бы строку.
-	if (text.slice(start, start + source.length) !== source) return undefined;
-	return { version: source, start, plain };
+	const span = scalarSpan(value, text);
+	if (span === undefined) return undefined;
+	if (!(VERSION.test(span.source) || (latest && span.source === 'latest'))) return undefined;
+	return { version: span.source, start: span.start, plain: span.plain };
 }
 
 // Конец первого вхождения адреса в строку, за которым пробел, кавычка, `|` или конец строки: адрес,
@@ -300,7 +296,6 @@ function workflowCopies(text: string, scan: PinScan): PinCopy[] {
 	for (const site of scan.sites) {
 		if (site.kind === 'installer' && !urls.has(site.url)) urls.set(site.url, site.tool);
 	}
-	const lineOf = (start: number) => text.slice(0, start).split('\n').length;
 	visit(doc, {
 		Pair: (_key, pair, path) => {
 			if (!isScalar(pair.key) || typeof pair.key.value !== 'string') return;
@@ -314,7 +309,7 @@ function workflowCopies(text: string, scan: PinScan): PinCopy[] {
 					copies.push({
 						tool: found.tool,
 						version: found.version,
-						line: lineOf(found.start),
+						line: lineOf(text, found.start),
 						start: found.start,
 						end: found.start + found.version.length,
 						plain: false,
@@ -345,7 +340,7 @@ function workflowCopies(text: string, scan: PinScan): PinCopy[] {
 				copies.push({
 					tool,
 					version: found.version,
-					line: lineOf(found.start),
+					line: lineOf(text, found.start),
 					start: found.start,
 					end: found.start + found.version.length,
 					plain: found.plain,
@@ -378,15 +373,15 @@ function needsQuotes(version: string): boolean {
 	return version.split('.').length === 2 && String(Number(version)) !== version;
 }
 
-/** Текст с копиями, приведёнными к пинам. Ничего не разошлось — тот же text и пустой changes. */
-export function rewritePinCopies(
+/** Вставки, приводящие копии к пинам, и описание правок. Ничего не разошлось — оба списка пусты. */
+export function pinEdits(
 	kind: PinSiteKind,
 	text: string,
 	pins: Readonly<Record<string, string | undefined>>,
 	scan: PinScan = NO_SCAN,
-): { text: string; changes: PinChange[] } {
+): { changes: PinChange[]; edits: TextEdit[] } {
 	const changes: PinChange[] = [];
-	const edits: { start: number; end: number; with: string }[] = [];
+	const edits: TextEdit[] = [];
 	for (const copy of pinCopies(kind, text, scan)) {
 		const pin = copy.catalog === undefined ? pins[copy.tool] : copy.catalog.target;
 		const to = pin === undefined ? undefined : pinFor(copy.version, pin);
@@ -401,13 +396,8 @@ export function rewritePinCopies(
 		edits.push({
 			start: copy.start,
 			end: copy.end,
-			with: copy.plain && needsQuotes(to) ? `'${to}'` : to,
+			text: copy.plain && needsQuotes(to) ? `'${to}'` : to,
 		});
 	}
-	// С конца текста: смещения предыдущих копий не сдвигаются.
-	let result = text;
-	for (const edit of edits.toReversed()) {
-		result = result.slice(0, edit.start) + edit.with + result.slice(edit.end);
-	}
-	return { text: result, changes };
+	return { changes, edits };
 }

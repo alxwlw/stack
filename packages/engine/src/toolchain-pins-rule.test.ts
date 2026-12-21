@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 
 import { check, plan } from './check.ts';
+import type { Exception } from './exceptions.ts';
 import { testCanon, testRepo } from './testkit.ts';
+import { renderedDrift } from './testkit-pins.ts';
 import { planToolchainPins } from './toolchain-pins-rule.ts';
 
 const PINS = { node: '26.13.1', pnpm: '12.21.0', bun: '1.4.4', proto: '0.64.0' };
@@ -24,7 +26,8 @@ const codes = <F extends { code: string }>(found: F[], code: string) =>
 
 test('Dockerfile с двумя разошедшимися копиями — одна находка и одна правка всего файла', () => {
 	const repo = testRepo(canon, { 'apps/api/Dockerfile': DOCKERFILE });
-	expect(planToolchainPins(repo, canon, {}, [])).toStrictEqual([
+	const found = planToolchainPins(repo, canon, {}, []);
+	expect(found.map(({ change: _change, ...rest }) => rest)).toStrictEqual([
 		{
 			code: 'toolchain-pin',
 			target: 'apps/api/Dockerfile',
@@ -32,9 +35,9 @@ test('Dockerfile с двумя разошедшимися копиями — о�
 			message:
 				'node 26.11.1 instead of 26.13.1 (line 1), pnpm 11.28.5 instead of 12.21.0 (line 2): pin copies follow .prototools',
 			fix: 'apps/api/Dockerfile: node 26.11.1 → 26.13.1, pnpm 11.28.5 → 12.21.0',
-			change: { kind: 'write', file: 'apps/api/Dockerfile', content: SYNCED },
 		},
 	]);
+	expect(found[0] && renderedDrift('apps/api/Dockerfile', DOCKERFILE, found[0])).toBe(SYNCED);
 	expect(plan(repo, canon).map((d) => d.code)).toStrictEqual(['toolchain-pin']);
 });
 
@@ -65,9 +68,9 @@ test('отставший .prototools без исключения: копии с�
 		'.prototools': 'node = "26.11.1"\npnpm = "11.28.5"\n',
 		Dockerfile: DOCKERFILE,
 	});
-	expect(planToolchainPins(repo, canon, {}, []).map((d) => d.change)).toStrictEqual([
-		{ kind: 'write', file: 'Dockerfile', content: SYNCED },
-	]);
+	const found = planToolchainPins(repo, canon, {}, []);
+	expect(found.map((d) => d.target)).toStrictEqual(['Dockerfile']);
+	expect(found[0] && renderedDrift('Dockerfile', DOCKERFILE, found[0])).toBe(SYNCED);
 });
 
 test('удержанный .prototools: сверка с пинами собственного файла, инструмент без пина не сверяется', () => {
@@ -119,4 +122,15 @@ test('check передаёт исключения в план: при удерж
 	});
 	expect(codes(check(repo, canon, HOLD), 'toolchain-pin')).toStrictEqual([]);
 	expect(codes(check(repo, canon, []), 'toolchain-pin')).toHaveLength(1);
+});
+
+test('исключение на .prototools, суженное до package-manager, файл не держит: копии сверяются с пинами канона', () => {
+	const repo = testRepo(canon, {
+		'.prototools': 'node = "24.11.0"\npnpm = "12.21.0"\n',
+		Dockerfile: 'FROM node:24-slim\n',
+	});
+	const narrow: Exception[] = [{ file: '.prototools', rule: 'package-manager', reason: 'r' }];
+	expect(codes(check(repo, canon, narrow), 'toolchain-pin')).toHaveLength(1);
+	const drift: Exception[] = [{ file: '.prototools', rule: 'file-drift', reason: 'r' }];
+	expect(codes(check(repo, canon, drift), 'toolchain-pin')).toStrictEqual([]);
 });

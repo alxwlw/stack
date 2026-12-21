@@ -39,6 +39,7 @@ const ownRenovate = JSON5.parse(readFileSync(join(ROOT, 'renovate.json5'), 'utf8
 		matchPackageNames?: string[];
 		enabled?: boolean;
 		allowedVersions?: string;
+		automerge?: boolean;
 	}[];
 };
 
@@ -226,5 +227,121 @@ describe('renovate.json5: версии инструментов guardrails', () 
 		expect(covers(c ?? {}, file)).toBe(true);
 		const matches = (c?.matchStrings ?? []).flatMap((m) => [...read(file).matchAll(toRegExp(m))]);
 		expect(matches.map((m) => m.groups?.currentValue)).toStrictEqual([version]);
+	});
+});
+
+// Версию foundry у потребителей бот ведёт сам (вход version действия), а в настройках канона её ведёт этот репо:
+// regex-менеджер читает блок pin правила action-input-pin. Пока правила в настройках канона нет, менеджер не находит
+// ничего; тест читает настоящий файл, как только правило там появится, а до тех пор — построенный образец.
+describe('renovate.json5: версия foundry в настройках канона', () => {
+	const SETTINGS = 'packages/stack/canon/settings.json';
+	const FOUNDRY_ACTION = 'foundry-rs/foundry-toolchain';
+	const found = (ownRenovate.customManagers ?? []).filter((c) => c.depNameTemplate === 'foundry');
+	const manager = found[0];
+	const toRegExp = (s: string) => new RegExp(s, 'g');
+	const covers = (c: { managerFilePatterns?: string[] }, f: string) =>
+		(c.managerFilePatterns ?? []).some((p) => hits(p, f));
+	const valuesIn = (text: string) =>
+		(manager?.matchStrings ?? []).flatMap((m) =>
+			[...text.matchAll(toRegExp(m))].map((x) => x.groups?.currentValue),
+		);
+	const foundryPin = (version: string) => ({
+		tool: 'foundry',
+		action: FOUNDRY_ACTION,
+		input: 'version',
+		prefix: 'v',
+		version,
+	});
+	const otherPin = (version: string) => ({
+		tool: 'other',
+		action: 'owner/setup-tool',
+		input: 'version',
+		prefix: 'v',
+		version,
+	});
+	const settingsText = readFileSync(join(ROOT, SETTINGS), 'utf8');
+	const settings = JSON.parse(settingsText) as {
+		rules: Record<string, { pins?: { action: string; version: string }[] } | undefined>;
+	};
+	const realPin = settings.rules['action-input-pin']?.pins?.find(
+		(p) => p.action === FOUNDRY_ACTION,
+	);
+	const withRule = (pins: object[], indent: string | undefined) =>
+		JSON.stringify(
+			{ ...settings, rules: { ...settings.rules, 'action-input-pin': { pins } } },
+			null,
+			indent,
+		);
+
+	test('одна запись regex: github-releases, пакет foundry-rs/foundry, покрывает настройки канона', () => {
+		expect(found).toHaveLength(1);
+		expect(manager?.customType).toBe('regex');
+		expect(manager?.datasourceTemplate).toBe('github-releases');
+		expect(manager?.packageNameTemplate).toBe('foundry-rs/foundry');
+		expect(covers(manager ?? {}, SETTINGS)).toBe(true);
+	});
+
+	test('версия находится в настоящем файле, а до включения правила — в построенном образце', () => {
+		const text = realPin ? settingsText : withRule([foundryPin('1.10.1')], '\t');
+		const expected = realPin
+			? realPin.version
+			: (JSON.parse(text) as { rules: { 'action-input-pin': { pins: { version: string }[] } } })
+					.rules['action-input-pin'].pins[0]?.version;
+		expect(expected).toBe(realPin?.version ?? '1.10.1');
+		expect(valuesIn(text)).toStrictEqual([expected]);
+	});
+
+	test('образец в одну строку между двумя другими pin: найдена только версия foundry', () => {
+		const text = withRule([otherPin('9.9.9'), foundryPin('1.10.1'), otherPin('8.8.8')], undefined);
+		expect(valuesIn(text)).toStrictEqual(['1.10.1']);
+	});
+
+	test('образец с pin другого action: версия foundry не находится', () => {
+		expect(valuesIn(withRule([otherPin('9.9.9')], '\t'))).toStrictEqual([]);
+	});
+
+	// `[^{}]*` держит поиск внутри одного объекта pin: версия соседнего pin не должна достаться foundry.
+	test('pin foundry с version до action и соседним pin: версия соседа не находится', () => {
+		const first = { tool: 'foundry', version: '1.10.1', action: FOUNDRY_ACTION, input: 'version' };
+		expect(valuesIn(withRule([first, otherPin('9.9.9')], '\t'))).toStrictEqual([]);
+		expect(valuesIn(withRule([first, otherPin('9.9.9')], undefined))).toStrictEqual([]);
+	});
+
+	test('pin foundry без version и соседним pin: версия соседа не находится', () => {
+		const first = { tool: 'foundry', action: FOUNDRY_ACTION, input: 'version' };
+		expect(valuesIn(withRule([first, otherPin('9.9.9')], '\t'))).toStrictEqual([]);
+		expect(valuesIn(withRule([first, otherPin('9.9.9')], undefined))).toStrictEqual([]);
+	});
+
+	test('pin foundry с version nightly: не находится', () => {
+		expect(valuesIn(withRule([{ ...foundryPin('nightly') }], '\t'))).toStrictEqual([]);
+	});
+
+	test.each(['v1.10.1'])('extractVersionTemplate: %s даёт 1.10.1', (tag) => {
+		const re = new RegExp(manager?.extractVersionTemplate ?? '(?!)');
+		expect(re.exec(tag)?.groups?.version).toBe('1.10.1');
+	});
+
+	test.each(['nightly-2cebb37', 'nightly', 'stable', 'v1.11.0-rc1', '1.10.1'])(
+		'extractVersionTemplate: %s не совпадает',
+		(tag) => {
+			expect(new RegExp(manager?.extractVersionTemplate ?? '(?!)').test(tag)).toBe(false);
+		},
+	);
+
+	test('автослияние foundry выключено последним правилом, настройки канона вне группы canon pins', () => {
+		const rules = ownRenovate.packageRules ?? [];
+		const idx = rules.findLastIndex((r) =>
+			(r.matchPackageNames ?? []).includes('foundry-rs/foundry'),
+		);
+		expect(idx).toBeGreaterThanOrEqual(0);
+		expect(rules[idx]?.automerge).toBe(false);
+		// Ни одно позднее правило не возвращает автослияние.
+		expect(rules.slice(idx + 1).some((r) => r.automerge === true)).toBe(false);
+		const group = rules.find((r) => r.groupName === 'canon pins');
+		expect(group).toBeDefined();
+		expect(
+			(group?.matchFileNames ?? []).some((g) => g === SETTINGS || new Bun.Glob(g).match(SETTINGS)),
+		).toBe(false);
 	});
 });

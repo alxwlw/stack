@@ -1,9 +1,15 @@
 // Имена и параметры правил, которые канон называет в своих настройках (canon/settings.json).
-// Лист: из других модулей импортирует только типы (FindingCode; параметры toolchain-pin) — во время
-// выполнения не зависит ни от одного (canon-settings.ts импортирует его, а модули правил — canon.ts).
+// Лист: из других модулей импортирует типы (FindingCode; параметры правил пинов) и таблицу ключей workflow
+// toolchain-pins.ts, которая сама не зависит от правил (canon-settings.ts импортирует этот файл, а модули правил — canon.ts).
 // Нарушение — дефект пакета канона: обычная Error с тем же префиксом, что у canon-settings.ts.
+import type { ActionInputPin, ActionInputPinParams } from './action-input-pins.ts';
 import type { FindingCode } from './findings.ts';
-import type { CatalogImage, PinSite, ToolchainPinParams } from './toolchain-pins.ts';
+import {
+	type CatalogImage,
+	type PinSite,
+	type ToolchainPinParams,
+	WORKFLOW_KEYS,
+} from './toolchain-pins.ts';
 
 // Группа правила включает правило `stack check`, файлов и каталогов не даёт.
 export const RULE_GROUPS = ['peers', 'repo-rules', 'guardrails'] as const;
@@ -69,6 +75,7 @@ export const RULE_NAMES = [
 	'moon-v1-toolchain',
 	'moon-default-branch',
 	'toolchain-pin',
+	'action-input-pin',
 ] as const satisfies readonly FindingCode[];
 export type RuleName = (typeof RULE_NAMES)[number];
 
@@ -86,6 +93,7 @@ export const RULE_PINS: { readonly [K in RuleName]: readonly string[] | null } =
 	'moon-v1-toolchain': null,
 	'moon-default-branch': null,
 	'toolchain-pin': [],
+	'action-input-pin': null,
 };
 
 // То же для групп правил. guardrails — []: инструменты группы ищутся по .prototools, который пишет канон.
@@ -118,6 +126,7 @@ export interface RuleParams {
 	'moon-v1-toolchain': NoParams;
 	'moon-default-branch': { readonly branch: string; readonly reason: string };
 	'toolchain-pin': ToolchainPinParams;
+	'action-input-pin': ActionInputPinParams;
 }
 
 /** Включённые правила канона: имя → его параметры. */
@@ -272,6 +281,55 @@ function checkToolchainPin(raw: Record<string, unknown>, at: string): ToolchainP
 	return out;
 }
 
+const VERSION = /^\d+\.\d+\.\d+$/;
+const PREFIX = /^[\w.-]*$/;
+
+function checkActionInputPin(raw: unknown, at: string): ActionInputPin {
+	if (!isRecord(raw)) return bad(`"${at}" must be an object`);
+	onlyKeys(raw, at, ['tool', 'action', 'input', 'prefix', 'version']);
+	const { tool, action, input, prefix = '', version } = raw;
+	if (!isWord(tool)) return bad(`"${at}.tool" must be a non-empty string without whitespace`);
+	if (!isWord(action) || action.includes('@')) {
+		return bad(`"${at}.action" must be an action name without a ref: no whitespace, no "@"`);
+	}
+	if (!isWord(input)) return bad(`"${at}.input" must be a non-empty string without whitespace`);
+	if (typeof prefix !== 'string' || !PREFIX.test(prefix)) {
+		return bad(`"${at}.prefix" must hold only letters, digits, ".", "_" and "-"`);
+	}
+	if (typeof version !== 'string' || !VERSION.test(version)) {
+		return bad(`"${at}.version" must be a version of the form N.N.N`);
+	}
+	return { tool, action, input, prefix, version };
+}
+
+function checkActionInputPins(raw: Record<string, unknown>, at: string): ActionInputPinParams {
+	onlyKeys(raw, at, ['pins']);
+	if (!Array.isArray(raw.pins) || raw.pins.length === 0) {
+		return bad(`"${at}.pins" must be a non-empty array of objects`);
+	}
+	const pins = checkList(raw.pins, `${at}.pins`, checkActionInputPin);
+	rejectRepeats(pins, `${at}.pins`, (pin) => JSON.stringify([pin.action, pin.input]));
+	return { pins };
+}
+
+// Вход, который читают оба правила, правили бы две вставки в одно место: это ошибка канона.
+function rejectSharedInputs(rules: RuleSettings): void {
+	const { 'action-input-pin': own, 'toolchain-pin': toolchain } = rules;
+	if (own === undefined || toolchain === undefined) return;
+	for (const [i, pin] of own.pins.entries()) {
+		const shared =
+			Object.hasOwn(WORKFLOW_KEYS, pin.input) ||
+			(toolchain.sites ?? []).some(
+				(s) => s.kind === 'action-input' && s.action === pin.action && s.input === pin.input,
+			);
+		if (shared) {
+			bad(
+				`"rules.action-input-pin.pins[${i}]" names the ${JSON.stringify(pin.input)} input, which "rules.toolchain-pin" already reads`,
+			);
+		}
+	}
+}
+
 const PARAMS_CHECKS: {
 	[K in RuleName]: (raw: Record<string, unknown>, at: string) => RuleParams[K];
 } = {
@@ -315,6 +373,7 @@ const PARAMS_CHECKS: {
 		return { branch, reason };
 	},
 	'toolchain-pin': checkToolchainPin,
+	'action-input-pin': checkActionInputPins,
 };
 
 // Включённые правила: имя из RULE_NAMES → объект параметров (пустой законен, если параметров нет).
@@ -332,5 +391,6 @@ export function checkRules(raw: unknown): RuleSettings {
 		// TS не связывает ключ таблицы с типом проверки (коррелированный union): имя проверено выше.
 		out[name] = (PARAMS_CHECKS[name as RuleName] as ParamsCheck)(params, at);
 	}
+	rejectSharedInputs(out);
 	return out;
 }

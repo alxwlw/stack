@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 
-import { alignToPin, pinCopies, pinSiteKind, rewritePinCopies } from './toolchain-pins.ts';
+import { rewritePinCopies } from './testkit-pins.ts';
+import { alignToPin, pinCopies, pinSiteKind } from './toolchain-pins.ts';
 
 const PINS = { node: '26.13.1', bun: '1.4.4', pnpm: '12.21.0', proto: '0.64.0' };
 

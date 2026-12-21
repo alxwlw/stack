@@ -1,13 +1,8 @@
 import { expect, test } from 'bun:test';
 
 import { testCanon, testRepo } from './testkit.ts';
-import {
-	type CatalogImage,
-	NO_SCAN,
-	pinCopies,
-	type PinScan,
-	rewritePinCopies,
-} from './toolchain-pins.ts';
+import { rewritePinCopies } from './testkit-pins.ts';
+import { type CatalogImage, NO_SCAN, pinCopies, type PinScan } from './toolchain-pins.ts';
 import { planToolchainPins } from './toolchain-pins-rule.ts';
 
 const IMAGE: CatalogImage = {
@@ -142,3 +137,17 @@ test.each(['v+', '(', 'v.'])(
 		).toStrictEqual([]);
 	},
 );
+
+test('правило: исключение записи, суженное до release-age-exclude, тег не отпускает; до catalog-drift — отпускает', () => {
+	const canon = testCanon({ catalogs: CATALOGS, pins: { bun: '1.4.5' } });
+	const repo = testRepo(canon, { 'scripts/ui.Dockerfile': `FROM ${NAME}:v1.65.2-noble\n` });
+	const at = (rule: 'release-age-exclude' | 'catalog-drift') => [
+		{ catalog: 'dev', name: '@playwright/test', rule, reason: 'own version' },
+	];
+	expect(
+		planToolchainPins(repo, canon, { images: [IMAGE] }, at('release-age-exclude')),
+	).toHaveLength(1);
+	expect(planToolchainPins(repo, canon, { images: [IMAGE] }, at('catalog-drift'))).toStrictEqual(
+		[],
+	);
+});

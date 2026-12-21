@@ -1,12 +1,14 @@
 import { type Canon, parsePins } from './canon.ts';
-import type { Exception } from './exceptions.ts';
+import { catalogPresent } from './catalogs.ts';
+import { type Exception, holdsItem } from './exceptions.ts';
 import type { Drift } from './findings.ts';
 import type { Repo } from './repo.ts';
 import {
 	type ImageTarget,
+	pinEdits,
 	type PinScan,
+	type PinSiteKind,
 	pinSiteKind,
-	rewritePinCopies,
 	type ToolchainPinParams,
 } from './toolchain-pins.ts';
 
@@ -18,7 +20,8 @@ function pinsFor(
 	canon: Canon,
 	exceptions: readonly Exception[],
 ): Record<string, string> {
-	if (!exceptions.some((e) => e.file === '.prototools')) return canon.pins;
+	if (!holdsItem(exceptions, { file: '.prototools', present: repo.files.has('.prototools') }))
+		return canon.pins;
 	const own = repo.files.get('.prototools');
 	if (own === undefined) return {};
 	try {
@@ -31,6 +34,7 @@ function pinsFor(
 // Версия записи каталога для тега образа; исключение { catalog, name } держит запись — репозиторий держит
 // свою версию, тег не сверяется. Группы или записи нет — сверять не с чем.
 function imageTargets(
+	repo: Repo,
 	canon: Canon,
 	params: ToolchainPinParams,
 	exceptions: readonly Exception[],
@@ -39,7 +43,11 @@ function imageTargets(
 		const group = Object.hasOwn(canon.catalogs, img.catalog)
 			? canon.catalogs[img.catalog]
 			: undefined;
-		const held = exceptions.some((e) => e.catalog === img.catalog && e.name === img.package);
+		const held = holdsItem(exceptions, {
+			catalog: img.catalog,
+			name: img.package,
+			present: catalogPresent(repo, img.catalog, img.package),
+		});
 		const version =
 			held || group === undefined || !Object.hasOwn(group, img.package)
 				? undefined
@@ -48,10 +56,26 @@ function imageTargets(
 	});
 }
 
-// Копии пинов тулчейна в Dockerfile и workflow: одна находка на файл, правка — весь файл целиком.
-// Файлы, которыми владеет канон, правило не смотрит — все dest, и verbatim (их текст целиком задаёт
-// planFiles или удерживает исключение), и засеваемые (create-if-absent): второй write в тот же файл затёр
-// бы первый. Среди dest сегодня нет файлов с копиями пинов — это закрепляет тест «в канон-файлах копий пинов нет».
+/** Файлы с местами версий (Dockerfile и workflow), кроме тех, что пишет канон, по порядку путей. */
+export function pinFiles(
+	repo: Repo,
+	canon: Canon,
+): { path: string; kind: PinSiteKind; text: string }[] {
+	const owned = new Set(canon.files.map((f) => f.dest));
+	const out: { path: string; kind: PinSiteKind; text: string }[] = [];
+	for (const path of [...repo.files.keys()].sort()) {
+		const kind = pinSiteKind(path);
+		if (kind === undefined || owned.has(path)) continue;
+		out.push({ path, kind, text: repo.files.get(path) as string });
+	}
+	return out;
+}
+
+// Копии пинов тулчейна в Dockerfile и workflow: одна находка на файл, правка — список вставок по смещениям.
+// Файлы, которыми владеет канон, правило не смотрит (pinFiles) — все dest, и verbatim (их текст целиком задаёт
+// planFiles или удерживает исключение), и засеваемые (create-if-absent): `write` канона несовместим со вставками
+// правил, а вставки разных правил одного файла sync сливает в один список. Среди dest сегодня нет файлов с
+// копиями пинов — это закрепляет тест «в канон-файлах копий пинов нет».
 export function planToolchainPins(
 	repo: Repo,
 	canon: Canon,
@@ -62,17 +86,13 @@ export function planToolchainPins(
 	const scan: PinScan = {
 		latest: params.latest ?? false,
 		sites: params.sites ?? [],
-		images: imageTargets(canon, params, exceptions),
+		images: imageTargets(repo, canon, params, exceptions),
 	};
 	// Образ, названный дважды, читается по первой записи — как uniqueByStart берёт первую копию.
 	const images = new Map((params.images ?? []).toReversed().map((img) => [img.image, img]));
-	const owned = new Set(canon.files.map((f) => f.dest));
 	const drifts: Drift[] = [];
-	for (const path of [...repo.files.keys()].sort()) {
-		const kind = pinSiteKind(path);
-		if (kind === undefined || owned.has(path)) continue;
-		const text = repo.files.get(path) as string;
-		const { text: content, changes } = rewritePinCopies(kind, text, pins, scan);
+	for (const { path, kind, text } of pinFiles(repo, canon)) {
+		const { edits, changes } = pinEdits(kind, text, pins, scan);
 		if (changes.length === 0) continue;
 		const tails: string[] = [];
 		if (changes.some((c) => c.follows === undefined)) tails.push('pin copies follow .prototools');
@@ -91,7 +111,7 @@ export function planToolchainPins(
 				.map((c) => `${c.tool} ${c.from} instead of ${c.to} (line ${c.line})`)
 				.join(', ')}: ${tails.join('; ')}`,
 			fix: `${path}: ${[...moves].join(', ')}`,
-			change: { kind: 'write', file: path, content },
+			change: { kind: 'splice', file: path, edits },
 		});
 	}
 	return drifts;

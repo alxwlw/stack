@@ -188,3 +188,37 @@ test.each<[string, Change]>([
 	expect(() => render('', [append('a@1'), other])).toThrow(`conflicting changes for ${W}`);
 	expect(() => render('', [other, append('a@1')])).toThrow(`conflicting changes for ${W}`);
 });
+
+test('две правки splice одного файла — обе в итоге, смещения не съезжают', () => {
+	const out = renderChanges(new Map([['w.yml', 'a: 1\nb: 2\n']]), [
+		{ file: 'w.yml', kind: 'splice', edits: [{ start: 3, end: 4, text: '100' }] },
+		{ file: 'w.yml', kind: 'splice', edits: [{ start: 8, end: 9, text: '200' }] },
+	]);
+	expect(out.get('w.yml')).toBe('a: 100\nb: 200\n');
+});
+
+test('splice вместе с write одного файла — конфликт', () => {
+	expect(() =>
+		renderChanges(new Map([['w.yml', 'a: 1\n']]), [
+			{ file: 'w.yml', kind: 'splice', edits: [{ start: 3, end: 4, text: '2' }] },
+			{ file: 'w.yml', kind: 'write', content: 'x' },
+		]),
+	).toThrow('conflicting changes for w.yml');
+});
+
+test('пересечение двух splice одного файла — конфликт', () => {
+	expect(() =>
+		renderChanges(new Map([['w.yml', 'abc']]), [
+			{ file: 'w.yml', kind: 'splice', edits: [{ start: 0, end: 2, text: 'x' }] },
+			{ file: 'w.yml', kind: 'splice', edits: [{ start: 1, end: 3, text: 'y' }] },
+		]),
+	).toThrow('conflicting changes for w.yml');
+});
+
+test('splice файла, которого нет в снимке, — ошибка', () => {
+	expect(() =>
+		renderChanges(new Map(), [
+			{ file: 'w.yml', kind: 'splice', edits: [{ start: 0, end: 0, text: 'x' }] },
+		]),
+	).toThrow('w.yml: splice needs the file');
+});

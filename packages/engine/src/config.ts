@@ -111,7 +111,7 @@ export function stackConfigSchema(
 		},
 		exceptions: {
 			type: 'array',
-			description: `An exception holds its item back in both \`${settings.command} check\` (the finding is suppressed and reported as allowed) and \`${settings.command} sync\` (the item is left untouched). Each exception addresses exactly one canon file or exactly one catalog entry.`,
+			description: `An exception holds its item back in both \`${settings.command} check\` (the finding is suppressed and reported as allowed) and \`${settings.command} sync\` (the item is left untouched). Each exception addresses exactly one canon file or exactly one catalog entry. An optional "rule" narrows the exception to the findings of one rule.`,
 			items: exceptionSchema(),
 		},
 	};

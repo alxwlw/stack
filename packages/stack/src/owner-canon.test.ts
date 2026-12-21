@@ -9,7 +9,7 @@ import { parse as parseYaml } from 'yaml';
 import { canonFor, knownGroups, readCanonSource } from '../../engine/src/canon.ts';
 import { type Profile } from '../../engine/src/config.ts';
 import { RENOVATE_CONFIGS } from '../../engine/src/repo.ts';
-import { RULE_NAMES } from '../../engine/src/rule-settings.ts';
+import { RULE_NAMES, type RuleName } from '../../engine/src/rule-settings.ts';
 import { TEST_SETTINGS } from '../../engine/src/testkit-sources.ts';
 import {
 	canonBundles,
@@ -400,9 +400,14 @@ describe('связки canon/bundles.json в каталогах канона', (
 	});
 });
 
+// Правило приходит в движок раньше, чем канон владельца его включает: включение — отдельная правка после замера.
+const OFF_IN_OWNER_CANON: readonly RuleName[] = ['action-input-pin'];
+
 test('канон владельца включает все правила, пресет Renovate — с тегом мажора', () => {
 	const { rules } = OWNER_SOURCE.settings;
-	expect(Object.keys(rules).sort()).toStrictEqual([...RULE_NAMES].sort());
+	expect(Object.keys(rules).sort()).toStrictEqual(
+		RULE_NAMES.filter((n) => !OFF_IN_OWNER_CANON.includes(n)).sort(),
+	);
 	// Без тега или с #main потребитель получал бы неопубликованный канон, а пресет — тот же источник,
 	// что и rollout (плавающий v1).
 	expect(rules['renovate-preset']?.preset).toMatch(/#v\d+$/);

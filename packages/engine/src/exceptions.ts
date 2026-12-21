@@ -5,6 +5,8 @@ export interface Exception {
 	file?: string;
 	catalog?: string;
 	name?: string;
+	/** Код находки, до которого исключение сужено; нет поля — все находки по адресу. */
+	rule?: FindingCode;
 	reason: string;
 }
 
@@ -13,9 +15,10 @@ export const EXCEPTION_SHAPES = [['file'], ['catalog', 'name']] as const;
 
 const ADDRESS_KEYS: string[] = [...new Set(EXCEPTION_SHAPES.flat())];
 
-// Допустимые ключи записи: адресные и reason; другой ключ — опечатка.
+// Допустимые ключи записи: адресные, rule и reason; другой ключ — опечатка.
 export const EXCEPTION_KEYS: readonly (keyof Exception)[] = [
 	...new Set(EXCEPTION_SHAPES.flat()),
+	'rule',
 	'reason',
 ];
 
@@ -33,7 +36,10 @@ export function exceptionSchema(): Record<string, unknown> {
 		type: 'object',
 		additionalProperties: false,
 		properties: Object.fromEntries(
-			EXCEPTION_KEYS.map((k) => [k, { type: 'string', minLength: 1 }]),
+			EXCEPTION_KEYS.map((k) => [
+				k,
+				k === 'rule' ? { enum: [...SUPPRESSIBLE] } : { type: 'string', minLength: 1 },
+			]),
 		),
 		required: ['reason'],
 		oneOf,
@@ -41,8 +47,8 @@ export function exceptionSchema(): Record<string, unknown> {
 }
 
 // Текст проблемы одной записи файла настроек потребителя или undefined, если запись верна. Порядок: запись — объект,
-// ключи известны, причина есть и непустая строка, форма адреса. Форма допустима, если все ключи одной
-// формы — непустые строки, а остальные адресные ключи отсутствуют.
+// ключи известны, причина есть и непустая строка, rule — код из SUPPRESSIBLE, форма адреса. Форма допустима, если все
+// ключи одной формы — непустые строки, а остальные адресные ключи отсутствуют.
 export function exceptionProblem(raw: unknown): string | undefined {
 	// Запись пришла из JSON: строка, массив или null — не Exception, что бы ни обещал тип.
 	if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -56,6 +62,9 @@ export function exceptionProblem(raw: unknown): string | undefined {
 	if (e.reason === undefined) return `exception is missing "reason": ${JSON.stringify(e)}`;
 	if (typeof e.reason !== 'string' || e.reason === '') {
 		return `exception "reason" must be a non-empty string: ${JSON.stringify(e)}`;
+	}
+	if (e.rule !== undefined && !SUPPRESSIBLE.some((code) => code === e.rule)) {
+		return `exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify(e)}`;
 	}
 	const present = (v: unknown): boolean => v !== undefined;
 	const nonEmpty = (v: unknown): boolean => typeof v === 'string' && v !== '';
@@ -98,6 +107,8 @@ const ADDRESS: { [C in FindingCode]: ((f: FindingOf<C>) => Address) | 'unsuppres
 	'moon-default-branch': (f) => ({ file: f.file }),
 	// Копии пинов тулчейна — адрес сам Dockerfile или workflow.
 	'toolchain-pin': (f) => ({ file: f.file }),
+	// Вход action в workflow — адрес сам workflow.
+	'action-input-pin': (f) => ({ file: f.file }),
 	// Засев принадлежит репозиторию: исключение по файлу держит находку «канон не подключён».
 	'canon-not-extended': (f) => ({ file: f.file }),
 	'unreadable-file': 'unsuppressible',
@@ -117,6 +128,13 @@ const ADDRESS: { [C in FindingCode]: ((f: FindingOf<C>) => Address) | 'unsuppres
 	'workflow-hygiene': 'unsuppressible',
 };
 
+/** Коды находок, которые исключение может удержать, в порядке ADDRESS: ими ограничено поле `rule`. */
+export const SUPPRESSIBLE: readonly FindingCode[] = (
+	Object.entries(ADDRESS) as [FindingCode, unknown][]
+)
+	.filter(([, entry]) => entry !== 'unsuppressible')
+	.map(([code]) => code);
+
 export function addressOf(f: Finding): Address | undefined {
 	const entry = ADDRESS[f.code];
 	if (entry === 'unsuppressible') return undefined;
@@ -128,11 +146,38 @@ export function addressOf(f: Finding): Address | undefined {
 export function covers(e: Exception, f: Finding): boolean {
 	const a = addressOf(f);
 	if (!a) return false;
+	if (e.rule !== undefined && e.rule !== f.code) return false;
 	if (e.file != null) return 'file' in a && a.file === e.file;
 	// Исключение catalog+name гасит не только свою запись каталога, но и inline-version того же
 	// пакета в любом package.json: пакет, который держат на своей версии, объявляют напрямую, а не
 	// через catalog:, и одно оправдание покрывает оба симптома одной причины (fixtures/node: knip).
 	return 'name' in a && a.name === e.name && (!('catalog' in a) || a.catalog === e.catalog);
+}
+
+/**
+ * Держит ли набор сам файл или саму запись каталога: суженное исключение держит их только кодом, который
+ * подходит их состоянию в репозитории (`present`): нет — `file-missing` или `catalog-missing`, есть —
+ * `file-drift` или `catalog-drift`, неизвестно (только у записи каталога: `pnpm-workspace.yaml` есть, но не
+ * разбирается) — любой из двух. Исключение без `rule` держит в любом состоянии.
+ */
+export function holdsItem(
+	exceptions: readonly Exception[],
+	item:
+		| { file: string; present: boolean }
+		| { catalog: string; name: string; present: boolean | undefined },
+): boolean {
+	const drift: FindingCode = 'file' in item ? 'file-drift' : 'catalog-drift';
+	const missing: FindingCode = 'file' in item ? 'file-missing' : 'catalog-missing';
+	// Состояние неизвестно (запись каталога: `pnpm-workspace.yaml` есть, но не разбирается): держит исключение,
+	// суженное до любого из двух кодов.
+	const codes: readonly FindingCode[] =
+		item.present === undefined ? [drift, missing] : [item.present ? drift : missing];
+	return exceptions.some((e) => {
+		if (e.rule !== undefined && !codes.includes(e.rule)) return false;
+		return 'file' in item
+			? e.file === item.file
+			: e.catalog === item.catalog && e.name === item.name;
+	});
 }
 
 export function isHeld<F extends Finding>(f: F): f is Held<F> {
@@ -159,7 +204,10 @@ export function resolve<F extends Finding>(
 		.map<Finding>((e) => ({
 			code: 'stale-exception',
 			target: e.file ?? `catalogs.${e.catalog}.${e.name}`,
-			message: `exception no longer covers anything: ${e.reason}`,
+			message:
+				e.rule === undefined
+					? `exception no longer covers anything: ${e.reason}`
+					: `exception for "${e.rule}" no longer covers anything: ${e.reason}`,
 		}));
 	return { findings: resolved, stale };
 }

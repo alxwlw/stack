@@ -72,7 +72,7 @@ a helpful message.
 ```
 
 These four keys are the whole file. Any other top-level key, and any key of an exception other than `file`,
-`catalog`, `name` and `reason`, is a configuration error: a typo such as `"wiht"` stops `check` and `sync`
+`catalog`, `name`, `rule` and `reason`, is a configuration error: a typo such as `"wiht"` stops `check` and `sync`
 with exit code `2` instead of silently switching the groups off.
 
 `sync` seeds or updates every canon file that applies to the chosen profile and groups, and pins the
@@ -109,7 +109,11 @@ unquoted two-number value that YAML would read as another number gets quotes (`'
 after a `pnpm@<version>` that changes is dropped. The copies follow the
 `.prototools` the repo has after `sync`: the canon's pins, or the repo's own pins when an exception holds
 `.prototools`. An exception whose `file` is the path of the Dockerfile or workflow (with a `reason`) holds its
-finding, and `sync` then leaves that file alone.
+finding, and `sync` then leaves that file alone. An exception on `.prototools` without `rule` holds the file
+whatever the finding; a narrowed one holds it only with the code that fits the file's state: `file-drift` for a file the repo has and `file-missing`
+for one it lacks; any other code, or the other state's code, does not hold it, and the copies keep following the
+canon's pins. An exception narrowed to the drift of `.prototools` does not hold the `package-manager` finding either,
+so `sync` still moves the package manager to the canon's pnpm; leave `rule` out to hold both.
 
 Not a pin copy, and never touched: a tag without a version (`node:lts`) or built from a variable
 (`node:${NODE_VERSION}`), an image pinned by digest, an image under a registry or another namespace, an image
@@ -163,7 +167,10 @@ the whole name and `tagPrefix` (default none) is the text before the version. Th
 written at the tag's own precision (`v1.65` becomes `v1.66`), and the suffix stays. A tag without the prefix, `latest`, a tag built
 from a variable, an image pinned by digest (with or without a tag), an image under another registry and an image in
 `COPY --from` are not copies. When an exception `{ catalog, name }` holds the entry, the repo keeps its own version and
-the tag is not compared. For example, with `dev` holding `@scope/e2e` at `1.66.1`:
+the tag is not compared. A narrowed exception holds the entry only with the code that fits its state:
+`catalog-drift` for an entry the repo has, `catalog-missing` for one it lacks (an entry with an empty value counts as
+lacking); when the workspace file does not parse, the state is unknown: either code holds the image tag, and `check`
+reports the exception itself as stale, next to the `unreadable-file` finding. For example, with `dev` holding `@scope/e2e` at `1.66.1`:
 
 ```json
 {
@@ -182,6 +189,40 @@ the tag is not compared. For example, with `dev` holding `@scope/e2e` at `1.66.1
 
 `FROM registry.example/e2e:v1.65.2-slim` then becomes `FROM registry.example/e2e:v1.66.1-slim`, and the finding ends
 with `the tag of registry.example/e2e follows @scope/e2e of catalog dev`.
+
+The `action-input-pin` rule keeps an input of a named action's step on a version that the canon's settings name, for
+a tool that has no pin in `.prototools` (a version of such a tool moves through the settings, and a dependency bot can
+move it there). Its one parameter is `pins`, a non-empty list of objects with `tool` (the name in the finding),
+`action`, `input`, `prefix` (the text before the version, default none) and `version` (exactly N.N.N). The input of the
+`uses` step (also one whose `uses` is a YAML alias) that names the `action` before its first `@` must equal `<prefix><version>`: with the entry below, `v1.10.0`,
+`stable` and `nightly` become `v1.10.1`. `check` reports one finding per workflow or composite action file for the
+values `sync` can replace, and `sync` rewrites each of them in place, leaving quotes, comments and line endings alone.
+A step without the input, an input without a value (`version:`), an expression (`${{ … }}`), a block scalar and a value
+or a `with` that has a YAML anchor or is taken by an alias are left to you (a plain value under an anchor is reported with its text): a separate finding of the file asks for a
+hand edit, and `sync` does not touch them (an anchor on the whole step changes nothing). The rule does not read a file that the canon writes.
+An exception whose `file` is the workflow holds every finding of the rule in it, and an exception narrowed to this rule
+(see [Exceptions](#exceptions)) holds them without freezing the `toolchain-pin` copies of the same file.
+
+```json
+{
+	"action-input-pin": {
+		"pins": [
+			{
+				"tool": "tool-a",
+				"action": "owner/setup-tool",
+				"input": "version",
+				"prefix": "v",
+				"version": "1.10.1"
+			}
+		]
+	}
+}
+```
+
+Two entries for one `action` and `input` are an error of the canon package, and so is an entry for an input that
+`toolchain-pin` already reads (a built-in input such as `bun-version`, or a `sites` entry with the same `action` and
+`input`), because both rules would edit one place. A canon that does not list the rule in its settings gets none of
+its findings.
 
 When `pnpm-workspace.yaml` sets `minimumReleaseAge` above zero, `sync` also keeps
 `minimumReleaseAgeExclude` covering every Own package's version, including the packages that arrive
@@ -426,9 +467,9 @@ updates.
 
 ## Exceptions
 
-A drifted or missing canon **file**, a gitleaks, oxlint or tsconfig seed that no longer extends the canon, a catalog entry that's missing or off-version, or a Dockerfile or workflow
-whose pin copies differ from `.prototools`, can be held back by an exception in `.stack.jsonc` — one exception
-per file or per catalog entry, `reason` required on both shapes. A held item is suppressed in `check` and left untouched by `sync`:
+A drifted or missing canon **file**, a gitleaks, oxlint or tsconfig seed that no longer extends the canon, a catalog entry that's missing or off-version, a Dockerfile or workflow
+whose pin copies differ from `.prototools`, or a workflow whose action input differs from the canon's settings, can be held back by an exception in `.stack.jsonc` — an exception addresses one file or one catalog entry (several
+exceptions may name the same address, for instance narrowed to different rules), `reason` required on both shapes. A held item is suppressed in `check` and left untouched by `sync`:
 
 ```jsonc
 {
@@ -446,6 +487,28 @@ per file or per catalog entry, `reason` required on both shapes. A held item is 
 A `catalog`+`name` exception also covers that package declared with an inline version instead of
 `catalog:` in any `package.json`: a package held back from the canon is declared directly, and one
 reason covers both symptoms of the same decision.
+
+An exception can be narrowed to one rule with the optional key `rule`: the word before the colon in a finding's line
+of `check` (its code), for either form of address. Without `rule` an exception holds every finding at its address; with
+it, only the findings of that code, so one workflow file can hold the finding of one rule while the other rules go on
+checking and fixing it:
+
+```jsonc
+{
+	"exceptions": [
+		{
+			"file": ".github/workflows/ci.yml",
+			"rule": "action-input-pin",
+			"reason": "this repository keeps its own version of the tool",
+		},
+	],
+}
+```
+
+Only a code that an exception can hold is accepted; a typo or a code that no exception holds is a configuration error
+(exit code `2`), and the message lists the accepted codes. A `rule` that cannot match the address (a catalog code on a
+`file` exception) holds nothing, so the exception turns stale and `check` names the rule in that line. Two exceptions
+for one file, one with `rule` and one without, both hold what they cover; the first in the list is the one shown.
 
 Not every `check` finding is suppressible this way: a `package.json#engines.node` range that the
 canon's node pin doesn't satisfy, a Renovate config whose `extends` lacks

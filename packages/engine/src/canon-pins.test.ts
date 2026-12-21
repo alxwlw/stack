@@ -57,6 +57,7 @@ test('RULE_PINS и GROUP_PINS: что правилу и группе нужно 
 		'moon-v1-toolchain': null,
 		'moon-default-branch': null,
 		'toolchain-pin': [],
+		'action-input-pin': null,
 	});
 	expect(GROUP_PINS).toStrictEqual({ peers: null, 'repo-rules': null, guardrails: [] });
 });
