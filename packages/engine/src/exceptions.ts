@@ -157,22 +157,21 @@ export function covers(e: Exception, f: Finding): boolean {
 /**
  * Держит ли набор сам файл или саму запись каталога: суженное исключение держит их только кодом, который
  * подходит их состоянию в репозитории (`present`): нет — `file-missing` или `catalog-missing`, есть —
- * `file-drift` или `catalog-drift`. Исключение без `rule` держит в любом состоянии.
+ * `file-drift` или `catalog-drift`, неизвестно (файл есть, но не прочитан) — любой из двух. Исключение без
+ * `rule` держит в любом состоянии.
  */
 export function holdsItem(
 	exceptions: readonly Exception[],
-	item: { file: string; present: boolean } | { catalog: string; name: string; present: boolean },
+	item:
+		| { file: string; present: boolean | undefined }
+		| { catalog: string; name: string; present: boolean | undefined },
 ): boolean {
-	const code: FindingCode =
-		'file' in item
-			? item.present
-				? 'file-drift'
-				: 'file-missing'
-			: item.present
-				? 'catalog-drift'
-				: 'catalog-missing';
+	const [drift, missing]: FindingCode[] =
+		'file' in item ? ['file-drift', 'file-missing'] : ['catalog-drift', 'catalog-missing'];
+	// Состояние неизвестно (файл есть, но не прочитан): держит исключение, суженное до любого из двух кодов.
+	const codes = item.present === undefined ? [drift, missing] : [item.present ? drift : missing];
 	return exceptions.some((e) => {
-		if (e.rule !== undefined && e.rule !== code) return false;
+		if (e.rule !== undefined && !codes.includes(e.rule)) return false;
 		return 'file' in item
 			? e.file === item.file
 			: e.catalog === item.catalog && e.name === item.name;

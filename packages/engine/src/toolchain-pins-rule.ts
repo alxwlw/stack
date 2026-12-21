@@ -1,5 +1,5 @@
 import { type Canon, parsePins } from './canon.ts';
-import { catalogEntry } from './catalogs.ts';
+import { catalogPresent } from './catalogs.ts';
 import { type Exception, holdsItem } from './exceptions.ts';
 import type { Drift } from './findings.ts';
 import type { Repo } from './repo.ts';
@@ -12,6 +12,12 @@ import {
 	type ToolchainPinParams,
 } from './toolchain-pins.ts';
 
+// Есть ли файл: undefined — путь есть, но текст не прочитан (каталог на его месте, сбой чтения), состояние неизвестно.
+function filePresent(repo: Repo, path: string): boolean | undefined {
+	if (!repo.paths.has(path)) return false;
+	return repo.files.has(path) ? true : undefined;
+}
+
 // Пины, с которыми сверяются копии. Исключение на .prototools — репозиторий держит свой тулчейн:
 // берутся строки его собственного файла (нет файла или он не разбирается — пинов нет). Иначе — пины
 // канона: это пины файла, который будет у репозитория после sync, один sync двигает и их, и копии.
@@ -20,7 +26,7 @@ function pinsFor(
 	canon: Canon,
 	exceptions: readonly Exception[],
 ): Record<string, string> {
-	if (!holdsItem(exceptions, { file: '.prototools', present: repo.files.has('.prototools') }))
+	if (!holdsItem(exceptions, { file: '.prototools', present: filePresent(repo, '.prototools') }))
 		return canon.pins;
 	const own = repo.files.get('.prototools');
 	if (own === undefined) return {};
@@ -46,7 +52,7 @@ function imageTargets(
 		const held = holdsItem(exceptions, {
 			catalog: img.catalog,
 			name: img.package,
-			present: catalogEntry(repo, img.catalog, img.package) !== undefined,
+			present: catalogPresent(repo, img.catalog, img.package),
 		});
 		const version =
 			held || group === undefined || !Object.hasOwn(group, img.package)

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { checkRepo, syncRepo } from './check.ts';
+import { checkRepo, planRepo, syncRepo } from './check.ts';
 import { type Exception, holdsItem, resolve, SUPPRESSIBLE } from './exceptions.ts';
 import type { Finding, FindingCode } from './findings.ts';
 import { repoDir, testCanon } from './testkit.ts';
@@ -125,6 +125,19 @@ test('holdsItem: суженное держит файл и запись толь
 	expect(holdsItem([{ ...c(), name: 'other' }], entry(true))).toBe(false);
 });
 
+test('holdsItem: состояние неизвестно — держит исключение, суженное до любого из двух кодов', () => {
+	const f = (rule: FindingCode): Exception => ({ file: 'x', rule, reason: 'r' });
+	const unknown = { file: 'x', present: undefined };
+	expect(holdsItem([f('file-drift')], unknown)).toBe(true);
+	expect(holdsItem([f('file-missing')], unknown)).toBe(true);
+	expect(holdsItem([f('package-manager')], unknown)).toBe(false);
+	const c = (rule: FindingCode): Exception => ({ catalog: 'd', name: 'n', rule, reason: 'r' });
+	const entry = { catalog: 'd', name: 'n', present: undefined };
+	expect(holdsItem([c('catalog-drift')], entry)).toBe(true);
+	expect(holdsItem([c('catalog-missing')], entry)).toBe(true);
+	expect(holdsItem([c('release-age-exclude')], entry)).toBe(false);
+});
+
 test('holdsItem: тот же пакет в другом каталоге запись не держит', () => {
 	const other: Exception = { catalog: 'libs', name: 'vitest', reason: 'r' };
 	expect(holdsItem([other], { catalog: 'dev', name: 'vitest', present: true })).toBe(false);
@@ -176,16 +189,12 @@ test('на диске: исключение без поля оставляет �
 	expect(readFileSync(join(dir, W), 'utf8')).toBe(TEXT);
 });
 
-const TOOLCHAIN = (extra: Record<string, unknown> = {}) =>
+const TOOLCHAIN = () =>
 	testCanon({
 		pins: { node: '26.13.1', pnpm: '12.21.0' },
 		files: [{ dest: '.prototools', content: 'node = "26.13.1"\npnpm = "12.21.0"\n' }],
-		settings: { ...TEST_SETTINGS, rules: { 'toolchain-pin': extra } },
+		settings: { ...TEST_SETTINGS, rules: { 'toolchain-pin': {} } },
 	});
-const sync2 = (dir: string, canon: ReturnType<typeof TOOLCHAIN>, hold: Exception[]) => {
-	syncRepo(dir, canon, hold);
-	return syncRepo(dir, canon, hold).applied;
-};
 
 test('на диске: file-missing над существующим .prototools не держит его, копии идут за каноном с первого sync', () => {
 	const dir = repoDir({
@@ -203,7 +212,7 @@ test('на диске: file-drift над отсутствующим .prototools 
 	const hold: Exception[] = [{ file: '.prototools', rule: 'file-drift', reason: 'r' }];
 	syncRepo(dir, TOOLCHAIN(), hold);
 	expect(readFileSync(join(dir, 'Dockerfile'), 'utf8')).toBe('FROM node:26-slim\n');
-	expect(sync2(dir, TOOLCHAIN(), hold)).toStrictEqual([]);
+	expect(syncRepo(dir, TOOLCHAIN(), hold).applied).toStrictEqual([]);
 });
 
 const IMAGE = {
@@ -272,3 +281,51 @@ test('на диске без rule: те же четыре состояния в�
 		);
 	}
 });
+
+const readTag = (dir: string) => readFileSync(join(dir, 'a.Dockerfile'), 'utf8');
+const TAG = 'FROM example.test/tool:v1.60.0\n';
+const entryHold = (rule: FindingCode): Exception[] => [
+	{ catalog: 'dev', name: 'tool-pkg', rule, reason: 'r' },
+];
+
+test.each([
+	['catalog-drift', TAG],
+	['catalog-missing', TAG],
+	['release-age-exclude', 'FROM example.test/tool:v1.66.1\n'],
+] as const)(
+	'на диске: workspace не разобран, rule %s — состояние записи неизвестно',
+	(rule, tag) => {
+		const dir = repoDir({
+			'pnpm-workspace.yaml':
+				'<<<<<<< ours\ncatalogs:\n  dev:\n    tool-pkg: 1.60.0\n=======\n>>>>>>> theirs\n',
+			'a.Dockerfile': TAG,
+		});
+		syncRepo(dir, IMAGES(), entryHold(rule));
+		expect(readTag(dir)).toBe(tag);
+	},
+);
+
+test.each([
+	['catalog-missing', TAG],
+	['catalog-drift', 'FROM example.test/tool:v1.66.1\n'],
+] as const)('на диске: запись с пустым значением считается отсутствующей, rule %s', (rule, tag) => {
+	const dir = repoDir({
+		'pnpm-workspace.yaml': 'catalogs:\n  dev:\n    tool-pkg:\n',
+		'a.Dockerfile': TAG,
+	});
+	syncRepo(dir, IMAGES(), entryHold(rule));
+	expect(readTag(dir)).toBe(tag);
+});
+
+test.each([
+	['file-drift', false],
+	['file-missing', false],
+	['package-manager', true],
+] as const)(
+	'на диске: .prototools — каталог, rule %s — состояние файла неизвестно (копии сверяются: %s)',
+	(rule, compared) => {
+		const dir = repoDir({ '.prototools/keep': '', Dockerfile: 'FROM node:24-slim\n' });
+		const drifts = planRepo(dir, TOOLCHAIN(), [{ file: '.prototools', rule, reason: 'r' }]);
+		expect(drifts.some((d) => d.code === 'toolchain-pin')).toBe(compared);
+	},
+);

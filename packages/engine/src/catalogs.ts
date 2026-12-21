@@ -12,10 +12,17 @@ function displayValue(v: unknown): string {
 	return JSON.stringify(v);
 }
 
-// Версия записи каталога в файле настроек рабочей области репозитория; undefined — записи (или файла) нет.
+// Версия записи каталога в файле настроек рабочей области репозитория; undefined — записи, файла или
+// разобранного файла нет (пустое значение записи — тоже «нет»).
 export function catalogEntry(repo: Repo, group: string, name: string): string | undefined {
 	const current = repo.workspace?.getIn(['catalogs', group, name]);
 	return current == null ? undefined : displayValue(current);
+}
+
+// Есть ли запись каталога: undefined — файл есть, но не разобрался, и состояние записи неизвестно.
+export function catalogPresent(repo: Repo, group: string, name: string): boolean | undefined {
+	if (repo.workspace === undefined) return repo.paths.has(WORKSPACE_FILE) ? undefined : false;
+	return catalogEntry(repo, group, name) !== undefined;
 }
 
 // Один проход и один предикат для check и sync — см. planFiles.
