@@ -240,7 +240,8 @@ installed. An exception `{ "file": "pnpm-workspace.yaml", "rule": "release-age",
 finding and the write; one without `rule` holds them too, with every other finding addressed to that file; a canon that does not
 list the rule in its settings gets none of its findings.
 
-When `pnpm-workspace.yaml` sets `minimumReleaseAge` above zero, `sync` also keeps
+When `pnpm-workspace.yaml` sets `minimumReleaseAge` above zero, or when the rule `release-age` writes the key in
+the same `sync` run (it is enabled and no exception holds its finding), `sync` also keeps
 `minimumReleaseAgeExclude` covering every Own package's version, including the packages that arrive
 transitively as dependencies of `@alxwlw/stack`, so a rollout on the day of publication is not
 rejected by `pnpm install`. A version counts as covered by a bare name,

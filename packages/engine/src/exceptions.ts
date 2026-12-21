@@ -192,9 +192,10 @@ export function isHeld<F extends Finding>(f: F): f is Held<F> {
 // покрывать, и следующий check краснеет на stale-exception.
 export function resolve<F extends Finding>(
 	findings: F[],
-	exceptions: Exception[],
+	exceptions: readonly Exception[],
 ): { findings: (F | Held<F>)[]; stale: Finding[] } {
-	// Единственный вызов covers: матрица «находка × исключение».
+	// Единственный вызов covers: матрица «находка × исключение». Второй вызов resolve — у правила
+	// release-age-exclude: он спрашивает, удержит ли исключение запись ключа, но матрицу не заводит заново.
 	const hits = findings.map((f) => exceptions.map((e) => covers(e, f)));
 	const resolved = findings.map((f, i): F | Held<F> => {
 		const at = hits[i]?.indexOf(true) ?? -1;

@@ -1,6 +1,7 @@
 import { type Document, isAlias, isMap, isScalar, isSeq } from 'yaml';
 
 import type { Canon } from './canon.ts';
+import { type Exception, isHeld, resolve } from './exceptions.ts';
 import type { Drift, Finding } from './findings.ts';
 import { type Repo, WORKSPACE_FILE } from './repo.ts';
 
@@ -30,13 +31,21 @@ function covers(
 // minimumReleaseAgeExclude. Чужие записи и их порядок не трогаются. Своя запись, не покрывающая
 // версию, приводится к одной текущей (список не растёт от релиза к релизу); запись, которая версию
 // уже покрывает, не трогается; нет записи — новая в конец.
+// Записи нужны и тогда, когда ключа ещё нет, но этот же проход `sync` его запишет (правило release-age
+// включено в каноне и находку не удержало исключение репозитория): без записей `pnpm install` того же
+// прохода отверг бы свежие пакеты канона. Запишет ли, решает resolve над планом planReleaseAge, поля
+// исключения здесь не сравниваются.
 // Правило называет намерение: позицию новой записи и создание списка (ключа нет, ключ без значения)
 // решает применитель, поэтому находки не зависят друг от друга и любую из них можно удержать.
-export function planReleaseAgeExcludes(repo: Repo, canon: Canon): Drift[] {
+export function planReleaseAgeExcludes(
+	repo: Repo,
+	canon: Canon,
+	exceptions: readonly Exception[],
+): Drift[] {
 	const doc = repo.workspace;
 	if (doc === undefined) return [];
-	const age = Number(doc.get('minimumReleaseAge'));
-	if (!(age > 0)) return [];
+	const age = releaseAge(doc);
+	if (!(age !== undefined && age > 0) && !writesAgeKey(repo, canon, exceptions)) return [];
 	const existing = doc.get(KEY);
 	// Не последовательность (скаляр, map): структуру руками не ломаем.
 	if (existing != null && !isSeq(existing)) return [];
@@ -68,6 +77,13 @@ export function planReleaseAgeExcludes(repo: Repo, canon: Canon): Drift[] {
 		});
 	}
 	return plan;
+}
+
+// Запишет ли этот проход ключ: правило включено и в плане есть находка, которую исключения не удержали.
+function writesAgeKey(repo: Repo, canon: Canon, exceptions: readonly Exception[]): boolean {
+	const params = canon.settings.rules['release-age'];
+	if (params === undefined) return false;
+	return resolve(planReleaseAge(repo, params.minutes), exceptions).findings.some((d) => !isHeld(d));
 }
 
 /**

@@ -32,7 +32,9 @@ export const RULE_MODULES = {
 		plan: (repo, _canon, params) => planReleaseAge(repo, params.minutes),
 		report: (repo, _canon, params) => checkReleaseAge(repo, params.minutes),
 	},
-	'release-age-exclude': { plan: (repo, canon) => planReleaseAgeExcludes(repo, canon) },
+	'release-age-exclude': {
+		plan: (repo, canon, _params, exceptions) => planReleaseAgeExcludes(repo, canon, exceptions),
+	},
 	'package-manager': { plan: (repo, canon) => planPackageManager(repo, canon) },
 	'inline-version': { report: (repo, canon) => checkInlineVersions(repo, canon) },
 	'engines-node': { report: (repo, canon) => checkEnginesNode(repo, canon) },
@@ -64,8 +66,9 @@ export const RULE_MODULES = {
 // список по смещениям, и они не пересекаются — правила не правят одно значение (названия входов в настройках
 // канона не совпадают, а литерал под якорем или за ссылкой правило входа action не заменяет). Файлы, которые
 // пишет канон целиком, правила вставок не читают, так что запись канона с вставками не сталкивается.
-// sync применяет любое подмножество правок. Исключения нужны правилу копий пинов: удержанный .prototools
-// меняет, с какими пинами оно сверяется; сами находки гасит resolve.
+// sync применяет любое подмножество правок. Исключения нужны правилам, чей план зависит от удержанного:
+// копиям пинов (удержанный .prototools меняет, с какими пинами они сверяются) и записям release-age-exclude
+// (удержанный ключ minimumReleaseAge не будет записан, и записи ему не нужны); сами находки гасит resolve.
 export function plan(repo: Repo, canon: Canon, exceptions: readonly Exception[] = []): Drift[] {
 	return [
 		...planFiles(repo, canon),
