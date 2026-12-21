@@ -45,7 +45,8 @@ export const MOON_WORKSPACES = [MOON_WORKSPACE, '.moon/workspace.yaml'];
 
 export const DEPENDABOT_CONFIGS = ['.github/dependabot.yml', '.github/dependabot.yaml'];
 
-// Лок pnpm: правилу peers нужен только как существующий путь, его читает сам pnpm.
+// Лок pnpm: правилу peers нужен только как существующий путь, его читает сам pnpm; release-age-exclude берёт из текста
+// запертые версии своих пакетов.
 export const LOCKFILE = 'pnpm-lock.yaml';
 
 // Репозиторий потребителя как значение: правила получают его и не читают диск сами.
@@ -314,8 +315,8 @@ export function readSnapshot(root: string, canon: Canon): Snapshot {
 
 // Verbatim канон-файл сравнивается по содержимому, поэтому нечитаемый (например, каталог) для правила
 // отсутствует: file-missing, затем sync падает с EISDIR — громко, намеренно. Create-if-absent
-// dest/satisfiedBy, конфиги dependabot, LOCKFILE и MOON_TOOLCHAIN_V1 нужны правилам только как существующие пути
-// (загрузчик их не разбирает).
+// dest/satisfiedBy, конфиги dependabot и MOON_TOOLCHAIN_V1 нужны правилам только как существующие пути, LOCKFILE — ещё и
+// как текст (загрузчик их не разбирает).
 export function loadRepo(root: string, canon: Canon): Repo {
 	return repoFromSnapshot(readSnapshot(root, canon), peersBaselineFile(canon.settings.command));
 }
