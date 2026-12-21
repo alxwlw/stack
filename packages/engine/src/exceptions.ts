@@ -157,7 +157,7 @@ export function covers(e: Exception, f: Finding): boolean {
 /**
  * Держит ли набор сам файл или саму запись каталога: суженное исключение держит их только кодом, который
  * подходит их состоянию в репозитории (`present`): нет — `file-missing` или `catalog-missing`, есть —
- * `file-drift` или `catalog-drift`, неизвестно (файл есть, но не прочитан) — любой из двух. Исключение без
+ * `file-drift` или `catalog-drift`, неизвестно (только у записи каталога: `pnpm-workspace.yaml` есть, но не разбирается) — любой из двух. Исключение без
  * `rule` держит в любом состоянии.
  */
 export function holdsItem(
@@ -168,7 +168,7 @@ export function holdsItem(
 ): boolean {
 	const drift: FindingCode = 'file' in item ? 'file-drift' : 'catalog-drift';
 	const missing: FindingCode = 'file' in item ? 'file-missing' : 'catalog-missing';
-	// Состояние неизвестно (файл есть, но не прочитан): держит исключение, суженное до любого из двух кодов.
+	// Состояние неизвестно (запись каталога: `pnpm-workspace.yaml` есть, но не разбирается): держит исключение, суженное до любого из двух кодов.
 	const codes: readonly FindingCode[] =
 		item.present === undefined ? [drift, missing] : [item.present ? drift : missing];
 	return exceptions.some((e) => {
