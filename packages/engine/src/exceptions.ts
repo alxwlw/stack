@@ -194,8 +194,8 @@ export function resolve<F extends Finding>(
 	findings: F[],
 	exceptions: readonly Exception[],
 ): { findings: (F | Held<F>)[]; stale: Finding[] } {
-	// Единственный вызов covers: матрица «находка × исключение». Второй вызов resolve — у правила
-	// release-age-exclude: он спрашивает, удержит ли исключение запись ключа, но матрицу не заводит заново.
+	// Единственный вызов covers: матрица «находка × исключение». resolve зовут для всего плана (check,
+	// sync) и правило release-age-exclude над планом planReleaseAge: ему нужно лишь, удержана ли находка.
 	const hits = findings.map((f) => exceptions.map((e) => covers(e, f)));
 	const resolved = findings.map((f, i): F | Held<F> => {
 		const at = hits[i]?.indexOf(true) ?? -1;
