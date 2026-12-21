@@ -127,9 +127,19 @@ snapshots:
 export function canonRepoFiles(canon: Canon): Map<string, string> {
 	const files = new Map<string, string>();
 	for (const f of canon.files) files.set(f.dest, f.content);
+	// Правило release-age включено — ключ уже стоит на значении канона; выключено — ключа нет.
+	const minutes = canon.settings.rules['release-age']?.minutes;
 	files.set(
 		'pnpm-workspace.yaml',
-		stringify({ packages: ['packages/*'], catalogs: canon.catalogs }),
+		stringify({
+			packages: ['packages/*'],
+			catalogs: canon.catalogs,
+			...(minutes === undefined ? {} : { minimumReleaseAge: minutes }),
+			// Ключ задан — свои пакеты канона уже в списке исключений, если правило записей включено.
+			...(minutes !== undefined && canon.settings.rules['release-age-exclude'] !== undefined
+				? { minimumReleaseAgeExclude: canon.ownPackages.map((p) => `${p.name}@${p.version}`) }
+				: {}),
+		}),
 	);
 	files.set(
 		'package.json',

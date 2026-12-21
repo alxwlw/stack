@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { isSeq, parseDocument } from 'yaml';
 
-import { renderChanges } from './apply.ts';
 import type { Canon } from './canon.ts';
 import { check, plan, syncRepo } from './check.ts';
-import { type Exception, isHeld, resolve } from './exceptions.ts';
+import type { Exception } from './exceptions.ts';
 import type { Change } from './findings.ts';
 import { WORKSPACE_FILE } from './repo.ts';
 import { repoDir, testCanon, testRepo } from './testkit.ts';
+import { renderedWorkspace } from './testkit-render.ts';
 import { ACME_SETTINGS } from './testkit-sources.ts';
 
 const KEY = 'minimumReleaseAgeExclude';
@@ -26,17 +26,8 @@ const drift = (text: string, c: Canon = canon) =>
 		(f) => f.code === 'release-age-exclude',
 	);
 
-// sync на значениях: план → удержание → итоговый текст файла; диск не участвует.
-function rendered(text: string, c: Canon = canon, exceptions: Exception[] = []): string {
-	const repo = testRepo(c, { [WORKSPACE_FILE]: text });
-	const applied = resolve(plan(repo, c), exceptions).findings.filter((d) => !isHeld(d));
-	return (
-		renderChanges(
-			repo.files,
-			applied.map((d) => d.change),
-		).get(WORKSPACE_FILE) ?? text
-	);
-}
+const rendered = (text: string, c: Canon = canon, exceptions: Exception[] = []): string =>
+	renderedWorkspace(text, c, exceptions);
 const list = (out: string): unknown => parseDocument(out).toJS().minimumReleaseAgeExclude;
 
 test('без minimumReleaseAge находок нет', () => {

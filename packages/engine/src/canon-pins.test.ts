@@ -46,6 +46,7 @@ const NEEDS = (key: string, p: string) =>
 
 test('RULE_PINS и GROUP_PINS: что правилу и группе нужно от .prototools', () => {
 	expect(RULE_PINS).toStrictEqual({
+		'release-age': null,
 		'release-age-exclude': null,
 		'package-manager': ['pnpm'],
 		'inline-version': null,

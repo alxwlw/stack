@@ -75,6 +75,7 @@ export const TEST_SETTINGS: CanonSettings = {
 // Параметры каждого правила движка для тестов: зеркало канона владельца и правила, которых в нём ещё нет.
 export const TEST_RULES: Required<RuleSettings> = {
 	...MIRROR_RULES,
+	'release-age': { minutes: 1440 },
 	'action-input-pin': {
 		pins: [
 			{

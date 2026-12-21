@@ -19,6 +19,7 @@ export type Finding = FindingBase &
 					| 'moon-default-branch'
 					| 'toolchain-pin'
 					| 'action-input-pin'
+					| 'release-age'
 					| 'moon-v1-toolchain'
 					| 'canon-not-extended';
 				file: string;
@@ -54,7 +55,7 @@ export type FindingOf<C extends FindingCode> = Finding & { code: C };
 export type Change =
 	| { file: string; kind: 'write'; content: string }
 	| { file: string; kind: 'splice'; edits: readonly TextEdit[] }
-	| { file: string; kind: 'yaml-set'; path: (string | number)[]; value: string }
+	| { file: string; kind: 'yaml-set'; path: (string | number)[]; value: string | number }
 	| { file: string; kind: 'yaml-append'; path: string[]; value: string }
 	| { file: string; kind: 'json-set'; path: string[]; value: string };
 

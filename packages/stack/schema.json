@@ -43,6 +43,7 @@
 							"catalog-drift",
 							"catalog-missing",
 							"inline-version",
+							"release-age",
 							"release-age-exclude",
 							"package-manager",
 							"moon-toolchain-version",

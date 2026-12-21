@@ -91,6 +91,8 @@ const ADDRESS: { [C in FindingCode]: ((f: FindingOf<C>) => Address) | 'unsuppres
 	'catalog-drift': (f) => ({ catalog: f.catalog, name: f.name }),
 	'catalog-missing': (f) => ({ catalog: f.catalog, name: f.name }),
 	'inline-version': (f) => ({ name: f.name }),
+	// Ключ minimumReleaseAge в pnpm-workspace.yaml; исключение по файлу держит и запись ключа, и отчёт «меньше».
+	'release-age': (f) => ({ file: f.file }),
 	// Держим пакет на своей версии — не гоним ни запись каталога, ни её исключение из release-age.
 	'release-age-exclude': (f) => ({ catalog: 'dev', name: f.name }),
 	// packageManager в package.json — следствие решения про .prototools: одно исключение на
@@ -190,9 +192,10 @@ export function isHeld<F extends Finding>(f: F): f is Held<F> {
 // покрывать, и следующий check краснеет на stale-exception.
 export function resolve<F extends Finding>(
 	findings: F[],
-	exceptions: Exception[],
+	exceptions: readonly Exception[],
 ): { findings: (F | Held<F>)[]; stale: Finding[] } {
-	// Единственный вызов covers: матрица «находка × исключение».
+	// Единственный вызов covers: матрица «находка × исключение». resolve зовут для всего плана (check,
+	// sync) и правило release-age-exclude над планом planReleaseAge: ему нужно лишь, удержана ли находка.
 	const hits = findings.map((f) => exceptions.map((e) => covers(e, f)));
 	const resolved = findings.map((f, i): F | Held<F> => {
 		const at = hits[i]?.indexOf(true) ?? -1;

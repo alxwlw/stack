@@ -224,7 +224,26 @@ Two entries for one `action` and `input` are an error of the canon package, and 
 `input`), because both rules would edit one place. A canon that does not list the rule in its settings gets none of
 its findings.
 
-When `pnpm-workspace.yaml` sets `minimumReleaseAge` above zero, `sync` also keeps
+The rule `release-age` requires `minimumReleaseAge` in `pnpm-workspace.yaml` to be set, and at least the number of
+minutes the canon names in its parameter `minutes`:
+
+```json
+{ "release-age": { "minutes": 1440 } }
+```
+
+When the key is absent or has no value (`minimumReleaseAge:` or `~`), `sync` writes it after the last entry of the file
+(an exclude list created in the same run follows it), or fills the empty value in place and keeps its comment. A value
+below `minutes`, `0` included, and a value that is not a whole number of minutes (`-5`, `1440.5`, `abc`, `true`, a list)
+are reported with no change: raise or fix it by hand. A quoted `'1440'`, a hexadecimal `0x5A0` and a reference to an
+anchor are read as pnpm reads them. An explicit key turns the strict mode of pnpm on by default
+(`minimumReleaseAgeStrict: false` overrides it): a version younger than the age that is not in
+`minimumReleaseAgeExclude` is not installed. An exception
+`{ "file": "pnpm-workspace.yaml", "rule": "release-age", "reason": "…" }` holds both the finding and the write; one
+without `rule` holds them too, with every other finding addressed to that file; a canon that does not list the rule in
+its settings gets none of its findings.
+
+When `pnpm-workspace.yaml` sets `minimumReleaseAge` above zero, or when the rule `release-age` writes the key in
+the same `sync` run (it is enabled and no exception holds its finding), `sync` also keeps
 `minimumReleaseAgeExclude` covering every Own package's version, including the packages that arrive
 transitively as dependencies of `@alxwlw/stack`, so a rollout on the day of publication is not
 rejected by `pnpm install`. A version counts as covered by a bare name,
@@ -467,7 +486,7 @@ updates.
 
 ## Exceptions
 
-A drifted or missing canon **file**, a gitleaks, oxlint or tsconfig seed that no longer extends the canon, a catalog entry that's missing or off-version, a Dockerfile or workflow
+A drifted or missing canon **file**, a missing or too small `minimumReleaseAge`, a gitleaks, oxlint or tsconfig seed that no longer extends the canon, a catalog entry that's missing or off-version, a Dockerfile or workflow
 whose pin copies differ from `.prototools`, or a workflow whose action input differs from the canon's settings, can be held back by an exception in `.stack.jsonc` — an exception addresses one file or one catalog entry (several
 exceptions may name the same address, for instance narrowed to different rules), `reason` required on both shapes. A held item is suppressed in `check` and left untouched by `sync`:
 
