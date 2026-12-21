@@ -241,3 +241,12 @@ test('запись overrides убрана — исключение даёт stal
 	);
 	expect(out.map((f) => f.code)).toStrictEqual(['stale-exception']);
 });
+
+test('pnpm.overrides: запись без значения (null) — без находок и без падения', () => {
+	expect(
+		found({
+			'pnpm-workspace.yaml': ws(''),
+			'package.json': '{ "name": "r", "pnpm": { "overrides": { "typescript": null } } }',
+		}),
+	).toStrictEqual([]);
+});
