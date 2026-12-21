@@ -51,7 +51,7 @@ test('toolchain-pin: место, повторяющее встроенное, и
 			{ kind: 'package-literal', tool: 'pnpm', package: 'pnpm' },
 			{ kind: 'action-input', tool: 'bun', action: 'oven-sh/setup-bun', input: 'bun-version' },
 		],
-		images: [{ image: 'node', catalog: 'dev', package: 'node' }],
+		images: [{ image: 'oven/bun', catalog: 'dev', package: 'bun' }],
 	};
 	expect(() => check(params)).not.toThrow();
 });

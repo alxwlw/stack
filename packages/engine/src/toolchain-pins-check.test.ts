@@ -1,6 +1,7 @@
-import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { expect, test } from 'bun:test';
 
 import { checkRepo, syncRepo } from './check.ts';
 import { repoDir, testCanon } from './testkit.ts';
