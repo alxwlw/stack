@@ -113,8 +113,75 @@ finding, and `sync` then leaves that file alone.
 
 Not a pin copy, and never touched: a tag without a version (`node:lts`) or built from a variable
 (`node:${NODE_VERSION}`), an image pinned by digest, an image under a registry or another namespace, an image
-named in `COPY --from`, a version range (`26.x`, `latest`), a list of versions or an expression (`${{ … }}`),
-`node-version-file` and a matrix entry.
+named in `COPY --from`, a version range (`26.x`), a list of versions or an expression (`${{ … }}`),
+`node-version-file` and a matrix entry. `latest` is not a copy either, unless the canon turns the `latest`
+parameter on. Even then it is a copy only for a tool with a pin of the form N.N.N.
+
+The canon can extend the rule with `toolchain-pin` parameters in its settings: `latest`, `sites` and `images`. With
+`{}` only the places above are read. A `sites` entry names a tool, and that tool must be a
+pin of the canon's `.prototools`; an `images` entry follows a package of a `catalogs.json` group, and that group must
+hold the package. A tool without a pin or an image without a catalog entry is an error of the canon package, raised
+when the canon is read, and so is a repeat inside a list: two `sites` entries for one place (the same `package`, the
+same `url`, or the same `action` and `input`, whatever the `tool`) or two `images` entries for one `image`. An
+`images` entry whose group is not `dev` is compared only in repositories whose `with` switches that group on.
+
+A `sites` entry is one of three kinds, and a `tool` that names the pin the copy follows:
+
+- `package-literal` (`package`): `<package>@<version>` in a Dockerfile, with the same borders as `pnpm@<version>`;
+  `@scope/name-extra@1.0.0` and `@scope/name@1.2.3.4` are not copies.
+- `action-input` (`action`, `input`): the `input` key directly under the `with` of a step whose `uses` names the
+  `action` before its first `@`, by tag or by SHA with a version comment; the same input of another action is not a copy.
+- `installer` (`url`): in the value of a `run` key, the version after `--` that follows the `url` on a line,
+  up to the first `&&`, `||` or `;`; a longer address that starts with the `url` is another address, and a line
+  that starts with `#` is not read.
+
+A place that a built-in one already reads (`pnpm@` as a `package-literal`, `bun-version` as an `action-input`) is
+corrected once. With `latest` on, `latest` in these places is a copy too. For example:
+
+```json
+{
+	"toolchain-pin": {
+		"sites": [
+			{ "kind": "package-literal", "tool": "tool-a", "package": "@scope/cli" },
+			{
+				"kind": "action-input",
+				"tool": "tool-b",
+				"action": "owner/setup-tool",
+				"input": "version"
+			},
+			{ "kind": "installer", "tool": "tool-a", "url": "https://example.test/install.sh" }
+		]
+	}
+}
+```
+
+Here `tool-a` and `tool-b` are pins of the canon's `.prototools`.
+
+An `images` entry (`image`, `tagPrefix`, `catalog`, `package`) makes the tag of an image in a Dockerfile `FROM` follow
+a catalog entry instead of a pin: `<image>:<tagPrefix><version>` with an optional `-<suffix>`, where `image` matches
+the whole name and `tagPrefix` (default none) is the text before the version. The version is one to three numbers,
+written at the tag's own precision (`v1.65` becomes `v1.66`), and the suffix stays. A tag without the prefix, `latest`, a tag built
+from a variable, an image pinned by digest (with or without a tag), an image under another registry and an image in
+`COPY --from` are not copies. When an exception `{ catalog, name }` holds the entry, the repo keeps its own version and
+the tag is not compared. For example, with `dev` holding `@scope/e2e` at `1.66.1`:
+
+```json
+{
+	"toolchain-pin": {
+		"images": [
+			{
+				"image": "registry.example/e2e",
+				"tagPrefix": "v",
+				"catalog": "dev",
+				"package": "@scope/e2e"
+			}
+		]
+	}
+}
+```
+
+`FROM registry.example/e2e:v1.65.2-slim` then becomes `FROM registry.example/e2e:v1.66.1-slim`, and the finding ends
+with `the tag of registry.example/e2e follows @scope/e2e of catalog dev`.
 
 When `pnpm-workspace.yaml` sets `minimumReleaseAge` above zero, `sync` also keeps
 `minimumReleaseAgeExclude` covering every Own package's version, including the packages that arrive

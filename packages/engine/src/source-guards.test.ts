@@ -225,3 +225,21 @@ test.each(['rowKey(cmd, argv)', 'keyOf(c)', "['a', 'b'].join(' ')"])(
 		expect(FAKE_PORT.test(sample)).toBe(false);
 	},
 );
+
+// Правило пинов читает места и образы из параметров канона и не знает имён инструментов: они живут
+// в канон-параметрах (в тестах — в подставном каноне), не в исходниках движка.
+const PIN_RULE_FILES = ['toolchain-pins.ts', 'toolchain-pins-rule.ts'];
+const PIN_TOOL_NAME = /moon|\buv\b|playwright|astral|mcr\.microsoft/i;
+
+test.each(PIN_RULE_FILES)('правило пинов не знает имён новых инструментов: %s', (file) => {
+	const text = readFileSync(join(ENGINE_SRC, file), 'utf8');
+	expect(text.match(new RegExp(PIN_TOOL_NAME, 'gi')) ?? []).toStrictEqual([]);
+});
+
+test.each(['// moonrepo', "tool: 'uv'"])('сторож имён пинов ловит: %s', (sample) => {
+	expect(PIN_TOOL_NAME.test(sample)).toBe(true);
+});
+
+test.each(['tool: site.tool', 'values'])('сторож имён пинов не ловит: %s', (sample) => {
+	expect(PIN_TOOL_NAME.test(sample)).toBe(false);
+});
