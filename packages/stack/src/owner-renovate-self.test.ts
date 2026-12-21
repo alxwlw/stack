@@ -300,6 +300,23 @@ describe('renovate.json5: версия foundry в настройках кано�
 		expect(valuesIn(withRule([otherPin('9.9.9')], '\t'))).toStrictEqual([]);
 	});
 
+	// `[^{}]*` держит поиск внутри одного объекта pin: версия соседнего pin не должна достаться foundry.
+	test('pin foundry с version до action и соседним pin: версия соседа не находится', () => {
+		const first = { tool: 'foundry', version: '1.10.1', action: FOUNDRY_ACTION, input: 'version' };
+		expect(valuesIn(withRule([first, otherPin('9.9.9')], '\t'))).toStrictEqual([]);
+		expect(valuesIn(withRule([first, otherPin('9.9.9')], undefined))).toStrictEqual([]);
+	});
+
+	test('pin foundry без version и соседним pin: версия соседа не находится', () => {
+		const first = { tool: 'foundry', action: FOUNDRY_ACTION, input: 'version' };
+		expect(valuesIn(withRule([first, otherPin('9.9.9')], '\t'))).toStrictEqual([]);
+		expect(valuesIn(withRule([first, otherPin('9.9.9')], undefined))).toStrictEqual([]);
+	});
+
+	test('pin foundry с version nightly: не находится', () => {
+		expect(valuesIn(withRule([{ ...foundryPin('nightly') }], '\t'))).toStrictEqual([]);
+	});
+
 	test.each(['v1.10.1'])('extractVersionTemplate: %s даёт 1.10.1', (tag) => {
 		const re = new RegExp(manager?.extractVersionTemplate ?? '(?!)');
 		expect(re.exec(tag)?.groups?.version).toBe('1.10.1');
