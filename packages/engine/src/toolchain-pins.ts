@@ -250,6 +250,16 @@ function versionScalar(
 	return { version: source, start, plain };
 }
 
+// Конец первого вхождения адреса в строку, за которым пробел, кавычка, `|` или конец строки: адрес,
+// который длиннее (`<адрес>.sig`, `<адрес>?v=2`), — другой адрес. -1 — вхождения нет.
+function urlEnd(row: string, url: string): number {
+	for (let at = row.indexOf(url); at !== -1; at = row.indexOf(url, at + 1)) {
+		const end = at + url.length;
+		if (end === row.length || /[\s"'|]/.test(row.charAt(end))) return end;
+	}
+	return -1;
+}
+
 // Копии из значения ключа `run`: строки, не начинающиеся с `#`, где после адреса установщика
 // идёт `-- <версия>`. Смещения — в сыром тексте значения, в файле они сдвинуты на `base`.
 function installerCopies(
@@ -265,10 +275,12 @@ function installerCopies(
 		offset += row.length + 1;
 		if (row.trimStart().startsWith('#')) continue;
 		for (const [url, tool] of urls) {
-			const at = row.indexOf(url);
-			if (at === -1) continue;
-			const after = at + url.length;
-			const dashes = /\s--\s+/.exec(row.slice(after));
+			const after = urlEnd(row, url);
+			if (after === -1) continue;
+			// Поиск ` -- ` обрывается на `&&`, `||` и `;`: за ними идёт уже другая команда.
+			const tail = row.slice(after);
+			const cut = tail.search(/&&|\|\||;/);
+			const dashes = /\s--\s+/.exec(cut === -1 ? tail : tail.slice(0, cut));
 			if (dashes === null) continue;
 			const from = after + dashes.index + dashes[0].length;
 			const version = (latest ? INSTALLER_VERSION_LATEST : INSTALLER_VERSION).exec(row.slice(from));

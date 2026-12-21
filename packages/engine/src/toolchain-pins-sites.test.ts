@@ -173,3 +173,53 @@ test('правило: находка на файл с правками moon и u
 	});
 	expect(planToolchainPins(own, canon, { sites: SITES }, hold)).toStrictEqual([]);
 });
+
+test.each([
+	['2.6.5.4', SCAN],
+	['2.6.5-rc.1', SCAN],
+	['latest-beta', LATEST_SCAN],
+])('run: версия установщика с продолжением (%s) — не копия', (version, scan) => {
+	const text = stepsOf(`      - run: ${INSTALL} -s -- ${version}\n`);
+	const result = rewritePinCopies('workflow', text, PINS, scan);
+	expect(result.text).toBe(text);
+	expect(result.changes).toStrictEqual([]);
+});
+
+test('run: адрес длиннее адреса места — другой адрес, строка не меняется', () => {
+	const text = stepsOf(
+		`      - run: curl -fsSL https://moonrepo.dev/install/moon.sh.sig | sh -s -- 1.0.0\n`,
+		`      - run: curl -fsSL https://moonrepo.dev/install/moon.sh?v=2 | sh -s -- 1.0.0\n`,
+	);
+	const result = rewritePinCopies('workflow', text, PINS, SCAN);
+	expect(result.text).toBe(text);
+	expect(result.changes).toStrictEqual([]);
+});
+
+test('run: адрес места после кавычки или второй раз в строке (первый — префикс длинного) — копия', () => {
+	const text = stepsOf(
+		`      - run: "${INSTALL} -s -- 2.6.5"\n`,
+		`      - run: curl -fsSL https://moonrepo.dev/install/moon.sh.sig && ${INSTALL} -s -- 2.6.5\n`,
+		`      - run: curl -fsSL https://moonrepo.dev/install/moon.sh| bash -s -- 2.6.5\n`,
+	);
+	const result = rewritePinCopies('workflow', text, PINS, SCAN);
+	expect(result.changes.map((c) => c.line)).toStrictEqual([4, 5, 6]);
+});
+
+test('run: `--` после `&&`, `||` или `;` — аргумент другой команды, не версия установщика', () => {
+	const rows = [
+		`${INSTALL} && other run -- 1.2.3`,
+		`${INSTALL} || other run -- 1.2.3`,
+		`${INSTALL}; other run -- 1.2.3`,
+	];
+	for (const row of rows) {
+		const text = stepsOf(`      - run: ${row}\n`);
+		const result = rewritePinCopies('workflow', text, PINS, SCAN);
+		expect(result.text).toBe(text);
+		expect(result.changes).toStrictEqual([]);
+	}
+	// Одиночный `|` форму установщика не обрывает.
+	const piped = stepsOf(`      - run: ${INSTALL} | bash -s -- 1.2.3\n`);
+	expect(rewritePinCopies('workflow', piped, PINS, SCAN).text).toBe(
+		piped.replace('1.2.3', '2.6.10'),
+	);
+});
