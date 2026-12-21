@@ -166,10 +166,11 @@ export function holdsItem(
 		| { file: string; present: boolean | undefined }
 		| { catalog: string; name: string; present: boolean | undefined },
 ): boolean {
-	const [drift, missing]: FindingCode[] =
-		'file' in item ? ['file-drift', 'file-missing'] : ['catalog-drift', 'catalog-missing'];
+	const drift: FindingCode = 'file' in item ? 'file-drift' : 'catalog-drift';
+	const missing: FindingCode = 'file' in item ? 'file-missing' : 'catalog-missing';
 	// Состояние неизвестно (файл есть, но не прочитан): держит исключение, суженное до любого из двух кодов.
-	const codes = item.present === undefined ? [drift, missing] : [item.present ? drift : missing];
+	const codes: readonly FindingCode[] =
+		item.present === undefined ? [drift, missing] : [item.present ? drift : missing];
 	return exceptions.some((e) => {
 		if (e.rule !== undefined && !codes.includes(e.rule)) return false;
 		return 'file' in item
