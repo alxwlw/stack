@@ -14,7 +14,7 @@ function displayValue(v: unknown): string {
 
 // Версия записи каталога в файле настроек рабочей области репозитория; undefined — записи, файла или
 // разобранного файла нет (пустое значение записи — тоже «нет»).
-export function catalogEntry(repo: Repo, group: string, name: string): string | undefined {
+function catalogEntry(repo: Repo, group: string, name: string): string | undefined {
 	const current = repo.workspace?.getIn(['catalogs', group, name]);
 	return current == null ? undefined : displayValue(current);
 }

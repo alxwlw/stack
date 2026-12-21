@@ -1,8 +1,8 @@
-import type { Document, Node } from 'yaml';
+import type { Document } from 'yaml';
 import { isAlias, isMap, isScalar, isSeq, parseDocument, visit } from 'yaml';
 
 import type { TextEdit } from './text-edits.ts';
-import { scalarSpan } from './text-edits.ts';
+import { lineOf, scalarSpan } from './text-edits.ts';
 
 export interface ActionInputPin {
 	/** Имя для текста находки. */
@@ -19,12 +19,17 @@ export interface ActionInputPinParams {
 /** Шаг, у которого вход не равен `<prefix><version>`. */
 export interface InputMismatch {
 	readonly pin: ActionInputPin;
-	/** Запись значения; undefined — входа нет или он пуст (`version:`). */
+	/** Запись значения; undefined — входа нет, он пуст (`version:`) или значение не простое (`blocked: 'unplain'`). */
 	readonly found: string | undefined;
 	/** Строка значения, а без входа — строка `uses` шага; с 1. */
 	readonly line: number;
 	/** undefined — заменить однозначно нельзя, правят руками. */
 	readonly edit: TextEdit | undefined;
+	/**
+	 * Почему вставки нет, когда вход есть: `anchor` — простое значение под якорем (`found` — его запись),
+	 * `unplain` — выражение, блок, карта или список. У шага без входа поля нет.
+	 */
+	readonly blocked?: 'anchor' | 'unplain';
 }
 
 // Ссылка на якорь читается по месту определения.
@@ -50,17 +55,21 @@ function rangeStart(node: unknown): number | undefined {
 export function inputMismatches(text: string, pins: readonly ActionInputPin[]): InputMismatch[] {
 	const doc = parseDocument(text);
 	if (doc.errors.length > 0 || pins.length === 0) return [];
-	const lineOf = (offset: number) => text.slice(0, offset).split('\n').length;
 	const found: InputMismatch[] = [];
 	// Одно значение, на которое ссылаются несколько шагов одного pin, — одно расхождение.
 	const seen = new Map<ActionInputPin, Set<unknown>>(pins.map((pin) => [pin, new Set()]));
 	visit(doc, {
 		Map: (_key, step, path) => {
 			if (!isSeq(path.at(-1))) return;
-			const uses = step.get('uses', true);
+			const rawUses = step.get('uses', true);
+			const uses = target(rawUses, doc);
 			if (!isScalar(uses) || typeof uses.value !== 'string') return;
 			const action = uses.value.split('@')[0];
-			const usesLine = lineOf(rangeStart(step.items.find((p) => p.value === uses)?.key) ?? 0);
+			// Строка — ключа `uses` самого шага, и когда значение взято по ссылке.
+			const usesLine = lineOf(
+				text,
+				rangeStart(step.items.find((p) => p.value === rawUses)?.key) ?? 0,
+			);
 			const withMap = target(step.get('with', true), doc);
 			for (const pin of pins) {
 				if (pin.action !== action) continue;
@@ -75,7 +84,7 @@ export function inputMismatches(text: string, pins: readonly ActionInputPin[]): 
 				const done = seen.get(pin);
 				if (done?.has(value)) continue;
 				done?.add(value);
-				const mismatch = compare(value, pin, text, lineOf, shared);
+				const mismatch = compare(value, pin, text, shared);
 				if (mismatch !== undefined) found.push(mismatch);
 			}
 		},
@@ -87,7 +96,6 @@ function compare(
 	value: unknown,
 	pin: ActionInputPin,
 	text: string,
-	lineOf: (offset: number) => number,
 	shared: boolean,
 ): InputMismatch | undefined {
 	const expected = wantedValue(pin);
@@ -95,23 +103,23 @@ function compare(
 	const span = scalarSpan(value, text);
 	if (span !== undefined) {
 		if (span.source === expected) return undefined;
-		const manual = shared || span.source.includes('${{');
+		const line = lineOf(text, span.start);
+		if (span.source.includes('${{')) {
+			return { pin, found: undefined, line, edit: undefined, blocked: 'unplain' };
+		}
+		if (shared) return { pin, found: span.source, line, edit: undefined, blocked: 'anchor' };
 		return {
 			pin,
 			found: span.source,
-			line: lineOf(span.start),
-			edit: manual
-				? undefined
-				: { start: span.start, end: span.start + span.source.length, text: expected },
+			line,
+			edit: { start: span.start, end: span.start + span.source.length, text: expected },
 		};
 	}
-	const start = rangeStart(value) ?? 0;
-	const raw = isScalar(value) && typeof value.value === 'string' ? value.value : undefined;
-	const end = (value as Node).range?.[1] ?? start;
 	return {
 		pin,
-		found: raw ?? text.slice(start, end).trim(),
-		line: lineOf(start),
+		found: undefined,
+		line: lineOf(text, rangeStart(value) ?? 0),
 		edit: undefined,
+		blocked: 'unplain',
 	};
 }

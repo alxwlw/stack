@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { parseDocument } from 'yaml';
 
-import { scalarSpan, spliceText } from './text-edits.ts';
+import { lineOf, scalarSpan, spliceText } from './text-edits.ts';
 
 test('spliceText: смещения — в исходном тексте, порядок списка не важен', () => {
 	const edits = [
@@ -55,4 +55,12 @@ test.each([
 ])('scalarSpan: %j', (text, want) => {
 	const value = parseDocument(text).get('v', true);
 	expect(scalarSpan(value, text)).toStrictEqual(want);
+});
+
+test('lineOf: строка смещения с 1, смещение на переводе строки — в его строке', () => {
+	expect(lineOf('a\nb\nc', 0)).toBe(1);
+	expect(lineOf('a\nb\nc', 1)).toBe(1);
+	expect(lineOf('a\nb\nc', 2)).toBe(2);
+	expect(lineOf('a\r\nb', 3)).toBe(2);
+	expect(lineOf('a\nb', 99)).toBe(2);
 });

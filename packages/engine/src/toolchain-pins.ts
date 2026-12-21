@@ -1,6 +1,6 @@
 import { isMap, isPair, isScalar, parseDocument, visit } from 'yaml';
 
-import { scalarSpan, type TextEdit } from './text-edits.ts';
+import { lineOf, scalarSpan, type TextEdit } from './text-edits.ts';
 
 // Копии пинов тулчейна вне .prototools: версии node, bun, pnpm и proto, повторённые в Dockerfile и
 // в workflow. Модуль чистый: находит копии в тексте и отдаёт вставки по смещениям, текст не собирает.
@@ -296,7 +296,6 @@ function workflowCopies(text: string, scan: PinScan): PinCopy[] {
 	for (const site of scan.sites) {
 		if (site.kind === 'installer' && !urls.has(site.url)) urls.set(site.url, site.tool);
 	}
-	const lineOf = (start: number) => text.slice(0, start).split('\n').length;
 	visit(doc, {
 		Pair: (_key, pair, path) => {
 			if (!isScalar(pair.key) || typeof pair.key.value !== 'string') return;
@@ -310,7 +309,7 @@ function workflowCopies(text: string, scan: PinScan): PinCopy[] {
 					copies.push({
 						tool: found.tool,
 						version: found.version,
-						line: lineOf(found.start),
+						line: lineOf(text, found.start),
 						start: found.start,
 						end: found.start + found.version.length,
 						plain: false,
@@ -341,7 +340,7 @@ function workflowCopies(text: string, scan: PinScan): PinCopy[] {
 				copies.push({
 					tool,
 					version: found.version,
-					line: lineOf(found.start),
+					line: lineOf(text, found.start),
 					start: found.start,
 					end: found.start + found.version.length,
 					plain: found.plain,

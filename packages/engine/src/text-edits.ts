@@ -22,6 +22,11 @@ export function spliceText(text: string, edits: readonly TextEdit[]): string {
 	return result + text.slice(cursor);
 }
 
+/** Номер строки (с 1), в которой лежит смещение. */
+export function lineOf(text: string, offset: number): number {
+	return text.slice(0, offset).split('\n').length;
+}
+
 /** Однострочный скаляр YAML без кавычек или в кавычках: его запись и место; undefined — сырой текст не равен записи. */
 export function scalarSpan(
 	value: unknown,

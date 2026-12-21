@@ -1,4 +1,9 @@
-import { type ActionInputPinParams, inputMismatches, wantedValue } from './action-input-pins.ts';
+import {
+	type ActionInputPinParams,
+	type InputMismatch,
+	inputMismatches,
+	wantedValue,
+} from './action-input-pins.ts';
 import type { Canon } from './canon.ts';
 import type { Drift, Finding } from './findings.ts';
 import type { Repo } from './repo.ts';
@@ -50,6 +55,20 @@ export function planActionInputPins(
 	return drifts;
 }
 
+// Текст находки без правки: нет входа, простое значение под якорем (его могут читать другие места)
+// или не простое значение.
+function manualMessage(m: InputMismatch): string {
+	const wanted = wantedValue(m.pin);
+	const at = `the "${m.pin.input}" input of ${m.pin.action} (line ${m.line})`;
+	if (m.blocked === undefined) {
+		return `${m.pin.action} (line ${m.line}) has no "${m.pin.input}" input, the canon sets ${wanted}: add it by hand`;
+	}
+	if (m.blocked === 'anchor') {
+		return `${at} is ${shown(m.found ?? '')} under a YAML anchor that other places may read, the canon sets ${wanted}: set it by hand`;
+	}
+	return `${at} is not a plain value, the canon sets ${wanted}: set it by hand`;
+}
+
 /** Находки без правки: у шага нет входа или значение не заменить вставкой; не больше одной на файл. */
 export function checkActionInputPins(
 	repo: Repo,
@@ -64,13 +83,7 @@ export function checkActionInputPins(
 			code: 'action-input-pin',
 			target: path,
 			file: path,
-			message: manual
-				.map((m) =>
-					m.found === undefined
-						? `${m.pin.action} (line ${m.line}) has no "${m.pin.input}" input, the canon sets ${wantedValue(m.pin)}: add it by hand`
-						: `the "${m.pin.input}" input of ${m.pin.action} (line ${m.line}) is not a plain value, the canon sets ${wantedValue(m.pin)}: set it by hand`,
-				)
-				.join('; '),
+			message: manual.map(manualMessage).join('; '),
 		});
 	}
 	return findings;

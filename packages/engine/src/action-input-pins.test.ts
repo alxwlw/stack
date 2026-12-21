@@ -63,6 +63,7 @@ test.each(['${{ matrix.foundry }}', 'v${{ env.V }}', '[v1.10.0]', '|\n          
 		const found = inputMismatches(text, [PIN]);
 		expect(found).toHaveLength(1);
 		expect(found[0]?.edit).toBeUndefined();
+		expect(found[0]?.blocked).toBe('unplain');
 		expect(synced(text)).toStrictEqual(text);
 	},
 );
@@ -146,6 +147,28 @@ test('якорь with: первый равен версии — второй н�
 	expect(inputMismatches(text, [PIN])).toStrictEqual([]);
 });
 
+test('строка шага — строка его ключа uses, а не первая строка шага', () => {
+	const text =
+		'jobs:\n  a:\n    steps:\n      - name: setup\n        uses: foundry-rs/foundry-toolchain@v1\n';
+	expect(inputMismatches(text, [PIN])).toStrictEqual([
+		{ pin: PIN, found: undefined, line: 5, edit: undefined },
+	]);
+});
+
+test('uses — ссылка на якорь: шаг читается, строка — его собственного ключа uses', () => {
+	const text =
+		'jobs:\n  a:\n    steps:\n      - uses: &u foundry-rs/foundry-toolchain@v1\n        with:\n          version: v1.10.1\n      - name: again\n        uses: *u\n';
+	expect(inputMismatches(text, [PIN])).toStrictEqual([
+		{ pin: PIN, found: undefined, line: 8, edit: undefined },
+	]);
+});
+
+test('uses — ссылка на другой action: шаг не читается', () => {
+	const text =
+		'jobs:\n  a:\n    steps:\n      - uses: &u actions/checkout@v4\n      - uses: *u\n        with:\n          version: stable\n';
+	expect(inputMismatches(text, [PIN])).toStrictEqual([]);
+});
+
 test('якорь значения читается по месту определения, один раз, без вставки', () => {
 	const text =
 		'jobs:\n  a:\n    steps:\n      - uses: foundry-rs/foundry-toolchain@v1\n        with:\n          version: &v stable\n      - uses: foundry-rs/foundry-toolchain@v1\n        with:\n          version: *v\n';
@@ -153,9 +176,22 @@ test('якорь значения читается по месту опреде�
 	expect(found.map((m) => [m.found, m.line, m.edit])).toStrictEqual([['stable', 6, undefined]]);
 });
 
-test('якорь только на значении, без ссылок на него: вставки нет', () => {
-	const found = inputMismatches(withVersion('&v stable'), [PIN]);
-	expect(found.map((m) => [m.found, m.edit])).toStrictEqual([['stable', undefined]]);
+test('якорь только на значении, без ссылок на него: вставки нет, причина — якорь', () => {
+	const text = withVersion('&v stable');
+	expect(inputMismatches(text, [PIN])).toStrictEqual([
+		{ pin: PIN, found: 'stable', line: 6, edit: undefined, blocked: 'anchor' },
+	]);
+});
+
+test('якорь на with: заменяемое значение — причина якорь, выражение — нет', () => {
+	const anchored = wf('        with: &f\n          version: stable\n');
+	expect(inputMismatches(anchored, [PIN]).map((m) => [m.found, m.blocked])).toStrictEqual([
+		['stable', 'anchor'],
+	]);
+	const expression = wf('        with: &f\n          version: ${{ matrix.v }}\n');
+	expect(inputMismatches(expression, [PIN])).toStrictEqual([
+		{ pin: PIN, found: undefined, line: 6, edit: undefined, blocked: 'unplain' },
+	]);
 });
 
 test('якорь на всём шаге ничего не меняет: вставка есть', () => {

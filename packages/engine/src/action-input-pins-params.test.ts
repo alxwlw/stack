@@ -112,3 +112,11 @@ test('вход из sites toolchain-pin с тем же action и input — ош�
 test('без toolchain-pin в настройках тот же pin законен', () => {
 	expect(check({ pins: [BUN_PIN] })['action-input-pin']?.pins).toStrictEqual([BUN_PIN]);
 });
+
+test('вход с именем свойства Object.prototype не считается входом toolchain-pin', () => {
+	const pin = { ...PIN, input: 'toString' };
+	expect(() => check({ pins: [pin] }, { 'toolchain-pin': {} })).not.toThrow();
+	expect(() =>
+		check({ pins: [{ ...pin, input: 'constructor' }] }, { 'toolchain-pin': {} }),
+	).not.toThrow();
+});

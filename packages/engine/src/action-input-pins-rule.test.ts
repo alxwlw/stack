@@ -122,6 +122,21 @@ test('шаг со stable и шаг без входа — одна находка
 	]);
 });
 
+test('простое значение под якорем и пустое под якорем: найденное значение в тексте, пустое — как ""', () => {
+	const text = steps(
+		...FOUNDRY_STEP,
+		'        with: &w',
+		'          version: stable',
+		'      - uses: owner/setup-tool@v1',
+		'        with:',
+		"          tool-version: &t ''",
+	);
+	const message = checkActionInputPins(testRepo(canon, { [CI]: text }), canon, params)[0]?.message;
+	expect(message).toBe(
+		'the "version" input of foundry-rs/foundry-toolchain (line 6) is stable under a YAML anchor that other places may read, the canon sets v1.10.1: set it by hand; the "tool-version" input of owner/setup-tool (line 9) is "" under a YAML anchor that other places may read, the canon sets 2.0.0: set it by hand',
+	);
+});
+
 test('значение, которое не заменить, и шаг без входа — одна находка report, тексты через "; "', () => {
 	const text = steps(
 		...FOUNDRY_STEP,
@@ -264,7 +279,7 @@ test('оба правила, один литерал под якорем: sync �
 	expect(checkRepo(dir, both(), []).findings.map((f) => [f.code, f.message])).toStrictEqual([
 		[
 			'action-input-pin',
-			'the "version" input of foundry-rs/foundry-toolchain (line 6) is not a plain value, the canon sets v1.10.1: set it by hand',
+			'the "version" input of foundry-rs/foundry-toolchain (line 6) is 1.4.5 under a YAML anchor that other places may read, the canon sets v1.10.1: set it by hand',
 		],
 	]);
 });
