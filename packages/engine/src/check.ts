@@ -1,3 +1,4 @@
+import { checkActionInputPins, planActionInputPins } from './action-input-pins-rule.ts';
 import { applyChanges } from './apply.ts';
 import type { Canon } from './canon.ts';
 import { planCatalogs } from './catalogs.ts';
@@ -47,12 +48,18 @@ export const RULE_MODULES = {
 	'toolchain-pin': {
 		plan: (repo, canon, params, exceptions) => planToolchainPins(repo, canon, params, exceptions),
 	},
+	'action-input-pin': {
+		plan: (repo, canon, params) => planActionInputPins(repo, canon, params),
+		report: (repo, canon, params) => checkActionInputPins(repo, canon, params),
+	},
 } satisfies RuleTable;
 
 // План дрейфа: всё, что sync умеет закрыть, в порядке применения — файлы, каталоги, затем правки включённых
-// правил в порядке RULE_NAMES (release-age, packageManager, ветка по умолчанию moon, копии пинов тулчейна).
-// Правки одного файла друг от друга не зависят: sync применяет любое их подмножество. Исключения нужны
-// правилу копий пинов: удержанный .prototools меняет, с какими пинами оно сверяется; сами находки гасит resolve.
+// правил в порядке RULE_NAMES (release-age, packageManager, ветка по умолчанию moon, копии пинов тулчейна,
+// входы action). Правки одного файла друг от друга не зависят: вставки разных правил sync сливает
+// в один список по смещениям, а запись файла целиком (write) канона с ними не совместим — файлы канона правила вставок не читают.
+// sync применяет любое подмножество правок. Исключения нужны правилу копий пинов: удержанный .prototools
+// меняет, с какими пинами оно сверяется; сами находки гасит resolve.
 export function plan(repo: Repo, canon: Canon, exceptions: readonly Exception[] = []): Drift[] {
 	return [
 		...planFiles(repo, canon),

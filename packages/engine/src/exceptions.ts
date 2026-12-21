@@ -98,6 +98,8 @@ const ADDRESS: { [C in FindingCode]: ((f: FindingOf<C>) => Address) | 'unsuppres
 	'moon-default-branch': (f) => ({ file: f.file }),
 	// Копии пинов тулчейна — адрес сам Dockerfile или workflow.
 	'toolchain-pin': (f) => ({ file: f.file }),
+	// Вход action в workflow — адрес сам workflow.
+	'action-input-pin': (f) => ({ file: f.file }),
 	// Засев принадлежит репозиторию: исключение по файлу держит находку «канон не подключён».
 	'canon-not-extended': (f) => ({ file: f.file }),
 	'unreadable-file': 'unsuppressible',

@@ -90,7 +90,8 @@ const PNPM_LITERAL_LATEST = /(?<![\w@/.-])pnpm@(\d+(?:\.\d+){0,2}|latest)(\+[^\s
 // Версия установщика: 1–3 числа (или `latest`), за ней нет продолжения имени версии.
 const INSTALLER_VERSION = /^(\d+(?:\.\d+){0,2})(?![\w.+-])/;
 const INSTALLER_VERSION_LATEST = /^(\d+(?:\.\d+){0,2}|latest)(?![\w.+-])/;
-const WORKFLOW_KEYS: Readonly<Record<string, PinnedTool>> = {
+/** Ключи `with`, у которых версия — копия пина встроенного инструмента. */
+export const WORKFLOW_KEYS: Readonly<Record<string, PinnedTool>> = {
 	'proto-version': 'proto',
 	'node-version': 'node',
 	'bun-version': 'bun',

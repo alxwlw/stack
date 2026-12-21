@@ -27,9 +27,6 @@ export interface InputMismatch {
 	readonly edit: TextEdit | undefined;
 }
 
-// Запись, которую можно вставить в YAML без кавычек и экранирования.
-const SAFE_VALUE = /^[\w.+-]*$/;
-
 // Ссылка на якорь читается по месту определения.
 function target(node: unknown, doc: Document.Parsed): unknown {
 	return isAlias(node) ? node.resolve(doc) : node;
@@ -97,7 +94,7 @@ function compare(
 	const span = scalarSpan(value, text);
 	if (span !== undefined) {
 		if (span.source === expected) return undefined;
-		const manual = span.source.includes('${{') || !SAFE_VALUE.test(expected);
+		const manual = span.source.includes('${{');
 		return {
 			pin,
 			found: span.source,

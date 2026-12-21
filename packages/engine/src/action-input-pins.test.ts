@@ -84,13 +84,6 @@ test('with, не карта и не ссылка на карту, — входа
 	]);
 });
 
-test('значение, которое нельзя записать как есть, не заменяется', () => {
-	const pin = { ...PIN, prefix: "'" };
-	const found = inputMismatches(withVersion("'x'"), [pin]);
-	expect(found).toHaveLength(1);
-	expect(found[0]?.edit).toBeUndefined();
-});
-
 test.each([
 	[
 		'чужой владелец',

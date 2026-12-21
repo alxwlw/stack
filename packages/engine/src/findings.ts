@@ -18,6 +18,7 @@ export type Finding = FindingBase &
 					| 'file-missing'
 					| 'moon-default-branch'
 					| 'toolchain-pin'
+					| 'action-input-pin'
 					| 'moon-v1-toolchain'
 					| 'canon-not-extended';
 				file: string;

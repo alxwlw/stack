@@ -6,6 +6,7 @@ import {
 	type ImageTarget,
 	pinEdits,
 	type PinScan,
+	type PinSiteKind,
 	pinSiteKind,
 	type ToolchainPinParams,
 } from './toolchain-pins.ts';
@@ -48,10 +49,26 @@ function imageTargets(
 	});
 }
 
+/** Файлы с местами версий (Dockerfile и workflow), кроме тех, что пишет канон, по порядку путей. */
+export function pinFiles(
+	repo: Repo,
+	canon: Canon,
+): { path: string; kind: PinSiteKind; text: string }[] {
+	const owned = new Set(canon.files.map((f) => f.dest));
+	const out: { path: string; kind: PinSiteKind; text: string }[] = [];
+	for (const path of [...repo.files.keys()].sort()) {
+		const kind = pinSiteKind(path);
+		if (kind === undefined || owned.has(path)) continue;
+		out.push({ path, kind, text: repo.files.get(path) as string });
+	}
+	return out;
+}
+
 // Копии пинов тулчейна в Dockerfile и workflow: одна находка на файл, правка — список вставок по смещениям.
-// Файлы, которыми владеет канон, правило не смотрит — все dest, и verbatim (их текст целиком задаёт
-// planFiles или удерживает исключение), и засеваемые (create-if-absent): второй write в тот же файл затёр
-// бы первый. Среди dest сегодня нет файлов с копиями пинов — это закрепляет тест «в канон-файлах копий пинов нет».
+// Файлы, которыми владеет канон, правило не смотрит (pinFiles) — все dest, и verbatim (их текст целиком задаёт
+// planFiles или удерживает исключение), и засеваемые (create-if-absent): `write` канона несовместим со вставками
+// правил, а вставки разных правил одного файла sync сливает в один список. Среди dest сегодня нет файлов с
+// копиями пинов — это закрепляет тест «в канон-файлах копий пинов нет».
 export function planToolchainPins(
 	repo: Repo,
 	canon: Canon,
@@ -66,12 +83,8 @@ export function planToolchainPins(
 	};
 	// Образ, названный дважды, читается по первой записи — как uniqueByStart берёт первую копию.
 	const images = new Map((params.images ?? []).toReversed().map((img) => [img.image, img]));
-	const owned = new Set(canon.files.map((f) => f.dest));
 	const drifts: Drift[] = [];
-	for (const path of [...repo.files.keys()].sort()) {
-		const kind = pinSiteKind(path);
-		if (kind === undefined || owned.has(path)) continue;
-		const text = repo.files.get(path) as string;
+	for (const { path, kind, text } of pinFiles(repo, canon)) {
 		const { edits, changes } = pinEdits(kind, text, pins, scan);
 		if (changes.length === 0) continue;
 		const tails: string[] = [];

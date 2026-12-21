@@ -36,6 +36,25 @@ export const ACME_SEEDS: Readonly<Record<string, SeedSpec>> = {
 	'.oxlintrc.json': { kind: 'json-extends', package: '@acme/lint', message: 'extend @acme/lint' },
 };
 
+// Правила тестового канона — зеркало канона владельца (его проверяет owner-canon.test.ts): правило, которое
+// канон владельца ещё не включает, живёт только в TEST_RULES.
+const MIRROR_RULES = {
+	'release-age-exclude': {},
+	'package-manager': {},
+	'inline-version': {},
+	'engines-node': {},
+	'renovate-preset': { preset: TEST_RENOVATE_PRESET },
+	'dependabot-config': {},
+	'canon-not-extended': { seeds: TEST_SEEDS },
+	'moon-toolchain-version': {},
+	'moon-v1-toolchain': {},
+	'moon-default-branch': {
+		branch: 'main',
+		reason: "the branch the canon's stack workflow runs on",
+	},
+	'toolchain-pin': {},
+} satisfies RuleSettings;
+
 // Имена тестового канона нарочно не имена владельца; configFile, command и тексты sync-PR прежние: они не канон владельца, а настройки.
 export const TEST_SETTINGS: CanonSettings = {
 	profiles: ['app', 'sol', 'ops'],
@@ -50,28 +69,29 @@ export const TEST_SETTINGS: CanonSettings = {
 	},
 	groups: ['peers', 'repo-rules', 'guardrails'],
 	deprecatedGroups: { renovate: "Renovate is the canon's dependency bot for every profile." },
-	rules: {
-		'release-age-exclude': {},
-		'package-manager': {},
-		'inline-version': {},
-		'engines-node': {},
-		'renovate-preset': { preset: TEST_RENOVATE_PRESET },
-		'dependabot-config': {},
-		'canon-not-extended': { seeds: TEST_SEEDS },
-		'moon-toolchain-version': {},
-		'moon-v1-toolchain': {},
-		'moon-default-branch': {
-			branch: 'main',
-			reason: "the branch the canon's stack workflow runs on",
-		},
-		'toolchain-pin': {},
+	rules: MIRROR_RULES,
+};
+
+// Параметры каждого правила движка для тестов: зеркало канона владельца и правила, которых в нём ещё нет.
+export const TEST_RULES: Required<RuleSettings> = {
+	...MIRROR_RULES,
+	'action-input-pin': {
+		pins: [
+			{
+				tool: 'foundry',
+				action: 'foundry-rs/foundry-toolchain',
+				input: 'version',
+				prefix: 'v',
+				version: '1.10.1',
+			},
+		],
 	},
 };
 
-// Выборка из TEST_SETTINGS.rules: только названные правила / все, кроме названных.
+// Выборка из TEST_RULES: только названные правила / все, кроме названных.
 export function rulesOnly(...names: RuleName[]): RuleSettings {
 	return Object.fromEntries(
-		RULE_NAMES.filter((n) => names.includes(n)).map((n) => [n, TEST_SETTINGS.rules[n]]),
+		RULE_NAMES.filter((n) => names.includes(n)).map((n) => [n, TEST_RULES[n]]),
 	);
 }
 export function rulesWithout(...names: RuleName[]): RuleSettings {
