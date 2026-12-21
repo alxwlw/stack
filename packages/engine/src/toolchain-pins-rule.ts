@@ -1,5 +1,5 @@
 import { type Canon, parsePins } from './canon.ts';
-import type { Exception } from './exceptions.ts';
+import { type Exception, holdsItem } from './exceptions.ts';
 import type { Drift } from './findings.ts';
 import type { Repo } from './repo.ts';
 import {
@@ -19,7 +19,7 @@ function pinsFor(
 	canon: Canon,
 	exceptions: readonly Exception[],
 ): Record<string, string> {
-	if (!exceptions.some((e) => e.file === '.prototools')) return canon.pins;
+	if (!holdsItem(exceptions, { file: '.prototools' })) return canon.pins;
 	const own = repo.files.get('.prototools');
 	if (own === undefined) return {};
 	try {
@@ -40,7 +40,7 @@ function imageTargets(
 		const group = Object.hasOwn(canon.catalogs, img.catalog)
 			? canon.catalogs[img.catalog]
 			: undefined;
-		const held = exceptions.some((e) => e.catalog === img.catalog && e.name === img.package);
+		const held = holdsItem(exceptions, { catalog: img.catalog, name: img.package });
 		const version =
 			held || group === undefined || !Object.hasOwn(group, img.package)
 				? undefined

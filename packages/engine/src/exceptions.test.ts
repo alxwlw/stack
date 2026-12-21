@@ -245,7 +245,7 @@ test('тексты проблем записи: не объект, неизве�
 	expect(exceptionProblem(['a'])).toBe('exception must be an object: ["a"]');
 	// Опечатка в самом reason: называем неизвестный ключ, а не отсутствие причины.
 	expect(exceptionProblem({ file: 'a', reson: 'r' })).toBe(
-		'exception has unknown key "reson", expected one of: file, catalog, name, reason: {"file":"a","reson":"r"}',
+		'exception has unknown key "reson", expected one of: file, catalog, name, rule, reason: {"file":"a","reson":"r"}',
 	);
 	expect(exceptionProblem({ file: 'a' })).toBe('exception is missing "reason": {"file":"a"}');
 	expect(exceptionProblem({ file: 'a', reason: 5 })).toBe(

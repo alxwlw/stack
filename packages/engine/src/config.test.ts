@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { readStackConfig, StackConfigError, stackConfigSchema } from './config.ts';
+import { SUPPRESSIBLE } from './exceptions.ts';
 import { repoDir } from './testkit.ts';
 import { ACME_SETTINGS, TEST_SETTINGS } from './testkit-sources.ts';
 
@@ -179,17 +180,37 @@ const rejected: [string, string, string][] = [
 	[
 		'исключение с ключом __proto__',
 		'{ "profile": "app", "exceptions": [{ "file": "a", "reason": "r", "__proto__": {} }] }',
-		'.stack.jsonc: exception has unknown key "__proto__", expected one of: file, catalog, name, reason: {"file":"a","reason":"r","__proto__":{}}',
+		'.stack.jsonc: exception has unknown key "__proto__", expected one of: file, catalog, name, rule, reason: {"file":"a","reason":"r","__proto__":{}}',
 	],
 	[
 		'исключение с лишним ключом',
 		'{ "profile": "app", "exceptions": [{ "file": "a", "reason": "r", "note": "x" }] }',
-		'.stack.jsonc: exception has unknown key "note", expected one of: file, catalog, name, reason: {"file":"a","reason":"r","note":"x"}',
+		'.stack.jsonc: exception has unknown key "note", expected one of: file, catalog, name, rule, reason: {"file":"a","reason":"r","note":"x"}',
 	],
 	[
 		'причина — число',
 		'{ "profile": "app", "exceptions": [{ "file": "a", "reason": 5 }] }',
 		'.stack.jsonc: exception "reason" must be a non-empty string: {"file":"a","reason":5}',
+	],
+	[
+		'опечатка в rule',
+		'{ "profile": "app", "exceptions": [{ "file": "a", "rule": "catalog-drfit", "reason": "r" }] }',
+		`.stack.jsonc: exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify({ file: 'a', rule: 'catalog-drfit', reason: 'r' })}`,
+	],
+	[
+		'rule, который исключение не держит',
+		'{ "profile": "app", "exceptions": [{ "file": "a", "rule": "engines-node", "reason": "r" }] }',
+		`.stack.jsonc: exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify({ file: 'a', rule: 'engines-node', reason: 'r' })}`,
+	],
+	[
+		'rule — число',
+		'{ "profile": "app", "exceptions": [{ "file": "a", "rule": 1, "reason": "r" }] }',
+		`.stack.jsonc: exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify({ file: 'a', rule: 1, reason: 'r' })}`,
+	],
+	[
+		'rule — пустая строка',
+		'{ "profile": "app", "exceptions": [{ "file": "a", "rule": "", "reason": "r" }] }',
+		`.stack.jsonc: exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify({ file: 'a', rule: '', reason: 'r' })}`,
 	],
 	[
 		'$schema — не строка',
@@ -224,6 +245,20 @@ test.each(rejected)('читатель отклоняет: %s', (_name, text, mes
 	const error = configError(text);
 	expect(error).toBeInstanceOf(StackConfigError);
 	expect(error.message).toBe(message);
+});
+
+test('годный rule попадает в конфигурацию, схема перечисляет те же коды', () => {
+	const dir = repoDir({
+		'.stack.jsonc':
+			'{ "profile": "app", "exceptions": [{ "file": "a", "rule": "action-input-pin", "reason": "r" }] }',
+	});
+	expect(readStackConfig(dir, TEST_SETTINGS).exceptions).toStrictEqual([
+		{ file: 'a', rule: 'action-input-pin', reason: 'r' },
+	]);
+	const schema = stackConfigSchema(TEST_SETTINGS, []) as {
+		properties: { exceptions: { items: { properties: { rule: { enum: string[] } } } } };
+	};
+	expect(schema.properties.exceptions.items.properties.rule.enum).toStrictEqual([...SUPPRESSIBLE]);
 });
 
 test('$schema-строка принимается и в конфигурацию не попадает', () => {

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { check, plan } from './check.ts';
+import type { Exception } from './exceptions.ts';
 import { testCanon, testRepo } from './testkit.ts';
 import { renderedDrift } from './testkit-pins.ts';
 import { planToolchainPins } from './toolchain-pins-rule.ts';
@@ -121,4 +122,15 @@ test('check передаёт исключения в план: при удерж
 	});
 	expect(codes(check(repo, canon, HOLD), 'toolchain-pin')).toStrictEqual([]);
 	expect(codes(check(repo, canon, []), 'toolchain-pin')).toHaveLength(1);
+});
+
+test('исключение на .prototools, суженное до package-manager, файл не держит: копии сверяются с пинами канона', () => {
+	const repo = testRepo(canon, {
+		'.prototools': 'node = "24.11.0"\npnpm = "12.21.0"\n',
+		Dockerfile: 'FROM node:24-slim\n',
+	});
+	const narrow: Exception[] = [{ file: '.prototools', rule: 'package-manager', reason: 'r' }];
+	expect(codes(check(repo, canon, narrow), 'toolchain-pin')).toHaveLength(1);
+	const drift: Exception[] = [{ file: '.prototools', rule: 'file-drift', reason: 'r' }];
+	expect(codes(check(repo, canon, drift), 'toolchain-pin')).toStrictEqual([]);
 });

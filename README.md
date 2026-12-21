@@ -72,7 +72,7 @@ a helpful message.
 ```
 
 These four keys are the whole file. Any other top-level key, and any key of an exception other than `file`,
-`catalog`, `name` and `reason`, is a configuration error: a typo such as `"wiht"` stops `check` and `sync`
+`catalog`, `name`, `rule` and `reason`, is a configuration error: a typo such as `"wiht"` stops `check` and `sync`
 with exit code `2` instead of silently switching the groups off.
 
 `sync` seeds or updates every canon file that applies to the chosen profile and groups, and pins the
@@ -109,7 +109,8 @@ unquoted two-number value that YAML would read as another number gets quotes (`'
 after a `pnpm@<version>` that changes is dropped. The copies follow the
 `.prototools` the repo has after `sync`: the canon's pins, or the repo's own pins when an exception holds
 `.prototools`. An exception whose `file` is the path of the Dockerfile or workflow (with a `reason`) holds its
-finding, and `sync` then leaves that file alone.
+finding, and `sync` then leaves that file alone. An exception on `.prototools` that is narrowed to a rule other than
+the drift of the file itself does not hold the file: the copies keep following the canon's pins.
 
 Not a pin copy, and never touched: a tag without a version (`node:lts`) or built from a variable
 (`node:${NODE_VERSION}`), an image pinned by digest, an image under a registry or another namespace, an image
@@ -163,7 +164,7 @@ the whole name and `tagPrefix` (default none) is the text before the version. Th
 written at the tag's own precision (`v1.65` becomes `v1.66`), and the suffix stays. A tag without the prefix, `latest`, a tag built
 from a variable, an image pinned by digest (with or without a tag), an image under another registry and an image in
 `COPY --from` are not copies. When an exception `{ catalog, name }` holds the entry, the repo keeps its own version and
-the tag is not compared. For example, with `dev` holding `@scope/e2e` at `1.66.1`:
+the tag is not compared; an exception narrowed to another rule of that entry does not hold it. For example, with `dev` holding `@scope/e2e` at `1.66.1`:
 
 ```json
 {
@@ -193,6 +194,8 @@ values `sync` can replace, and `sync` rewrites each of them in place, leaving qu
 A step without the input, an input without a value (`version:`), an expression (`${{ … }}`), a block scalar and a value
 or a `with` that has a YAML anchor or is taken by an alias are left to you: a separate finding of the file asks for a
 hand edit, and `sync` does not touch them (an anchor on the whole step changes nothing). The rule does not read a file that the canon writes.
+An exception whose `file` is the workflow holds every finding of the rule in it, and an exception narrowed to this rule
+(see [Exceptions](#exceptions)) holds them without freezing the `toolchain-pin` copies of the same file.
 
 ```json
 {
@@ -478,6 +481,28 @@ per file or per catalog entry, `reason` required on both shapes. A held item is 
 A `catalog`+`name` exception also covers that package declared with an inline version instead of
 `catalog:` in any `package.json`: a package held back from the canon is declared directly, and one
 reason covers both symptoms of the same decision.
+
+An exception can be narrowed to one rule with the optional key `rule`: the word before the colon in a finding's line
+of `check` (its code), for either form of address. Without `rule` an exception holds every finding at its address; with
+it, only the findings of that code, so one workflow file can hold the finding of one rule while the other rules go on
+checking and fixing it:
+
+```jsonc
+{
+	"exceptions": [
+		{
+			"file": ".github/workflows/ci.yml",
+			"rule": "action-input-pin",
+			"reason": "this repository keeps its own version of the tool",
+		},
+	],
+}
+```
+
+Only a code that an exception can hold is accepted; a typo or a code that no exception holds is a configuration error
+(exit code `2`), and the message lists the accepted codes. A `rule` that cannot match the address (a catalog code on a
+`file` exception) holds nothing, so the exception turns stale and `check` names the rule in that line. Two exceptions
+for one file, one with `rule` and one without, both hold what they cover; the first in the list is the one shown.
 
 Not every `check` finding is suppressible this way: a `package.json#engines.node` range that the
 canon's node pin doesn't satisfy, a Renovate config whose `extends` lacks
