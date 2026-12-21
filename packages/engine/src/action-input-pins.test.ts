@@ -201,3 +201,46 @@ test('два pin одного action: порядок по строкам, а н�
 		['foundry', 6],
 	]);
 });
+
+const TWO = {
+	tool: 'setup',
+	action: 'actions/setup-thing',
+	input: 'version',
+	prefix: 'v',
+	version: '2.0.0',
+} as const;
+const SHARED_WITH =
+	'jobs:\n  a:\n    steps:\n      - uses: foundry-rs/foundry-toolchain@v1\n        with: &w\n          version: stable\n      - uses: actions/setup-thing@v2\n        with: *w\n';
+const SHARED_VALUE =
+	'jobs:\n  a:\n    steps:\n      - uses: foundry-rs/foundry-toolchain@v1\n        with:\n          version: &v stable\n      - uses: actions/setup-thing@v2\n        with:\n          version: *v\n';
+
+test.each([
+	['общий with', SHARED_WITH],
+	['общее значение', SHARED_VALUE],
+])('%s у двух pin: оба расхождения без вставки, spliceText не падает', (_name, text) => {
+	const found = inputMismatches(text, [PIN, TWO]);
+	expect(found.map((m) => [m.pin.tool, m.edit])).toStrictEqual([
+		['foundry', undefined],
+		['setup', undefined],
+	]);
+	expect(
+		spliceText(
+			text,
+			found.flatMap((m) => (m.edit ? [m.edit] : [])),
+		),
+	).toBe(text);
+});
+
+test('общее значение у двух pin, у одного версия сошлась: одно расхождение без вставки', () => {
+	const text = SHARED_WITH.replace('stable', 'v1.10.1');
+	const found = inputMismatches(text, [PIN, TWO]);
+	expect(found.map((m) => [m.pin.tool, m.found, m.edit])).toStrictEqual([
+		['setup', 'v1.10.1', undefined],
+	]);
+});
+
+test('одинарная кавычка в значении: расхождение без вставки', () => {
+	const found = inputMismatches(withVersion("'v1.10.0'''"), [PIN]);
+	expect(found).toHaveLength(1);
+	expect(found[0]?.edit).toBeUndefined();
+});

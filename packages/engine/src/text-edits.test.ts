@@ -49,6 +49,7 @@ test.each([
 	["v: 'a'", { source: 'a', start: 4, plain: false }],
 	['v: "a"', { source: 'a', start: 4, plain: false }],
 	['v: "\\x61"', undefined],
+	["v: 'a'''", undefined],
 	['v: |\n  a\n', undefined],
 	['v: [a]', undefined],
 ])('scalarSpan: %j', (text, want) => {

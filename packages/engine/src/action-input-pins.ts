@@ -45,9 +45,11 @@ export function inputMismatches(text: string, pins: readonly ActionInputPin[]): 
 	const doc = parseDocument(text);
 	if (doc.errors.length > 0 || pins.length === 0) return [];
 	const lineOf = (offset: number) => text.slice(0, offset).split('\n').length;
-	const found: InputMismatch[] = [];
-	// Одно значение, на которое ссылаются несколько шагов, — одно расхождение.
+	const found: { mismatch: InputMismatch; node: unknown }[] = [];
+	// Одно значение, на которое ссылаются несколько шагов одного pin, — одно расхождение.
 	const seen = new Map<ActionInputPin, Set<unknown>>(pins.map((pin) => [pin, new Set()]));
+	// Значение, до которого дошли шаги разных pin, не заменяется: версии у pin могут быть разные.
+	const reached = new Map<unknown, Set<ActionInputPin>>();
 	visit(doc, {
 		Map: (_key, step, path) => {
 			if (!isSeq(path.at(-1))) return;
@@ -60,18 +62,28 @@ export function inputMismatches(text: string, pins: readonly ActionInputPin[]): 
 				if (pin.action !== action) continue;
 				const value = isMap(withMap) ? target(withMap.get(pin.input, true), doc) : undefined;
 				if (value === undefined || (isScalar(value) && value.value === null)) {
-					found.push({ pin, found: undefined, line: usesLine, edit: undefined });
+					found.push({
+						mismatch: { pin, found: undefined, line: usesLine, edit: undefined },
+						node: undefined,
+					});
 					continue;
 				}
+				reached.set(value, (reached.get(value) ?? new Set()).add(pin));
 				const done = seen.get(pin);
 				if (done?.has(value)) continue;
 				done?.add(value);
 				const mismatch = compare(value, pin, text, lineOf);
-				if (mismatch !== undefined) found.push(mismatch);
+				if (mismatch !== undefined) found.push({ mismatch, node: value });
 			}
 		},
 	});
-	return found.toSorted((a, b) => a.line - b.line);
+	return found
+		.map(({ mismatch, node }) =>
+			node !== undefined && (reached.get(node)?.size ?? 0) > 1
+				? { ...mismatch, edit: undefined }
+				: mismatch,
+		)
+		.toSorted((a, b) => a.line - b.line);
 }
 
 function compare(

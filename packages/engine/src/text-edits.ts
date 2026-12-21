@@ -34,7 +34,9 @@ export function scalarSpan(
 	if (typeof source !== 'string') return undefined;
 	const plain = value.type === 'PLAIN';
 	const start = value.range[0] + (plain ? 0 : 1);
-	// YAML-escape в двойных кавычках: `source` короче сырого текста, замена по смещениям испортила бы строку.
-	if (text.slice(start, start + source.length) !== source) return undefined;
+	// YAML-escape в двойных кавычках и `''` в одинарных: `source` короче сырого текста, замена по смещениям
+	// испортила бы строку. Сырое значение целиком — между кавычками или в пределах значения узла.
+	const end = value.range[1] - (plain ? 0 : 1);
+	if (text.slice(start, end) !== source) return undefined;
 	return { source, start, plain };
 }
