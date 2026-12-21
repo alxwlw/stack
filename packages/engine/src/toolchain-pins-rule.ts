@@ -4,9 +4,9 @@ import type { Drift } from './findings.ts';
 import type { Repo } from './repo.ts';
 import {
 	type ImageTarget,
+	pinEdits,
 	type PinScan,
 	pinSiteKind,
-	rewritePinCopies,
 	type ToolchainPinParams,
 } from './toolchain-pins.ts';
 
@@ -48,7 +48,7 @@ function imageTargets(
 	});
 }
 
-// Копии пинов тулчейна в Dockerfile и workflow: одна находка на файл, правка — весь файл целиком.
+// Копии пинов тулчейна в Dockerfile и workflow: одна находка на файл, правка — список вставок по смещениям.
 // Файлы, которыми владеет канон, правило не смотрит — все dest, и verbatim (их текст целиком задаёт
 // planFiles или удерживает исключение), и засеваемые (create-if-absent): второй write в тот же файл затёр
 // бы первый. Среди dest сегодня нет файлов с копиями пинов — это закрепляет тест «в канон-файлах копий пинов нет».
@@ -72,7 +72,7 @@ export function planToolchainPins(
 		const kind = pinSiteKind(path);
 		if (kind === undefined || owned.has(path)) continue;
 		const text = repo.files.get(path) as string;
-		const { text: content, changes } = rewritePinCopies(kind, text, pins, scan);
+		const { edits, changes } = pinEdits(kind, text, pins, scan);
 		if (changes.length === 0) continue;
 		const tails: string[] = [];
 		if (changes.some((c) => c.follows === undefined)) tails.push('pin copies follow .prototools');
@@ -91,7 +91,7 @@ export function planToolchainPins(
 				.map((c) => `${c.tool} ${c.from} instead of ${c.to} (line ${c.line})`)
 				.join(', ')}: ${tails.join('; ')}`,
 			fix: `${path}: ${[...moves].join(', ')}`,
-			change: { kind: 'write', file: path, content },
+			change: { kind: 'splice', file: path, edits },
 		});
 	}
 	return drifts;

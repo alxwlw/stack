@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { readCanonSource } from './canon.ts';
 import { checkRules } from './rule-settings.ts';
 import { repoDir, testCanon, testRepo } from './testkit.ts';
+import { renderedDrift } from './testkit-pins.ts';
 import { TEST_PACKAGE_JSON, TEST_SETTINGS } from './testkit-sources.ts';
 import { planToolchainPins } from './toolchain-pins-rule.ts';
 
@@ -173,18 +174,16 @@ test('{} даёт прежние находки: новые места не чи
 		'.github/workflows/ci.yml': workflow,
 	});
 	const found = planToolchainPins(repo, canon, {}, []);
-	expect(found).toStrictEqual([
+	expect(found.map(({ change: _change, ...rest }) => rest)).toStrictEqual([
 		{
 			code: 'toolchain-pin',
 			target: 'apps/api/Dockerfile',
 			file: 'apps/api/Dockerfile',
 			message: 'bun 1.4.2 instead of 1.4.5 (line 1): pin copies follow .prototools',
 			fix: 'apps/api/Dockerfile: bun 1.4.2 → 1.4.5',
-			change: {
-				kind: 'write',
-				file: 'apps/api/Dockerfile',
-				content: docker.replace('1.4.2', '1.4.5'),
-			},
 		},
 	]);
+	expect(found[0] && renderedDrift('apps/api/Dockerfile', docker, found[0])).toBe(
+		docker.replace('1.4.2', '1.4.5'),
+	);
 });

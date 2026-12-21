@@ -1,13 +1,8 @@
 import { expect, test } from 'bun:test';
 
 import { testCanon, testRepo } from './testkit.ts';
-import {
-	type CatalogImage,
-	NO_SCAN,
-	pinCopies,
-	type PinScan,
-	rewritePinCopies,
-} from './toolchain-pins.ts';
+import { rewritePinCopies } from './testkit-pins.ts';
+import { type CatalogImage, NO_SCAN, pinCopies, type PinScan } from './toolchain-pins.ts';
 import { planToolchainPins } from './toolchain-pins-rule.ts';
 
 const IMAGE: CatalogImage = {

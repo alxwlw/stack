@@ -5,6 +5,7 @@ import { applyEdits, modify } from 'jsonc-parser';
 import { isScalar, isSeq, parseDocument } from 'yaml';
 
 import type { Change } from './findings.ts';
+import { spliceText } from './text-edits.ts';
 
 function renderFile(file: string, current: string | undefined, changes: Change[]): string {
 	// Список по файлу не бывает пустым: правки группирует renderChanges.
@@ -19,6 +20,16 @@ function renderFile(file: string, current: string | undefined, changes: Change[]
 		let content = '';
 		for (const c of changes) if (c.kind === 'write') content = c.content;
 		return content;
+	}
+	if (first.kind === 'splice') {
+		if (current === undefined) throw new Error(`${file}: splice needs the file`);
+		// Правки splice разных находок одного файла — один список смещений в исходном тексте.
+		const edits = changes.flatMap((c) => (c.kind === 'splice' ? c.edits : []));
+		try {
+			return spliceText(current, edits);
+		} catch {
+			throw new Error(`conflicting changes for ${file}`);
+		}
 	}
 	if (format(first) === 'yaml-set') {
 		const doc = parseDocument(current ?? '');
