@@ -25,7 +25,8 @@ const rangeOf = (node: unknown) => (node as Node).range as [number, number, numb
 // Во flow-словаре у записи нет своих строк: вырезается сама пара с запятой.
 function cutFlowPair(text: string, map: YAMLMap, index: number): string {
 	const start = (i: number) => rangeOf(map.items[i]?.key)[0];
-	const end = (i: number) => rangeOf(map.items[i]?.value)[1];
+	// У ключа без значения (`{ a, b: 1 }`) пара кончается самим ключом.
+	const end = (i: number) => rangeOf(map.items[i]?.value ?? map.items[i]?.key)[1];
 	const last = index === map.items.length - 1;
 	const from = last && index > 0 ? end(index - 1) : start(index);
 	const to = last ? end(index) : start(index + 1);
@@ -92,7 +93,7 @@ function deleteEntry(text: string, path: string[], kept: string[][], emptied: st
 		lines.splice(first, last - first + 1);
 		const above = lines[first - 1];
 		// Пустые строки с двух сторон не складываются, а под ключом родителя пустая строка не нужна.
-		if (above === undefined || isBlank(above) || (!isComment(above) && indentOf(above) < indent)) {
+		if (above === undefined || isBlank(above) || indentOf(above) < indent) {
 			while (isBlank(lines[first])) lines.splice(first, 1);
 		}
 		if (first === lines.length) while (isBlank(lines.at(-1))) lines.pop();
@@ -115,18 +116,17 @@ function renderYaml(file: string, current: string, changes: Change[]): string {
 	const emptied: string[][] = [];
 	let text = current;
 	for (const path of deletes) text = deleteEntry(text, path, kept, emptied);
-	if (deletes.length > 0 && writes.length === 0) return text;
+	if (writes.length === 0) return text;
 
 	const doc = parseDocument(text);
 	// Опустевший словарь остался ключом без значения: setIn в такой не пишет.
 	for (const path of emptied) {
 		const node = doc.getIn(path, true);
-		if (path.length > 0 && isScalar(node) && node.value === null) {
+		// Скаляр тут только пустой: flow-словарь остаётся словарём.
+		if (isScalar(node)) {
 			const map = doc.createNode({});
-			map.flow = false;
 			// Комментарий из строки ключа встаёт над записью, а не под ней.
-			const comments = [node.commentBefore, node.comment].filter(Boolean);
-			if (comments.length > 0) map.commentBefore = comments.join('\n');
+			map.commentBefore = [node.commentBefore, node.comment].filter(Boolean).join('\n');
 			doc.setIn(path, map);
 		}
 	}

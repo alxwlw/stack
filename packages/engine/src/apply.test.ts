@@ -453,6 +453,22 @@ test.each<[string, string[], string, string]>([
 		lines('c:', '  a: 1', '  b: |+', '    t', '', '  d: 2'),
 		lines('c:', '  a: 1', '  d: 2'),
 	],
+	['ключ flow-словаря без значения', ['a.y'], lines('a: { x: 1, y }'), lines('a: { x: 1 }')],
+	['flow-запись после ключа без значения', ['a.y'], lines('a: { x, y: 1 }'), lines('a: { x }')],
+	['явный ключ без значения', ['a'], lines('? a', 'b: 1'), lines('b: 1')],
+	['путь идёт сквозь значение — текст прежний', ['a.x'], lines('a: 1'), lines('a: 1')],
+	[
+		'пустые строки вокруг записи верхнего уровня сливаются в одну',
+		['b'],
+		lines('a: 1', '', 'b: 2', '', 'c: 3'),
+		lines('a: 1', '', 'c: 3'),
+	],
+	[
+		'комментарий с большим отступом под удалённым словарём остаётся',
+		['c.m'],
+		lines('c:', '  m:', '    - 1', '    # deeper', '', '  d: 1'),
+		lines('c:', '    # deeper', '', '  d: 1'),
+	],
 	['из flow-словаря', ['dev.a'], lines('dev: { a: 1, b: 2 }'), lines('dev: { b: 2 }')],
 	[
 		'flow-словарь опустел и ушёл с ключом',
@@ -599,4 +615,12 @@ test('yaml-delete: комментарий в строке ключа опуст�
 test('yaml-delete: опустевший flow-словарь с записью остаётся и принимает её', () => {
 	const set: Change = { file: W, kind: 'yaml-set', path: ['dev', 'b'], value: '2' };
 	expect(render(lines('dev: { a: 1 }'), [set, drop('dev', 'a')])).toBe(lines("dev: { b: '2' }"));
+});
+
+test('yaml-delete: комментарии строки ключа и под ней переживают запись в опустевший каталог', () => {
+	const set: Change = { file: W, kind: 'yaml-set', path: ['dev', 'b'], value: '2' };
+	const current = lines('dev: # key', '  # header', '', '  a: 1');
+	expect(render(current, [set, drop('dev', 'a')])).toBe(
+		lines('dev:', '  # key', '  # header', "  b: '2'"),
+	);
 });
