@@ -57,8 +57,8 @@ jobs:
           install: false
           registry: ${{ inputs.registry }}
       # Реестр здесь не ждём: job publish зелёный, только когда все версии есть в реестре и их tarball отдаётся, а
-      # rollout зовёт sync после него. Раннер потребителя увидел реестр позже — bunx падает с «No version matching», ничего
-      # не изменив; помогает повторный запуск (docs/release.md, «Rollout»). Записи @alxwlw/* каталога dev ждёт
+      # rollout зовёт sync после него. Раннер потребителя увидел реестр позже — bunx падает с «No version matching» или с
+      # 404 на tarball, ничего не изменив; помогает повторный запуск (docs/release.md, «Rollout»). Записи @alxwlw/* каталога dev ждёт
       # сама команда перед pnpm install (SYNC_PR_WAIT в packages/engine/src/sync-pr.ts).
       # Команда — пакета той же версии (>= 1.11.0, первый релиз с sync-pr); dispatch более старой версии
       # падает с ошибкой использования (код 2: версии до 1.11.0 не знают --base) — так задумано. INSTALL приходит только от копий

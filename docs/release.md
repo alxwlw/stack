@@ -54,8 +54,7 @@ pnpm changeset --minor @alxwlw/stack -m 'The canon gains the `foo` input.'
 3. Read the diff: the version and the changelog texts. A new package needs nothing extra here: `release.ts`
    finds every `packages/*` directory with a `package.json` by itself, and the `publish` job publishes whatever it finds, so
    there is no workflow edit, except the first release of a new package name (see
-   [First release of a new package name](#first-release-of-a-new-package-name)). Nothing else lists the packages: the consumer-side wait covers
-   `@alxwlw/stack` and every Own package among its dependencies, and `stack sync-pr`
+   [First release of a new package name](#first-release-of-a-new-package-name)). Nothing else lists the packages: `stack sync-pr`
    waits for the Own packages, the `@alxwlw/*` entries of the `dev` catalog and the `@alxwlw/*`
    dependencies of `@alxwlw/stack`.
 4. Run the repository gates: `bun test`, `pnpm exec oxlint --type-aware`, `pnpm exec oxfmt --check .`,
@@ -132,9 +131,10 @@ On the consumer side the reusable `sync.yml` runs `bunx @alxwlw/stack@X.Y.Z sync
 was already waited for in `publish`. Before `pnpm install`,
 `stack sync-pr` waits (12 attempts, 10 s apart) for every Own package, the `@alxwlw/*` entries of the canon's
 `dev` catalog and the `@alxwlw/*` dependencies of `@alxwlw/stack`; then it opens the PR. If a consumer's runner
-sees the registry later than the publisher did, `bunx` fails with
-`No version matching "X.Y.Z" found for specifier "@alxwlw/stack"`. Nothing has been changed at that point:
-re-run that consumer with the command at the end of «After a release».
+sees the registry later than the publisher did, `bunx` exits with code 1 before anything is changed. The log says
+`No version matching "X.Y.Z" found for specifier "<package>" (but package exists)`, where the package is
+`@alxwlw/stack` or one of its `@alxwlw/*` dependencies, or, when the version is listed and its tarball is not
+served yet, `GET <tarball URL> - 404`. Re-run that consumer with the command at the end of «After a release».
 
 ### List the consumers
 

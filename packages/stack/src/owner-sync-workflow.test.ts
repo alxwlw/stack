@@ -15,12 +15,14 @@ type SyncStep = {
 	if?: string;
 	run?: string;
 	env?: Record<string, string>;
+	'continue-on-error'?: unknown;
 };
-const syncSteps = (
+const syncJob = (
 	parseYaml(readFileSync(join(ROOT, '.github', 'workflows', 'sync.yml'), 'utf8')) as {
-		jobs?: Record<string, { steps?: SyncStep[] }>;
+		jobs?: Record<string, { steps?: SyncStep[]; 'continue-on-error'?: unknown }>;
 	}
-).jobs?.sync?.steps;
+).jobs?.sync;
+const syncSteps = syncJob?.steps;
 const callIdx = syncSteps?.findIndex((s) => s.name === 'открыть sync-PR') ?? -1;
 const callStep = syncSteps?.[callIdx];
 
@@ -67,6 +69,12 @@ test('sync.yml: в run нет git, gh, чтения package.json и своего
 		expect(s.run).not.toMatch(/\b(git|gh|curl|node|sleep)\b/);
 		expect(s.run).not.toContain('package.json');
 	}
+});
+
+test('sync.yml: ни джоб, ни шаги не гасят ошибку — без continue-on-error', () => {
+	expect(syncJob).toBeDefined();
+	expect(syncJob).not.toHaveProperty('continue-on-error');
+	for (const s of syncSteps ?? []) expect(s).not.toHaveProperty('continue-on-error');
 });
 
 test('шаг вызова: окружение — версия, base, install, токен и slug приложения', () => {
