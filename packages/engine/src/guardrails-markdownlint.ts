@@ -28,8 +28,8 @@ export interface MarkdownlintReport {
 	results: MarkdownlintResult[];
 }
 
-// Раннер — скрипт stack: markdownlint-cli2 вызывается как библиотека, чтобы отключить `fix` и получить
-// результаты структурой. Запускается под тем же bun, что и stack.
+// Раннер — скрипт движка: markdownlint-cli2 вызывается как библиотека, чтобы отключить `fix` и получить
+// результаты структурой. Запускается под тем же bun, что и сама команда.
 export const MARKDOWNLINT_RUNNER = fileURLToPath(new URL('./markdownlint-run.ts', import.meta.url));
 
 // Пустой конфиг bun для раннера: `--config=` заменяет bunfig копии, и его `preload` не исполняется
@@ -115,7 +115,7 @@ export function parseMarkdownlint(
 	};
 }
 
-// Раннер stack под bun: бинарник — сам bun, версия в пометке — из отчёта раннера; число файлов в пометке —
+// Раннер движка под bun: бинарник — сам bun, версия в пометке — из отчёта раннера; число файлов в пометке —
 // число кандидатов (*.md, *.mdx), а не файлов после игноров.
 export const markdownlintTool = {
 	name: 'markdownlint-cli2',

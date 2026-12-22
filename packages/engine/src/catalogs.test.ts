@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 
 import type { Canon } from './canon.ts';
-import { plan, planRepo, syncRepo } from './check.ts';
-import { repoDir, testCanon, testRepo } from './testkit.ts';
+import { plan, syncRepo } from './check.ts';
+import { planRepo, repoDir, testCanon, testRepo } from './testkit.ts';
 
 const canon = testCanon({ catalogs: { dev: { oxlint: '1.83.0', typescript: '7.0.2' } } });
 const withCatalogs = (catalogs: Canon['catalogs']): Canon => ({ ...canon, catalogs });

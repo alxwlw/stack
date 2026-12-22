@@ -104,14 +104,6 @@ function resolveWith(
 	return [...r.findings, ...r.stale];
 }
 
-export function planRepo(
-	repoRoot: string,
-	canon: Canon,
-	exceptions: readonly Exception[] = [],
-): Drift[] {
-	return plan(loadRepo(repoRoot, canon), canon, exceptions);
-}
-
 /** Таблица групп правил: имя из RULE_GROUPS → функция группы; имя без записи не компилируется. */
 export const RULE_GROUP_MODULES = {
 	peers: peersGroup,

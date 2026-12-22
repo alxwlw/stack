@@ -8,7 +8,9 @@ import { stringify } from 'yaml';
 import { type Canon, canonFor, type CanonSource } from './canon.ts';
 import type { CanonPackage } from './canon-package.ts';
 import type { SyncPrTexts } from './canon-settings.ts';
+import { plan } from './check.ts';
 import { type CommandPorts, type ExitCode, runCommand } from './command.ts';
+import type { Drift } from './findings.ts';
 import type { GuardrailRunner } from './guardrails-port.ts';
 import type { GuardrailRun } from './guardrails-tool.ts';
 import type { Line } from './output.ts';
@@ -16,7 +18,7 @@ import { ownPackages } from './own-packages.ts';
 import type { PeersReader, PeersRun } from './peers.ts';
 import { peersBaselineFile } from './peers.ts';
 import type { Served } from './registry.ts';
-import { type Read, RENOVATE_CONFIGS, type Repo, repoFromSnapshot } from './repo.ts';
+import { loadRepo, type Read, RENOVATE_CONFIGS, type Repo, repoFromSnapshot } from './repo.ts';
 import type { RepoRulesReader, RepoRulesRun } from './repo-rules.ts';
 import type { GroupContext } from './rule-group.ts';
 import {
@@ -254,6 +256,11 @@ export function repoDir(files: Record<string, string>): string {
 		writeFileSync(join(dir, path), content);
 	}
 	return dir;
+}
+
+// План дрейфа каталога на диске. Боевой код так не ходит: checkRepo и syncRepo читают репозиторий сами.
+export function planRepo(repoRoot: string, canon: Canon): Drift[] {
+	return plan(loadRepo(repoRoot, canon), canon);
 }
 
 // git без портов: тесты гоняют настоящий бинарь. stdout; ненулевой код — throw со stderr.

@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { plan, planRepo, syncRepo } from './check.ts';
-import { repoDir, testCanon, testRepo } from './testkit.ts';
+import { plan, syncRepo } from './check.ts';
+import { planRepo, repoDir, testCanon, testRepo } from './testkit.ts';
 
 const canon = testCanon({
 	files: [

@@ -42,11 +42,16 @@ describe('setup: пути к бинарникам guardrails', () => {
 		writeFileSync(join(dir, '.prototools'), 'actionlint = "1.0.0"\ngitleaks = "2.0.0"\n');
 		const env = join(dir, 'github-env');
 		writeFileSync(env, '');
-		const r = spawnSync('bash', ['-e', '-c', binsStep()], {
-			cwd: dir,
-			encoding: 'utf8',
-			env: { ...process.env, PATH: `${stub}:${process.env.PATH}`, GITHUB_ENV: env },
-		});
+		// Как раннер зовёт composite-шаг с `shell: bash`.
+		const r = spawnSync(
+			'bash',
+			['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', binsStep()],
+			{
+				cwd: dir,
+				encoding: 'utf8',
+				env: { ...process.env, PATH: `${stub}:${process.env.PATH}`, GITHUB_ENV: env },
+			},
+		);
 		expect(r.status).toBe(0);
 		expect(readFileSync(env, 'utf8').split('\n').filter(Boolean)).toEqual([
 			'ACTIONLINT_BIN=/x/actionlint',

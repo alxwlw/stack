@@ -1,8 +1,7 @@
 import { parseDocument } from 'yaml';
 
 import type { Finding } from './findings.ts';
-
-export const WORKFLOW_FILE = /^\.github\/workflows\/[^/]+\.ya?ml$/;
+import { WORKFLOW_FILE } from './toolchain-pins.ts';
 
 type Obj = Record<string, unknown>;
 

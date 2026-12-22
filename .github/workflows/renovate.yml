@@ -55,11 +55,14 @@ jobs:
           private-key: ${{ secrets.app-private-key }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
-      # Без checkout: action запускает образ renovate/renovate, тот сам клонирует репо по токену
-      # и читает его конфиг. Полная версия: плавающего @v46 у action нет.
+      # Без checkout: action запускает образ ghcr.io/renovatebot/renovate, тот сам клонирует репо по токену
+      # и читает его конфиг. Полная версия action: плавающего мажорного тега у него нет.
       - uses: renovatebot/github-action@v48.0.3
         with:
           token: ${{ steps.app-token.outputs.token }}
+          # Мажор Renovate, тег образа. Явно, а не умолчанием action: этой же версией ci.yml проверяет конфиги.
+          # Двигает его сам Renovate (правило про этот образ в корневом renovate.json5).
+          renovate-version: '45'
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           LOG_LEVEL: ${{ inputs.log-level }}

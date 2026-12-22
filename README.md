@@ -915,8 +915,8 @@ The project `.npmrc` must still map the scope to the registry (e.g.
 The reusable workflows `check.yml`, `sync.yml` and `renovate.yml` pass this through: each takes an
 optional `registry` input (host without scheme, default empty) and an optional `registry-token`
 secret. With `registry` empty they behave as before and no npmrc is written. The canon files
-synced into a consumer wire them to the repository variable `STACK_REGISTRY` and the secret
-`STACK_REGISTRY_TOKEN`, so a repo opts in by setting those two (for `acme/app`: variable
+synced into a consumer (all but the check workflow of the `infra` profile) wire them to the repository
+variable `STACK_REGISTRY` and the secret `STACK_REGISTRY_TOKEN`, so a repo opts in by setting those two (for `acme/app`: variable
 `STACK_REGISTRY=npm.pkg.github.com`, secret `STACK_REGISTRY_TOKEN`). `check.yml` and `sync.yml` call
 the action with `registry` only and set `STACK_REGISTRY_TOKEN` in the job env from the
 `registry-token` secret. `renovate.yml` also gives Renovate an npm host rule for that host and token.
@@ -936,6 +936,23 @@ behind the proto shims, which race each other when run in parallel — only for 
 repository-root `.prototools` pins them. It does not export `UV_BIN`: in CI `proto bin uv` passes the trust check.
 
 With the `guardrails` group, `stack check` takes the binaries from these variables and compares their version with the pin.
+
+### Variables and secrets
+
+What the canon workflow files and the reusable workflows read from the settings of a consumer, at the repository or the
+organization level. None of the variables is required.
+
+| Name                                          | Kind     | Read for                                                                                                                | Without it                        |
+| --------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `RUNNER_LABEL`                                | variable | the `runs-on` label (one label) of the check, sync and Renovate jobs                                                    | `ubuntu-latest`                   |
+| `STACK_REGISTRY`                              | variable | the host of a private npm registry, in all three workflows                                                              | no registry is set up             |
+| `STACK_SYNC_BASE`                             | variable | the base branch of the sync PR                                                                                          | the default branch                |
+| `STACK_REGISTRY_TOKEN`                        | secret   | the read token of that registry                                                                                         | needed only with `STACK_REGISTRY` |
+| `STACK_BOT_APP_ID`, `STACK_BOT_PRIVATE_KEY`   | secrets  | the ID and the private key of the GitHub App that opens the sync PR (see [Rollout to consumers](#rollout-to-consumers)) | the sync run fails                |
+| `RENOVATE_APP_ID`, `RENOVATE_APP_PRIVATE_KEY` | secrets  | the ID and the private key of the GitHub App Renovate runs under (see [Dependency updates](#dependency-updates))        | the Renovate run fails            |
+
+`RUNNER_LABEL` is read by the reusable workflows themselves, so a workflow of your own that calls them gets it too; the
+other names are read by the canon files, which pass the values on. The check workflow of the `infra` profile passes no registry.
 
 ### History in pull requests
 
@@ -1028,12 +1045,12 @@ yourself with `stack init` and `stack sync`. The canon reads the consumers from 
 (not archived, not disabled, workflow active) and dispatches on each default branch; a suspended installation
 is skipped.
 
-A consumer tunes its sync with one repository variable: `STACK_SYNC_BASE` opens the PR against that
-branch instead of the default one (for a repo whose default branch only takes merges from another).
+A consumer picks the base of its sync with one repository variable: `STACK_SYNC_BASE` opens the PR against
+that branch instead of the default one (for a repo whose default branch only takes merges from another).
 `STACK_SYNC_INSTALL` is no longer read: the repository decides itself — a root `package.json` means the
 registry wait, `proto install`, `pnpm install` and `pnpm dedupe`. A consumer's copy of that workflow made before 1.12.0 still passes
 the variable as the `install` input on its first sync (`false` becomes `--no-install`), and that sync PR
-replaces the copy.
+replaces the copy. All the variables and secrets of a consumer: [Variables and secrets](#variables-and-secrets).
 
 A consumer can add a repo-owned finishing step: a `stack:post-sync` script in the root
 `package.json`. A repo with a `package.json` gets, in this order, `proto install` (the pins the sync

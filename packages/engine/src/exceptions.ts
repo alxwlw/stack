@@ -1,4 +1,5 @@
 import type { Finding, FindingCode, FindingOf } from './findings.ts';
+import { MOON_TOOLCHAINS } from './repo.ts';
 
 // Исключение из файла настроек потребителя: держит одну находку, задаётся адресом и обязательной причиной.
 export interface Exception {
@@ -106,7 +107,7 @@ const ADDRESS: { [C in FindingCode]: ((f: FindingOf<C>) => Address) | 'unsuppres
 	'renovate-preset': 'unsuppressible',
 	'dependabot-config': 'unsuppressible',
 	// Версия в moon toolchains — второй пин поверх .prototools; исключение держит её по файлу.
-	'moon-toolchain-version': () => ({ file: '.moon/toolchains.yml' }),
+	'moon-toolchain-version': () => ({ file: MOON_TOOLCHAINS }),
 	// moon 2 файл под именем moon 1 не читает; исключение держит находку по файлу.
 	'moon-v1-toolchain': (f) => ({ file: f.file }),
 	// Ветка по умолчанию в moon workspace; исключение по найденному пути держит и drift, и отчёт.

@@ -69,7 +69,7 @@ test('reusable renovate.yml: секреты необязательны, action �
 		expect({ name, required: secret.required }).toEqual({ name, required: false });
 	const steps = Object.values(wf.jobs ?? {}).flatMap((j) => j.steps ?? []);
 	const action = steps.find((s) => s.uses?.startsWith('renovatebot/github-action@'));
-	// У action нет плавающего мажорного тега: @v46 не резолвится.
+	// У action нет плавающего мажорного тега: нужна полная версия.
 	expect(action?.uses).toMatch(/^renovatebot\/github-action@v\d+\.\d+\.\d+$/);
 	expect(action?.env?.RENOVATE_REPOSITORIES).toBe('${{ github.repository }}');
 });
