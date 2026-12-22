@@ -34,7 +34,6 @@ export const within = (path: string[], prefix: string[]) =>
 // кончается вложенное значение, а на якорь или ссылку смотрит другое место файла.
 function isOneLineScalar(node: unknown, text: string): boolean {
 	if (!isScalar(node) || node.value === null || node.anchor) return false;
-	if (node.type === 'BLOCK_LITERAL' || node.type === 'BLOCK_FOLDED') return false;
 	const [start, end] = rangeOf(node);
 	return !text.slice(start, end).includes('\n');
 }

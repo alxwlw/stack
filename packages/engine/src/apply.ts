@@ -10,12 +10,12 @@ import { deleteEntry, within, YAML_OUTPUT } from './yaml-delete.ts';
 
 // Удаления идут по исходному тексту, записи — после них и через yaml: он переносит комментарий из
 // строки ключа на свою строку, и удаление следом приняло бы его за комментарий записи. Итог тот же,
-// что у порядка «записи, потом удаления»: запись по удаляемому пути не выполняется.
+// что у порядка «записи, потом удаления»: запись под удаляемым путём не выполняется.
 function renderYaml(file: string, current: string, changes: Change[]): string {
 	const deletes = changes.flatMap((c) => (c.kind === 'yaml-delete' ? [c.path] : []));
 	const writes = changes.flatMap((c) =>
 		(c.kind === 'yaml-set' || c.kind === 'yaml-append') &&
-		!deletes.some((path) => path.length === c.path.length && within(c.path.map(String), path))
+		!deletes.some((path) => within(c.path.map(String), path))
 			? [c]
 			: [],
 	);
