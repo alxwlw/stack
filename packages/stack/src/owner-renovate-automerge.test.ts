@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -5,6 +6,7 @@ import { describe, expect, test } from 'bun:test';
 import JSON5 from 'json5';
 import { parse as parseYaml } from 'yaml';
 
+import { fakeBin, repoDir } from '../../engine/src/testkit.ts';
 import { OWNER_SOURCE } from './testkit-owner.ts';
 
 // Пресет автослива живёт в корне репо рядом с каноном и подключается как
@@ -126,6 +128,45 @@ test('CI: шаг «конфиги Renovate валидны» называет к�
 	for (const f of files) {
 		expect(step?.run?.split(/\s+/)).toContain(`renovate/${f}`);
 	}
+});
+
+// Мажор Renovate записан один раз — во входе action; шаг CI берёт его оттуда. Шаг без `shell:` раннер зовёт `bash -e`.
+describe('CI: валидатор — той версии Renovate, которую запускает renovate.yml', () => {
+	const RENOVATE = '.github/workflows/renovate.yml';
+	const text = readFileSync(join(ROOT, RENOVATE), 'utf8');
+	const runStep = (renovateYml: string) => {
+		const ci = parseYaml(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8'));
+		const step = (ci.jobs.ci.steps as { name?: string; run?: string }[]).find(
+			(s) => s.name === 'конфиги Renovate валидны',
+		);
+		return spawnSync('bash', ['-e', '-c', step?.run ?? 'exit 99'], {
+			cwd: repoDir({ [RENOVATE]: renovateYml }),
+			env: fakeBin({ npx: String.raw`printf '%s\n' "$@"` }).env,
+			encoding: 'utf8',
+		});
+	};
+
+	test('пакет renovate — с версией из renovate-version', () => {
+		const jobs = parseYaml(text).jobs as Record<
+			string,
+			{ steps: { uses?: string; with?: Record<string, unknown> }[] }
+		>;
+		const action = Object.values(jobs)
+			.flatMap((j) => j.steps)
+			.find((s) => s.uses?.startsWith('renovatebot/github-action@'));
+		const version = action?.with?.['renovate-version'];
+		expect(version).toMatch(/^\d+$/);
+		const r = runStep(text);
+		expect(r.status).toBe(0);
+		expect(r.stdout.split('\n')).toContain(`renovate@${version}`);
+	});
+
+	test('входа нет — шаг красный и валидатор не зовётся', () => {
+		const r = runStep(text.replace(/^ *renovate-version:.*\n/m, ''));
+		expect(r.status).not.toBe(0);
+		expect(r.stdout).toBe('');
+		expect(r.stderr).toContain('renovate-version');
+	});
 });
 
 describe('подключение', () => {
