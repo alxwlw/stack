@@ -33,6 +33,19 @@ test('пакет канона, объявленный версией вмест�
 	]);
 });
 
+test('inline-version: текст называет группу канона, а у пакета из двух групп — обе', () => {
+	const c = testCanon({
+		catalogs: { dev: { vite: '8.1.0' }, libs: { react: '19.2.7', vite: '8.1.0' } },
+	});
+	const repo = testRepo(c, {
+		'packages/a/package.json': '{ "dependencies": { "react": "^19.0.0", "vite": "8.0.0" } }',
+	});
+	expect(check(repo, c, []).map((f) => f.message)).toStrictEqual([
+		'react is declared as "^19.0.0" instead of "catalog:libs"',
+		'vite is declared as "8.0.0" instead of "catalog:dev" or "catalog:libs"',
+	]);
+});
+
 test('нестроковая версия зависимости — не падение и не находка (DP-036)', () => {
 	expect(() =>
 		found({ 'package.json': '{"devDependencies":{"oxlint":5,"react":null}}' }, 'inline-version'),

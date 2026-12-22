@@ -28,7 +28,7 @@ export type Finding = FindingBase &
 				file: string;
 		  }
 		| {
-				code: 'catalog-drift' | 'catalog-missing' | 'catalog-source';
+				code: 'catalog-drift' | 'catalog-missing' | 'catalog-unused' | 'catalog-source';
 				catalog: string;
 				name: string;
 		  }

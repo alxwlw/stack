@@ -4,7 +4,7 @@ import type { Canon } from './canon.ts';
 import { check, syncRepo } from './check.ts';
 import type { Exception } from './exceptions.ts';
 import type { RuleName } from './rule-settings.ts';
-import { repoDir, testCanon, testRepo } from './testkit.ts';
+import { catalogRefsFiles, repoDir, testCanon, testRepo } from './testkit.ts';
 import { rulesOnly, TEST_SETTINGS } from './testkit-sources.ts';
 
 const CATALOGS: Canon['catalogs'] = {
@@ -230,11 +230,12 @@ test('нет pnpm-workspace.yaml — находок нет, файл не раз
 });
 
 test('sync ничего не пишет по находкам правила', () => {
+	const c = canonWith(['catalog-source']);
 	const dir = repoDir({
+		...catalogRefsFiles(c),
 		'pnpm-workspace.yaml': `${WS}  legacy:\n    typescript: 5.0.0\n`,
 		'packages/a/package.json': pkg('"typescript": "catalog:legacy"'),
 	});
-	const c = canonWith(['catalog-source']);
 	expect(syncRepo(dir, c, []).applied).toStrictEqual([]);
 });
 

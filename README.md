@@ -15,7 +15,7 @@ sync by a small CLI instead of copy-pasted by hand.
   GitHub Actions workflows and `moon` task files, chosen per repo **profile**;
 - a **dependency catalog**: pinned versions for the shared toolchain (TypeScript, oxlint, oxfmt, …)
   and, opt-in, for common application libraries, synced into a pnpm workspace's
-  `pnpm-workspace.yaml#catalogs`.
+  `pnpm-workspace.yaml#catalogs`, each repo getting only the entries it refers to.
 
 A repo adopts the canon once, drifts away from it never (or gets caught doing so in CI).
 
@@ -76,7 +76,7 @@ These four keys are the whole file. Any other top-level key, and any key of an e
 with exit code `2` instead of silently switching the groups off.
 
 `sync` seeds or updates every canon file that applies to the chosen profile and groups, and pins the
-canon's dependency versions into `pnpm-workspace.yaml#catalogs`. Some files are synced **verbatim**
+canon's dependency versions the repo refers to into `pnpm-workspace.yaml#catalogs`. Some files are synced **verbatim**
 (canon owns the content forever, e.g. `.prototools`, `.oxfmtrc.jsonc`); others are **seeded once**
 and then left alone (`create-if-absent`, e.g. `.gitleaks.toml`, `.oxlintrc.json` — the repo owns them
 from that point on). Running `sync` again with nothing changed touches nothing (idempotent).
@@ -85,6 +85,22 @@ as `allowed (<reason>): …` and moves on, and `check` reports the same item as 
 never turns a held item into a stale exception. (Among `check`'s report-only rules — `engines.node`,
 a Renovate config without the canon preset, a leftover Dependabot config, inline versions, a package of the canon
 taken from another catalog (`catalog-source`), a seed that no longer extends the canon — none is something `sync` fixes.)
+
+An entry of the canon's catalogs is **needed** when something takes it as `catalog:<catalog>`: `dependencies`,
+`devDependencies`, `peerDependencies` or `optionalDependencies` of a `package.json`, or a value in `overrides` of
+`pnpm-workspace.yaml` or in `pnpm.overrides` of the root `package.json` (keys such as `parent>package` and
+`package@version` count). `sync` writes a needed entry (`catalog-missing`, `catalog-drift`) and deletes one that
+nothing takes, at any version (`catalog-unused`): the comment right above it goes with it, and so does a catalog that
+is left empty. An inline version takes nothing. A `package.json` under `node_modules`, `dist`, `build` or a hidden
+directory is not read, so a reference there does not count.
+
+Left alone: entries the canon does not know; every unused entry while some `package.json` does not parse, because what
+it refers to is unknown; and an unused entry that is not a one-line version, or that is under a YAML anchor or alias
+(its catalog or its value).
+
+To take one more package of the canon, write the reference into `package.json`, for example `"zod": "catalog:libs"`
+in a repo with the `libs` group (the `inline-version` finding names the catalog), run `stack sync`, which adds the
+entry, then `pnpm install`.
 
 A seed stays under one check after that: it has to keep extending the canon. `check` reports `canon-not-extended` when one of these files is present but no longer pulls the canon in:
 
@@ -170,9 +186,12 @@ written at the tag's own precision (`v1.65` becomes `v1.66`), and the suffix sta
 from a variable, an image pinned by digest (with or without a tag), an image under another registry and an image in
 `COPY --from` are not copies. When an exception `{ catalog, name }` holds the entry, the repo keeps its own version and
 the tag is not compared. A narrowed exception holds the entry only with the code that fits its state:
-`catalog-drift` for an entry the repo has, `catalog-missing` for one it lacks (an entry with an empty value counts as
-lacking); when the workspace file does not parse, the state is unknown: either code holds the image tag, and `check`
-reports the exception itself as stale, next to the `unreadable-file` finding. For example, with `dev` holding `@scope/e2e` at `1.66.1`:
+`catalog-drift` for a needed entry the repo has, `catalog-unused` for one it has and nothing takes, `catalog-missing`
+for one it lacks (an entry with an empty value counts as lacking). When the workspace file does not parse, or a
+`package.json` does not and no reference is found in the others, the state is unknown: every code that may still fit
+holds the image tag, and `check` reports the exception itself as stale, next to the `unreadable-file` finding. The
+version is the canon's, so the tag follows it in a repo that does not have the entry too. For example, with `dev`
+holding `@scope/e2e` at `1.66.1`:
 
 ```json
 {
@@ -338,7 +357,7 @@ own. `repo-rules` has to be the first argument; the directory is set by its own 
 ## Profiles and groups
 
 `profile` (required, set once by `init`) picks which canon files apply at all. `with` is a list of
-opt-in groups layered on top — extra files, extra catalog entries, or an extra check of `stack check`
+opt-in groups layered on top — extra files, one more catalog to take packages from, or an extra check of `stack check`
 (`peers`, `repo-rules`), that not every repo on a profile needs.
 
 | Profile     | For                                                                                                                                                                                                                                                                             |
@@ -349,7 +368,7 @@ opt-in groups layered on top — extra files, extra catalog entries, or an extra
 
 | Group        | Adds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Profiles                     |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `libs`       | Catalog pins for common application libraries (a NestJS/Prisma/React-ish stack) — grows over time                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | any                          |
+| `libs`       | Catalog pins for common application libraries (a NestJS/Prisma/React-ish stack), written when the repo refers to them — grows over time                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | any                          |
 | `moon-tasks` | Syncs `.moon/tasks/{typescript,oxlint,oxfmt,bun-test}.yml` **verbatim** — Bun-run `typecheck` (`tsc --noEmit`), `lint`, `format`, `test` — for `node`/`contracts`; the task files hash the lockfile, `.prototools` and the package manifests; seeds `stack.yml` (repo-owned) for every profile, the only file `infra` gets. `typecheck` is `--noEmit` and does not build project `references` (refs/nest presets) — override it with `tsc --build`, calling the compiler in the same form as the canon, `"$MOON_WORKSPACE_ROOT/node_modules/typescript/bin/tsc"` — not moon's workspace-root token, or its hash is its own in every checkout; override a task's args in a project's moon config file with `mergeArgs: 'replace'`; skip the group if you hand-roll moon tasks | `node`, `contracts`, `infra` |
 | `knip`       | Syncs `knip.base.json` **verbatim** — the canon's base for unused-code detection; build your own knip config on top of it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `node`                       |
 | `depcruise`  | Syncs the base dependency-cruiser config **verbatim** — import/architecture boundary rules; your own dependency-cruiser config pulls them in with `extends`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `node`, `contracts`          |
@@ -536,7 +555,7 @@ updates.
 
 ## Exceptions
 
-A drifted or missing canon **file**, a missing or too small `minimumReleaseAge`, a gitleaks, oxlint or tsconfig seed that no longer extends the canon, a catalog entry that's missing or off-version, a Dockerfile or workflow
+A drifted or missing canon **file**, a missing or too small `minimumReleaseAge`, a gitleaks, oxlint or tsconfig seed that no longer extends the canon, a catalog entry that's missing, off-version or unused, a Dockerfile or workflow
 whose pin copies differ from `.prototools`, or a workflow whose action input differs from the canon's settings, can be held back by an exception in `.stack.jsonc` — an exception addresses one file or one catalog entry (several
 exceptions may name the same address, for instance narrowed to different rules), `reason` required on both shapes. A held item is suppressed in `check` and left untouched by `sync`:
 
@@ -555,7 +574,8 @@ exceptions may name the same address, for instance narrowed to different rules),
 
 A `catalog`+`name` exception also covers that package declared with an inline version instead of
 `catalog:` in any `package.json`: a package held back from the canon is declared directly, and one
-reason covers both symptoms of the same decision.
+reason covers both symptoms of the same decision. It also keeps an entry that nothing refers to: the
+`catalog-unused` finding is held, and `sync` does not delete the entry.
 
 An exception for the rule `catalog-source` names the other catalog (`"default"` stands for `catalog:`, the
 `catalog` key and `catalogs.default`): it holds every reference to the package from that catalog and the package's

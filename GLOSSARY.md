@@ -45,12 +45,16 @@ A file the canon places at a path (`dest`) in a consumer, listed in `canon/manif
 _Avoid_: template (for a verbatim file), config file
 
 **Catalog**:
-A set of pinned dependency versions that lands in a consumer's `pnpm-workspace.yaml#catalogs`, one catalog for `dev` (every consumer) and one per catalog group enabled in `with`. `CanonCatalogs` in `packages/engine/src/canon.ts`, `planCatalogs` in `packages/engine/src/catalogs.ts`.
+A set of pinned dependency versions for a consumer's `pnpm-workspace.yaml#catalogs`, one catalog for `dev` (every consumer) and one per catalog group enabled in `with`; only its **Needed entries** land there. `CanonCatalogs` in `packages/engine/src/canon.ts`, `planCatalogs` in `packages/engine/src/catalogs.ts`.
 _Avoid_: version list, lockfile
 
 **Catalog entry**:
-One package name with its pinned version inside a catalog; the unit that drifts or is held by an exception.
+One package name with its pinned version inside a catalog; the unit that drifts, is deleted when it is not a **Needed entry**, or is held by an exception.
 _Avoid_: dependency line
+
+**Needed entry**:
+A Catalog entry of the Canon that the repository takes: a `catalog:<catalog>` reference to it stands in `dependencies`, `devDependencies`, `peerDependencies` or `optionalDependencies` of a `package.json`, in `overrides` of `pnpm-workspace.yaml` or in `pnpm.overrides` of the root `package.json`. Only a needed entry can be `catalog-missing` or `catalog-drift`; an entry the repository has without a reference is `catalog-unused`, and `sync` deletes it. While a `package.json` does not parse, an entry without a found reference is neither: whether it is needed is unknown. `catalogRefs` and `refsKnown` in `packages/engine/src/catalog-refs.ts`, `planCatalogs` in `packages/engine/src/catalogs.ts`; what `sync` can delete is decided by `deletable` in `packages/engine/src/yaml-delete.ts`.
+_Avoid_: used entry, live entry
 
 **Catalog source**:
 Where a repository takes a package of the Canon from: the catalog a `catalog:` reference in a `package.json` points at, the catalog of `pnpm-workspace.yaml` that holds an entry of the package, or an `overrides` entry for the package in `pnpm-workspace.yaml` or in `pnpm.overrides` of the root `package.json`. The rule `catalog-source` reports a source other than a catalog the Canon keeps the package in, as a Finding whose address is that other catalog (`default` for `catalog:`), so an Exception on it does not hold the drift of the Canon's own entry; an `overrides` entry is addressed by its file, because it changes the version for the whole graph. An `overrides` entry is not reported when it is `catalog:<the Canon's catalog of that package>`, the version the Canon pins, `workspace:…`, or `$<same name>` resolving to one of those through the root `package.json` (`optionalDependencies`, `dependencies`, `devDependencies`, in that order). References are checked only in `dependencies` and `devDependencies`; the rule never changes a file. `checkCatalogSource` in `packages/engine/src/catalog-source.ts`.

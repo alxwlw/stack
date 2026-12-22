@@ -9,7 +9,7 @@ import { check, plan, syncRepo } from './check.ts';
 import type { Exception } from './exceptions.ts';
 import type { Change } from './findings.ts';
 import { WORKSPACE_FILE } from './repo.ts';
-import { repoDir, testCanon, testRepo } from './testkit.ts';
+import { catalogRefsFiles, repoDir, testCanon, testRepo } from './testkit.ts';
 import { renderedWorkspace } from './testkit-render.ts';
 import { ACME_SETTINGS, rulesWithout, TEST_SETTINGS } from './testkit-sources.ts';
 
@@ -157,7 +157,7 @@ test('список без пробелов распознаётся', () => {
 
 test('каталоги и release-age в одном sync', () => {
 	const text = `# шапка\npackages:\n  - packages/*\n\n${AGE}\ncatalogs:\n  dev:\n    '@test/stack': 1.9.0 # старая\n`;
-	const repo = repoDir({ 'pnpm-workspace.yaml': text });
+	const repo = repoDir({ 'pnpm-workspace.yaml': text, ...catalogRefsFiles(canon) });
 	const { applied } = syncRepo(repo, canon, []);
 	expect(applied.map((d) => d.code).sort()).toEqual([
 		'catalog-drift',

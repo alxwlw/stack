@@ -42,6 +42,7 @@
 							"file-missing",
 							"catalog-drift",
 							"catalog-missing",
+							"catalog-unused",
 							"inline-version",
 							"catalog-source",
 							"release-age",

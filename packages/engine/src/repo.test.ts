@@ -19,7 +19,7 @@ import {
 	type Snapshot,
 	WORKSPACE_FILE,
 } from './repo.ts';
-import { ioError, repoDir, testCanon, testRepo } from './testkit.ts';
+import { catalogRefsFiles, ioError, repoDir, testCanon, testRepo } from './testkit.ts';
 import { TEST_SETTINGS } from './testkit-sources.ts';
 
 const PEERS_FILE = peersBaselineFile(TEST_SETTINGS.command);
@@ -415,7 +415,11 @@ test('pnpm-workspace.yaml с ошибками YAML — одна находка �
 	expect(check(testRepo(canon, { 'pnpm-workspace.yaml': broken }), canon, [])).toMatchObject([
 		{ code: 'unreadable-file', target: 'pnpm-workspace.yaml' },
 	]);
-	const dir = repoDir({ 'pnpm-workspace.yaml': broken, 'package.json': '{}' });
+	const dir = repoDir({
+		'pnpm-workspace.yaml': broken,
+		'package.json': '{}',
+		...catalogRefsFiles(canon),
+	});
 	expect(syncRepo(dir, canon, []).applied.filter((d) => d.code.startsWith('catalog'))).toEqual([]);
 	expect(readFileSync(join(dir, 'pnpm-workspace.yaml'), 'utf8')).toBe(broken);
 });

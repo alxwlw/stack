@@ -1,5 +1,5 @@
 import { type Canon, parsePins } from './canon.ts';
-import { catalogPresent } from './catalogs.ts';
+import { catalogState } from './catalogs.ts';
 import { type Exception, holdsItem } from './exceptions.ts';
 import type { Drift } from './findings.ts';
 import type { Repo } from './repo.ts';
@@ -46,7 +46,7 @@ function imageTargets(
 		const held = holdsItem(exceptions, {
 			catalog: img.catalog,
 			name: img.package,
-			present: catalogPresent(repo, img.catalog, img.package),
+			...catalogState(repo, img.catalog, img.package),
 		});
 		const version =
 			held || group === undefined || !Object.hasOwn(group, img.package)

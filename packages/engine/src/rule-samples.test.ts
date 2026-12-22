@@ -4,7 +4,7 @@ import type { Canon } from './canon.ts';
 import { checkRepo, RULE_MODULES, syncRepo } from './check.ts';
 import type { RuleTable } from './rule.ts';
 import { RULE_NAMES, type RuleName, type RuleSettings } from './rule-settings.ts';
-import { repoDir, testCanon } from './testkit.ts';
+import { catalogRefsFiles, repoDir, testCanon } from './testkit.ts';
 import { rulesOnly, rulesWithout, TEST_SETTINGS } from './testkit-sources.ts';
 
 interface Sample {
@@ -72,7 +72,7 @@ const SAMPLES: Record<RuleName, Sample> = {
 function run(name: RuleName, rules: RuleSettings) {
 	const s = SAMPLES[name];
 	const canon = testCanon({ ...s.canon, settings: { ...TEST_SETTINGS, rules } });
-	return { dir: repoDir(s.files), canon };
+	return { dir: repoDir({ ...catalogRefsFiles(canon), ...s.files }), canon };
 }
 
 test.each(RULE_NAMES)('%s: включено одно — находки есть, и все с кодом правила', (name) => {

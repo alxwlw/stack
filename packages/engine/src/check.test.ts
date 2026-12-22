@@ -117,6 +117,9 @@ catalogs:
 
 ${OVERRIDES}`;
 
+// Ссылки на две записи dev: без ссылки запись каталога не нужна.
+const TWO_REFS = '{ "devDependencies": { "oxlint": "catalog:dev", "typescript": "catalog:dev" } }';
+
 // WS_BEFORE с ключом release-age: канон тестов его требует.
 const WS_BEFORE_AGED = WS_BEFORE.replace('catalogs:', 'minimumReleaseAge: 1440\ncatalogs:');
 
@@ -198,7 +201,11 @@ test('sync не трогает файл, удержанный исключени
 });
 
 test('sync оставляет запись каталога, удержанную catalog+name, и применяет остальное', () => {
-	const repo = repoDir({ ...RENOVATE, 'pnpm-workspace.yaml': WS_BEFORE_AGED });
+	const repo = repoDir({
+		...RENOVATE,
+		'pnpm-workspace.yaml': WS_BEFORE_AGED,
+		'package.json': TWO_REFS,
+	});
 	// Вторая запись dev-каталога: соседняя запись в том же файле не должна затереть удержанную
 	// (применитель пишет pnpm-workspace.yaml целиком, один раз).
 	const twoEntries: Canon = {
@@ -284,6 +291,7 @@ test('syncRepo: два дрейфа каталога, packageManager и файл
 		...RENOVATE,
 		'pnpm-workspace.yaml': 'packages:\n  - packages/*\nminimumReleaseAge: 1440\n',
 		'package.json': '{ "packageManager": "pnpm@1.0.0" }\n',
+		'packages/a/package.json': TWO_REFS,
 	});
 	const twoEntries: Canon = {
 		...canon,

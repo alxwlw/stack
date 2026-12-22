@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { BARE, repoDir } from '../../engine/src/testkit.ts';
+import { BARE, catalogRefsFiles, repoDir } from '../../engine/src/testkit.ts';
 import { loadCanon, OWNER_SOURCE } from './testkit-owner.ts';
 import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 
@@ -118,7 +118,7 @@ const CASES: Case[] = [
 ];
 
 function synced() {
-	const dir = repoDir(BARE);
+	const dir = repoDir({ ...BARE, ...catalogRefsFiles(CANON) });
 	initRepo(dir, { with: ['libs'] });
 	syncDir(dir);
 	return dir;
