@@ -1,5 +1,15 @@
 # @alxwlw/stack
 
+## 1.23.1
+
+### Patch Changes
+
+- e0b5fcb: The canon's foundry pin moves to 1.11.0: `stack sync` rewrites the `version` input of every `foundry-rs/foundry-toolchain` step to `v1.11.0`, and `stack check` reports a step still on `v1.10.1` until then.
+- 2badf62: `stack sync` keeps the version that `pnpm-lock.yaml` still holds in the `minimumReleaseAgeExclude` entry of each of the canon's own packages, next to the new one (`<name>@<locked> || <version>`). Before, the entry named the new version alone, and with an active `minimumReleaseAge` the `pnpm install` after `sync` failed with `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` when the previous release was younger than the age: a second release within a day opened no sync PR.
+- Updated dependencies [2badf62]
+  - @alxwlw/stack-engine@1.23.1
+  - @alxwlw/repo-rules@1.23.1
+
 ## 1.23.0
 
 ### Minor Changes
