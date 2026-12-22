@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import {
 	chmodSync,
 	cpSync,
@@ -15,6 +14,7 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
+import { runStep } from '../packages/stack/src/testkit-owner-step.ts';
 import {
 	checkTag,
 	DEP_FIELDS,
@@ -609,9 +609,12 @@ describe('связность релиза', () => {
 
 	// yaml — зависимость движка (packages/engine); из корня scripts/ он не виден.
 	const { parse } = createRequire(join(REPO_ROOT, 'packages/engine/package.json'))('yaml') as {
-		parse(text: string): { jobs: Record<string, { steps?: { run?: string }[] }> };
+		parse(text: string): {
+			jobs: Record<string, { steps?: { run?: string; shell?: string }[] }>;
+		};
 	};
-	const runs = (parse(publish).jobs.publish?.steps ?? []).map((st) => st.run ?? '');
+	const steps = parse(publish).jobs.publish?.steps ?? [];
+	const runs = steps.map((st) => st.run ?? '');
 
 	test('publish.yml публикует через release.ts publish и не перечисляет пакеты', () => {
 		// NPM в run-блоке — shell-переменная без export: без префикса CLI выйдет с кодом 2.
@@ -628,7 +631,6 @@ describe('связность релиза', () => {
 	/**
 	 * Шаг publish job с заглушками: `npm root -g` печатает каталог с файлом CLI npm, другие вызовы npm
 	 * пишутся в installs; `node` на любой вызов печатает `version`; `bun` пишет аргументы в bun и выходит с 0.
-	 * Как раннер GitHub без `shell:`: `bash -e -c`.
 	 */
 	function runPublishStep(version: string): {
 		status: number | null;
@@ -650,10 +652,9 @@ describe('связность релиза', () => {
 			writeFileSync(join(dir, name), `#!/usr/bin/env bash\n${body}\n`);
 			chmodSync(join(dir, name), 0o755);
 		}
-		const step = runs.find((r) => r.includes('bun scripts/release.ts publish')) ?? 'exit 99';
-		const res = spawnSync('bash', ['-e', '-c', step], {
+		const step = steps.find((s) => s.run?.includes('bun scripts/release.ts publish'));
+		const res = runStep(step, {
 			env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
-			encoding: 'utf8',
 		});
 		const lines = (f: string): string[] =>
 			existsSync(f) ? readFileSync(f, 'utf8').split('\n').slice(0, -1) : [];

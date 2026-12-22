@@ -1,10 +1,11 @@
-import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
+
+import { runStep } from './testkit-owner-step.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 
@@ -38,7 +39,7 @@ function runCall(
 		`#!/usr/bin/env bash\nprintf '%s\\n' "$@" > '${argsFile}'\nexit ${exit}\n`,
 	);
 	chmodSync(join(dir, 'bunx'), 0o755);
-	const res = spawnSync('bash', ['-e', '-c', callStep?.run ?? 'exit 99'], {
+	const res = runStep(callStep, {
 		env: {
 			...process.env,
 			PATH: `${dir}:${process.env.PATH}`,
@@ -47,7 +48,6 @@ function runCall(
 			STACK_APP_SLUG: 'app',
 			...env,
 		},
-		encoding: 'utf8',
 	});
 	const args = existsSync(argsFile) ? readFileSync(argsFile, 'utf8').split('\n').slice(0, -1) : [];
 	rmSync(dir, { recursive: true, force: true });

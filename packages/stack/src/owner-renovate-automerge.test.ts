@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -8,6 +7,7 @@ import { parse as parseYaml } from 'yaml';
 
 import { fakeBin, repoDir } from '../../engine/src/testkit.ts';
 import { OWNER_SOURCE } from './testkit-owner.ts';
+import { runStep } from './testkit-owner-step.ts';
 
 // Пресет автослива живёт в корне репо рядом с каноном и подключается как
 // github>alxwlw/stack//renovate/automerge.json5#v1 (строку берут тесты шаблона и своего конфига).
@@ -130,19 +130,18 @@ test('CI: шаг «конфиги Renovate валидны» называет к�
 	}
 });
 
-// Мажор Renovate записан один раз — во входе action; шаг CI берёт его оттуда. Шаг без `shell:` раннер зовёт `bash -e`.
+// Мажор Renovate записан один раз — во входе action; шаг CI берёт его оттуда.
 describe('CI: валидатор — той версии Renovate, которую запускает renovate.yml', () => {
 	const RENOVATE = '.github/workflows/renovate.yml';
 	const text = readFileSync(join(ROOT, RENOVATE), 'utf8');
-	const runStep = (renovateYml: string) => {
+	const runValidator = (renovateYml: string) => {
 		const ci = parseYaml(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8'));
 		const step = (ci.jobs.ci.steps as { name?: string; run?: string }[]).find(
 			(s) => s.name === 'конфиги Renovate валидны',
 		);
-		return spawnSync('bash', ['-e', '-c', step?.run ?? 'exit 99'], {
+		return runStep(step, {
 			cwd: repoDir({ [RENOVATE]: renovateYml }),
 			env: fakeBin({ npx: String.raw`printf '%s\n' "$@"` }).env,
-			encoding: 'utf8',
 		});
 	};
 
@@ -156,14 +155,14 @@ describe('CI: валидатор — той версии Renovate, котору�
 			.find((s) => s.uses?.startsWith('renovatebot/github-action@'));
 		const version = action?.with?.['renovate-version'];
 		expect(version).toMatch(/^\d+$/);
-		const r = runStep(text);
+		const r = runValidator(text);
 		expect(r.status).toBe(0);
 		expect(r.stdout.split('\n')).toContain(`renovate@${version}`);
 	});
 
 	// Имена файлов без --no-global валидатор читает как глобальный конфиг и пропускает опции, негодные для репозитория.
 	test('файлы проверяются как конфиги репозитория', () => {
-		const r = runStep(text);
+		const r = runValidator(text);
 		expect(r.status).toBe(0);
 		expect(r.stdout.split('\n')).toContain('--no-global');
 	});
@@ -175,7 +174,7 @@ describe('CI: валидатор — той версии Renovate, котору�
 	])('%s — шаг красный, называет ожидаемую запись, валидатор не зовётся', (_name, line) => {
 		const changed = text.replace(/^ *renovate-version:.*\n/m, line);
 		expect(changed).not.toBe(text);
-		const r = runStep(changed);
+		const r = runValidator(changed);
 		expect(r.status).not.toBe(0);
 		expect(r.stdout).toBe('');
 		expect(r.stderr).toContain("renovate-version: '<мажор>'");
