@@ -48,7 +48,7 @@ jobs:
           registry-token-var: TEST_TOKEN
       - name: в npmrc джоба ссылка на переменную, а не её значение
         run: |
-          # Файл джоба лежит в RUNNER_TEMP, общий ~/.npmrc раннера не пишется (DX-211).
+          # Файл джоба лежит в RUNNER_TEMP, общий ~/.npmrc раннера не пишется.
           case "$NPM_CONFIG_USERCONFIG" in "$RUNNER_TEMP"/*) ;; *) exit 1 ;; esac
           # shellcheck disable=SC2016 # ${TEST_TOKEN} должен остаться литералом
           grep -qxF '//npm.pkg.github.com/:_authToken=${TEST_TOKEN}' "$NPM_CONFIG_USERCONFIG"

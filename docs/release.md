@@ -128,12 +128,13 @@ repository list could not be read, every repository whose workflow could not be 
 dispatch; the message of each is dropped, because it can name the consumer. A run with `failed > 0` or with
 `consumers: 0` ends red.
 
-On the consumer side the reusable `sync.yml` keeps a short safety wait (12 attempts) for
-`@alxwlw/stack@X.Y.Z` and for every Own package among its dependencies, which `bunx` installs, in case
-the consumer's runner sees the registry later than the publisher did, then runs
-`bunx @alxwlw/stack@X.Y.Z sync-pr`; the command waits for every Own package, the `@alxwlw/*` entries of
-the canon's `dev` catalog and the `@alxwlw/*` dependencies of `@alxwlw/stack` (12 attempts) before
-`pnpm install`, then opens the PR.
+On the consumer side the reusable `sync.yml` runs `bunx @alxwlw/stack@X.Y.Z sync-pr` right away: the registry
+was already waited for in `publish`. Before `pnpm install`,
+`stack sync-pr` waits (12 attempts, 10 s apart) for every Own package, the `@alxwlw/*` entries of the canon's
+`dev` catalog and the `@alxwlw/*` dependencies of `@alxwlw/stack`; then it opens the PR. If a consumer's runner
+sees the registry later than the publisher did, `bunx` fails with
+`No version matching "X.Y.Z" found for specifier "@alxwlw/stack"`. Nothing has been changed at that point:
+re-run that consumer with the command at the end of «After a release».
 
 ### List the consumers
 
@@ -149,7 +150,7 @@ and this is the one mode that prints repository names.
 For a tag push, `github.event.workflow_run.head_branch` is the tag name (`v1.2.3`), not the bare
 version. `rollout.yml` passes it as `VERSION`, and `stripTagPrefix` in `scripts/release.ts` removes the
 leading `v` and throws on anything that is not a semver version. Without that, the consumer's `sync.yml`
-would wait for, and `bunx` would ask for, `@alxwlw/stack@v1.2.3`, a version that does not exist, so every
+would ask `bunx` for `@alxwlw/stack@v1.2.3`, a version that does not exist, so every
 consumer would fail; and a stray ref such as `main` would be fanned out to every consumer.
 
 ### Why the rollout job skips install

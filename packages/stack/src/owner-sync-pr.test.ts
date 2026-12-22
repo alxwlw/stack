@@ -10,7 +10,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { parse as parseYaml } from 'yaml';
 
 import { type NewPr, prBody, SYNC_PR_WAIT } from '../../engine/src/sync-pr.ts';
 import {
@@ -26,7 +25,7 @@ import {
 import { OWNER_SOURCE } from './testkit-owner.ts';
 import { publishOwner, runOwnerSyncPr } from './testkit-owner-acceptance.ts';
 
-// Тексты sync-PR канона владельца и его sync.yml — буквально: их видит потребитель.
+// Тексты sync-PR канона владельца — буквально: их видит потребитель.
 let restore: () => void;
 beforeAll(() => {
 	restore = isolateGitConfig();
@@ -100,19 +99,16 @@ describe('publishChanges', () => {
 });
 
 describe('syncPr', () => {
-	test('SYNC_PR_WAIT — те же ATTEMPTS и INTERVAL, что у шага ожидания sync.yml', () => {
-		const wf = parseYaml(
-			readFileSync(
-				join(import.meta.dir, '..', '..', '..', '.github', 'workflows', 'sync.yml'),
-				'utf8',
-			),
-		) as { jobs?: Record<string, { steps?: { name?: string; env?: Record<string, string> }[] }> };
-		const step = Object.values(wf.jobs ?? {})
-			.flatMap((j) => j.steps ?? [])
-			.find((x) => x.name === 'дождаться версии в npm');
+	test('SYNC_PR_WAIT совпадает с docs/release.md', () => {
+		const docs = readFileSync(
+			join(import.meta.dir, '..', '..', '..', 'docs', 'release.md'),
+			'utf8',
+		);
+		const m = /`stack sync-pr` waits \((\d+) attempts, (\d+) s apart\)/.exec(docs);
+		expect(m).not.toBeNull();
 		expect(SYNC_PR_WAIT).toEqual({
-			attempts: Number(step?.env?.ATTEMPTS),
-			intervalMs: Number(step?.env?.INTERVAL) * 1000,
+			attempts: Number(m?.[1]),
+			intervalMs: Number(m?.[2]) * 1000,
 		});
 	});
 

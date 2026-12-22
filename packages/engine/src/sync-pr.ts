@@ -289,7 +289,8 @@ export interface SyncPrPorts {
 	repoRules: RepoRulesReader;
 }
 
-// Как ATTEMPTS/INTERVAL шага ожидания в sync.yml.
+// Страховка: выпуск канона дождался реестра до рассылки, а раннер потребителя может увидеть его позже.
+// Число попыток названо в docs/release.md, тест сверяет.
 export const SYNC_PR_WAIT: WaitOptions = { attempts: 12, intervalMs: 10_000 };
 
 class StepFailed extends Error {}

@@ -1027,11 +1027,10 @@ repository where the App is installed and the sync workflow is active; that work
 branch and reuses the open PR instead of opening a second one. After a rollout the consumer is left with at most one sync-PR on its base,
 and re-dispatching an old version does not close the PR of a newer one.
 
-`sync.yml` keeps only the App token, the checkout, the setup action and a short wait until
-`@alxwlw/stack@<version>` and every Own package among its dependencies (which `bunx` installs) are
-listed in the npm registry and their tarballs answer a HEAD with 200; everything after that is
-`stack sync-pr`. It needs a version that has the command, 1.11.0 or later: re-dispatching an older
-version fails with a usage error (exit code 2).
+`sync.yml` keeps only the App token, the checkout, the setup action and the call; everything after that is
+`stack sync-pr`. It does not wait for the registry: `publish` turns green only when every package is listed
+there and its tarball is served. The call needs a version that has the command, 1.11.0 or later:
+re-dispatching an older version fails with a usage error (exit code 2).
 
 The work is done by the [`alxwlw-stack-bot`](https://github.com/apps/alxwlw-stack-bot) GitHub App,
 which a consumer installs on its own repositories. It asks for exactly what opening that PR and closing the ones it replaces takes —
