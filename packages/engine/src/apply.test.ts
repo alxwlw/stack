@@ -264,3 +264,39 @@ test('splice файла, которого нет в снимке, — ошибк
 		]),
 	).toThrow('w.yml: splice needs the file');
 });
+
+// Документ с `---`, опустевший от удалений, — не пустой: его содержимое — null-скаляр.
+test.each([
+	[
+		'без комментария',
+		'---\ncatalog:\n  react: 19.0.0\n',
+		'---\ncatalogs:\n  libs:\n    react: 19.3.1\n',
+	],
+	[
+		'комментарий под `---` остаётся',
+		'---\n# шапка\n\ncatalog:\n  react: 19.0.0\n',
+		'---\n# шапка\ncatalogs:\n  libs:\n    react: 19.3.1\n',
+	],
+	[
+		'комментарий в строке `---` остаётся',
+		'--- # шапка\ncatalog:\n  react: 19.0.0\n',
+		'---\n# шапка\ncatalogs:\n  libs:\n    react: 19.3.1\n',
+	],
+])('запись в документ с `---`, опустевший от удалений, — %s', (_, current, expected) => {
+	const changes: Change[] = [
+		{ file: W, kind: 'yaml-delete', path: ['catalog', 'react'] },
+		{ file: W, kind: 'yaml-set', path: ['catalogs', 'libs', 'react'], value: '19.3.1' },
+	];
+	expect(render(current, changes)).toBe(expected);
+});
+
+test('запись в документ из явного null — комментарий над ним остаётся', () => {
+	const change: Change = { file: W, kind: 'yaml-set', path: ['a'], value: 'x' };
+	expect(render('# шапка\n~\n', [change])).toBe('# шапка\na: x\n');
+});
+
+test('запись в документ из одного значения — ошибка, значение не затирается', () => {
+	expect(() => render('5\n', [setIn('a')])).toThrow(
+		'Expected a YAML collection as document contents',
+	);
+});

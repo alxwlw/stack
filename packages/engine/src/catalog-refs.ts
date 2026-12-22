@@ -46,7 +46,7 @@ export const orList = (items: readonly string[]): string => items.map((s) => `"$
 // doc.getIn() возвращает unknown: скаляр (обычный случай) или узел yaml-коллекции,
 // если запись каталога сломана (не скаляр). String() на объекте даёт "[object Object]" —
 // JSON.stringify честно показывает, что там на самом деле.
-export function displayValue(v: unknown): string {
+function displayValue(v: unknown): string {
 	if (v == null) return String(v);
 	if (typeof v === 'string') return v;
 	if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'bigint') return v.toString();
@@ -92,7 +92,7 @@ export function catalogEntry(
 }
 
 /** Запись `overrides`: ключ как написан и текст значения; записи без значения в списке нет. */
-export interface OverrideEntry {
+interface OverrideEntry {
 	file: string;
 	path: 'overrides' | 'pnpm.overrides';
 	key: string;

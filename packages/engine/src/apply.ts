@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { applyEdits, modify } from 'jsonc-parser';
-import { isScalar, isSeq, parseDocument } from 'yaml';
+import { type Document, isScalar, isSeq, parseDocument } from 'yaml';
 
 import type { Change } from './findings.ts';
 import { spliceText } from './text-edits.ts';
@@ -26,7 +26,15 @@ function renderYaml(file: string, current: string, changes: Change[]): string {
 	for (const path of flow) text = deleteEntry(file, text, path, kept);
 	if (writes.length === 0) return text;
 
-	const doc = parseDocument(text);
+	const doc: Document = parseDocument(text);
+	// Документ с `---`, опустевший от удалений, держит null-скаляр: setIn в такой не пишет.
+	const top = doc.contents;
+	if (isScalar(top) && top.value === null) {
+		const map = doc.createNode({});
+		// yaml держит комментарии опустевшего документа на этом скаляре.
+		map.commentBefore = [top.commentBefore, top.comment].filter(Boolean).join('\n') || null;
+		doc.contents = map;
+	}
 	for (const c of writes) {
 		// Ключ без значения на пути записи (был таким или опустел от удаления): setIn в такой не пишет.
 		for (let depth = 1; depth < c.path.length; depth++) {
