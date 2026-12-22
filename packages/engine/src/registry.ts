@@ -33,7 +33,7 @@ export interface WaitOptions {
 	sleep?: (ms: number) => Promise<void>;
 }
 
-// Abbreviated-документ: те же заголовки, что у шага ожидания в sync.yml.
+// Abbreviated-документ: тот же Accept шлёт bun при установке, и CDN отдаёт ту же запись.
 const ACCEPT = 'application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8, */*';
 
 interface Packument {
@@ -85,7 +85,7 @@ export function npmRegistryReader(timeoutMs = 30_000): Registry {
 			try {
 				// HEAD на tarball уходит, только когда packument уже перечисляет версию. Проба до публикации
 				// могла бы закэшировать в CDN 404 на URL tarball, и `npm install` после публикации получил бы
-				// этот 404 (ответ на открытый вопрос DX-205).
+				// этот 404.
 				// Ровно dist.tarball из packument, без своих заголовков и query: проба должна видеть то же, что npm install.
 				res = await fetch(tarball, { method: 'HEAD', signal: AbortSignal.timeout(timeoutMs) });
 			} catch (e) {
@@ -116,7 +116,7 @@ export async function waitVisible(
 	for (let i = 1; i <= opts.attempts; i++) {
 		const left: Pending[] = [];
 		for (const w of pending) {
-			// Сбой реестра (5xx, сеть) — «ещё не видно» на этой попытке, как в старом шаге sync.yml; его message — причина.
+			// Сбой реестра (5xx, сеть) — «ещё не видно» на этой попытке; его message — причина.
 			// Читатель бросает только Error, поэтому приведение `as Error` верно.
 			let why: string;
 			try {

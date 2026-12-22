@@ -17,7 +17,7 @@ export const SEMVER_RE = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
 
 /**
  * `github.event.workflow_run.head_branch` для пуша тега — это ИМЯ ТЕГА (`v1.2.3`), не голая
- * версия. `sync.yml` ждёт в реестре `@alxwlw/stack@${VERSION}` и зовёт `bunx` с ней же — необрезанный
+ * версия. `sync.yml` зовёт `bunx @alxwlw/stack@${VERSION}` — необрезанный
  * префикс (`v1.2.3`) такой версии не находит, и каждый потребитель падает (см. docs/release.md,
  * «VERSION arrives with the tag prefix»). Валидирует результат и падает громко на
  * мусоре, а не молча шлёт его по всем потребителям.

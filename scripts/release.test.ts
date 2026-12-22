@@ -188,7 +188,7 @@ describe('publishAll', () => {
 describe('WAIT_BUDGET', () => {
 	test('бюджет CLI совпадает с docs/release.md', () => {
 		const docs = readFileSync(join(REPO_ROOT, 'docs/release.md'), 'utf8');
-		const m = /waits \((\d+) attempts, (\d+) s apart\)/.exec(docs);
+		const m = /the job waits \((\d+) attempts, (\d+) s apart\)/.exec(docs);
 		expect(m).not.toBeNull();
 		expect(WAIT_BUDGET).toEqual({
 			attempts: Number(m?.[1]),
@@ -469,11 +469,15 @@ describe('CLI', () => {
 	});
 
 	// publish целиком: фейковый npm пишет argv и cwd в журнал, preload подменяет fetch фейковым реестром.
-	function publishRun(npmExit: number): {
+	function publishRun(
+		npmExit: number,
+		headStatus = 200,
+	): {
 		code: number | null;
 		calls: { argv: string[]; cwd: string }[];
 		heads: string[];
 		out: string;
+		err: string;
 	} {
 		const root = packagesTree(['a', 'b', 'c', 'd']);
 		const man = (dir: string, version: string, extra = ''): void =>
@@ -491,14 +495,16 @@ describe('CLI', () => {
 			join(root, 'fake-npm.js'),
 			`require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd() }) + '\\n');\nprocess.exit(${npmExit});\n`,
 		);
-		// b уже в реестре; остальные видны после того, как фейковый npm был вызван в их каталоге. HEAD на tarball отдаёт 200.
+		// b уже в реестре; остальные видны после того, как фейковый npm был вызван в их каталоге. HEAD на tarball отдаёт headStatus;
+		// при отказе паузы между попытками не ждут.
 		writeFileSync(
 			join(root, 'preload.js'),
 			`const fs = require('node:fs');
+${headStatus === 200 ? '' : 'globalThis.setTimeout = (fn) => setImmediate(fn);'}
 globalThis.fetch = async (url, init) => {
 	if (init?.method === 'HEAD') {
 		fs.appendFileSync(${JSON.stringify(heads)}, String(url) + '\\n');
-		return new Response(null, { status: 200 });
+		return new Response(null, { status: ${headStatus} });
 	}
 	const dir = decodeURIComponent(String(url).split('/').pop()).replace('@x/', '');
 	const calls = fs.existsSync(${JSON.stringify(log)}) ? fs.readFileSync(${JSON.stringify(log)}, 'utf8') : '';
@@ -525,7 +531,13 @@ globalThis.fetch = async (url, init) => {
 		const headLines = existsSync(heads)
 			? readFileSync(heads, 'utf8').split('\n').filter(Boolean)
 			: [];
-		return { code: r.exitCode, calls, heads: headLines, out: r.stdout.toString() };
+		return {
+			code: r.exitCode,
+			calls,
+			heads: headLines,
+			out: r.stdout.toString(),
+			err: r.stderr.toString(),
+		};
 	}
 
 	test('publish: зовёт npm publish с флагами по порядку, пропускает выложенные и private, код 0', () => {
@@ -549,6 +561,13 @@ globalThis.fetch = async (url, init) => {
 
 	test('publish: npm вышел с ненулевым кодом — код 1', () => {
 		expect(publishRun(3).code).toBe(1);
+	});
+
+	test('publish: tarball так и не отдаётся — код 1, пакет и причина названы', () => {
+		const { code, err } = publishRun(0, 404);
+		expect(code).toBe(1);
+		expect(err).toContain('за 60 попыток');
+		expect(err).toContain('@x/a@1.0.0 (в packument есть, tarball не отдаётся)');
 	});
 
 	test('check-tag с текущей версией — код 0', () => {

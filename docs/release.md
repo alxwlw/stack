@@ -54,8 +54,7 @@ pnpm changeset --minor @alxwlw/stack -m 'The canon gains the `foo` input.'
 3. Read the diff: the version and the changelog texts. A new package needs nothing extra here: `release.ts`
    finds every `packages/*` directory with a `package.json` by itself, and the `publish` job publishes whatever it finds, so
    there is no workflow edit, except the first release of a new package name (see
-   [First release of a new package name](#first-release-of-a-new-package-name)). Nothing else lists the packages: the consumer-side wait covers
-   `@alxwlw/stack` and every Own package among its dependencies, and `stack sync-pr`
+   [First release of a new package name](#first-release-of-a-new-package-name)). Nothing else lists the packages: `stack sync-pr`
    waits for the Own packages, the `@alxwlw/*` entries of the `dev` catalog and the `@alxwlw/*`
    dependencies of `@alxwlw/stack`.
 4. Run the repository gates: `bun test`, `pnpm exec oxlint --type-aware`, `pnpm exec oxfmt --check .`,
@@ -128,12 +127,14 @@ repository list could not be read, every repository whose workflow could not be 
 dispatch; the message of each is dropped, because it can name the consumer. A run with `failed > 0` or with
 `consumers: 0` ends red.
 
-On the consumer side the reusable `sync.yml` keeps a short safety wait (12 attempts) for
-`@alxwlw/stack@X.Y.Z` and for every Own package among its dependencies, which `bunx` installs, in case
-the consumer's runner sees the registry later than the publisher did, then runs
-`bunx @alxwlw/stack@X.Y.Z sync-pr`; the command waits for every Own package, the `@alxwlw/*` entries of
-the canon's `dev` catalog and the `@alxwlw/*` dependencies of `@alxwlw/stack` (12 attempts) before
-`pnpm install`, then opens the PR.
+On the consumer side the reusable `sync.yml` runs `bunx @alxwlw/stack@X.Y.Z sync-pr` right away: the registry
+was already waited for in `publish`. Before `pnpm install`,
+`stack sync-pr` waits (12 attempts, 10 s apart) for every Own package, the `@alxwlw/*` entries of the canon's
+`dev` catalog and the `@alxwlw/*` dependencies of `@alxwlw/stack`; then it opens the PR. If a consumer's runner
+sees the registry later than the publisher did, `bunx` exits with code 1 before anything is changed. The log says
+`No version matching "X.Y.Z" found for specifier "<package>" (but package exists)`, where the package is
+`@alxwlw/stack` or one of its `@alxwlw/*` dependencies, or, when the version is listed and its tarball is not
+served yet, `GET <tarball URL> - 404`. Re-run that consumer with the command at the end of «After a release».
 
 ### List the consumers
 
@@ -149,7 +150,7 @@ and this is the one mode that prints repository names.
 For a tag push, `github.event.workflow_run.head_branch` is the tag name (`v1.2.3`), not the bare
 version. `rollout.yml` passes it as `VERSION`, and `stripTagPrefix` in `scripts/release.ts` removes the
 leading `v` and throws on anything that is not a semver version. Without that, the consumer's `sync.yml`
-would wait for, and `bunx` would ask for, `@alxwlw/stack@v1.2.3`, a version that does not exist, so every
+would ask `bunx` for `@alxwlw/stack@v1.2.3`, a version that does not exist, so every
 consumer would fail; and a stray ref such as `main` would be fanned out to every consumer.
 
 ### Why the rollout job skips install
