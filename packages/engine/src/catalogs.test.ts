@@ -172,7 +172,7 @@ const dev = (...rows: string[]) =>
 const deps = (refs: Record<string, string>, section = 'devDependencies') =>
 	JSON.stringify({ [section]: refs });
 const drift = (files: Record<string, string>) =>
-	planCatalogs(testRepo(both, { 'packages/catalog-refs/package.json': null, ...files }), both);
+	planCatalogs(testRepo(both, { 'packages/catalog-refs/package.json': null, ...files }), both, []);
 const brief = (files: Record<string, string>) => drift(files).map((d) => `${d.code} ${d.target}`);
 
 test('нужная запись: нет — catalog-missing, другая версия — catalog-drift', () => {
@@ -262,7 +262,7 @@ test('пакет в двух группах канона: нужна запис�
 		'pnpm-workspace.yaml': dev('react: 19.2.7'),
 		'package.json': deps({ react: 'catalog:libs' }),
 	});
-	expect(planCatalogs(repo, c).map((d) => `${d.code} ${d.target}`)).toStrictEqual([
+	expect(planCatalogs(repo, c, []).map((d) => `${d.code} ${d.target}`)).toStrictEqual([
 		'catalog-unused catalogs.dev.react',
 		'catalog-missing catalogs.libs.react',
 	]);

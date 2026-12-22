@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import type { Canon } from './canon.ts';
 import { check, syncRepo } from './check.ts';
 import type { Exception } from './exceptions.ts';
+import type { Drift } from './findings.ts';
 import type { RuleName } from './rule-settings.ts';
 import { catalogRefsFiles, repoDir, testCanon, testRepo } from './testkit.ts';
 import { rulesOnly, TEST_SETTINGS } from './testkit-sources.ts';
@@ -77,20 +78,31 @@ test('catalog:default — находка с каталогом default, в со�
 });
 
 test.each([
-	['ключ catalog', 'catalog:\n  typescript: 7.1.0-beta\n', 'default'],
-	['catalogs.default', '  default:\n    typescript: 7.1.0-beta\n', 'default'],
-	['другой каталог', '  legacy:\n    typescript: 7.1.0-beta\n', 'legacy'],
-	['другая группа канона', '  libs:\n    react: 19.2.7\n    typescript: 7.1.0-beta\n', 'libs'],
-])('та же запись в чужом каталоге (%s) — находка', (_, tail, catalog) => {
-	expect(found({ 'pnpm-workspace.yaml': `${WS_DEV}${tail}` })).toStrictEqual([
-		{
-			code: 'catalog-source',
-			target: `catalogs.${catalog}.typescript`,
-			message: `typescript 7.1.0-beta is also an entry of catalog "${catalog}": the canon keeps it in "dev"`,
-			catalog,
-			name: 'typescript',
-		},
-	]);
+	['ключ catalog', 'catalog:\n  typescript: 7.1.0-beta\n', 'default', ['catalog']],
+	[
+		'catalogs.default',
+		'  default:\n    typescript: 7.1.0-beta\n',
+		'default',
+		['catalogs', 'default'],
+	],
+	['другой каталог', '  legacy:\n    typescript: 7.1.0-beta\n', 'legacy', ['catalogs', 'legacy']],
+	[
+		'другая группа канона',
+		'  libs:\n    react: 19.2.7\n    typescript: 7.1.0-beta\n',
+		'libs',
+		['catalogs', 'libs'],
+	],
+])('та же запись в чужом каталоге (%s) — находка с удалением записи', (_, tail, catalog, at) => {
+	const moved: Drift = {
+		code: 'catalog-source',
+		target: `catalogs.${catalog}.typescript`,
+		message: `typescript 7.1.0-beta is also an entry of catalog "${catalog}": the canon keeps it in "dev"`,
+		catalog,
+		name: 'typescript',
+		fix: `catalog ${catalog}.typescript: 7.1.0-beta → —`,
+		change: { kind: 'yaml-delete', file: 'pnpm-workspace.yaml', path: [...at, 'typescript'] },
+	};
+	expect(found({ 'pnpm-workspace.yaml': `${WS_DEV}${tail}` })).toStrictEqual([moved]);
 });
 
 test.each([
@@ -108,13 +120,21 @@ test.each([
 	);
 });
 
-test.each(['peerDependencies', 'optionalDependencies'])('%s не читается', (section) => {
+test.each(['peerDependencies', 'optionalDependencies'])('%s читается', (section) => {
 	expect(
 		found({
 			'pnpm-workspace.yaml': WS,
 			'packages/a/package.json': pkg('"typescript": "catalog:"', section),
 		}),
-	).toStrictEqual([]);
+	).toStrictEqual([
+		{
+			code: 'catalog-source',
+			target: 'packages/a/package.json:typescript',
+			message: 'typescript is declared as "catalog:" instead of "catalog:dev"',
+			catalog: 'default',
+			name: 'typescript',
+		},
+	]);
 });
 
 test('dependencies — не словарь: пропускается без падения', () => {
@@ -229,7 +249,7 @@ test('нет pnpm-workspace.yaml — находок нет, файл не раз
 	]);
 });
 
-test('sync ничего не пишет по находкам правила', () => {
+test('пара другого мажора — отчёт: sync ничего не пишет', () => {
 	const c = canonWith(['catalog-source']);
 	const dir = repoDir({
 		...catalogRefsFiles(c),

@@ -1,6 +1,7 @@
 import { checkActionInputPins, planActionInputPins } from './action-input-pins-rule.ts';
 import { applyChanges } from './apply.ts';
 import type { Canon } from './canon.ts';
+import { planCatalogMoves } from './catalog-moves.ts';
 import { checkCatalogSource } from './catalog-source.ts';
 import { checkCatalogs, planCatalogs } from './catalogs.ts';
 import {
@@ -38,7 +39,10 @@ export const RULE_MODULES = {
 	},
 	'package-manager': { plan: (repo, canon) => planPackageManager(repo, canon) },
 	'inline-version': { report: (repo, canon) => checkInlineVersions(repo, canon) },
-	'catalog-source': { report: (repo, canon) => checkCatalogSource(repo, canon) },
+	'catalog-source': {
+		plan: (repo, canon, _params, exceptions) => planCatalogMoves(repo, canon, exceptions),
+		report: (repo, canon, _params, exceptions) => checkCatalogSource(repo, canon, exceptions),
+	},
 	'engines-node': { report: (repo, canon) => checkEnginesNode(repo, canon) },
 	'renovate-preset': {
 		report: (repo, canon, params) => checkRenovatePreset(repo, canon, params.preset),
@@ -63,18 +67,21 @@ export const RULE_MODULES = {
 } satisfies RuleTable;
 
 // План дрейфа: всё, что sync умеет закрыть, в порядке применения — файлы, каталоги, затем правки включённых
-// правил в порядке RULE_NAMES (release-age, release-age-exclude, packageManager, ветка по умолчанию moon, копии пинов тулчейна,
-// входы action). Правки одного файла друг от друга не зависят: вставки разных правил sync сливает в один
+// правил в порядке RULE_NAMES (release-age, release-age-exclude, packageManager, перевод ссылок в каталог канона, ветка по
+// умолчанию moon, копии пинов тулчейна, входы action). На итог порядок не влияет: нужные записи каталогов planCatalogs
+// считает по ссылкам после перевода, поэтому второй sync ничего не меняет. Правки одного файла друг от друга не зависят: вставки разных правил sync сливает в один
 // список по смещениям, и они не пересекаются — правила не правят одно значение (названия входов в настройках
 // канона не совпадают, а литерал под якорем или за ссылкой правило входа action не заменяет). Файлы, которые
 // пишет канон целиком, правила вставок не читают, так что запись канона с вставками не сталкивается.
-// sync применяет любое подмножество правок. Исключения нужны правилам, чей план зависит от удержанного:
-// копиям пинов (удержанный .prototools меняет, с какими пинами они сверяются) и записям release-age-exclude
-// (удержанный ключ minimumReleaseAge не будет записан, и записи ему не нужны); сами находки гасит resolve.
+// sync применяет любое подмножество правок; правки одной пары catalog-source держит один адрес исключения, порознь
+// они не удерживаются. Исключения нужны тем, чей план зависит от удержанного: каталогам (ссылки удержанной пары
+// остаются на прежнем каталоге), переводу ссылок (под удержанную запись канона пара не переводится), копиям пинов
+// (удержанный .prototools меняет, с какими пинами они сверяются) и записям release-age-exclude (удержанный ключ
+// minimumReleaseAge не будет записан, и записи ему не нужны); сами находки гасит resolve.
 export function plan(repo: Repo, canon: Canon, exceptions: readonly Exception[] = []): Drift[] {
 	return [
 		...planFiles(repo, canon),
-		...planCatalogs(repo, canon),
+		...planCatalogs(repo, canon, exceptions),
 		...planRules(RULE_MODULES, repo, canon, exceptions),
 	];
 }
@@ -96,8 +103,8 @@ function resolveWith(
 		[
 			...plan(repo, canon, exceptions),
 			...repo.unreadable,
-			...checkCatalogs(repo, canon),
-			...reportRules(RULE_MODULES, repo, canon),
+			...checkCatalogs(repo, canon, exceptions),
+			...reportRules(RULE_MODULES, repo, canon, exceptions),
 			...groupFindings,
 		],
 		exceptions,

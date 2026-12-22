@@ -277,6 +277,7 @@ test('$имя читает optionalDependencies первыми, затем depen
 		),
 	);
 	expect(out.map((f) => f.message)).toStrictEqual([
+		'typescript is declared as "catalog:legacy" instead of "catalog:dev"',
 		'overrides set typescript to "$typescript" ("catalog:legacy" in package.json) instead of "catalog:dev"',
 	]);
 	expect(

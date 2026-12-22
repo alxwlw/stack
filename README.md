@@ -83,14 +83,15 @@ from that point on). Running `sync` again with nothing changed touches nothing (
 Anything held by an exception (see [Exceptions](#exceptions)) is left as it is: `sync` prints it
 as `allowed (<reason>): …` and moves on, and `check` reports the same item as allowed — `sync`
 never turns a held item into a stale exception. (Among `check`'s report-only rules — `engines.node`,
-a Renovate config without the canon preset, a leftover Dependabot config, inline versions, a package of the canon
-taken from another catalog (`catalog-source`), a seed that no longer extends the canon, a needed entry of a catalog that
-is a YAML alias — none is something `sync` fixes.)
+a Renovate config without the canon preset, a leftover Dependabot config, inline versions, a seed that no longer
+extends the canon, a needed entry of a catalog that is a YAML alias — none is something `sync` fixes. A package of the
+canon taken from another catalog (`catalog-source`) is fixed or only reported, depending on the entry.)
 
 An entry of the canon's catalogs is **needed** when something takes it as `catalog:<catalog>`: `dependencies`,
 `devDependencies`, `peerDependencies` or `optionalDependencies` of a `package.json`, or a value in `overrides` of
 `pnpm-workspace.yaml` or in `pnpm.overrides` of the root `package.json` (keys such as `parent>package` and
-`package@version` count). `sync` writes a needed entry (`catalog-missing`, `catalog-drift`) and deletes one that
+`package@version` count). References are counted as the same run leaves them, after `catalog-source` (below) has moved
+those it can. `sync` writes a needed entry (`catalog-missing`, `catalog-drift`) and deletes one that
 nothing takes, at any version (`catalog-unused`): the comment right above it goes with it, and so does a catalog that
 is left empty. An inline version takes nothing. A `package.json` under `node_modules`, `dist`, `build` or a hidden
 directory is not read, so a reference there does not count.
@@ -296,20 +297,42 @@ version in the field and the `.prototools` pin silently stops applying. An excep
 `.prototools` holds this field back too.
 
 The rule `catalog-source` reports a canon package that the repository takes from a catalog other than the one
-the canon keeps it in. It reads four places: a reference in `dependencies` or `devDependencies` of a `package.json`
-(`catalog:`, `catalog:default` and `catalog:<name>` all name a catalog, and spaces around the name do not count) that
-points at a catalog the canon does not keep the package in; an entry for the same package in such a catalog of
-`pnpm-workspace.yaml` (the `catalog` key is the catalog `default`); the `overrides` of `pnpm-workspace.yaml`; and the
-`pnpm.overrides` of the root `package.json`. An `overrides` entry keyed by the name of a canon package is not reported
+the canon keeps it in. It reads four places: a reference in `dependencies`, `devDependencies`, `peerDependencies` or
+`optionalDependencies` of a `package.json` (`catalog:`, `catalog:default` and `catalog:<name>` all name a catalog, and
+spaces around the name do not count) that points at a catalog the canon does not keep the package in; an entry for the
+same package in such a catalog of `pnpm-workspace.yaml` (the `catalog` key is the catalog `default`); the `overrides`
+of `pnpm-workspace.yaml`; and the `pnpm.overrides` of the root `package.json`.
+
+`sync` moves such a package to the canon's catalog: every `package.json` reference to it from that other catalog
+becomes `catalog:<the canon's catalog>`, its entry in the other catalog is deleted, and the canon's entry is written at
+the canon's version, all in one run. The references and the entry move together or not at all; an entry that nothing
+refers to is only deleted. The version can go down as well as up, and a range in the entry gives way to the canon's
+exact version, for `peerDependencies` too. The package moves when all of this is true, and is only reported otherwise:
+
+- the entry is a version, or a `^` or `~` range, of the canon's major (for `0.x`, of the canon's minor too). Another
+  major, `^18 || ^19`, `>=5 <8`, `latest` and an `npm:` alias stay: a new major is the repository's decision;
+- no `overrides` entry takes the package from that catalog, neither as `catalog:<name>` nor as `$<package>` through the
+  root `package.json`: it sets the version for the whole graph;
+- the other catalog has one entry for the package that `sync` can delete: a one-line version with no YAML anchor or
+  alias on it or above it, as for an unused entry;
+- the canon keeps the package in one catalog only, and `sync` can write there: that catalog is not a YAML alias, and no
+  exception holds the canon's own entry (one without `rule`, with `catalog-drift`, or, while the entry is absent, with
+  `catalog-missing`);
+- every `package.json` parses.
+
+To move the rest by hand, point the references at the canon's catalog (those in `overrides` too), delete the old entry and run `stack sync`. To
+keep a package in its own catalog, hold it with an exception (see [Exceptions](#exceptions)). An inline version is
+never moved: `inline-version` only reports it.
+
+`overrides` are only reported. An `overrides` entry keyed by the name of a canon package is not reported
 when its value is `catalog:<the canon's catalog of that package>` (a reference to another canon group is reported),
 the version the canon pins, `workspace:…`, or `$<same name>` while the root `package.json` takes that package in one
 of those ways: like pnpm, the rule looks the name up in `optionalDependencies`, then `dependencies`, then
 `devDependencies`. Anything else, such as `catalog:`, another catalog, a range, `-` or `$<other name>`, is reported.
 Prefer the `catalog:` form: a literal version has to be raised by hand with every canon release that moves the
-package, because `sync` does not touch `overrides`. Keys such as `parent>package` and `package@version` are not read,
-and references in `peerDependencies` and `optionalDependencies` are not checked. The rule only reports: `sync` changes
-nothing for it, and a canon that does not list the rule gets no findings from it. A catalog group that the repository
-did not enable is not part of the canon, so its packages are not checked.
+package, because `sync` does not touch `overrides`. Keys such as `parent>package` and `package@version` are not
+reported. A canon that does not list the rule gets no findings from it, and nothing is moved. A catalog group that the
+repository did not enable is not part of the canon, so its packages are not checked.
 
 Wire `check` into CI to fail the build on drift instead of finding out later:
 
@@ -491,8 +514,8 @@ Upgrading to the release that turns the version rules on: the first `stack/v<ver
 `minimumReleaseAge` (written as 1440), the moon, uv and bun pin copies, the Playwright image tag, the foundry
 `version` input and a bare `latest` of any pinned tool. `check` stays red on what only a hand can fix: a
 `foundry-rs/foundry-toolchain` step without the `version` input, a `minimumReleaseAge` below 1440, and a package of
-the canon taken from another catalog (`catalog-source`: a `package.json` reference, an entry of another catalog, an
-`overrides` entry). In that PR, fix the place or hold it with an exception:
+the canon taken from another catalog that `sync` does not move (`catalog-source`: another major, an `overrides` entry,
+an entry with a YAML anchor). In that PR, fix the place or hold it with an exception:
 `{ "file": "<path>", "rule": "<code>", "reason": "…" }`, and for a catalog entry
 `{ "catalog": "<name>", "name": "<package>", "rule": "catalog-source", "reason": "…" }` (an `overrides` entry is not
 held by it: fix it). An explicit `minimumReleaseAge` turns on the strict mode of pnpm: a version younger than the age
@@ -560,7 +583,7 @@ updates.
 
 ## Exceptions
 
-A drifted or missing canon **file**, a missing or too small `minimumReleaseAge`, a gitleaks, oxlint or tsconfig seed that no longer extends the canon, a catalog entry that's missing, off-version or unused, a Dockerfile or workflow
+A drifted or missing canon **file**, a missing or too small `minimumReleaseAge`, a gitleaks, oxlint or tsconfig seed that no longer extends the canon, a catalog entry that's missing, off-version or unused, a canon package taken from another catalog, a Dockerfile or workflow
 whose pin copies differ from `.prototools`, or a workflow whose action input differs from the canon's settings, can be held back by an exception in `.stack.jsonc` — an exception addresses one file or one catalog entry (several
 exceptions may name the same address, for instance narrowed to different rules), `reason` required on both shapes. A held item is suppressed in `check` and left untouched by `sync`:
 
@@ -585,7 +608,8 @@ reason covers both symptoms of the same decision. It also keeps an entry that no
 An exception for the rule `catalog-source` names the other catalog (`"default"` stands for `catalog:`, the
 `catalog` key and `catalogs.default`): it holds every reference to the package from that catalog and the package's
 entry in it, but neither the entry the canon keeps nor an `overrides` entry, which changes the version for the whole
-graph. Without `rule`, a `catalog`+`name` exception also holds the `inline-version` finding of that package:
+graph. `sync` then leaves the references and the entry where they are and does not add the canon's entry for them.
+Without `rule`, a `catalog`+`name` exception also holds the `inline-version` finding of that package:
 
 ```jsonc
 {

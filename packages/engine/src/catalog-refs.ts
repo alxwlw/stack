@@ -1,6 +1,6 @@
 // Чтение каталогов репозитория: ссылки `catalog:<имя>` в разделах зависимостей package.json и в `overrides`, записи
-// каталогов pnpm-workspace.yaml. По ним решается, нужна ли запись каталога канона (catalogs.ts) и откуда взят пакет
-// канона (catalog-source.ts).
+// каталогов pnpm-workspace.yaml. По ним решается, нужна ли запись каталога канона (catalogs.ts), откуда взят пакет
+// канона (catalog-source.ts) и переводится ли он в каталог канона (catalog-moves.ts).
 import { isAlias, isMap, isNode, isScalar, type YAMLMap } from 'yaml';
 
 import type { Canon } from './canon.ts';
@@ -137,7 +137,7 @@ export function rootSpec(repo: Repo, name: string): string | undefined {
 
 // Имя пакета, версию которого меняет ключ `overrides`: `родитель>пакет`, `пакет@диапазон`. Разделитель — `>`,
 // перед которым нет пробела, `|` или `@` (там он — часть диапазона): так делит ключ pnpm.
-function overrideName(key: string): string {
+export function overrideName(key: string): string {
 	const at = key.search(/[^ |@]>/);
 	const target = at < 0 ? key : key.slice(at + 2);
 	// С единицы: `@` в начале — область имени, а не версия.

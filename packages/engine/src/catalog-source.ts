@@ -1,82 +1,9 @@
-import { isMap, isScalar, type YAMLMap } from 'yaml';
-
 import type { Canon } from './canon.ts';
-import {
-	canonGroups,
-	catalogRef,
-	mapOf,
-	orList,
-	overrideEntries,
-	rootSpec,
-	textOf,
-} from './catalog-refs.ts';
-import type { Finding } from './findings.ts';
+import { pairFindings } from './catalog-moves.ts';
+import { canonGroups, catalogRef, orList, overrideEntries, rootSpec } from './catalog-refs.ts';
+import type { Exception } from './exceptions.ts';
+import { type Finding, isDrift } from './findings.ts';
 import { type Repo, WORKSPACE_FILE } from './repo.ts';
-
-// Ссылки `catalog:…` в dependencies и devDependencies на пакет канона не из его группы.
-function checkRefs(repo: Repo, groups: ReadonlyMap<string, readonly string[]>): Finding[] {
-	const findings: Finding[] = [];
-	for (const [file, pkg] of repo.packages) {
-		for (const section of ['dependencies', 'devDependencies'] as const) {
-			const deps: unknown = pkg[section];
-			if (typeof deps !== 'object' || deps === null) continue;
-			for (const [name, spec] of Object.entries(deps)) {
-				if (typeof spec !== 'string') continue;
-				const catalog = catalogRef(spec);
-				const own = groups.get(name);
-				if (catalog === undefined || own === undefined || own.includes(catalog)) continue;
-				findings.push({
-					code: 'catalog-source',
-					target: `${file}:${name}`,
-					message: `${name} is declared as "${spec}" instead of ${orList(own.map((g) => `catalog:${g}`))}`,
-					catalog,
-					name,
-				});
-			}
-		}
-	}
-	return findings;
-}
-
-// Записи `catalog` (каталог `default`), затем `catalogs.<имя>` в порядке файла.
-function catalogsOf(repo: Repo): [string, YAMLMap][] {
-	const doc = repo.workspace;
-	if (doc === undefined || !isMap(doc.contents)) return [];
-	const out: [string, YAMLMap][] = [];
-	const single = mapOf(doc.get('catalog', true), repo);
-	if (single !== undefined) out.push(['default', single]);
-	const many = mapOf(doc.get('catalogs', true), repo);
-	if (many !== undefined) {
-		for (const pair of many.items) {
-			const group = mapOf(pair.value, repo);
-			if (group !== undefined && isScalar(pair.key)) out.push([String(pair.key.value), group]);
-		}
-	}
-	return out;
-}
-
-// Записи пакетов канона в каталогах, которых канон для них не называет.
-function checkEntries(repo: Repo, groups: ReadonlyMap<string, readonly string[]>): Finding[] {
-	const findings: Finding[] = [];
-	for (const [catalog, node] of catalogsOf(repo)) {
-		for (const pair of node.items) {
-			if (!isScalar(pair.key)) continue;
-			const name = String(pair.key.value);
-			const own = groups.get(name);
-			if (own === undefined || own.includes(catalog)) continue;
-			const version = textOf(pair.value, repo);
-			if (version === undefined) continue;
-			findings.push({
-				code: 'catalog-source',
-				target: `catalogs.${catalog}.${name}`,
-				message: `${name} ${version} is also an entry of catalog "${catalog}": the canon keeps it in ${orList(own)}`,
-				catalog,
-				name,
-			});
-		}
-	}
-	return findings;
-}
 
 // Годится ли значение записи `overrides` для пакета канона из групп `own`: ссылка на его группу, версия канона
 // или `workspace:…`.
@@ -129,13 +56,18 @@ function checkOverrides(
 	});
 }
 
-/** Пакеты канона, взятые не из каталога канона: ссылки в package.json, записи чужих каталогов, затем `overrides`. */
-export function checkCatalogSource(repo: Repo, canon: Canon): Finding[] {
+/**
+ * Пакеты канона, взятые не из каталога канона, которые правят руками: пары, которые sync не переводит (ссылки в
+ * package.json и записи чужих каталогов), затем `overrides`. Переводимые пары отдаёт planCatalogMoves.
+ */
+export function checkCatalogSource(
+	repo: Repo,
+	canon: Canon,
+	exceptions: readonly Exception[],
+): Finding[] {
 	if (!repo.paths.has(WORKSPACE_FILE)) return [];
-	const groups = canonGroups(canon);
 	return [
-		...checkRefs(repo, groups),
-		...checkEntries(repo, groups),
-		...checkOverrides(repo, canon, groups),
+		...pairFindings(repo, canon, exceptions).filter((f) => !isDrift(f)),
+		...checkOverrides(repo, canon, canonGroups(canon)),
 	];
 }
