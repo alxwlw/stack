@@ -1,6 +1,5 @@
 // Канон acme на диске: пакет, в котором живёт свой вход из двух строк. Построен при загрузке модуля.
-import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -30,19 +29,9 @@ export function writeAcmeCanon(root: string): void {
 	);
 }
 
+// Убирать за собой не нужно: каталог живёт под корнем прогона (testkit-preload.ts).
 export const ACME_ROOT: string = mkdtempSync(join(tmpdir(), 'acme-canon-'));
 writeAcmeCanon(ACME_ROOT);
-// Каталог живёт столько же, сколько процесс, который его создал (DP-017).
-process.on('exit', () => rmSync(ACME_ROOT, { recursive: true, force: true }));
-// `bun test` выходит, не посылая 'exit': каталог убирает сторож — отдельный sh, который держит stdin-канал процесса и
-// стирает каталог на конце файла, когда процесс закончился. Сторож в своей группе процессов (detached: новый сеанс
-// без бинарника setsid, которого на macOS нет): раннер, который убивает группу после выхода (verify-task) или получает
-// Ctrl-C, его не заденет. stdout он наследует, поэтому читатель канала процесса видит конец потока только после уборки.
-const watcher = spawn('sh', ['-c', 'cat >/dev/null; rm -rf "$0"', ACME_ROOT], {
-	detached: true,
-	stdio: ['pipe', 'inherit', 'inherit'],
-});
-watcher.unref();
 export const ACME_CANON: CanonPackage = readCanonPackage(ACME_ROOT);
 export const ACME_ENTRY: string = join(ACME_ROOT, 'src', 'cli.ts');
 

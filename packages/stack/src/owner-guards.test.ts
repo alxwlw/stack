@@ -222,8 +222,6 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 	'testkit.ts': ["join(import.meta.dir, '..', '..', '..')"],
 	// Тест CLI читает соседний пакет repo-rules, не канон.
 	'cli.test.ts': ["join(import.meta.dir, '../../repo-rules/src/cli.mjs')"],
-	// Тест уборки каталога acme запускает его модуль дочерним процессом: соседний файл, не канон.
-	'acme.test.ts': ["join(import.meta.dir, 'testkit-acme.ts')"],
 	// Подставной канон «acme» пишет вход, который зовёт main.ts движка по абсолютному пути.
 	'testkit-acme.ts': ["join(import.meta.dir, 'main.ts')", "new URL('..', import.meta.url)"],
 	// Сторож исходников читает src/ движка; два фрагмента guardrails-markdownlint.ts и четыре образца — его данные.
@@ -437,14 +435,11 @@ test('фрагмент таблицы вычитается из проверки
 });
 
 const ACME_NEGATIVE = '/alxwlw|\\.stack\\.jsonc|\\bstack\\b/g';
-const ACME_OWN = "join(import.meta.dir, 'testkit-acme.ts')";
 
 test('исключение (д): фрагмент acme.test.ts проходит, прочее имя владельца в нём и тот же фрагмент в другом файле — нет', () => {
-	expect(sideViolations('acme.test.ts', `${ACME_OWN}; t.match(${ACME_NEGATIVE})`)).toStrictEqual(
-		[],
-	);
+	expect(sideViolations('acme.test.ts', `t.match(${ACME_NEGATIVE})`)).toStrictEqual([]);
 	expect(
-		sideViolations('acme.test.ts', `${ACME_OWN}; t.match(${ACME_NEGATIVE}); '@alxwlw/stack'`),
+		sideViolations('acme.test.ts', `t.match(${ACME_NEGATIVE}); '@alxwlw/stack'`),
 	).toStrictEqual(["owner: '@alxwlw/stack'"]);
 	expect(sideViolations('sample.test.ts', `t.match(${ACME_NEGATIVE})`)).toStrictEqual([
 		`owner: t.match(${ACME_NEGATIVE})`,
