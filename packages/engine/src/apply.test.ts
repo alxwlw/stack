@@ -156,6 +156,16 @@ test.each([
 		'a:\n  # why\n  b:\n    c: 2.0.0\nnext: 1\n',
 	],
 	['якорь', 'a:\n  b: &x\nown: *x\n', 'a:\n  b: &x\n    c: 2.0.0\nown: *x\n'],
+	[
+		'явный null под комментарием',
+		'a:\n  b:\n    # why\n    ~\n',
+		'a:\n  b:\n    # why\n    c: 2.0.0\n',
+	],
+	[
+		'оба комментария: в строке ключа и над явным null',
+		'a:\n  b: # one\n    # two\n    ~\n',
+		'a:\n  b:\n    # one\n    # two\n    c: 2.0.0\n',
+	],
 ])(
 	'yaml-set: ключ без значения на пути записи становится словарём — %s',
 	(_, current, expected) => {

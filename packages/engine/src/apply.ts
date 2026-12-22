@@ -35,7 +35,7 @@ function renderYaml(file: string, current: string, changes: Change[]): string {
 			if (!isScalar(node) || node.value !== null) continue;
 			const map = doc.createNode({});
 			// Комментарий из строки ключа встаёт над записью, а не под ней.
-			map.commentBefore = node.comment;
+			map.commentBefore = [node.commentBefore, node.comment].filter(Boolean).join('\n') || null;
 			map.anchor = node.anchor;
 			doc.setIn(at, map);
 		}
