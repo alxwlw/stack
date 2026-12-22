@@ -28,7 +28,7 @@ process.env.TMPDIR = root;
 // Свой сеанс (detached: без бинарника setsid, которого на macOS нет): раннер, который убивает группу после выхода или
 // получает Ctrl-C, сторожа не заденет. stdout он наследует, поэтому читатель канала процесса видит конец потока только
 // после уборки (кроме --parallel: там это канал рабочего процесса).
-const watcher = spawn('sh', ['-c', '(cat <&3 >/dev/null; rm -rf "$0") &', root], {
+const watcher = spawn('sh', ['-c', '(cat <&3 >/dev/null && rm -rf "$0") &', root], {
 	detached: true,
 	stdio: ['ignore', 'inherit', 'inherit', 'pipe'],
 });

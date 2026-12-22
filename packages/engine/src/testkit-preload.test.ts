@@ -35,7 +35,8 @@ test('probe', async () => {
 		await Bun.sleep(60_000);
 	}
 	if (process.env.PRELOAD_LATE !== undefined) {
-		// Сборка мусора закрыла бы канал сторожа, на который никто не ссылается.
+		// Страховка: начни bun закрывать при сборке мусора канал сторожа, на который никто не ссылается, корень пропал бы
+		// здесь. Сегодня (1.5.0) сборка канал не закрывает.
 		Bun.gc(true);
 		await Bun.sleep(1000);
 		mkdtempSync(join(tmpdir(), 'probe-late-'));
@@ -207,13 +208,32 @@ test(
 		// Не имя от mkdtemp: такое уборка не создавала и не трогает.
 		writeFileSync(join(tmp, 'stack-test-file.log'), '');
 		aged(join(tmp, 'stack-test-file.log'), 25);
+		// Оба якоря имени: хвост длиннее шести знаков и чужое начало.
+		for (const name of ['stack-test-results', 'my-stack-test-old000']) {
+			mkdirSync(join(tmp, name));
+			aged(join(tmp, name), 25);
+		}
 		const r = run(probe, tmp);
 		expect(r.code, r.err).toBe(0);
 		expect(readdirSync(tmp).toSorted()).toStrictEqual([
+			'my-stack-test-old000',
 			'other-old',
 			'stack-test-file.log',
 			'stack-test-new000',
+			'stack-test-results',
 		]);
+	},
+	TIMEOUT,
+);
+
+test(
+	'сбой cat у сторожа не стирает корень живого прогона',
+	() => {
+		const { tmp, probe } = sandbox();
+		const r = run(probe, tmp, [], fakeBin({ cat: 'exit 1' }).env);
+		expect(r.code, r.err).toBe(0);
+		// Такой корень остаётся уборке по возрасту.
+		expect(readdirSync(tmp)).toStrictEqual([expect.stringMatching(/^stack-test-/)]);
 	},
 	TIMEOUT,
 );
