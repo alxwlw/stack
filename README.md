@@ -320,6 +320,11 @@ exact version, for `peerDependencies` too. The package moves when all of this is
   `catalog-missing`);
 - every `package.json` parses.
 
+A nested `pnpm-workspace.yaml` (a sample, a template) is not edited: `sync` rewrites the references in its
+`package.json` files together with the root's, but changes catalogs in the root workspace file only. Give the nested file
+its `libs` or `dev` entry by hand or from the `stack:post-sync` script of a sync PR (see
+[Rollout to consumers](#rollout-to-consumers)), otherwise `pnpm install` there fails with `No catalog entry … was found`.
+
 To move the rest by hand, point the references at the canon's catalog (those in `overrides` too), delete the old entry and run `stack sync`. To
 keep a package in its own catalog, hold it with an exception (see [Exceptions](#exceptions)). An inline version is
 never moved: `inline-version` only reports it.

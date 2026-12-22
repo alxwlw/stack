@@ -91,7 +91,7 @@ One statement that a consumer departs from the canon, with a `code` (`FindingCod
 _Avoid_: violation, error, issue
 
 **Drift**:
-A finding that `stack sync` can close, because it carries a `Change` (an edit of one file as data) that `applyChanges` writes, one write per file. The changes to one file do not depend on each other, so `sync` can apply any subset of them: a held drift drops its change and the rest still apply. A finding without a change, such as `engines-node`, is only reported. `Drift`, `Change`, `isDrift` in `packages/engine/src/findings.ts`; `applyChanges` in `packages/engine/src/apply.ts`.
+A finding that `stack sync` can close, because it carries a `Change` (an edit of one file as data) that `applyChanges` writes, one write per file. A held drift drops its change and the rest still apply. The changes of one moved `catalog-source` pair (the references, the deletion of the old entry, the write of the canon's entry) are valid only together: one Exception address holds the references and the old entry, and a pair whose canon entry an Exception holds is not moved. A finding without a change, such as `engines-node`, is only reported. `Drift`, `Change`, `isDrift` in `packages/engine/src/findings.ts`; `applyChanges` in `packages/engine/src/apply.ts`.
 _Avoid_: diff, mismatch
 
 **Exception**:
