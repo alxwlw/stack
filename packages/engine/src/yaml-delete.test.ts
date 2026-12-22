@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
+import { parseDocument } from 'yaml';
 
 import { renderChanges } from './apply.ts';
 import type { Change } from './findings.ts';
+import { deletable } from './yaml-delete.ts';
 
 const W = 'pnpm-workspace.yaml';
 const render = (current: string | undefined, changes: Change[]): string =>
@@ -398,6 +400,32 @@ test.each<[string, string[], string]>([
 	expect(() => render(current, [drop(...path)])).toThrow(
 		`pnpm-workspace.yaml: ${path.join('.')} is not a one-line scalar without an anchor`,
 	);
+	expect(deletable(parseDocument(current), current, path)).toBe(false);
+});
+
+test.each<[string, string[], string]>([
+	['словарь записи с якорем', ['c', 'dev', 'a'], lines('c:', '  dev: &d', '    a: 1', 'x: *d')],
+	['flow-словарь записи с якорем', ['c', 'a'], lines('c: &d { a: 1, b: 2 }', 'x: *d')],
+	['словарь выше с якорем', ['c', 'dev', 'a'], lines('c: &d', '  dev:', '    a: 1', 'x: *d')],
+	['ключ записи с якорем', ['c', 'a'], lines('c:', '  &k a: 1', '  b: 2', 'x: *k')],
+	['ключ словаря с якорем', ['c', 'a'], lines('&k c:', '  a: 1', 'x: *k')],
+])('yaml-delete: %s не удаляется — ошибка с файлом и путём', (_, path, current) => {
+	expect(() => render(current, [drop(...path)])).toThrow(
+		`pnpm-workspace.yaml: ${path.join('.')} is under a YAML anchor`,
+	);
+	expect(deletable(parseDocument(current), current, path)).toBe(false);
+});
+
+test('deletable: версия в одну строку — да, записи нет или словарь под ссылкой — нет', () => {
+	const current = lines('own: &d', '  a: 1', 'c:', '  b: 1 # note', "  'x': '2'", 'dev: *d');
+	const at = (...path: string[]) => deletable(parseDocument(current), current, path);
+	expect([at('c', 'b'), at('c', 'x')]).toStrictEqual([true, true]);
+	expect([at('c', 'none'), at('none', 'b'), at('c', 'b', 'deep')]).toStrictEqual([
+		false,
+		false,
+		false,
+	]);
+	expect(at('dev', 'a')).toBe(false);
 });
 
 test.each<[string, string, string, string]>([

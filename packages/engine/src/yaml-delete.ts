@@ -30,12 +30,49 @@ const rangeOf = (node: unknown) => (node as Node).range as [number, number, numb
 export const within = (path: string[], prefix: string[]) =>
 	prefix.every((segment, i) => String(path[i]) === segment);
 
+// Место записи: словари от верхнего к своему с номером пары в каждом и значение записи.
+interface Place {
+	chain: { map: YAMLMap; index: number }[];
+	node: unknown;
+}
+
+function find(doc: Document, path: readonly string[]): Place | undefined {
+	const chain: Place['chain'] = [];
+	let node: unknown = doc.contents;
+	for (const segment of path) {
+		if (!isMap(node)) return undefined;
+		// String(key): у узла-скаляра это его значение.
+		const index = node.items.findIndex(({ key }) => String(key) === segment);
+		if (index < 0) return undefined;
+		chain.push({ map: node, index });
+		node = node.items[index]?.value;
+	}
+	return { chain, node };
+}
+
 // Удаляется только то, что просит план, — версия в одну строку: для остального пришлось бы искать, где
 // кончается вложенное значение, а на якорь или ссылку смотрит другое место файла.
 function isOneLineScalar(node: unknown, text: string): boolean {
 	if (!isScalar(node) || node.value === null || node.anchor) return false;
 	const [start, end] = rangeOf(node);
 	return !text.slice(start, end).includes('\n');
+}
+
+// Почему запись не удаляется; undefined — удаляется. Якорь словаря или ключа на пути мешает так же, как якорь
+// значения: по ссылке на словарь запись видна и в другом месте, а опустевший словарь уходит вместе с якорем.
+function refusal({ chain, node }: Place, text: string): string | undefined {
+	const anchored = chain.some(({ map, index }) => {
+		const key = map.items[index]?.key;
+		return map.anchor || (isScalar(key) && key.anchor);
+	});
+	if (anchored) return 'is under a YAML anchor';
+	return isOneLineScalar(node, text) ? undefined : 'is not a one-line scalar without an anchor';
+}
+
+/** Удалит ли deleteEntry запись документа, разобранного из text: нет записи или есть причина отказа — false. */
+export function deletable(doc: Document, text: string, path: readonly string[]): boolean {
+	const place = find(doc, path);
+	return place !== undefined && refusal(place, text) === undefined;
 }
 
 // Строки, продолжающие многострочный скаляр: `#` в них — часть значения, а не комментарий.
@@ -61,19 +98,11 @@ export function deleteEntry(
 	later?: string[][],
 ): string {
 	const doc = parseDocument(text);
-	const chain: { map: YAMLMap; index: number }[] = [];
-	let node: unknown = doc.contents;
-	for (const segment of path) {
-		if (!isMap(node)) return text;
-		// String(key): у узла-скаляра это его значение.
-		const index = node.items.findIndex(({ key }) => String(key) === segment);
-		if (index < 0) return text;
-		chain.push({ map: node, index });
-		node = node.items[index]?.value;
-	}
-	if (!isOneLineScalar(node, text)) {
-		throw new Error(`${file}: ${path.join('.')} is not a one-line scalar without an anchor`);
-	}
+	const place = find(doc, path);
+	if (place === undefined) return text;
+	const reason = refusal(place, text);
+	if (reason !== undefined) throw new Error(`${file}: ${path.join('.')} ${reason}`);
+	const { chain } = place;
 	// Словарь, опустевший от удаления, уходит вместе с ключом — вверх до верхнего ключа файла.
 	let top = chain.length - 1;
 	while (chain[top]?.map.items.length === 1) {
