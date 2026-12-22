@@ -1,30 +1,9 @@
-import { isAlias, isMap, isNode, isScalar, type YAMLMap } from 'yaml';
+import { isMap, isScalar, type YAMLMap } from 'yaml';
 
 import type { Canon } from './canon.ts';
-import { displayValue } from './catalogs.ts';
+import { canonGroups, catalogRef, mapOf, orList, overrideEntries, textOf } from './catalog-refs.ts';
 import type { Finding } from './findings.ts';
 import { type Repo, WORKSPACE_FILE } from './repo.ts';
-
-/** Имя каталога в ссылке `catalog:<имя>` (пустое — `default`, пробелы сняты); undefined — не ссылка на каталог. */
-function catalogRef(spec: string): string | undefined {
-	if (!spec.startsWith('catalog:')) return undefined;
-	return spec.slice('catalog:'.length).trim() || 'default';
-}
-
-/** Имя пакета → группы канона, в чьих каталогах он лежит, в порядке canon.catalogs. */
-function canonGroups(canon: Canon): ReadonlyMap<string, readonly string[]> {
-	const groups = new Map<string, string[]>();
-	for (const [group, entries] of Object.entries(canon.catalogs)) {
-		for (const name of Object.keys(entries)) {
-			const known = groups.get(name);
-			if (known === undefined) groups.set(name, [group]);
-			else known.push(group);
-		}
-	}
-	return groups;
-}
-
-const orList = (items: readonly string[]): string => items.map((s) => `"${s}"`).join(' or ');
 
 // Ссылки `catalog:…` в dependencies и devDependencies на пакет канона не из его группы.
 function checkRefs(repo: Repo, groups: ReadonlyMap<string, readonly string[]>): Finding[] {
@@ -49,28 +28,6 @@ function checkRefs(repo: Repo, groups: ReadonlyMap<string, readonly string[]>): 
 		}
 	}
 	return findings;
-}
-
-// Словарь под ссылкой YAML; ссылка на несуществующий якорь и не словарь — undefined.
-function mapOf(node: unknown, repo: Repo): YAMLMap | undefined {
-	const doc = repo.workspace;
-	if (doc === undefined) return undefined;
-	const at = isAlias(node) ? node.resolve(doc) : node;
-	return isMap(at) ? at : undefined;
-}
-
-// Текст значения узла для сообщения; пусто (null) — undefined, как у записи без значения.
-function textOf(node: unknown, repo: Repo): string | undefined {
-	const doc = repo.workspace;
-	const at = isAlias(node) && doc !== undefined ? node.resolve(doc) : node;
-	if (isScalar(at)) return at.value == null ? undefined : displayValue(at.value);
-	if (!isNode(at) || doc === undefined) return undefined;
-	try {
-		const value: unknown = at.toJS(doc);
-		return value == null ? undefined : displayValue(value);
-	} catch {
-		return undefined;
-	}
 }
 
 // Записи `catalog` (каталог `default`), затем `catalogs.<имя>` в порядке файла.
@@ -163,36 +120,17 @@ function overrideFinding(
 	};
 }
 
-// Записи `overrides` в pnpm-workspace.yaml, затем `pnpm.overrides` корневого package.json. Ключи не из имён
-// пакетов канона (`родитель>пакет`, `пакет@версия`) не читаются: по ним в таблице групп нет записи.
+// Записи `overrides`. Ключи не из имён пакетов канона (`родитель>пакет`, `пакет@версия`) не читаются: по ним
+// в таблице групп нет записи.
 function checkOverrides(
 	repo: Repo,
 	canon: Canon,
 	groups: ReadonlyMap<string, readonly string[]>,
 ): Finding[] {
-	const findings: Finding[] = [];
-	const add = (file: string, path: string, name: string, value: string | undefined): void => {
-		if (value === undefined) return;
-		const found = overrideFinding(file, path, name, value, repo, canon, groups);
-		if (found !== undefined) findings.push(found);
-	};
-	const doc = repo.workspace;
-	if (doc !== undefined && isMap(doc.contents)) {
-		const node = mapOf(doc.get('overrides', true), repo);
-		for (const pair of node?.items ?? []) {
-			if (!isScalar(pair.key)) continue;
-			add(WORKSPACE_FILE, 'overrides', String(pair.key.value), textOf(pair.value, repo));
-		}
-	}
-	const pnpm: unknown = repo.packages.get('package.json')?.pnpm;
-	const overrides: unknown =
-		typeof pnpm === 'object' && pnpm !== null ? Reflect.get(pnpm, 'overrides') : undefined;
-	if (typeof overrides === 'object' && overrides !== null) {
-		for (const [name, value] of Object.entries(overrides)) {
-			add('package.json', 'pnpm.overrides', name, value == null ? undefined : displayValue(value));
-		}
-	}
-	return findings;
+	return overrideEntries(repo).flatMap(({ file, path, key, value }) => {
+		const found = overrideFinding(file, path, key, value, repo, canon, groups);
+		return found === undefined ? [] : [found];
+	});
 }
 
 /** Пакеты канона, взятые не из каталога канона: ссылки в package.json, записи чужих каталогов, затем `overrides`. */
