@@ -9,8 +9,9 @@ interface FindingBase {
 
 // Предмет находки — данные для сопоставления с исключением из файла настроек потребителя: файл — его dest,
 // запись каталога — catalog+name, inline-version — name; у catalog-source — по виду находки: чужой
-// каталог (catalog+name) или файл с записью overrides (file). Адрес из них строит exceptions.ts;
-// находки без предмета не подавляются никогда.
+// каталог (catalog+name) или файл с записью overrides (file). Адрес из них строит exceptions.ts.
+// Находка без предмета подавляется, только если таблица ADDRESS там даёт её коду постоянный файл
+// (package-manager, moon-toolchain-version); остальные не гасит никакое исключение.
 export type Finding = FindingBase &
 	(
 		| {

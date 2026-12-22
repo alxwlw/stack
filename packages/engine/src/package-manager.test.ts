@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { check, plan, planRepo, syncRepo } from './check.ts';
-import { repoDir, testCanon, testRepo } from './testkit.ts';
+import { check, plan, syncRepo } from './check.ts';
+import { planRepo, repoDir, testCanon, testRepo } from './testkit.ts';
 
 // Пин pnpm у testCanon (10.99.0) не равен реальному пину канона: иначе зашитая в package-manager.ts
 // константа осталась бы незамеченной. Ожидания ниже зависят от него — задаём явно.

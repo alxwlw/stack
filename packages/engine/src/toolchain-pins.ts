@@ -97,13 +97,16 @@ export const WORKFLOW_KEYS: Readonly<Record<string, PinnedTool>> = {
 	'bun-version': 'bun',
 };
 
+/** Файл workflow: прямо в `.github/workflows` корня. Вложенный каталог и чужой `.github` GitHub не читает. */
+export const WORKFLOW_FILE = /^\.github\/workflows\/[^/]+\.ya?ml$/;
+
 /** Вид файла по пути от корня репозитория; undefined — в файле копии не ищутся. */
 export function pinSiteKind(path: string): PinSiteKind | undefined {
 	const name = path.slice(path.lastIndexOf('/') + 1);
 	if (name === 'Dockerfile') return 'dockerfile';
 	if (name.startsWith('Dockerfile.') && !name.endsWith('.dockerignore')) return 'dockerfile';
 	if (name.endsWith('.Dockerfile') && name.length > '.Dockerfile'.length) return 'dockerfile';
-	if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(path)) return 'workflow';
+	if (WORKFLOW_FILE.test(path)) return 'workflow';
 	if (/^\.github\/actions\/(?:.+\/)?action\.ya?ml$/.test(path)) return 'workflow';
 	return undefined;
 }

@@ -6,8 +6,9 @@ import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
 import { readCanonSource, selectEntries } from '../../engine/src/canon.ts';
-import { checkRepo, planRepo, syncRepo, type SyncResult } from '../../engine/src/check.ts';
+import { checkRepo, syncRepo, type SyncResult } from '../../engine/src/check.ts';
 import { readStackConfig, type StackConfig } from '../../engine/src/config.ts';
+import { planRepo } from '../../engine/src/testkit.ts';
 import { loadCanon, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 const FIXTURES = join(import.meta.dir, '..', '..', '..', 'fixtures');
