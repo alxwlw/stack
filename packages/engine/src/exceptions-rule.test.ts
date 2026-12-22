@@ -418,3 +418,14 @@ test.each([
 	syncRepo(dir, IMAGES(), entryHold(rule));
 	expect(readTag(dir)).toBe(tag);
 });
+
+test.each([
+	['catalog-drift', TAG],
+	['catalog-missing', NEWER],
+] as const)('на диске: запись под ссылкой YAML есть — тег держит её код, rule %s', (rule, tag) => {
+	const shared = 'base: &base\n  tool-pkg: 1.60.0\ncatalogs:\n  dev: *base\n';
+	const dir = repoDir({ ...REFS, 'pnpm-workspace.yaml': shared, 'a.Dockerfile': TAG });
+	syncRepo(dir, IMAGES(), entryHold(rule));
+	expect(readTag(dir)).toBe(tag);
+	expect(entryOf(dir)).toBe(shared);
+});

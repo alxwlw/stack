@@ -84,7 +84,8 @@ Anything held by an exception (see [Exceptions](#exceptions)) is left as it is: 
 as `allowed (<reason>): …` and moves on, and `check` reports the same item as allowed — `sync`
 never turns a held item into a stale exception. (Among `check`'s report-only rules — `engines.node`,
 a Renovate config without the canon preset, a leftover Dependabot config, inline versions, a package of the canon
-taken from another catalog (`catalog-source`), a seed that no longer extends the canon — none is something `sync` fixes.)
+taken from another catalog (`catalog-source`), a seed that no longer extends the canon, a needed entry of a catalog that
+is a YAML alias — none is something `sync` fixes.)
 
 An entry of the canon's catalogs is **needed** when something takes it as `catalog:<catalog>`: `dependencies`,
 `devDependencies`, `peerDependencies` or `optionalDependencies` of a `package.json`, or a value in `overrides` of
@@ -95,8 +96,12 @@ is left empty. An inline version takes nothing. A `package.json` under `node_mod
 directory is not read, so a reference there does not count.
 
 Left alone: entries the canon does not know; every unused entry while some `package.json` does not parse, because what
-it refers to is unknown; and an unused entry that is not a one-line version, or that is under a YAML anchor or alias
-(its catalog or its value).
+it refers to is unknown; and an unused entry that is not a one-line version, whose value is a YAML alias, or that has
+an anchor on its value, on its key or on anything above it (the key or the map of its catalog or of `catalogs`).
+
+A catalog that is itself a YAML alias (`dev: *base`, or `catalogs: *all`) is read through it, but `sync` does not write
+into a map that lives elsewhere in the file: a needed entry that is missing there or has another version is reported
+without a fix, and an unused one is not reported. Change the version where the map is, or hold the finding.
 
 To take one more package of the canon, write the reference into `package.json`, for example `"zod": "catalog:libs"`
 in a repo with the `libs` group (the `inline-version` finding names the catalog), run `stack sync`, which adds the

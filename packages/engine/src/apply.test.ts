@@ -144,6 +144,33 @@ test.each([
 	expect(out).toContain(comment);
 });
 
+const setIn = (...path: string[]): Change => ({ file: W, kind: 'yaml-set', path, value: '2.0.0' });
+
+test.each([
+	['верхний ключ', 'a:\nnext: 1\n', 'a:\n  b:\n    c: 2.0.0\nnext: 1\n'],
+	['вложенный ключ', 'a:\n  b:\n  d: 1\n', 'a:\n  b:\n    c: 2.0.0\n  d: 1\n'],
+	['комментарий в строке ключа', 'a:\n  b: # why\n', 'a:\n  b:\n    # why\n    c: 2.0.0\n'],
+	[
+		'комментарий под ключом',
+		'a:\n  # why\nnext: 1\n',
+		'a:\n  # why\n  b:\n    c: 2.0.0\nnext: 1\n',
+	],
+	['якорь', 'a:\n  b: &x\nown: *x\n', 'a:\n  b: &x\n    c: 2.0.0\nown: *x\n'],
+])(
+	'yaml-set: ключ без значения на пути записи становится словарём — %s',
+	(_, current, expected) => {
+		expect(render(current, [setIn('a', 'b', 'c')])).toBe(expected);
+	},
+);
+
+test('yaml-append: ключ без значения на пути записи становится словарём', () => {
+	expect(render('a:\n', [append('x', ['a', 'list'])])).toBe('a:\n  list:\n    - x\n');
+});
+
+test('yaml-set: значение на пути записи не затирается — ошибка', () => {
+	expect(() => render('a: 5\n', [setIn('a', 'b')])).toThrow('Expected YAML collection at a');
+});
+
 test('yaml-append: нестроковые элементы последовательности остаются на месте', () => {
 	const out = render('list:\n  - 5\n  - { a: b }\n  -\n', [append('a@1')]);
 	expect(js(out).list).toEqual([5, { a: 'b' }, null, 'a@1']);

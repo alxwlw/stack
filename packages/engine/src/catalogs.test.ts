@@ -5,7 +5,9 @@ import { expect, test } from 'bun:test';
 
 import type { Canon } from './canon.ts';
 import { planCatalogs } from './catalogs.ts';
-import { plan, syncRepo } from './check.ts';
+import { check, plan, syncRepo } from './check.ts';
+import type { Exception } from './exceptions.ts';
+import { loadRepo } from './repo.ts';
 import { catalogRefsFiles, planRepo, repoDir, testCanon, testRepo } from './testkit.ts';
 
 const canon = testCanon({ catalogs: { dev: { oxlint: '1.83.0', typescript: '7.0.2' } } });
@@ -332,4 +334,79 @@ test('второй sync ничего не меняет', () => {
 	expect(once).toBe(`${dev('oxlint: 1.83.0')}minimumReleaseAge: 1440\n`);
 	expect(sync(repo, both)).toEqual([]);
 	expect(readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8')).toBe(once);
+});
+
+const AGE = 'minimumReleaseAge: 1440\n';
+const NEEDS = { 'package.json': deps({ oxlint: 'catalog:dev' }) };
+const readWs = (dir: string) => readFileSync(join(dir, 'pnpm-workspace.yaml'), 'utf8');
+
+test.each([
+	[
+		'catalogs:',
+		'packages: [a]\ncatalogs:\n',
+		'packages: [ a ]\ncatalogs:\n  dev:\n    oxlint: 1.83.0\n',
+	],
+	['dev:', 'catalogs:\n  dev:\n', 'catalogs:\n  dev:\n    oxlint: 1.83.0\n'],
+	[
+		'dev: # why',
+		'catalogs:\n  dev: # why\n  own:\n    a: 1\n',
+		'catalogs:\n  dev:\n    # why\n    oxlint: 1.83.0\n  own:\n    a: 1\n',
+	],
+	[
+		'dev: &base',
+		'catalogs:\n  dev: &base\n    oxlint: 1.80.0\nown: *base\n',
+		'catalogs:\n  dev: &base\n    oxlint: 1.83.0\nown: *base\n',
+	],
+	[
+		'oxlint: &v',
+		'catalogs:\n  dev:\n    oxlint: &v 1.80.0\nown: *v\n',
+		'catalogs:\n  dev:\n    oxlint: &v 1.83.0\nown: *v\n',
+	],
+	[
+		'oxlint: *v',
+		'v: &v 1.80.0\ncatalogs:\n  dev:\n    oxlint: *v\n',
+		'v: &v 1.80.0\ncatalogs:\n  dev:\n    oxlint: 1.83.0\n',
+	],
+])('нужная запись пишется, второй sync ничего не меняет (%s)', (_, before, after) => {
+	const repo = repoDir({ 'pnpm-workspace.yaml': AGE + before, ...NEEDS });
+	expect(sync(repo, both).map((d) => d.target)).toEqual(['catalogs.dev.oxlint']);
+	expect(readWs(repo)).toBe(AGE + after);
+	expect(sync(repo, both)).toEqual([]);
+	expect(readWs(repo)).toBe(AGE + after);
+});
+
+test.each([
+	['dev: *base', 'base: &base\n  oxlint: 1.83.0\ncatalogs:\n  dev: *base\n'],
+	['catalogs: *all', 'all: &all\n  dev:\n    oxlint: 1.83.0\ncatalogs: *all\n'],
+	['oxlint: *v', 'v: &v 1.83.0\ncatalogs:\n  dev:\n    oxlint: *v\n'],
+])('версия канона под ссылкой YAML — находок нет, файл прежний (%s)', (_, text) => {
+	const repo = repoDir({ 'pnpm-workspace.yaml': AGE + text, ...NEEDS });
+	expect(check(loadRepo(repo, both), both, []).filter((f) => f.code.startsWith('catalog'))).toEqual(
+		[],
+	);
+	expect(sync(repo, both)).toEqual([]);
+	expect(readWs(repo)).toBe(AGE + text);
+});
+
+// Записать под ссылку нельзя: словарь лежит в другом месте файла. Находка одна и без правки.
+const OLD = { code: 'catalog-drift', message: '1.80.0 instead of 1.83.0' } as const;
+const NONE = {
+	code: 'catalog-missing',
+	message: 'catalog entry missing: expected 1.83.0',
+} as const;
+test.each([
+	['dev: *base', OLD, 'base: &base\n  oxlint: 1.80.0\ncatalogs:\n  dev: *base\n'],
+	['catalogs: *all', OLD, 'all: &all\n  dev:\n    oxlint: 1.80.0\ncatalogs: *all\n'],
+	['dev: *base', NONE, 'base: &base\n  other: 1.0.0\ncatalogs:\n  dev: *base\n'],
+	['dev: *none', NONE, 'catalogs:\n  dev: *none\n'],
+])('каталог под ссылкой YAML (%s) — %j без правки, sync не пишет', (_, finding, text) => {
+	const repo = repoDir({ 'pnpm-workspace.yaml': AGE + text, ...NEEDS });
+	const found = (exceptions: Exception[]) =>
+		check(loadRepo(repo, both), both, exceptions).filter((f) => f.code !== 'renovate-preset');
+	const full = { ...finding, target: 'catalogs.dev.oxlint', catalog: 'dev', name: 'oxlint' };
+	expect(found([])).toStrictEqual([full]);
+	const e: Exception = { catalog: 'dev', name: 'oxlint', reason: 'r' };
+	expect(found([e])).toStrictEqual([{ ...full, suppressedBy: e }]);
+	expect(sync(repo, both)).toEqual([]);
+	expect(readWs(repo)).toBe(AGE + text);
 });

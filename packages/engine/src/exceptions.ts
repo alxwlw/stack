@@ -163,8 +163,9 @@ export function covers(e: Exception, f: Finding): boolean {
 	return 'name' in a && a.name === e.name && (!('catalog' in a) || a.catalog === e.catalog);
 }
 
-// Коды, которые запись каталога может получить в этом состоянии. Где ответ неизвестен (`pnpm-workspace.yaml`
-// или package.json есть, но не разбирается), подходит код каждого возможного ответа.
+// Коды, которыми суженное исключение держит запись каталога, а с ней и тег образа, в этом состоянии. Находки с
+// таким кодом может и не быть (записи нет и она не нужна; ненужная запись под якорем). Где ответ неизвестен
+// (`pnpm-workspace.yaml` или package.json есть, но не разбирается), подходит код каждого возможного ответа.
 function entryCodes({ present, needed }: CatalogState): FindingCode[] {
 	const codes: FindingCode[] = [];
 	if (present !== true) codes.push('catalog-missing');

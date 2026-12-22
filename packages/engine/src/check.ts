@@ -2,7 +2,7 @@ import { checkActionInputPins, planActionInputPins } from './action-input-pins-r
 import { applyChanges } from './apply.ts';
 import type { Canon } from './canon.ts';
 import { checkCatalogSource } from './catalog-source.ts';
-import { planCatalogs } from './catalogs.ts';
+import { checkCatalogs, planCatalogs } from './catalogs.ts';
 import {
 	checkDependabot,
 	checkEnginesNode,
@@ -79,9 +79,9 @@ export function plan(repo: Repo, canon: Canon, exceptions: readonly Exception[] 
 	];
 }
 
-// Находки над снимком репозитория в порядке: план, нечитаемые файлы загрузчика, находки «только отчёт»
-// включённых правил в порядке RULE_NAMES. Находки групп правил добавляет checkRepo; все вместе проходят
-// через исключения, после них идут протухшие исключения.
+// Находки над снимком репозитория в порядке: план, нечитаемые файлы загрузчика, записи каталогов без правки,
+// находки «только отчёт» включённых правил в порядке RULE_NAMES. Находки групп правил добавляет checkRepo; все
+// вместе проходят через исключения, после них идут протухшие исключения.
 export function check(repo: Repo, canon: Canon, exceptions: Exception[]): Finding[] {
 	return resolveWith(repo, canon, exceptions, []);
 }
@@ -96,6 +96,7 @@ function resolveWith(
 		[
 			...plan(repo, canon, exceptions),
 			...repo.unreadable,
+			...checkCatalogs(repo, canon),
 			...reportRules(RULE_MODULES, repo, canon),
 			...groupFindings,
 		],

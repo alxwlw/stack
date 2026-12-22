@@ -20,26 +20,25 @@ function renderYaml(file: string, current: string, changes: Change[]): string {
 			: [],
 	);
 	const kept = writes.map((c) => c.path.map(String));
-	const emptied: string[][] = [];
 	let text = current;
 	const flow: string[][] = [];
-	for (const path of deletes) text = deleteEntry(file, text, path, kept, emptied, flow);
-	for (const path of flow) text = deleteEntry(file, text, path, kept, emptied);
+	for (const path of deletes) text = deleteEntry(file, text, path, kept, flow);
+	for (const path of flow) text = deleteEntry(file, text, path, kept);
 	if (writes.length === 0) return text;
 
 	const doc = parseDocument(text);
-	// Опустевший словарь остался ключом без значения: setIn в такой не пишет.
-	for (const path of emptied) {
-		const node = doc.getIn(path, true);
-		// Скаляр тут только пустой: flow-словарь остаётся словарём.
-		if (isScalar(node)) {
+	for (const c of writes) {
+		// Ключ без значения на пути записи (был таким или опустел от удаления): setIn в такой не пишет.
+		for (let depth = 1; depth < c.path.length; depth++) {
+			const at = c.path.slice(0, depth);
+			const node = doc.getIn(at, true);
+			if (!isScalar(node) || node.value !== null) continue;
 			const map = doc.createNode({});
 			// Комментарий из строки ключа встаёт над записью, а не под ней.
 			map.commentBefore = node.comment;
-			doc.setIn(path, map);
+			map.anchor = node.anchor;
+			doc.setIn(at, map);
 		}
-	}
-	for (const c of writes) {
 		// setIn создаёт недостающие узлы и не трогает соседей и их комментарии.
 		if (c.kind === 'yaml-set') doc.setIn(c.path, c.value);
 		else {

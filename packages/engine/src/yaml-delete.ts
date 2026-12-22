@@ -86,7 +86,7 @@ function contentLines(doc: Document, lineOf: (offset: number) => number): Set<nu
 	return content;
 }
 
-// Словарь из kept не уходит с ключом, даже опустев: в него ещё пишут. Такие пути копятся в emptied.
+// Словарь из kept не уходит с ключом, даже опустев: в него ещё пишут.
 // Задан later — удаление из flow-словаря только откладывается в него: перезапись файла переносит
 // комментарий из строки ключа, и вырезать строки можно лишь до неё.
 export function deleteEntry(
@@ -94,7 +94,6 @@ export function deleteEntry(
 	text: string,
 	path: string[],
 	kept: string[][],
-	emptied: string[][],
 	later?: string[][],
 ): string {
 	const doc = parseDocument(text);
@@ -107,10 +106,7 @@ export function deleteEntry(
 	let top = chain.length - 1;
 	while (chain[top]?.map.items.length === 1) {
 		const own = path.slice(0, top);
-		if (top === 0 || kept.some((write) => within(write, own))) {
-			emptied.push(own);
-			break;
-		}
+		if (top === 0 || kept.some((write) => within(write, own))) break;
 		top--;
 	}
 	const { map, index } = chain[top] as (typeof chain)[number];
