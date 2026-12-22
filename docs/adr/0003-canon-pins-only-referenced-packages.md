@@ -13,7 +13,7 @@ A catalog entry of the canon is required, written and kept only while a `catalog
 Rejected:
 
 - **Thematic groups instead of `libs`.** Unused entries would stay in `dev` and inside each theme, and every `catalog:libs` reference would have to be rewritten.
-- **`catalogPrune` of pnpm instead of our own change.** It deletes the repository's own entries too, needs a setting in every consumer and cleans only at install time; `check` would know nothing about it.
+- **The catalogPrune setting of pnpm instead of our own change.** It deletes the repository's own entries too, needs a setting in every consumer and cleans only at install time; `check` would know nothing about it.
 - **No longer requiring an unused entry, but not deleting it either.** Every repository would be cleaned by hand.
 - **Moving inline versions, or moving across majors.** An inline version can be intentional, and a new major is the repository's decision.
 
