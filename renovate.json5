@@ -158,6 +158,12 @@
 			separateMajorMinor: false,
 		},
 		{
+			description: 'Связка Playwright: @playwright/test пинит playwright точно, при разных версиях в локе потребителя две копии и его тесты не находятся',
+			matchPackageNames: ['@playwright/test', 'playwright'],
+			groupName: 'bundle playwright',
+			separateMajorMinor: false,
+		},
+		{
 			description: 'Подъём foundry красит тесты контрактов у потребителей: его смотрит человек, автослияния нет',
 			matchPackageNames: ['foundry-rs/foundry'],
 			automerge: false,
