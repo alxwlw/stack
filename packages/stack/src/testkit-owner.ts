@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -7,6 +6,7 @@ import { parse as parseYaml } from 'yaml';
 import { type Canon, canonFor, type CanonSource, readCanonSource } from '../../engine/src/canon.ts';
 import { type CanonPackage, readCanonPackage } from '../../engine/src/canon-package.ts';
 import type { Profile, StackConfig } from '../../engine/src/config.ts';
+import { runStep } from './testkit-owner-step.ts';
 
 // Канон владельца как пакет: корень packages/stack, откуда читаются canon/ и package.json.
 export const OWNER_PACKAGE: string = join(import.meta.dir, '..');
@@ -104,24 +104,15 @@ export function canonBundles(): Record<string, Bundle> {
 	);
 }
 
-// Скрипт шага history из check.yml: исполняется как на runner, bash -e -c в корне checkout.
-export function historyScript(): string {
+// Шаг history из check.yml, запущенный в корне checkout потребителя.
+export function historyStep(cwd: string, baseRef = 'main'): { code: number | null; err: string } {
 	const wf = parseYaml(
 		readFileSync(join(import.meta.dir, '../../../.github/workflows/check.yml'), 'utf8'),
 	) as { jobs: Record<string, { steps: { id?: string; run?: string }[] }> };
 	const step = Object.values(wf.jobs)
 		.flatMap((j) => j.steps)
 		.find((s) => s.id === 'history');
-	if (!step?.run) throw new Error('check.yml has no history step');
-	return step.run;
-}
-
-export function historyStep(cwd: string, baseRef = 'main'): { code: number | null; err: string } {
-	const r = spawnSync('bash', ['-e', '-c', historyScript()], {
-		cwd,
-		encoding: 'utf8',
-		env: { ...process.env, GITHUB_BASE_REF: baseRef },
-	});
+	const r = runStep(step, { cwd, env: { ...process.env, GITHUB_BASE_REF: baseRef } });
 	return { code: r.status, err: r.stderr };
 }
 

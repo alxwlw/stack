@@ -8,17 +8,20 @@ import { parse as parseYaml } from 'yaml';
 
 import { PROTO_GUARDRAIL_TOOLS } from '../../engine/src/guardrails-port.ts';
 import { ROOT } from '../../engine/src/testkit.ts';
+import { runStep } from './testkit-owner-step.ts';
 
 type Step = { name?: string; run?: string };
 
 // Шаг setup, чей run пишет *_BIN в GITHUB_ENV.
-function binsStep(): string {
+function binsStep(): Step & { run: string } {
 	const action = parseYaml(
 		readFileSync(join(ROOT, '.github/actions/setup/action.yml'), 'utf8'),
 	) as { runs: { steps: Step[] } };
-	const step = action.runs.steps.find((s) => s.run?.includes('_BIN='));
-	if (!step?.run) throw new Error('setup action has no step writing _BIN=');
-	return step.run;
+	const step = action.runs.steps.find(
+		(s): s is Step & { run: string } => s.run?.includes('_BIN=') === true,
+	);
+	if (!step) throw new Error('setup action has no step writing _BIN=');
+	return step;
 }
 
 describe('setup: пути к бинарникам guardrails', () => {
@@ -28,7 +31,7 @@ describe('setup: пути к бинарникам guardrails', () => {
 	});
 
 	test('список цикла равен инструментам группы guardrails, которые ставит proto', () => {
-		const m = /for tool in ([a-z ]+); do/.exec(binsStep());
+		const m = /for tool in ([a-z ]+); do/.exec(binsStep().run);
 		expect(m?.[1]?.trim().split(/\s+/)).toEqual([...PROTO_GUARDRAIL_TOOLS]);
 	});
 
@@ -42,16 +45,10 @@ describe('setup: пути к бинарникам guardrails', () => {
 		writeFileSync(join(dir, '.prototools'), 'actionlint = "1.0.0"\ngitleaks = "2.0.0"\n');
 		const env = join(dir, 'github-env');
 		writeFileSync(env, '');
-		// Как раннер зовёт composite-шаг с `shell: bash`.
-		const r = spawnSync(
-			'bash',
-			['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', binsStep()],
-			{
-				cwd: dir,
-				encoding: 'utf8',
-				env: { ...process.env, PATH: `${stub}:${process.env.PATH}`, GITHUB_ENV: env },
-			},
-		);
+		const r = runStep(binsStep(), {
+			cwd: dir,
+			env: { ...process.env, PATH: `${stub}:${process.env.PATH}`, GITHUB_ENV: env },
+		});
 		expect(r.status).toBe(0);
 		expect(readFileSync(env, 'utf8').split('\n').filter(Boolean)).toEqual([
 			'ACTIONLINT_BIN=/x/actionlint',

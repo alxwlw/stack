@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,6 +6,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
 import { protoBin } from '../../engine/src/testkit.ts';
+import { runStep } from './testkit-owner-step.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 
@@ -45,28 +45,23 @@ function job(homeNpmrc?: string): Job {
 	return { home, temp, githubEnv };
 }
 
-/** Шаг токена, как раннер зовёт composite-шаг с `shell: bash`; `env` — входы шага и окружение джоба. */
-function runStep(
+/** Шаг токена; `env` — входы шага и окружение джоба. */
+function runTokenStep(
 	j: Job,
 	env: Record<string, string>,
 ): { status: number | null; stderr: string; exported: Record<string, string> } {
-	const res = spawnSync(
-		'bash',
-		['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', tokenStep?.run ?? 'exit 99'],
-		{
-			env: {
-				PATH: process.env.PATH ?? '',
-				HOME: j.home,
-				RUNNER_TEMP: j.temp,
-				GITHUB_ENV: j.githubEnv,
-				DEFAULT_TOKEN_VAR: DEFAULT,
-				REGISTRY: '',
-				TOKEN_VAR: '',
-				...env,
-			},
-			encoding: 'utf8',
+	const res = runStep(tokenStep, {
+		env: {
+			PATH: process.env.PATH ?? '',
+			HOME: j.home,
+			RUNNER_TEMP: j.temp,
+			GITHUB_ENV: j.githubEnv,
+			DEFAULT_TOKEN_VAR: DEFAULT,
+			REGISTRY: '',
+			TOKEN_VAR: '',
+			...env,
 		},
-	);
+	});
 	const exported = Object.fromEntries(
 		readFileSync(j.githubEnv, 'utf8')
 			.split('\n')
@@ -85,7 +80,7 @@ test('шаг токена найден в action.yml, умолчание — STA
 
 test('без ~/.npmrc: файл джоба с одной строкой токена, путь в GITHUB_ENV, ~/.npmrc не создан', () => {
 	const j = job();
-	const r = runStep(j, { REGISTRY: 'npm.pkg.github.com' });
+	const r = runTokenStep(j, { REGISTRY: 'npm.pkg.github.com' });
 	expect(r.status).toBe(0);
 	const own = join(j.temp, 'stack-setup.npmrc');
 	expect(r.exported).toStrictEqual({ NPM_CONFIG_USERCONFIG: own });
@@ -104,7 +99,7 @@ test('строки того же реестра в ~/.npmrc от других д
 	].join('\n');
 	const j = job(shared);
 	// Значения переменных в окружении шага: в файл джоба уходит только ссылка ${GT_READ}.
-	const r = runStep(j, {
+	const r = runTokenStep(j, {
 		REGISTRY: 'npm.pkg.github.com',
 		TOKEN_VAR: 'GT_READ',
 		GT_READ: 'secret-value-gt',
@@ -124,10 +119,10 @@ test('строки того же реестра в ~/.npmrc от других д
 
 test('второй вызов в том же джобе берёт за основу файл джоба: строки обоих реестров на месте', () => {
 	const j = job('//a.example/:_authToken=${STALE}\n');
-	const first = runStep(j, { REGISTRY: 'a.example', TOKEN_VAR: 'A' });
+	const first = runTokenStep(j, { REGISTRY: 'a.example', TOKEN_VAR: 'A' });
 	expect(first.status).toBe(0);
 	const own = first.exported.NPM_CONFIG_USERCONFIG ?? '';
-	const second = runStep(j, {
+	const second = runTokenStep(j, {
 		REGISTRY: 'b.example:4873',
 		TOKEN_VAR: 'B',
 		NPM_CONFIG_USERCONFIG: own,
@@ -147,7 +142,7 @@ test('registry-token-var без registry и неверное имя переме
 	];
 	for (const env of cases) {
 		const j = job();
-		const r = runStep(j, env);
+		const r = runTokenStep(j, env);
 		expect({ env, status: r.status, exported: r.exported }).toStrictEqual({
 			env,
 			status: 1,
@@ -184,7 +179,7 @@ test('pnpm шлёт токен этого джоба, хотя последня�
 		const host = `127.0.0.1:${server.port}`;
 		// Как на раннере после sync: своя строка уже есть, чужая дописана после неё.
 		const j = job(`//${host}/:_authToken=\${GOOD}\n//${host}/:_authToken=\${STALE}\n`);
-		const r = runStep(j, { REGISTRY: host, TOKEN_VAR: 'GOOD' });
+		const r = runTokenStep(j, { REGISTRY: host, TOKEN_VAR: 'GOOD' });
 		expect(r.status).toBe(0);
 		const project = join(j.temp, 'project');
 		mkdirSync(project);

@@ -1,9 +1,10 @@
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
+
+import { runStep } from './testkit-owner-step.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 
@@ -119,9 +120,8 @@ test('reusable renovate.yml: только токен GitHub App, без запа
 	expect(guard).toBeGreaterThanOrEqual(0);
 	expect(guard).toBeLessThan(steps.findIndex((s) => s.id === 'app-token'));
 	const run = (appId: string, appKey: string) => {
-		const r = spawnSync('bash', ['-e', '-c', steps[guard]?.run ?? ''], {
+		const r = runStep(steps[guard], {
 			env: { PATH: process.env.PATH ?? '', APP_ID: appId, APP_KEY: appKey },
-			encoding: 'utf8',
 		});
 		return { rc: r.status, error: r.stdout.includes('::error::') };
 	};
