@@ -49,7 +49,8 @@ const CALLED = [
 	),
 ].toSorted();
 
-// Строки таблицы раздела «Variables and secrets»: вид из второй ячейки, по строке на каждое имя первой.
+// Строки таблицы раздела «Variables and secrets»: вид из второй ячейки, по записи на каждую часть первой
+// ячейки между запятыми, в обратных кавычках она или нет; пустая ячейка даёт запись с пустым именем.
 // Повторы не схлопываются: имя, названное в таблице дважды, — расхождение.
 function readmeSettings(): string[] {
 	const section = readFileSync(join(ROOT, 'README.md'), 'utf8')
@@ -61,7 +62,9 @@ function readmeSettings(): string[] {
 		.slice(2)
 		.flatMap((row) => {
 			const [, names = '', kind = ''] = row.split('|').map((cell) => cell.trim());
-			return [...names.matchAll(/`([^`]+)`/g)].map((m) => `${kind.replace(/s$/, '')} ${m[1]}`);
+			return names
+				.split(',')
+				.map((part) => `${kind.replace(/s$/, '')} ${part.replaceAll('`', '').trim()}`);
 		})
 		.toSorted();
 }
