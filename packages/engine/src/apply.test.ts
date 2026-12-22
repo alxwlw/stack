@@ -332,3 +332,265 @@ test('yaml-delete: удаление после всех записей — ка�
 		lines('catalogs:', '  # bundler', '  build:', '    yaml: 2.9.1', ...TAIL),
 	);
 });
+
+const del = (...paths: string[]) => paths.map((p) => drop(...p.split('.')));
+
+test.each<[string, string[], string, string]>([
+	[
+		'комментарий в строке ключа остаётся',
+		['catalog.a'],
+		lines('catalog: # shared', '  # own', '  a: 1', '  b: 2'),
+		lines('catalog: # shared', '  b: 2'),
+	],
+	[
+		'комментарий в строке вложенного ключа остаётся',
+		['catalogs.dev.a'],
+		lines('catalogs:', '  dev: # tooling', '    a: 1', '    b: 2'),
+		lines('catalogs:', '  dev: # tooling', '    b: 2'),
+	],
+	[
+		'комментарий в строке ключа над опустевшим первым каталогом остаётся',
+		['catalogs.dev.a'],
+		lines('catalogs: # managed', '  dev:', '    a: 1', '  ui:', '    b: 2'),
+		lines('catalogs: # managed', '  ui:', '    b: 2'),
+	],
+	[
+		'заголовок через пустую строку над второй записью остаётся',
+		['catalog.b'],
+		lines('catalog:', '  a: 1', '  # ---- react ----', '', '  # about b', '  b: 2', '  c: 3'),
+		lines('catalog:', '  a: 1', '  # ---- react ----', '', '  c: 3'),
+	],
+	[
+		'заголовок без своего комментария у записи остаётся',
+		['catalog.b'],
+		lines('catalog:', '  a: 1', '  # ---- react ----', '', '  b: 2', '  c: 3'),
+		lines('catalog:', '  a: 1', '  # ---- react ----', '', '  c: 3'),
+	],
+	[
+		'заголовок через пустую строку над первой записью остаётся',
+		['catalog.a'],
+		lines('catalog:', '  # section', '', '  a: 1', '  b: 2'),
+		lines('catalog:', '  # section', '', '  b: 2'),
+	],
+	[
+		'заголовок над опустевшим каталогом остаётся',
+		['catalogs.ui.clsx'],
+		lines(
+			'catalogs:',
+			'  build:',
+			'    vite: 1',
+			'  # == ui section ==',
+			'',
+			'  # ui',
+			'  ui:',
+			'    clsx: 2',
+		),
+		lines('catalogs:', '  build:', '    vite: 1', '  # == ui section =='),
+	],
+	[
+		'заголовок внутри опустевшего каталога остаётся на уровне его ключа',
+		['catalogs.build.vite'],
+		lines('catalogs:', '  build:', '    # section', '', '    vite: 1', '', '  ui:', '    a: 1'),
+		lines('catalogs:', '  # section', '', '  ui:', '    a: 1'),
+	],
+	[
+		'пустая строка между группами остаётся',
+		['catalog.b'],
+		lines('catalog:', '  a: 1', '', '  b: 2', '  c: 3'),
+		lines('catalog:', '  a: 1', '', '  c: 3'),
+	],
+	[
+		'пустая строка после удалённой остаётся',
+		['catalog.b'],
+		lines('catalog:', '  a: 1', '  b: 2', '', '  c: 3'),
+		lines('catalog:', '  a: 1', '', '  c: 3'),
+	],
+	[
+		'пустые строки с двух сторон сливаются в одну',
+		['catalog.b'],
+		lines('catalog:', '  a: 1', '', '  b: 2', '', '  c: 3'),
+		lines('catalog:', '  a: 1', '', '  c: 3'),
+	],
+	[
+		'последняя запись не копит пустые строки перед следующим ключом',
+		['catalog.b'],
+		lines('catalog:', '  a: 1', '', '  b: 2', '', 'next: 1'),
+		lines('catalog:', '  a: 1', '', 'next: 1'),
+	],
+	[
+		'последняя запись файла не оставляет пустую строку в конце',
+		['catalog.b'],
+		lines('catalog:', '  a: 1', '', '  b: 2'),
+		lines('catalog:', '  a: 1'),
+	],
+	[
+		'опустевший не первый каталог не уносит пустую строку после себя',
+		['catalogs.build.vite'],
+		lines('catalogs:', '  a:', '    x: 1', '  build:', '    vite: 1', '', '  ui:', '    y: 1'),
+		lines('catalogs:', '  a:', '    x: 1', '', '  ui:', '    y: 1'),
+	],
+	[
+		'многострочное значение уходит целиком, строки с решёткой внутри тоже',
+		['a'],
+		lines('a: |', '  text', '  # not a comment', 'b: 2'),
+		lines('b: 2'),
+	],
+	[
+		'словарь уходит по своему пути вместе с записями, чужой комментарий под ним остаётся',
+		['catalogs.build'],
+		lines('catalogs:', '  build:', '    vite: 1', '  # about ui', '  ui:', '    a: 1'),
+		lines('catalogs:', '  # about ui', '  ui:', '    a: 1'),
+	],
+	[
+		'не канонический текст вне записи не переписывается',
+		['a.x'],
+		lines('a:', '    x: 1', '    y:    2   # y', 'list:', '- z'),
+		lines('a:', '    y:    2   # y', 'list:', '- z'),
+	],
+	['из flow-словаря', ['dev.a'], lines('dev: { a: 1, b: 2 }'), lines('dev: { b: 2 }')],
+	[
+		'flow-словарь опустел и ушёл с ключом',
+		['dev.a', 'dev.b'],
+		lines('dev: { a: 1, b: 2 }', 'next: 1'),
+		lines('next: 1'),
+	],
+	['все записи файла', ['a'], lines('a: 1'), ''],
+])('yaml-delete: %s', (_, paths, current, expected) => {
+	expect(render(current, del(...paths))).toBe(expected);
+});
+
+const WORKSPACE = lines(
+	'# Shared workspace settings.',
+	'',
+	'packages:',
+	'  - packages/*',
+	'',
+	'catalogs: # managed',
+	'  # Build tooling, bumped together.',
+	'  build: # bundlers',
+	'    # ---- core ----',
+	'',
+	'    # the bundler',
+	'    alpha-bundler: 1.0.0',
+	'    beta-plugin: 1.1.0 # pinned',
+	'',
+	'    # ---- extras ----',
+	'',
+	'    gamma-loader: 1.2.0',
+	'    delta-loader: 1.3.0',
+	'',
+	'    # minifier',
+	'    epsilon-min: 1.4.0',
+	'',
+	'  # == ui section ==',
+	'',
+	'  # components',
+	'  ui:',
+	'    zeta-ui: 2.0.0',
+	'    eta-ui: 2.1.0',
+	'',
+	'  # test runners',
+	'  test:',
+	'    theta-test: 3.0.0',
+	'',
+	'overrides:',
+	"  '@scope/iota': 4.0.0",
+);
+
+test('yaml-delete: workspace — первая, средняя, последняя запись и целый каталог за один прогон', () => {
+	const out = render(
+		WORKSPACE,
+		del(
+			'catalogs.build.alpha-bundler',
+			'catalogs.build.gamma-loader',
+			'catalogs.build.epsilon-min',
+			'catalogs.ui.zeta-ui',
+			'catalogs.ui.eta-ui',
+		),
+	);
+	expect(out).toBe(
+		lines(
+			'# Shared workspace settings.',
+			'',
+			'packages:',
+			'  - packages/*',
+			'',
+			'catalogs: # managed',
+			'  # Build tooling, bumped together.',
+			'  build: # bundlers',
+			'    # ---- core ----',
+			'',
+			'    beta-plugin: 1.1.0 # pinned',
+			'',
+			'    # ---- extras ----',
+			'',
+			'    delta-loader: 1.3.0',
+			'',
+			'  # == ui section ==',
+			'',
+			'  # test runners',
+			'  test:',
+			'    theta-test: 3.0.0',
+			'',
+			'overrides:',
+			"  '@scope/iota': 4.0.0",
+		),
+	);
+});
+
+// Канонический для yaml текст получается повторной записью того же значения; после удаления из него
+// следующая такая запись ничего не меняет.
+test('yaml-delete: после удаления из канонического текста запись того же значения его не меняет', () => {
+	const same: Change = {
+		file: W,
+		kind: 'yaml-set',
+		path: ['overrides', '@scope/iota'],
+		value: '4.0.0',
+	};
+	const canonical = render(WORKSPACE, [same]);
+	expect(render(canonical, [same])).toBe(canonical);
+	const out = render(
+		canonical,
+		del(
+			'catalogs.build.alpha-bundler',
+			'catalogs.build.gamma-loader',
+			'catalogs.build.epsilon-min',
+			'catalogs.ui.zeta-ui',
+			'catalogs.ui.eta-ui',
+		),
+	);
+	expect(out).not.toContain('epsilon-min');
+	expect(render(out, [same])).toBe(out);
+});
+
+test.each<[string, string, string]>([
+	['первая', 'a', 'dev: { b: 2, c: 3 }'],
+	['средняя', 'b', 'dev: { a: 1, c: 3 }'],
+	['последняя', 'c', 'dev: { a: 1, b: 2 }'],
+])('yaml-delete: flow-словарь, уходит %s запись', (_, name, expected) => {
+	expect(render(lines('dev: { a: 1, b: 2, c: 3 }'), del(`dev.${name}`))).toBe(lines(expected));
+});
+
+test.each<[string, string[]]>([
+	['по самому пути', ['a', 'x']],
+	['глубже него', ['a']],
+])('yaml-delete: запись в тот же файл %s удаления не выполняется', (_, path) => {
+	const set: Change = { file: W, kind: 'yaml-set', path: ['a', 'x'], value: '2' };
+	const other: Change = { file: W, kind: 'yaml-set', path: ['b'], value: '3' };
+	expect(render(lines('a:', '  x: 1', '  y: 1'), [set, other, drop(...path)])).toBe(
+		path.length > 1 ? lines('a:', '  y: 1', "b: '3'") : lines("b: '3'"),
+	);
+});
+
+test('yaml-delete: комментарий в строке ключа опустевшего каталога переживает запись в него', () => {
+	const set: Change = { file: W, kind: 'yaml-set', path: ['catalogs', 'dev', 'b'], value: '2' };
+	const current = lines('catalogs:', '  dev: # tooling', '    a: 1');
+	expect(render(current, [set, drop('catalogs', 'dev', 'a')])).toBe(
+		lines('catalogs:', '  dev:', '    # tooling', "    b: '2'"),
+	);
+});
+
+test('yaml-delete: опустевший flow-словарь с записью остаётся и принимает её', () => {
+	const set: Change = { file: W, kind: 'yaml-set', path: ['dev', 'b'], value: '2' };
+	expect(render(lines('dev: { a: 1 }'), [set, drop('dev', 'a')])).toBe(lines("dev: { b: '2' }"));
+});
