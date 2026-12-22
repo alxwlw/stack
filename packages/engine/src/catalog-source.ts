@@ -1,7 +1,15 @@
 import { isMap, isScalar, type YAMLMap } from 'yaml';
 
 import type { Canon } from './canon.ts';
-import { canonGroups, catalogRef, mapOf, orList, overrideEntries, textOf } from './catalog-refs.ts';
+import {
+	canonGroups,
+	catalogRef,
+	mapOf,
+	orList,
+	overrideEntries,
+	rootSpec,
+	textOf,
+} from './catalog-refs.ts';
 import type { Finding } from './findings.ts';
 import { type Repo, WORKSPACE_FILE } from './repo.ts';
 
@@ -77,18 +85,6 @@ function fits(value: string, name: string, own: readonly string[], canon: Canon)
 	const catalog = catalogRef(value);
 	if (catalog !== undefined) return own.includes(catalog);
 	return own.some((group) => String(canon.catalogs[group]?.[name]) === value);
-}
-
-// Версия пакета в корневом package.json, которую pnpm подставит вместо `$имя`; undefined — не объявлен строкой.
-function rootSpec(repo: Repo, name: string): string | undefined {
-	const root = repo.packages.get('package.json');
-	// Порядок pnpm: optionalDependencies, dependencies, devDependencies.
-	for (const deps of [root?.optionalDependencies, root?.dependencies, root?.devDependencies]) {
-		const spec: unknown =
-			typeof deps === 'object' && deps !== null ? Reflect.get(deps, name) : undefined;
-		if (typeof spec === 'string') return spec;
-	}
-	return undefined;
 }
 
 // Запись `overrides` с ключом — именем пакета канона. Годится то, что принимает fits, и `$<то же имя>`,

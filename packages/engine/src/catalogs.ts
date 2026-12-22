@@ -1,24 +1,8 @@
-import { isAlias } from 'yaml';
-
 import type { Canon } from './canon.ts';
-import { type CatalogRef, catalogRefs, mapOf, refsKnown, textOf } from './catalog-refs.ts';
+import { catalogEntry, type CatalogRef, catalogRefs, refsKnown } from './catalog-refs.ts';
 import { type Drift, type Finding, isDrift } from './findings.ts';
 import { type Repo, WORKSPACE_FILE } from './repo.ts';
 import { deletable } from './yaml-delete.ts';
-
-// Запись каталога в файле настроек рабочей области репозитория, ссылки YAML сняты: version undefined — записи,
-// файла или разобранного файла нет (пустое значение записи — тоже «нет»); shared — каталог (или весь `catalogs`)
-// стоит ссылкой YAML, и записать в него нельзя: словарь лежит в другом месте файла.
-function catalogEntry(
-	repo: Repo,
-	group: string,
-	name: string,
-): { version: string | undefined; shared: boolean } {
-	const catalogs = repo.workspace?.get('catalogs', true);
-	const catalog = mapOf(catalogs, repo)?.get(group, true);
-	const version = textOf(mapOf(catalog, repo)?.get(name, true), repo);
-	return { version, shared: isAlias(catalogs) || isAlias(catalog) };
-}
 
 // Нужна ли запись — ссылаются ли на неё; undefined — ссылка не нашлась, но разобрались не все package.json.
 function isNeeded(

@@ -1,5 +1,6 @@
-// Ссылки `catalog:<имя>` репозитория: разделы зависимостей package.json и `overrides`. По ним решается, нужна
-// ли запись каталога канона (catalogs.ts) и откуда взят пакет канона (catalog-source.ts).
+// Чтение каталогов репозитория: ссылки `catalog:<имя>` в разделах зависимостей package.json и в `overrides`, записи
+// каталогов pnpm-workspace.yaml. По ним решается, нужна ли запись каталога канона (catalogs.ts) и откуда взят пакет
+// канона (catalog-source.ts).
 import { isAlias, isMap, isNode, isScalar, type YAMLMap } from 'yaml';
 
 import type { Canon } from './canon.ts';
@@ -74,6 +75,22 @@ export function textOf(node: unknown, repo: Repo): string | undefined {
 	}
 }
 
+/**
+ * Запись каталога в pnpm-workspace.yaml, ссылки YAML сняты: version undefined — записи, файла или разобранного файла
+ * нет (пустое значение записи — тоже «нет»); shared — каталог (или весь `catalogs`) стоит ссылкой YAML, и записать в
+ * него нельзя: словарь лежит в другом месте файла.
+ */
+export function catalogEntry(
+	repo: Repo,
+	group: string,
+	name: string,
+): { version: string | undefined; shared: boolean } {
+	const catalogs = repo.workspace?.get('catalogs', true);
+	const catalog = mapOf(catalogs, repo)?.get(group, true);
+	const version = textOf(mapOf(catalog, repo)?.get(name, true), repo);
+	return { version, shared: isAlias(catalogs) || isAlias(catalog) };
+}
+
 /** Запись `overrides`: ключ как написан и текст значения; записи без значения в списке нет. */
 export interface OverrideEntry {
 	file: string;
@@ -104,6 +121,18 @@ export function overrideEntries(repo: Repo): OverrideEntry[] {
 		}
 	}
 	return out;
+}
+
+/** Версия пакета в корневом package.json, которую pnpm подставит вместо `$имя`; undefined — не объявлен строкой. */
+export function rootSpec(repo: Repo, name: string): string | undefined {
+	const root = repo.packages.get('package.json');
+	// Порядок pnpm: optionalDependencies, dependencies, devDependencies.
+	for (const deps of [root?.optionalDependencies, root?.dependencies, root?.devDependencies]) {
+		const spec: unknown =
+			typeof deps === 'object' && deps !== null ? Reflect.get(deps, name) : undefined;
+		if (typeof spec === 'string') return spec;
+	}
+	return undefined;
 }
 
 // Имя пакета, версию которого меняет ключ `overrides`: `родитель>пакет`, `пакет@диапазон`. Разделитель — `>`,
