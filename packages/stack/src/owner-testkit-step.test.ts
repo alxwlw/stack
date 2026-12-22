@@ -67,3 +67,24 @@ test('workflow не задают defaults.run.shell: runStep смотрит то
 		expect({ file, shells }).toStrictEqual({ file, shells: [] });
 	}
 });
+
+test('шаг run: в composite action всегда называет shell', () => {
+	const files = [
+		...new Bun.Glob('.github/actions/*/action.{yml,yaml}').scanSync({ cwd: ROOT }),
+	].sort();
+	expect(files.length).toBeGreaterThan(0);
+	let runSteps = 0;
+	const offenders: string[] = [];
+	for (const file of files) {
+		const action = parseYaml(readFileSync(join(ROOT, file), 'utf8')) as {
+			runs?: { steps?: { name?: string; run?: string; shell?: string }[] };
+		};
+		(action.runs?.steps ?? []).forEach((step, i) => {
+			if (step.run === undefined) return;
+			runSteps += 1;
+			if (step.shell === undefined) offenders.push(`${file}: ${step.name ?? String(i)}`);
+		});
+	}
+	expect(offenders).toStrictEqual([]);
+	expect(runSteps).toBeGreaterThan(0);
+});

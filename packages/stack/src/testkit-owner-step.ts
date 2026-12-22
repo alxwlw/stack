@@ -3,7 +3,7 @@ import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 // Поля шага workflow или composite action, которые решают, как его запускать.
 export type WorkflowStep = { run?: string; shell?: string };
 
-// Запускает `run:` шага с флагами раннера: без `shell:` раннер зовёт `bash -e {0}`, с `shell: bash` —
+// Запускает `run:` шага с флагами раннера: без `shell:` раннер зовёт `bash -e {0}` (это про шаги workflow: в composite action GitHub требует `shell:` у каждого шага с `run:`, тест держит), с `shell: bash` —
 // `bash --noprofile --norc -eo pipefail {0}`. Отличие одно: скрипт идёт через `-c`, а не файлом.
 // Окружение — ровно `env`: кому нужен process.env, добавляет его сам.
 export function runStep(
