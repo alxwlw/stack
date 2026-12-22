@@ -161,11 +161,17 @@ describe('CI: валидатор — той версии Renovate, котору�
 		expect(r.stdout.split('\n')).toContain(`renovate@${version}`);
 	});
 
-	test('входа нет — шаг красный и валидатор не зовётся', () => {
-		const r = runStep(text.replace(/^ *renovate-version:.*\n/m, ''));
+	test.each([
+		['входа нет', ''],
+		['версия в двойных кавычках', '          renovate-version: "45"\n'],
+		['версия без кавычек', '          renovate-version: 45\n'],
+	])('%s — шаг красный, называет ожидаемую запись, валидатор не зовётся', (_name, line) => {
+		const changed = text.replace(/^ *renovate-version:.*\n/m, line);
+		expect(changed).not.toBe(text);
+		const r = runStep(changed);
 		expect(r.status).not.toBe(0);
 		expect(r.stdout).toBe('');
-		expect(r.stderr).toContain('renovate-version');
+		expect(r.stderr).toContain("renovate-version: '<мажор>'");
 	});
 });
 

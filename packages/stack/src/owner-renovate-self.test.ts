@@ -40,6 +40,7 @@ const ownRenovate = JSON5.parse(readFileSync(join(ROOT, 'renovate.json5'), 'utf8
 		enabled?: boolean;
 		allowedVersions?: string;
 		automerge?: boolean;
+		minimumReleaseAgeBehaviour?: string;
 	}[];
 };
 
@@ -339,4 +340,25 @@ describe('renovate.json5: версия foundry в настройках кано�
 			(group?.matchFileNames ?? []).some((g) => g === SETTINGS || new Bun.Glob(g).match(SETTINGS)),
 		).toBe(false);
 	});
+});
+
+// Мажор Renovate — тег образа ghcr.io/renovatebot/renovate (вход renovate-version). ghcr.io не отдаёт время релиза,
+// и при minimumReleaseAge без timestamp-optional обновление навсегда остаётся pending: PR на новый мажор не открыт.
+test('renovate.json5: мажор Renovate не застревает без времени релиза', () => {
+	const image = 'ghcr.io/renovatebot/renovate';
+	// Образ — умолчание action: правило нужно, пока renovate.yml задаёт версию этому action.
+	expect(readFileSync(join(ROOT, '.github/workflows/renovate.yml'), 'utf8')).toMatch(
+		/uses: renovatebot\/github-action@\S+\n {8}with:\n(?: {10}.*\n)*? {10}renovate-version: /,
+	);
+	const rules = ownRenovate.packageRules ?? [];
+	const idx = rules.findLastIndex((r) => r.matchPackageNames?.includes(image));
+	const rule = rules[idx];
+	expect(rule?.minimumReleaseAgeBehaviour).toBe('timestamp-optional');
+	// Точный список и ни одного другого match*/exclude*: лишнее условие или '!' сузили бы правило.
+	expect(rule?.matchPackageNames).toStrictEqual([image]);
+	expect(Object.keys(rule ?? {}).filter((k) => /^(match|exclude)/.test(k))).toStrictEqual([
+		'matchPackageNames',
+	]);
+	// Ни одно позднее правило не возвращает обязательное время релиза.
+	expect(rules.slice(idx + 1).some((r) => r.minimumReleaseAgeBehaviour !== undefined)).toBe(false);
 });

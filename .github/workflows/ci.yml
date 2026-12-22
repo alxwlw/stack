@@ -27,7 +27,7 @@ jobs:
       - name: конфиги Renovate валидны
         run: |
           version="$(awk -F"'" '/^ *renovate-version:/ { print $2 }' .github/workflows/renovate.yml)"
-          npx --yes --package "renovate@${version:?нет renovate-version в .github/workflows/renovate.yml}" -- renovate-config-validator --strict renovate.json5 renovate/canon.json5 renovate/automerge.json5 renovate/night.json5 packages/stack/canon/files/renovate.template.json5
+          npx --yes --package "renovate@${version:?нет строки renovate-version: \'<мажор>\' в .github/workflows/renovate.yml}" -- renovate-config-validator --strict renovate.json5 renovate/canon.json5 renovate/automerge.json5 renovate/night.json5 packages/stack/canon/files/renovate.template.json5
 
   setup-action:
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}

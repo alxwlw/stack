@@ -168,5 +168,10 @@
 			matchPackageNames: ['foundry-rs/foundry'],
 			automerge: false,
 		},
+		{
+			description: 'Мажор Renovate во входе renovate-version: ghcr.io не отдаёт время релиза, и при minimumReleaseAge обновление навсегда ждало бы его без PR',
+			matchPackageNames: ['ghcr.io/renovatebot/renovate'],
+			minimumReleaseAgeBehaviour: 'timestamp-optional',
+		},
 	],
 }
