@@ -319,3 +319,16 @@ test('yaml-delete: пустая строка перед второй запис�
 		lines('catalogs:', '  ui:', '    b: 2'),
 	);
 });
+
+test('yaml-delete: удаление после всех записей — каталог не пересоздаётся и остаётся на месте', () => {
+	const current = lines('catalogs:', '  # bundler', '  build:', '    vite: 8.3.8', ...TAIL);
+	const set: Change = {
+		file: W,
+		kind: 'yaml-set',
+		path: ['catalogs', 'build', 'yaml'],
+		value: '2.9.1',
+	};
+	expect(render(current, [drop('catalogs', 'build', 'vite'), set])).toBe(
+		lines('catalogs:', '  # bundler', '  build:', '    yaml: 2.9.1', ...TAIL),
+	);
+});
