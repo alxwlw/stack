@@ -161,6 +161,13 @@ describe('CI: валидатор — той версии Renovate, котору�
 		expect(r.stdout.split('\n')).toContain(`renovate@${version}`);
 	});
 
+	// Имена файлов без --no-global валидатор читает как глобальный конфиг и пропускает опции, негодные для репозитория.
+	test('файлы проверяются как конфиги репозитория', () => {
+		const r = runStep(text);
+		expect(r.status).toBe(0);
+		expect(r.stdout.split('\n')).toContain('--no-global');
+	});
+
 	test.each([
 		['входа нет', ''],
 		['версия в двойных кавычках', '          renovate-version: "45"\n'],

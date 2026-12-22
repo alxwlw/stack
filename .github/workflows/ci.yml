@@ -24,10 +24,11 @@ jobs:
       - run: pnpm exec tsc --build
       - run: proto run actionlint -- -color
       # Версия — вход renovate-version в renovate.yml: конфиги проверяет тот же мажор, который их читает у потребителей.
+      # --no-global: бот читает эти файлы как конфиги репозитория; без флага валидатор пропускает чисто глобальные опции.
       - name: конфиги Renovate валидны
         run: |
           version="$(awk -F"'" '/^ *renovate-version:/ { print $2 }' .github/workflows/renovate.yml)"
-          npx --yes --package "renovate@${version:?нет строки renovate-version: \'<мажор>\' в .github/workflows/renovate.yml}" -- renovate-config-validator --strict renovate.json5 renovate/canon.json5 renovate/automerge.json5 renovate/night.json5 packages/stack/canon/files/renovate.template.json5
+          npx --yes --package "renovate@${version:?нет строки renovate-version: \'<мажор>\' в .github/workflows/renovate.yml}" -- renovate-config-validator --strict --no-global renovate.json5 renovate/canon.json5 renovate/automerge.json5 renovate/night.json5 packages/stack/canon/files/renovate.template.json5
 
   setup-action:
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
