@@ -32,5 +32,10 @@
 		"match": ["@prisma/**", "prisma"],
 		"required": ["@prisma/client", "prisma", "@prisma/adapter-pg"],
 		"sameVersion": [["@prisma/**", "prisma"]]
+	},
+	"playwright": {
+		"match": ["@playwright/test", "playwright"],
+		"required": ["@playwright/test", "playwright"],
+		"sameVersion": [["@playwright/test", "playwright"]]
 	}
 }
