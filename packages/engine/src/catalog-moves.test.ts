@@ -202,6 +202,18 @@ test('не переводится пакет в двух группах кано
 	});
 });
 
+test('пакет в двух чужих каталогах: каждая пара переводится сама по себе', () => {
+	const ws = `${ui('react: ^19.0.0')}  old:\n    react: 19.1.0\n  older:\n    react: 18.3.1\n`;
+	const { moved, reported } = outcome({ ...REACT, 'pnpm-workspace.yaml': ws });
+	expect(moved).toStrictEqual([REF, ENTRY, 'catalogs.old.react']);
+	expect(reported.map((f) => f.target)).toStrictEqual(['catalogs.older.react']);
+});
+
+test('ключ каталога или записи — не скаляр: пропускается', () => {
+	const ws = `${HEAD}catalogs:\n  ? [ui]\n  : react: ^19.0.0\n  old:\n    ? [react]\n    : ^19.0.0\n`;
+	expect(outcome({ 'pnpm-workspace.yaml': ws })).toStrictEqual({ moved: [], reported: [] });
+});
+
 test('не переводится каталог default, записанный двумя ключами', () => {
 	const both = 'catalog:\n  react: ^19.0.0\ncatalogs:\n  default:\n    react: ^19.1.0\n';
 	const { moved, reported } = outcome({ 'pnpm-workspace.yaml': HEAD + both });
@@ -270,6 +282,7 @@ test('refsAfterMoves: переведённая ссылка — на катал�
 			peerDependencies: { react: 'catalog:old' },
 		}),
 		[B]: deps({ react: 'catalog:ui', 'react-dom': 'catalog:ui' }),
+		'packages/c/package.json': deps({ react: 'catalog:old' }),
 	};
 	const after = (exceptions: Exception[]) =>
 		refsAfterMoves(repoOf(files), CANON, exceptions).map(
@@ -281,6 +294,7 @@ test('refsAfterMoves: переведённая ссылка — на катал�
 		`${A} peerDependencies react ← old`,
 		`${B} dependencies react ← ${react}`,
 		`${B} dependencies react-dom ← ui`,
+		'packages/c/package.json dependencies react ← old',
 		'pnpm-workspace.yaml overrides ms ← ui',
 	];
 	expect(after([])).toStrictEqual(rest('libs'));

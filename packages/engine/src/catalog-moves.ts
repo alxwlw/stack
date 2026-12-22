@@ -1,7 +1,7 @@
 // Пары «чужой каталог + пакет канона»: ссылки package.json на пакет из каталога, в котором канон его не держит, и запись
 // пакета там. sync переводит пару в каталог канона целиком (все ссылки и запись) или не трогает её: у всех находок
 // пары один адрес исключения, поэтому resolve либо удерживает их все, либо ни одной.
-import { isScalar, type YAMLMap } from 'yaml';
+import { type Document, isScalar, type YAMLMap } from 'yaml';
 
 import type { Canon } from './canon.ts';
 import {
@@ -116,16 +116,15 @@ function targetOf(
 	entries: readonly ForeignEntry[],
 ): string | undefined {
 	const { catalog, name, version, path, own } = entry;
-	const [to, second] = own;
-	const doc = repo.workspace;
-	const text = repo.files.get(WORKSPACE_FILE);
-	if (to === undefined || second !== undefined || doc === undefined || text === undefined) {
-		return undefined;
-	}
+	const to = own[0] as string;
+	// Запись прочитана — значит, файл есть и разобран.
+	const doc = repo.workspace as Document;
+	const text = repo.files.get(WORKSPACE_FILE) as string;
 	// Каталог `default` пишут двумя ключами: `catalog` и `catalogs.default`.
 	const alone = entries.every((e) => e === entry || e.catalog !== catalog || e.name !== name);
 	const moves =
 		alone &&
+		own.length === 1 &&
 		refsKnown(repo) &&
 		sameLine(version, String(canon.catalogs[to]?.[name])) &&
 		deletable(doc, text, path) &&
@@ -143,7 +142,6 @@ export function pairFindings(
 	canon: Canon,
 	exceptions: readonly Exception[],
 ): (Finding | Drift)[] {
-	if (!repo.paths.has(WORKSPACE_FILE)) return [];
 	const groups = canonGroups(canon);
 	const entries = foreignEntries(repo, groups);
 	const moves = entries.map((e) => ({ ...e, to: targetOf(repo, canon, exceptions, e, entries) }));
@@ -211,7 +209,7 @@ export function refsAfterMoves(
 		for (const c of applied) {
 			if (c.kind !== 'json-set' || c.file !== ref.file) continue;
 			if (c.path[0] === ref.section && c.path[1] === ref.name) {
-				return { ...ref, catalog: catalogRef(c.value) ?? ref.catalog };
+				return { ...ref, catalog: catalogRef(c.value) as string };
 			}
 		}
 		return ref;
