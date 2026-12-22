@@ -317,16 +317,21 @@ describe('dispatch из scripts/rollout.ts в рамках workflow_dispatch к�
 	});
 });
 
-test('rollout.yml: шаг рассылки передаёт ровно VERSION и ключи приложения', () => {
+test('rollout.yml: шаг рассылки передаёт ровно VERSION, ключи приложения и параметры волн', () => {
 	const wf = parseYaml(readFileSync(join(ROOT, '.github/workflows/rollout.yml'), 'utf8')) as {
 		jobs?: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }>;
 	};
 	const step = wf.jobs?.dispatch?.steps?.find((st) => st.run === 'bun scripts/rollout.ts');
-	expect(Object.keys(step?.env ?? {}).sort()).toEqual([
+	expect(Object.keys(step?.env ?? {}).sort()).toStrictEqual([
+		'ROLLOUT_WAVE_PAUSE_MINUTES',
+		'ROLLOUT_WAVE_SIZE',
 		'STACK_BOT_APP_ID',
 		'STACK_BOT_PRIVATE_KEY',
 		'VERSION',
 	]);
+	// Параметры волн — переменные репозитория, не секреты: их значение видно в логе и в настройках.
+	expect(step?.env?.ROLLOUT_WAVE_SIZE).toBe('${{ vars.ROLLOUT_WAVE_SIZE }}');
+	expect(step?.env?.ROLLOUT_WAVE_PAUSE_MINUTES).toBe('${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}');
 });
 
 test('sync.yml: вход install объявлен — его передают копии канон-файла до 1.12.0', () => {

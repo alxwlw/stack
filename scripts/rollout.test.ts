@@ -21,10 +21,12 @@ import {
 	githubApi,
 	isSyncActive,
 	listConsumers,
+	readWavePlan,
 	type RolloutOutput,
 	run,
 	runRollout,
 	signAppJwt,
+	splitWaves,
 } from './rollout.ts';
 
 interface WorldRepo {
@@ -766,4 +768,138 @@ test('rollout.ts как скрипт: --list при GITHUB_ACTIONS=true — не
 	expect(res.exitCode).not.toBe(0);
 	expect(res.stderr).toContain('does not run in CI');
 	expect(res.stdout + res.stderr).not.toContain('secret-internal-name');
+});
+
+const FIVE: WorldInstallation[] = [
+	{
+		id: 1,
+		repos: ['a', 'b', 'c', 'd', 'e'].map((n) => ({ fullName: `acme/${n}` })),
+	},
+];
+
+// Пауза пишется в тот же журнал вызовов, что и dispatch: видно, между какими вызовами она стоит.
+function recordingWait(h: Harness): (ms: number) => Promise<void> {
+	return async (ms) => {
+		h.calls.push(`wait:${ms}`);
+	};
+}
+
+test('readWavePlan: пусто и не задано — значения по умолчанию', () => {
+	expect(readWavePlan({})).toStrictEqual({ size: 4, pauseMinutes: 15 });
+	expect(readWavePlan({ ROLLOUT_WAVE_SIZE: '', ROLLOUT_WAVE_PAUSE_MINUTES: '' })).toStrictEqual({
+		size: 4,
+		pauseMinutes: 15,
+	});
+	expect(readWavePlan({ ROLLOUT_WAVE_SIZE: '6', ROLLOUT_WAVE_PAUSE_MINUTES: '0' })).toStrictEqual({
+		size: 6,
+		pauseMinutes: 0,
+	});
+});
+
+test('readWavePlan: не целое, со знаком, с пробелами и размер 0 — ошибка с именем переменной', () => {
+	for (const bad of ['abc', '-1', ' 4', '4.5', '0', '1e1']) {
+		expect(() => readWavePlan({ ROLLOUT_WAVE_SIZE: bad })).toThrow(
+			`ROLLOUT_WAVE_SIZE must be an integer >= 1, got '${bad}'`,
+		);
+	}
+	expect(() => readWavePlan({ ROLLOUT_WAVE_PAUSE_MINUTES: '-5' })).toThrow(
+		"ROLLOUT_WAVE_PAUSE_MINUTES must be an integer >= 0, got '-5'",
+	);
+});
+
+test('splitWaves: порядок сохраняется, последняя волна — остаток', () => {
+	expect(splitWaves([1, 2, 3, 4, 5], 2)).toStrictEqual([[1, 2], [3, 4], [5]]);
+	expect(splitWaves([1, 2], 4)).toStrictEqual([[1, 2]]);
+	expect(splitWaves([], 4)).toStrictEqual([]);
+});
+
+test('runRollout: волны по размеру, пауза в мс только между волнами, строки волн без имён', async () => {
+	const h = harness(FIVE);
+	const env = {
+		VERSION: '1.2.3',
+		ROLLOUT_WAVE_SIZE: '2',
+		ROLLOUT_WAVE_PAUSE_MINUTES: '3',
+		...SECRETS,
+	};
+	const result = await runRollout(env, h.github, h.out, recordingWait(h));
+	expect(h.calls.filter((c) => c.startsWith('dispatchSync') || c.startsWith('wait'))).toStrictEqual(
+		[
+			'dispatchSync:acme/a',
+			'dispatchSync:acme/b',
+			'wait:180000',
+			'dispatchSync:acme/c',
+			'dispatchSync:acme/d',
+			'wait:180000',
+			'dispatchSync:acme/e',
+		],
+	);
+	expect(result).toStrictEqual({ installations: 1, consumers: 5, dispatched: 5, failed: 0 });
+	expect(h.logs).toStrictEqual([
+		'wave 1/3: dispatched 2, failed 0',
+		'pause 3 min before wave 2/3',
+		'wave 2/3: dispatched 2, failed 0',
+		'pause 3 min before wave 3/3',
+		'wave 3/3: dispatched 1, failed 0',
+		'installations: 1, consumers: 5, dispatched: 5, failed: 0',
+	]);
+	expect(h.summaries).toStrictEqual(['installations: 1, consumers: 5, dispatched: 5, failed: 0']);
+});
+
+test('runRollout: сбой в волне считается в её строке и в итоге, следующая волна идёт', async () => {
+	const h = harness(FIVE);
+	const real = h.github.dispatchSync;
+	h.github.dispatchSync = async (consumer, version) => {
+		if (consumer.repo === 'acme/b') throw new Error('dispatch failed for acme/b');
+		await real(consumer, version);
+	};
+	const env = {
+		VERSION: '1.2.3',
+		ROLLOUT_WAVE_SIZE: '2',
+		ROLLOUT_WAVE_PAUSE_MINUTES: '1',
+		...SECRETS,
+	};
+	const result = await runRollout(env, h.github, h.out, recordingWait(h));
+	expect(result).toStrictEqual({ installations: 1, consumers: 5, dispatched: 4, failed: 1 });
+	expect(h.logs[0]).toBe('wave 1/3: dispatched 1, failed 1');
+	expect(h.dispatched.map((d) => d.consumer.repo)).toStrictEqual([
+		'acme/a',
+		'acme/c',
+		'acme/d',
+		'acme/e',
+	]);
+	expect(h.logs.join('\n')).not.toContain('acme');
+});
+
+test('runRollout: пауза 0 — волны без ожидания', async () => {
+	const h = harness(FIVE);
+	const env = {
+		VERSION: '1.2.3',
+		ROLLOUT_WAVE_SIZE: '2',
+		ROLLOUT_WAVE_PAUSE_MINUTES: '0',
+		...SECRETS,
+	};
+	await runRollout(env, h.github, h.out, recordingWait(h));
+	expect(h.calls.filter((c) => c.startsWith('wait'))).toStrictEqual([]);
+	expect(h.logs.filter((l) => l.startsWith('pause'))).toStrictEqual([]);
+	expect(h.dispatched).toHaveLength(5);
+});
+
+test('runRollout: по умолчанию до четырёх потребителей — одна волна, ни паузы, ни строк о волнах', async () => {
+	const h = harness();
+	await runRollout({ VERSION: '1.2.3', ...SECRETS }, h.github, h.out, recordingWait(h));
+	expect(h.calls.filter((c) => c.startsWith('wait'))).toStrictEqual([]);
+	expect(h.logs).toStrictEqual(['installations: 2, consumers: 2, dispatched: 2, failed: 0']);
+});
+
+test('runRollout: неверный размер волны — ошибка до вызова GitHub', async () => {
+	const h = harness();
+	await expect(
+		runRollout(
+			{ VERSION: '1.2.3', ROLLOUT_WAVE_SIZE: 'four', ...SECRETS },
+			h.github,
+			h.out,
+			recordingWait(h),
+		),
+	).rejects.toThrow("ROLLOUT_WAVE_SIZE must be an integer >= 1, got 'four'");
+	expect(h.calls).toStrictEqual([]);
 });
