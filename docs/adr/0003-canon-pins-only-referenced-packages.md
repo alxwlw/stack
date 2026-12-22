@@ -8,7 +8,7 @@ The canon wrote the whole `dev` catalog into every consumer, and the whole `libs
 
 ## Decision
 
-A catalog entry of the canon is required, written and kept only while a `catalog:<name>` reference to it exists. `sync` deletes the others (`catalog-unused`), and moves a canon package from a catalog of the repository to the canon's when the major is the same. Entries the canon does not know are left alone.
+A catalog entry of the canon is required and written only while a `catalog:<name>` reference to it exists. `sync` deletes the others (`catalog-unused`), except one that an exception holds or that sits under a YAML anchor or alias or is not a one-line value, and none while a `package.json` does not parse. It moves a canon package from a catalog of the repository to the canon's only within the same major, and under the further conditions the README lists. Entries the canon does not know are left alone.
 
 Rejected:
 
@@ -19,6 +19,6 @@ Rejected:
 
 ## Consequences
 
-- A package new to a repository needs `stack sync` before `pnpm install`: until the reference is written, the catalog has no entry for it.
-- A new canon package costs nothing to consumers that do not refer to it, so the catalogs can grow without filling every workspace file.
-- Whether an entry is needed is read from the `package.json` files and `overrides`; while one of them does not parse, nothing is deleted or moved.
+- A canon package that a repository starts to take needs `stack sync` after the reference is written and before `pnpm install`: the reference alone adds no entry.
+- A new canon package costs nothing to consumers that name it in no `package.json`, catalog or `overrides`, so the catalogs can grow without filling every workspace file.
+- Whether an entry is needed is read from the `package.json` files and `overrides`; while a `package.json` does not parse, no catalog entry is deleted or moved.

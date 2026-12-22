@@ -3,20 +3,22 @@
 '@alxwlw/stack-engine': minor
 ---
 
-The canon's catalogs `dev` and `libs` now hold only what the repository refers to as `catalog:<name>`, in a `package.json` or in `overrides`.
+Of the canon's entries in `dev` and `libs`, `stack sync` now writes only those the repository refers to as `catalog:<name>`, in a `package.json` or in `overrides`.
 
 In the sync PR:
 
-- entries of the canon that nothing refers to are deleted; `stack check` reports such an entry as `catalog-unused`, and an exception with its `catalog` and `name` keeps it;
-- a canon package taken from a catalog of your own moves to the canon's catalog when the major is the same (for `0.x`, the minor too): the references are rewritten and the old entry is deleted. The package takes the canon's version, which can be lower or higher than yours; in `peerDependencies` your range becomes that exact version.
+- other entries of the canon are deleted, and `stack check` reports one as `catalog-unused`. An entry stays when an exception with its `catalog` and `name` holds it, when it is under a YAML anchor or alias or its value is not one line, and while some `package.json` does not parse;
+- a canon package taken from a catalog of your own moves to the canon's catalog when the major is the same (for `0.x`, the minor too): the references are rewritten and the old entry is deleted, also when nothing refers to it. The references take the canon's version, which can be lower or higher than yours; in `peerDependencies` your range becomes that exact version.
 
-Still manual, reported as before:
+Left to you:
 
-- an inline version;
-- a package from your own catalog of another major or with another kind of range, taken by `overrides` (directly or as `$<package>`), or whose entry is not a plain one-line version;
-- a package whose move an exception holds, on the pair or on the canon's entry, or whose canon catalog is a YAML alias in your file, or that the canon keeps in two catalogs;
+- an inline version. `inline-version` reports it in `dependencies` and `devDependencies`; in `peerDependencies` and `optionalDependencies` it is not reported;
+- a package from your own catalog of another major or with another kind of range, taken from it by `overrides` (directly or as `$<package>`), or whose entry is under a YAML anchor or alias, is not one line, or is written under both `catalog` and `catalogs.default`;
+- a package whose move an exception stops (on the pair, or on writing the canon's entry), whose canon catalog is a YAML alias in your file, or that the canon keeps in two catalogs;
 - every move while some `package.json` does not parse.
 
-`libs` gains `vite`, `@vitejs/plugin-react`, `viem`, `clsx`, `tailwind-merge`, `@testing-library/react`, `class-variance-authority`, `tw-animate-css`, `@happy-dom/global-registrator`, `yaml` and `recharts`. With `libs` enabled, declaring one of them with an inline version is now an `inline-version` finding.
+`libs` gains `vite`, `@vitejs/plugin-react`, `viem`, `clsx`, `tailwind-merge`, `@testing-library/react`, `class-variance-authority`, `tw-animate-css`, `@happy-dom/global-registrator`, `yaml` and `recharts`. With `libs` enabled, one of them declared with an inline version in `dependencies` or `devDependencies` is now an `inline-version` finding.
 
 To take a canon package you do not use yet, declare it (`"vite": "catalog:libs"`), run `stack sync`, then `pnpm install`.
+
+In the `knip` group, `sync` updates `knip.base.json`: its schema URL now points at knip 6.
