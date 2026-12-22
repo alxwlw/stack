@@ -12,9 +12,8 @@ function deleteEntry(doc: Document, path: string[]): void {
 	for (let depth = path.length; depth > 0; depth--) {
 		const map = depth === 1 ? doc.contents : doc.getIn(path.slice(0, depth - 1), true);
 		if (!isMap(map)) return;
-		const index = map.items.findIndex(
-			({ key }) => String(isScalar(key) ? key.value : key) === path[depth - 1],
-		);
+		// String(key): у узла-скаляра это его значение, у ключа из setIn того же прогона — сама строка.
+		const index = map.items.findIndex(({ key }) => String(key) === path[depth - 1]);
 		if (index < 0) return;
 		// Комментарий над первой записью yaml держит на словаре: без этого он достался бы следующей.
 		if (index === 0) delete map.commentBefore;
@@ -22,7 +21,7 @@ function deleteEntry(doc: Document, path: string[]): void {
 		const [head] = map.items;
 		if (head) {
 			// Пустая строка над новой первой записью оставила бы под ключом строку из пробелов.
-			if (index === 0 && isNode(head.key)) head.key.spaceBefore = false;
+			if (isNode(head.key)) head.key.spaceBefore = false;
 			return;
 		}
 	}
