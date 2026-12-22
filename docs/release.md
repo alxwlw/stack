@@ -113,6 +113,15 @@ credentials are `STACK_BOT_APP_ID` and `STACK_BOT_PRIVATE_KEY`.
 The script takes no arguments except `--list`; any other argument is an error raised before the first request, so a
 mistyped flag never starts a real rollout.
 
+The dispatches go out in waves: `ROLLOUT_WAVE_SIZE` consumers at a time (default 4), with a pause of
+`ROLLOUT_WAVE_PAUSE_MINUTES` between waves (default 15, `0` for none). Each dispatch opens a sync PR whose CI
+runs on the consumers' shared runners; all of them at once overloaded that machine, and tests with a time limit
+failed from load, not from the release. `rollout.yml` reads both values from repository variables, and an unset
+variable means the default; a value that is not a whole number (or a size below 1) stops the script before the
+first request. The job's `timeout-minutes: 120` covers eight waves. With more than one wave the log adds a
+counter line per wave and per pause (`wave 2/4: dispatched 4, failed 0`, `pause 15 min before wave 3/4`); the
+Job Summary keeps the single total line.
+
 This repository is public, so the log carries counters only:
 `installations: 2, consumers: 3, dispatched: 3, failed: 0`. `failed` counts every installation whose token or
 repository list could not be read, every repository whose workflow could not be read and every failed
