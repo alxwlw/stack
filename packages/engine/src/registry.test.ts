@@ -286,8 +286,8 @@ describe('npmRegistryReader.served', () => {
 		globalThis.fetch = realFetch;
 	});
 	const PACKUMENT_URL = 'https://registry.npmjs.org/@test%2fstack';
-	const TARBALL = 'https://registry.npmjs.org/@test/stack/-/stack-1.2.3.tgz';
-	const withTarball = JSON.stringify({ versions: { '1.2.3': { dist: { tarball: TARBALL } } } });
+	const tarballUrl = 'https://registry.npmjs.org/@test/stack/-/stack-1.2.3.tgz';
+	const withTarball = JSON.stringify({ versions: { '1.2.3': { dist: { tarball: tarballUrl } } } });
 	/** `fetch` различает запрос по URL: packument — JSON, tarball — заданный ответ; журнал `МЕТОД url`. */
 	const stub = (opts: { packument?: Response; tarball?: Response | Error }): string[] => {
 		const log: string[] = [];
@@ -300,7 +300,7 @@ describe('npmRegistryReader.served', () => {
 			if (url === PACKUMENT_URL) {
 				return Promise.resolve(opts.packument ?? new Response(withTarball, { status: 200 }));
 			}
-			if (url === TARBALL) {
+			if (url === tarballUrl) {
 				const t = opts.tarball ?? new Response(null, { status: 200 });
 				return t instanceof Error ? Promise.reject(t) : Promise.resolve(t);
 			}
@@ -313,7 +313,7 @@ describe('npmRegistryReader.served', () => {
 	test("версия в packument, tarball 200 — 'served'; HEAD уходит ровно на dist.tarball", async () => {
 		const log = stub({ tarball: new Response(null, { status: 200 }) });
 		expect(await reg.served('@test/stack', '1.2.3')).toBe('served');
-		expect(log).toStrictEqual([`GET ${PACKUMENT_URL}`, `HEAD ${TARBALL}`]);
+		expect(log).toStrictEqual([`GET ${PACKUMENT_URL}`, `HEAD ${tarballUrl}`]);
 	});
 
 	test("tarball 404 — 'no-tarball'", async () => {
