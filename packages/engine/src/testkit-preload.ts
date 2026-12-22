@@ -4,11 +4,14 @@
 // не идёт после падения под --bail и под --rerun-each идёт раньше последней загрузки файла — mkdtemp на верхнем уровне
 // модуля падает с ENOENT.
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { lstatSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const PREFIX = 'stack-test-';
+// Уборка удаляет только то, что мог создать mkdtemp: префикс и шесть знаков.
+const ROOT_NAME = /^stack-test-[A-Za-z0-9]{6}$/;
 // Живой прогон суток не длится: корень старше остался от прогона, у которого убили и сторожа.
 const STALE_MS = 24 * 60 * 60 * 1000;
 
@@ -17,18 +20,29 @@ const parent = tmpdir();
 const root = mkdtempSync(join(parent, PREFIX));
 process.env.TMPDIR = root;
 
-// Сторож — отдельный sh, который держит stdin-канал процесса и стирает корень на конце файла, когда процесс закончился.
-// Сторож в своей группе процессов (detached: новый сеанс без бинарника setsid, которого на macOS нет): раннер, который
-// убивает группу после выхода или получает Ctrl-C, его не заденет. stdout он наследует, поэтому читатель канала
-// процесса видит конец потока только после уборки.
-spawn('sh', ['-c', 'cat >/dev/null; rm -rf "$0"', root], {
+// Сторож — sh, который ждёт конца канала на fd 3 и стирает корень: канал открыт, пока жив процесс.
+// Под --isolate и --parallel bun исполняет preload на каждый файл и после файла убивает по pid тех потомков, за
+// которыми следит, поэтому внешний sh оставляет ждать фоновую подоболочку и сразу выходит, а preload дожидается этого
+// выхода: иначе короткий файл кончается раньше, чем подоболочка запущена, и bun убивает ещё не отцепившийся сторож.
+// Канал не на stdin: stdin процесса bun закрывает, когда тот выходит, и корень исчез бы посреди прогона.
+// Свой сеанс (detached: без бинарника setsid, которого на macOS нет): раннер, который убивает группу после выхода или
+// получает Ctrl-C, сторожа не заденет. stdout он наследует, поэтому читатель канала процесса видит конец потока только
+// после уборки (кроме --parallel: там это канал рабочего процесса).
+const watcher = spawn('sh', ['-c', '(cat <&3 >/dev/null; rm -rf "$0") &', root], {
 	detached: true,
-	stdio: ['pipe', 'inherit', 'inherit'],
-}).unref();
+	stdio: ['ignore', 'inherit', 'inherit', 'pipe'],
+});
+await once(watcher, 'exit');
 
-for (const name of readdirSync(parent)) {
+let names: string[] = [];
+try {
+	names = readdirSync(parent);
+} catch {
+	// tmpdir() без права на чтение: убирать нечего, прогону это не мешает.
+}
+for (const name of names) {
 	const path = join(parent, name);
-	if (!name.startsWith(PREFIX) || path === root) continue;
+	if (!ROOT_NAME.test(name) || path === root) continue;
 	try {
 		if (Date.now() - lstatSync(path).mtimeMs > STALE_MS)
 			rmSync(path, { recursive: true, force: true });

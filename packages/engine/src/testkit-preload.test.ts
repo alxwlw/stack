@@ -14,10 +14,11 @@ import { basename, dirname, join, resolve } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { git, ROOT, testEnv } from './testkit.ts';
+import { fakeBin, git, ROOT, testEnv } from './testkit.ts';
 
 // Дочерний набор: печатает свой tmpdir() и создаёт каталоги — на верхнем уровне модуля и внутри теста.
-// PRELOAD_READY — записать tmpdir() в этот файл и ждать сигнала; PRELOAD_FAIL — упасть.
+// PRELOAD_READY — записать tmpdir() в этот файл и ждать сигнала; PRELOAD_LATE — создать каталог ещё и через секунду
+// после начала; PRELOAD_FAIL — упасть.
 const PROBE = `import { expect, test } from 'bun:test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,6 +33,12 @@ test('probe', async () => {
 	if (ready !== undefined) {
 		writeFileSync(ready, tmpdir() + '\\n');
 		await Bun.sleep(60_000);
+	}
+	if (process.env.PRELOAD_LATE !== undefined) {
+		// Сборка мусора закрыла бы канал сторожа, на который никто не ссылается.
+		Bun.gc(true);
+		await Bun.sleep(1000);
+		mkdtempSync(join(tmpdir(), 'probe-late-'));
 	}
 	expect(process.env.PRELOAD_FAIL).toBeUndefined();
 }, 90_000);
@@ -51,8 +58,13 @@ function sandbox(name = 'tmp'): { base: string; tmp: string; probe: string } {
 }
 
 // stdout — канал, который наследует сторож: конец потока наступает после уборки, ждать отдельно не нужно.
-function run(probe: string, tmp: string, flags: string[] = [], env: Record<string, string> = {}) {
-	const r = Bun.spawnSync(['bun', 'test', ...flags, probe], {
+function run(
+	probes: string | string[],
+	tmp: string,
+	flags: string[] = [],
+	env: Record<string, string> = {},
+) {
+	const r = Bun.spawnSync(['bun', 'test', ...flags, ...[probes].flat()], {
 		cwd: ROOT,
 		env: testEnv({ TMPDIR: tmp, ...env }),
 	});
@@ -69,34 +81,66 @@ async function until(done: () => boolean): Promise<void> {
 	while (!done() && Date.now() < deadline) await Bun.sleep(10);
 }
 
+// sh, который начинает не сразу: файл успевает кончиться, и bun убивает ещё не отцепившийся сторож.
+const SLOW_SH = fakeBin({ sh: 'sleep 0.3\nexec /bin/sh "$@"' }).env;
+
 type Ending = {
 	name: string;
 	flags: string[];
 	env: Record<string, string>;
 	code: number;
 	dir: string;
+	files: number;
 };
 
 test.each<Ending>([
-	{ name: 'зелёный', flags: [], env: {}, code: 0, dir: 'tmp' },
+	{ name: 'зелёный', flags: [], env: {}, code: 0, dir: 'tmp', files: 1 },
 	{
 		name: 'красный под --bail',
 		flags: ['--bail'],
 		env: { PRELOAD_FAIL: '1' },
 		code: 1,
 		dir: 'tmp',
+		files: 1,
 	},
-	{ name: '--rerun-each 2', flags: ['--rerun-each', '2'], env: {}, code: 0, dir: 'tmp' },
-	{ name: 'TMPDIR с пробелом в имени', flags: [], env: {}, code: 0, dir: 't m p' },
+	{ name: '--rerun-each 2', flags: ['--rerun-each', '2'], env: {}, code: 0, dir: 'tmp', files: 1 },
+	{ name: 'TMPDIR с пробелом в имени', flags: [], env: {}, code: 0, dir: 't m p', files: 1 },
+	// Под этими флагами bun исполняет preload на каждый файл и после файла убивает своих потомков.
+	{ name: '--isolate', flags: ['--isolate'], env: {}, code: 0, dir: 'tmp', files: 3 },
+	{
+		name: '--isolate, sh сторожа стартует медленно',
+		flags: ['--isolate'],
+		env: SLOW_SH,
+		code: 0,
+		dir: 'tmp',
+		files: 3,
+	},
+	{ name: '--parallel=2', flags: ['--parallel=2'], env: {}, code: 0, dir: 'tmp', files: 3 },
 ])(
 	'прогон не оставляет каталога: $name',
-	({ flags, env, code, dir }) => {
-		const { tmp, probe } = sandbox(dir);
-		const r = run(probe, tmp, flags, env);
+	async ({ flags, env, code, dir, files }) => {
+		const { base, tmp, probe } = sandbox(dir);
+		const more = Array.from({ length: files - 1 }, (_, i) => join(base, `probe${i}.test.ts`));
+		for (const path of more) writeFileSync(path, PROBE);
+		const r = run([probe, ...more], tmp, flags, env);
 		expect(r.code, r.err).toBe(code);
-		const root = /^TMP=(.*)$/m.exec(r.out)?.[1] ?? '';
+		// Под --parallel вывод файлов приходит в stderr.
+		const root = /^TMP=(.*)$/m.exec(`${r.out}\n${r.err}`)?.[1] ?? '';
 		expect(dirname(root)).toBe(tmp);
 		expect(basename(root)).toMatch(/^stack-test-[A-Za-z0-9]{6}$/);
+		// Под --parallel сторож держит канал рабочего процесса, а не этот: конец потока уборки не дожидается.
+		if (flags.includes('--parallel=2')) await until(() => readdirSync(tmp).length === 0);
+		expect(readdirSync(tmp)).toStrictEqual([]);
+	},
+	TIMEOUT,
+);
+
+test(
+	'корень на месте, пока прогон идёт',
+	() => {
+		const { tmp, probe } = sandbox();
+		const r = run(probe, tmp, [], { PRELOAD_LATE: '1' });
+		expect(r.code, r.err).toBe(0);
 		expect(readdirSync(tmp)).toStrictEqual([]);
 	},
 	TIMEOUT,
@@ -160,14 +204,24 @@ test(
 			writeFileSync(join(tmp, name, 'in', 'f'), name);
 			aged(join(tmp, name), hours);
 		}
+		// Не имя от mkdtemp: такое уборка не создавала и не трогает.
+		writeFileSync(join(tmp, 'stack-test-file.log'), '');
+		aged(join(tmp, 'stack-test-file.log'), 25);
 		const r = run(probe, tmp);
 		expect(r.code, r.err).toBe(0);
-		expect(readdirSync(tmp).toSorted()).toStrictEqual(['other-old', 'stack-test-new000']);
+		expect(readdirSync(tmp).toSorted()).toStrictEqual([
+			'other-old',
+			'stack-test-file.log',
+			'stack-test-new000',
+		]);
 	},
 	TIMEOUT,
 );
 
-test(
+// uid 0 права не останавливают: удаление и чтение прошли бы, и проверять было бы нечего.
+const root = process.getuid?.() === 0;
+
+test.skipIf(root)(
 	'старый корень, который не удаляется, прогон не роняет',
 	() => {
 		const { tmp, probe } = sandbox();
@@ -184,6 +238,22 @@ test(
 			// Иначе корень самого набора останется на диске.
 			if (existsSync(inner)) chmodSync(inner, 0o755);
 		}
+	},
+	TIMEOUT,
+);
+
+test.skipIf(root)(
+	'TMPDIR без права на чтение прогон не роняет',
+	() => {
+		const { tmp, probe } = sandbox();
+		chmodSync(tmp, 0o333);
+		try {
+			const r = run(probe, tmp);
+			expect(r.code, r.err).toBe(0);
+		} finally {
+			chmodSync(tmp, 0o755);
+		}
+		expect(readdirSync(tmp)).toStrictEqual([]);
 	},
 	TIMEOUT,
 );
