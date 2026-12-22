@@ -246,7 +246,9 @@ test.each<[string, string, Record<string, string>, string[]]>([
 });
 
 test('нет pnpm-workspace.yaml или он не разобрался — правок нет', () => {
-	expect(outcome({ ...REACT, 'pnpm-workspace.yaml': null })).toStrictEqual({
+	// Без файла читается только корневой package.json.
+	const root = { 'package.json': deps({ react: 'catalog:ui' }), 'pnpm-workspace.yaml': null };
+	expect(outcome(root)).toStrictEqual({
 		moved: [],
 		reported: [],
 	});
