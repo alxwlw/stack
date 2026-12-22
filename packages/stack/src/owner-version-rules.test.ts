@@ -171,6 +171,27 @@ test('приёмка: sync переводит пакет канона из чу�
 	expect(checkDir(dir).code).toBe(0);
 });
 
+test('приёмка: общий веб-пакет переезжает в libs, в каталогах только то, на что ссылаются', () => {
+	const dir = repoDir(BARE);
+	initRepo(dir, { with: ['libs'] });
+	syncDir(dir);
+	const typescript = CANON.catalogs.dev?.typescript ?? '';
+	const vite = CANON.catalogs.libs?.vite ?? '';
+	const older = `${vite.split('.')[0]}.0.0`;
+	const pkg = (from: string) =>
+		`{\n  "name": "r",\n  "engines": { "node": ">=26.8.1" },\n  "devDependencies": { "typescript": "catalog:dev", "vite": "catalog:${from}" }\n}\n`;
+	put(dir, 'package.json', pkg('build'));
+	const own = `catalogs:\n  build:\n    vite: ${older}\n`;
+	put(dir, 'pnpm-workspace.yaml', read(dir, 'pnpm-workspace.yaml') + own);
+
+	syncDir(dir);
+
+	expect(read(dir, 'package.json')).toBe(pkg('libs'));
+	const workspace = Bun.YAML.parse(read(dir, 'pnpm-workspace.yaml')) as { catalogs: unknown };
+	expect(workspace.catalogs).toStrictEqual({ dev: { typescript }, libs: { vite } });
+	expect(checkDir(dir).code).toBe(0);
+});
+
 // Канон читается для каждого профиля и без каталога libs: параметры правил не требуют того, чего у потребителя нет.
 test.each(OWNER_SOURCE.settings.profiles)('канон профиля %s читается без групп', (profile) => {
 	expect(() => loadCanon({ profile, with: [], exceptions: [] })).not.toThrow();
