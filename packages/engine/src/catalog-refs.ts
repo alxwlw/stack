@@ -121,9 +121,7 @@ export function catalogRefs(repo: Repo): CatalogRef[] {
 	const refs: CatalogRef[] = [];
 	for (const [file, pkg] of repo.packages) {
 		for (const section of DEP_SECTIONS) {
-			const deps: unknown = pkg[section];
-			if (typeof deps !== 'object' || deps === null) continue;
-			for (const [name, spec] of Object.entries(deps)) {
+			for (const [name, spec] of Object.entries((pkg[section] ?? {}) as Record<string, unknown>)) {
 				const catalog = typeof spec === 'string' ? catalogRef(spec) : undefined;
 				if (catalog !== undefined) refs.push({ catalog, name, file, section });
 			}

@@ -65,7 +65,7 @@ export function planCatalogs(repo: Repo, canon: Canon): Drift[] {
 					change: { kind: 'yaml-set', file: WORKSPACE_FILE, path, value: version },
 				});
 			}
-			if (needed === false && from !== undefined && deletable(doc, text, path)) {
+			if (needed === false && deletable(doc, text, path)) {
 				plan.push({
 					...item,
 					code: 'catalog-unused',

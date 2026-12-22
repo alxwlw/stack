@@ -408,10 +408,13 @@ test.each([
 	},
 );
 
-test('на диске: workspace не разобран и ссылки нет — тег держит и catalog-unused', () => {
-	const dir = repoDir({ 'pnpm-workspace.yaml': 'a: [\n', 'a.Dockerfile': TAG });
-	syncRepo(dir, IMAGES(), entryHold('catalog-unused'));
-	expect(readTag(dir)).toBe(TAG);
-	syncRepo(dir, IMAGES(), entryHold('release-age-exclude'));
-	expect(readTag(dir)).toBe(NEWER);
+// Ссылка могла стоять в overrides неразобранного файла: без ссылки в package.json подходит любой из трёх кодов.
+test.each([
+	['ссылки нет', 'catalog-unused', {}, TAG],
+	['ссылки нет', 'catalog-drift', {}, TAG],
+	['ссылка есть', 'catalog-unused', REFS, NEWER],
+] as const)('на диске: workspace не разобран, %s, rule %s', (_, rule, refs, tag) => {
+	const dir = repoDir({ ...refs, 'pnpm-workspace.yaml': 'a: [\n', 'a.Dockerfile': TAG });
+	syncRepo(dir, IMAGES(), entryHold(rule));
+	expect(readTag(dir)).toBe(tag);
 });

@@ -65,6 +65,7 @@ test('ссылок не дают версия, workspace, не-строка и �
 test.each([
 	['ms', 'ms'],
 	['ms@2', 'ms'],
+	['q@2', 'q'],
 	['foo>ms', 'ms'],
 	['foo@>=1>ms', 'ms'],
 	['foo@1 || >=2>ms@<3', 'ms'],
@@ -78,8 +79,8 @@ test.each([
 	expect(names({ 'package.json': pnpm })).toStrictEqual([`${name} ← dev`]);
 });
 
-test('overrides: версия, пустое значение и чужой ключ верхнего уровня ссылок не дают', () => {
-	const text = `${HEAD}overrides:\n  a: 1.0.0\n  b:\n  c: 'catalog:'\npackageExtensions:\n  d: catalog:dev\n`;
+test('overrides: версия, пустое значение, ключ-список и чужой ключ верхнего уровня ссылок не дают', () => {
+	const text = `${HEAD}overrides:\n  a: 1.0.0\n  b:\n  ? [x]\n  : catalog:dev\n  c: 'catalog:'\npackageExtensions:\n  d: catalog:dev\n`;
 	expect(names({ 'pnpm-workspace.yaml': text })).toStrictEqual(['c ← default']);
 });
 
