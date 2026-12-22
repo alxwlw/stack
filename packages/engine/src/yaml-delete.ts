@@ -50,12 +50,15 @@ function contentLines(doc: Document, lineOf: (offset: number) => number): Set<nu
 }
 
 // Словарь из kept не уходит с ключом, даже опустев: в него ещё пишут. Такие пути копятся в emptied.
+// Задан later — удаление из flow-словаря только откладывается в него: перезапись файла переносит
+// комментарий из строки ключа, и вырезать строки можно лишь до неё.
 export function deleteEntry(
 	file: string,
 	text: string,
 	path: string[],
 	kept: string[][],
 	emptied: string[][],
+	later?: string[][],
 ): string {
 	const doc = parseDocument(text);
 	const chain: { map: YAMLMap; index: number }[] = [];
@@ -84,6 +87,10 @@ export function deleteEntry(
 	const { map, index } = chain[top] as (typeof chain)[number];
 	// Во flow-словаре у записи нет своих строк: пару убирает yaml и переписывает файл.
 	if (map.flow) {
+		if (later) {
+			later.push(path);
+			return text;
+		}
 		map.items.splice(index, 1);
 		return doc.toString(YAML_OUTPUT);
 	}
@@ -108,7 +115,7 @@ export function deleteEntry(
 	}
 	// Комментарии, оставшиеся от опустевших словарей, встают на уровень самого верхнего ключа.
 	const [head, tail] = [ranges[0] as [number, number], ranges.at(-1) as [number, number]];
-	const margin = ' '.repeat(indentOf(lines[head[1]] ?? ''));
+	const margin = ' '.repeat(indentOf(lines[lineOf(rangeOf(map.items[index]?.key)[0])] ?? ''));
 	for (let i = head[1] + 1; i < tail[0]; i++) {
 		if (isComment(lines[i])) lines[i] = margin + (lines[i] as string).trimStart();
 	}
@@ -120,7 +127,9 @@ export function deleteEntry(
 		if (above === undefined || isBlank(above) || indentOf(above) < indent) {
 			while (isBlank(lines[first])) lines.splice(first, 1);
 		}
-		if (first === lines.length) while (isBlank(lines.at(-1))) lines.pop();
+		// Строки выше first не сдвигались, поэтому номера content для них ещё верны.
+		if (first !== lines.length) continue;
+		while (isBlank(lines.at(-1)) && !content.has(lines.length - 1)) lines.pop();
 	}
 	return lines.map((line) => `${line}\n`).join('');
 }

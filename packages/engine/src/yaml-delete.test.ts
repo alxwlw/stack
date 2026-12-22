@@ -446,3 +446,41 @@ test('yaml-delete: запись глубже удаляемого пути не 
 	const set: Change = { file: W, kind: 'yaml-set', path: ['a', 'x'], value: '2' };
 	expect(render(lines('b: 1'), [set, drop('a')])).toBe(lines('b: 1'));
 });
+
+test.each<[string, string, string, string]>([
+	[
+		'оставшийся комментарий опустевших словарей не попадает в блочное значение соседа',
+		'c.a.v',
+		lines('x: |-', '  text', 'c:', '  a:', '    # header', '', '    v: 1'),
+		lines('x: |-', '  text', '# header'),
+	],
+	[
+		'комментарий с большим отступом над верхним ключом не задаёт отступ оставшимся',
+		'c.a.v',
+		lines('k: 1', '  # about c', 'c:', '  a:', '    # header', '', '    v: 1'),
+		lines('k: 1', '# header'),
+	],
+	[
+		'пустая строка в конце блочного значения соседа остаётся',
+		'b',
+		lines('a: |+', '  t', '', 'b: 1'),
+		lines('a: |+', '  t', ''),
+	],
+])('yaml-delete: %s', (_, path, current, expected) => {
+	expect(render(current, del(path))).toBe(expected);
+});
+
+test.each<[string, string[]]>([
+	['из flow-словаря раньше', ['other.x', 'catalog.a']],
+	['из блочного раньше', ['catalog.a', 'other.x']],
+])('yaml-delete: комментарий в строке ключа цел при удалении %s в одном прогоне', (_, paths) => {
+	const current = lines('catalog: # shared', '  a: 1', '  b: 2', 'other: { x: 1, y: 2 }');
+	const out = render(current, del(...paths));
+	expect(out).toContain('# shared');
+	expect(out).toContain('{ y: 2 }');
+	expect(out).not.toContain('a: 1');
+});
+
+test('yaml-delete: пустая строка в конце файла, не соседняя с удалённой записью, остаётся', () => {
+	expect(render(lines('a: 1', 'b: 2', ''), del('a'))).toBe(lines('b: 2', ''));
+});

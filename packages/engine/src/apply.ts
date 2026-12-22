@@ -22,7 +22,9 @@ function renderYaml(file: string, current: string, changes: Change[]): string {
 	const kept = writes.map((c) => c.path.map(String));
 	const emptied: string[][] = [];
 	let text = current;
-	for (const path of deletes) text = deleteEntry(file, text, path, kept, emptied);
+	const flow: string[][] = [];
+	for (const path of deletes) text = deleteEntry(file, text, path, kept, emptied, flow);
+	for (const path of flow) text = deleteEntry(file, text, path, kept, emptied);
 	if (writes.length === 0) return text;
 
 	const doc = parseDocument(text);
