@@ -2,16 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { applyEdits, modify } from 'jsonc-parser';
-import {
-	isCollection,
-	isMap,
-	isNode,
-	isScalar,
-	isSeq,
-	type Node,
-	parseDocument,
-	type YAMLMap,
-} from 'yaml';
+import { isMap, isNode, isScalar, isSeq, type Node, parseDocument, type YAMLMap } from 'yaml';
 
 import type { Change } from './findings.ts';
 import { spliceText } from './text-edits.ts';
@@ -85,13 +76,6 @@ function deleteEntry(text: string, path: string[], kept: string[][], emptied: st
 		// Значение занимает строки только у самой записи: у ключей выше под ним — их дети.
 		if (level === chain.at(-1) && isNode(node)) {
 			last = Math.max(keyLine, lineOf(rangeOf(node)[1] - 1));
-			// Хвост из пустых строк — не значение; комментарии под словарём принадлежат соседу.
-			while (
-				last > keyLine &&
-				(isBlank(lines[last]) || (isCollection(node) && isComment(lines[last])))
-			) {
-				last--;
-			}
 		}
 		const previous = ranges.at(-1);
 		if (previous && first <= previous[1] + 1) previous[1] = Math.max(previous[1], last);
