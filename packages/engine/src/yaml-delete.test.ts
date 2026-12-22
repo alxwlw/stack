@@ -440,3 +440,9 @@ test.each<[string, string, string, string]>([
 		expect(out).not.toContain(`${name}:`);
 	},
 );
+
+// Префикс — удаляемый путь, а не путь записи.
+test('yaml-delete: запись глубже удаляемого пути не выполняется', () => {
+	const set: Change = { file: W, kind: 'yaml-set', path: ['a', 'x'], value: '2' };
+	expect(render(lines('b: 1'), [set, drop('a')])).toBe(lines('b: 1'));
+});
