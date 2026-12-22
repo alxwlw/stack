@@ -64,6 +64,7 @@ export type Change =
 	| { file: string; kind: 'splice'; edits: readonly TextEdit[] }
 	| { file: string; kind: 'yaml-set'; path: (string | number)[]; value: string | number }
 	| { file: string; kind: 'yaml-append'; path: string[]; value: string }
+	| { file: string; kind: 'yaml-delete'; path: string[] }
 	| { file: string; kind: 'json-set'; path: string[]; value: string };
 
 // Расхождение, которое sync умеет закрыть: находка плюс правка. check печатает message,

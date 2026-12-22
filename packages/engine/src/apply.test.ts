@@ -222,3 +222,100 @@ test('splice файла, которого нет в снимке, — ошибк
 		]),
 	).toThrow('w.yml: splice needs the file');
 });
+
+const CATALOGS = [
+	'catalogs:',
+	'  # bundler',
+	'  build:',
+	'    # first',
+	'    vite: 8.3.8',
+	'    # second',
+	'    yaml: 2.9.1',
+	'  ui:',
+	'    clsx: 2.1.1',
+	'overrides:',
+	'  a: 1',
+	'',
+].join('\n');
+const drop = (...path: string[]): Change => ({ file: W, kind: 'yaml-delete', path });
+const lines = (...rows: string[]) => `${rows.join('\n')}\n`;
+const TAIL = ['  ui:', '    clsx: 2.1.1', 'overrides:', '  a: 1'];
+
+test('yaml-delete: первая запись уходит со своим комментарием, у второй остаётся свой', () => {
+	expect(render(CATALOGS, [drop('catalogs', 'build', 'vite')])).toBe(
+		lines('catalogs:', '  # bundler', '  build:', '    # second', '    yaml: 2.9.1', ...TAIL),
+	);
+});
+
+test('yaml-delete: вторая запись уходит со своим комментарием', () => {
+	expect(render(CATALOGS, [drop('catalogs', 'build', 'yaml')])).toBe(
+		lines('catalogs:', '  # bundler', '  build:', '    # first', '    vite: 8.3.8', ...TAIL),
+	);
+});
+
+test('yaml-delete: опустевший каталог уходит с ключом и комментарием над ним', () => {
+	const changes = [drop('catalogs', 'build', 'vite'), drop('catalogs', 'build', 'yaml')];
+	expect(render(CATALOGS, changes)).toBe(lines('catalogs:', ...TAIL));
+});
+
+test('yaml-delete: опустел и верхний ключ', () => {
+	const changes = [
+		drop('catalogs', 'build', 'vite'),
+		drop('catalogs', 'build', 'yaml'),
+		drop('catalogs', 'ui', 'clsx'),
+	];
+	expect(render(CATALOGS, changes)).toBe(lines('overrides:', '  a: 1'));
+});
+
+const setReact: Change = {
+	file: W,
+	kind: 'yaml-set',
+	path: ['catalogs', 'ui', 'react'],
+	value: '19.3.1',
+};
+
+test.each<[string, Change[]]>([
+	['удаление раньше записи', [drop('catalogs', 'ui', 'clsx'), setReact]],
+	['запись раньше удаления', [setReact, drop('catalogs', 'ui', 'clsx')]],
+])('yaml-delete: запись в тот же каталог не зависит от порядка правок — %s', (_, changes) => {
+	expect(render(CATALOGS, changes)).toBe(
+		lines(
+			'catalogs:',
+			'  # bundler',
+			'  build:',
+			'    # first',
+			'    vite: 8.3.8',
+			'    # second',
+			'    yaml: 2.9.1',
+			'  ui:',
+			'    react: 19.3.1',
+			'overrides:',
+			'  a: 1',
+		),
+	);
+});
+
+test('yaml-delete: нет пути — текст прежний', () => {
+	expect(render(CATALOGS, [drop('catalogs', 'none', 'x')])).toBe(CATALOGS);
+});
+
+test('yaml-delete вместе с json-set того же файла — конфликт', () => {
+	const json: Change = { file: W, kind: 'json-set', path: ['k'], value: 'v' };
+	expect(() => render(CATALOGS, [drop('catalogs', 'ui', 'clsx'), json])).toThrow(
+		'conflicting changes for',
+	);
+});
+
+// Правило «уходит с ключом» — про опустевшие от удаления: пустой с самого начала словарь чужой.
+test('yaml-delete: пустой словарь, которого удаление не касалось, остаётся', () => {
+	const current = lines('catalogs:', '  empty: {}', '  ui:', '    clsx: 2.1.1');
+	const changes = [drop('catalogs', 'empty', 'x'), drop('catalogs', 'ui', 'clsx')];
+	expect(render(current, changes)).toBe(lines('catalogs:', '  empty: {}'));
+});
+
+test('yaml-delete: пустая строка перед второй записью не остаётся под ключом после первой', () => {
+	const current = lines('catalogs:', '  ui:', '    a: 1', '', '    b: 2');
+	expect(render(current, [drop('catalogs', 'ui', 'a')])).toBe(
+		lines('catalogs:', '  ui:', '    b: 2'),
+	);
+});
