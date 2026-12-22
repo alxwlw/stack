@@ -14,7 +14,9 @@ jobs:
   dispatch:
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    # Волны с паузой (scripts/rollout.ts, readWavePlan): по умолчанию 4 потребителя и 15 минут, то есть
+    # 15 мин на каждые 4 потребителя сверх первых четырёх. 120 минут — до восьми волн, 32 потребителей.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -26,4 +28,7 @@ jobs:
           # Имя тега (`v1.2.3`), не голая версия: scripts/rollout.ts сам срезает префикс и
           # валидирует semver — см. его stripTagPrefix и docs/release.md, «VERSION arrives with the tag prefix».
           VERSION: ${{ github.event.workflow_run.head_branch }}
+          # Пусто (переменная не задана) — значения по умолчанию скрипта.
+          ROLLOUT_WAVE_SIZE: ${{ vars.ROLLOUT_WAVE_SIZE }}
+          ROLLOUT_WAVE_PAUSE_MINUTES: ${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}
         run: bun scripts/rollout.ts

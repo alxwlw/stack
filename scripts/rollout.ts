@@ -209,6 +209,10 @@ export interface RolloutEnv {
 	VERSION?: string;
 	STACK_BOT_APP_ID?: string;
 	STACK_BOT_PRIVATE_KEY?: string;
+	/** Потребителей в волне; пусто — `DEFAULT_WAVE_SIZE`. */
+	ROLLOUT_WAVE_SIZE?: string;
+	/** Пауза между волнами в минутах; пусто — `DEFAULT_WAVE_PAUSE_MINUTES`, 0 — без пауз. */
+	ROLLOUT_WAVE_PAUSE_MINUTES?: string;
 	// Индексная сигнатура: `process.env` (ProcessEnv) иначе не проходит проверку слабого типа.
 	[key: string]: string | undefined;
 }
@@ -257,27 +261,96 @@ function readSecrets(env: RolloutEnv): { appId: string; privateKey: string } {
 	return { appId, privateKey };
 }
 
-/** Вход рассылки. Ошибки `getInstallations` и подписи JWT пробрасываются как есть (имени
- * потребителя в них нет); сбои обхода и вызова считаются в `failed`, их текст не печатается. */
+export const DEFAULT_WAVE_SIZE = 4;
+export const DEFAULT_WAVE_PAUSE_MINUTES = 15;
+
+export interface WavePlan {
+	size: number;
+	pauseMinutes: number;
+}
+
+// Целое без знака и пробелов: `Number('')` и `Number(' 4 ')` дали бы число, а опечатку в переменной
+// репозитория лучше остановить до первого запроса, чем разослать всё одной волной.
+function readWaveNumber(
+	name: string,
+	raw: string | undefined,
+	fallback: number,
+	min: number,
+): number {
+	if (raw === undefined || raw === '') return fallback;
+	if (!/^\d+$/.test(raw) || Number(raw) < min) {
+		throw new Error(`${name} must be an integer >= ${min}, got '${raw}'`);
+	}
+	return Number(raw);
+}
+
+/** Волны рассылки из env: пустое значение — значение по умолчанию, неверное — ошибка до запросов. */
+export function readWavePlan(env: RolloutEnv): WavePlan {
+	return {
+		size: readWaveNumber('ROLLOUT_WAVE_SIZE', env.ROLLOUT_WAVE_SIZE, DEFAULT_WAVE_SIZE, 1),
+		pauseMinutes: readWaveNumber(
+			'ROLLOUT_WAVE_PAUSE_MINUTES',
+			env.ROLLOUT_WAVE_PAUSE_MINUTES,
+			DEFAULT_WAVE_PAUSE_MINUTES,
+			0,
+		),
+	};
+}
+
+/** Режет потребителей на волны по `size`, порядок обхода сохраняется. */
+export function splitWaves<T>(items: readonly T[], size: number): T[][] {
+	const waves: T[][] = [];
+	for (let i = 0; i < items.length; i += size) waves.push(items.slice(i, i + size));
+	return waves;
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Вход рассылки. Ошибки `getInstallations` и подписи JWT пробрасываются как есть (имени
+ * потребителя в них нет); сбои обхода и вызова считаются в `failed`, их текст не печатается.
+ *
+ * Потребители получают вызов волнами (`readWavePlan`) с паузой между ними: каждый вызов открывает
+ * sync-PR, и его CI идёт на общих раннерах потребителей; все разом перегружают машину раннеров, и
+ * тесты с тайм-аутом падают от нагрузки. Одна волна — ни паузы, ни строк о волнах.
+ */
 export async function runRollout(
 	env: RolloutEnv,
 	github: GitHubApi,
 	out: RolloutOutput,
+	wait: (ms: number) => Promise<void> = sleep,
 ): Promise<RolloutResult> {
 	const version = stripTagPrefix(env.VERSION ?? '');
 	const { appId, privateKey } = readSecrets(env);
+	const plan = readWavePlan(env);
 
 	const jwt = github.signAppJwt(appId, privateKey);
 	const discovery = await discover(github, jwt);
+	const waves = splitWaves(discovery.consumers, plan.size);
 	let dispatched = 0;
 	let failed = discovery.failed;
-	for (const consumer of discovery.consumers) {
-		try {
-			await github.dispatchSync(consumer, version);
-			dispatched += 1;
-		} catch {
-			// Ошибка (в т.ч. её message) может нести имя репозитория — не логируем её нигде.
-			failed += 1;
+	for (const [index, wave] of waves.entries()) {
+		if (index > 0 && plan.pauseMinutes > 0) {
+			out.log(`pause ${plan.pauseMinutes} min before wave ${index + 1}/${waves.length}`);
+			await wait(plan.pauseMinutes * 60_000);
+		}
+		let waveDispatched = 0;
+		let waveFailed = 0;
+		for (const consumer of wave) {
+			try {
+				await github.dispatchSync(consumer, version);
+				waveDispatched += 1;
+			} catch {
+				// Ошибка (в т.ч. её message) может нести имя репозитория — не логируем её нигде.
+				waveFailed += 1;
+			}
+		}
+		dispatched += waveDispatched;
+		failed += waveFailed;
+		if (waves.length > 1) {
+			out.log(
+				`wave ${index + 1}/${waves.length}: dispatched ${waveDispatched}, failed ${waveFailed}`,
+			);
 		}
 	}
 
