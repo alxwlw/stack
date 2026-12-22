@@ -469,6 +469,12 @@ test.each<[string, string[], string, string]>([
 		lines('c:', '  m:', '    - 1', '    # deeper', '', '  d: 1'),
 		lines('c:', '    # deeper', '', '  d: 1'),
 	],
+	[
+		'комментарий под удалённым значением в строку остаётся',
+		['a.b'],
+		lines('a:', '  b: [1]', '    # deeper', '  d: 1'),
+		lines('a:', '    # deeper', '  d: 1'),
+	],
 	['из flow-словаря', ['dev.a'], lines('dev: { a: 1, b: 2 }'), lines('dev: { b: 2 }')],
 	[
 		'flow-словарь опустел и ушёл с ключом',
