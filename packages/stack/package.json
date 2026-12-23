@@ -1,6 +1,6 @@
 {
 	"name": "@alxwlw/stack",
-	"version": "1.23.1",
+	"version": "1.24.0",
 	"description": "Toolchain canon for pnpm + moon repositories and the CLI that keeps it in sync: lint, format, tsconfig, CI workflows and pinned versions, with a drift check for CI.",
 	"keywords": [
 		"toolchain",
@@ -37,8 +37,8 @@
 		"provenance": true
 	},
 	"dependencies": {
-		"@alxwlw/repo-rules": "1.23.1",
-		"@alxwlw/stack-engine": "1.23.1"
+		"@alxwlw/repo-rules": "1.24.0",
+		"@alxwlw/stack-engine": "1.24.0"
 	},
 	"devDependencies": {
 		"json5": "^2.2.3",
