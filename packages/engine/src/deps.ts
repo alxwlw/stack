@@ -1,18 +1,20 @@
 import { type Canon, pinOf } from './canon.ts';
+import { canonGroups, orList } from './catalog-refs.ts';
 import type { Finding } from './findings.ts';
 import { DEPENDABOT_CONFIGS, type Repo, WORKSPACE_FILE } from './repo.ts';
 
 // Только при pnpm-workspace.yaml: без него каталогов нет, и inline-версия — единственный способ.
 export function checkInlineVersions(repo: Repo, canon: Canon): Finding[] {
 	if (!repo.paths.has(WORKSPACE_FILE)) return [];
-	const canonNames = new Set(Object.values(canon.catalogs).flatMap((e) => Object.keys(e)));
+	const groups = canonGroups(canon);
 	const findings: Finding[] = [];
 	for (const [file, pkg] of repo.packages) {
 		for (const section of ['dependencies', 'devDependencies'] as const) {
 			for (const [name, spec] of Object.entries((pkg[section] ?? {}) as Record<string, unknown>)) {
+				const own = groups.get(name);
 				if (
 					typeof spec !== 'string' ||
-					!canonNames.has(name) ||
+					own === undefined ||
 					spec.startsWith('catalog:') ||
 					spec.startsWith('workspace:')
 				) {
@@ -21,7 +23,7 @@ export function checkInlineVersions(repo: Repo, canon: Canon): Finding[] {
 				findings.push({
 					code: 'inline-version',
 					target: `${file}:${name}`,
-					message: `${name} is declared as "${spec}" instead of catalog:`,
+					message: `${name} is declared as "${spec}" instead of ${orList(own.map((g) => `catalog:${g}`))}`,
 					name,
 				});
 			}

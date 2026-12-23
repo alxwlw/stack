@@ -2,16 +2,74 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { applyEdits, modify } from 'jsonc-parser';
-import { isScalar, isSeq, parseDocument } from 'yaml';
+import { type Document, isScalar, isSeq, parseDocument } from 'yaml';
 
 import type { Change } from './findings.ts';
 import { spliceText } from './text-edits.ts';
+import { deleteEntry, within, YAML_OUTPUT } from './yaml-delete.ts';
+
+// Удаления идут по исходному тексту, записи — после них и через yaml: он переносит комментарий из
+// строки ключа на свою строку, и удаление следом приняло бы его за комментарий записи. Итог тот же,
+// что у порядка «записи, потом удаления»: запись под удаляемым путём не выполняется.
+function renderYaml(file: string, current: string, changes: Change[]): string {
+	const deletes = changes.flatMap((c) => (c.kind === 'yaml-delete' ? [c.path] : []));
+	const writes = changes.flatMap((c) =>
+		(c.kind === 'yaml-set' || c.kind === 'yaml-append') &&
+		!deletes.some((path) => within(c.path.map(String), path))
+			? [c]
+			: [],
+	);
+	const kept = writes.map((c) => c.path.map(String));
+	let text = current;
+	const flow: string[][] = [];
+	for (const path of deletes) text = deleteEntry(file, text, path, kept, flow);
+	for (const path of flow) text = deleteEntry(file, text, path, kept);
+	if (writes.length === 0) return text;
+
+	const doc: Document = parseDocument(text);
+	// Документ с `---`, опустевший от удалений, держит null-скаляр: setIn в такой не пишет.
+	const top = doc.contents;
+	if (isScalar(top) && top.value === null) {
+		const map = doc.createNode({});
+		// yaml держит комментарии опустевшего документа на этом скаляре.
+		map.commentBefore = [top.commentBefore, top.comment].filter(Boolean).join('\n') || null;
+		doc.contents = map;
+	}
+	for (const c of writes) {
+		// Ключ без значения на пути записи (был таким или опустел от удаления): setIn в такой не пишет.
+		for (let depth = 1; depth < c.path.length; depth++) {
+			const at = c.path.slice(0, depth);
+			const node = doc.getIn(at, true);
+			if (!isScalar(node) || node.value !== null) continue;
+			const map = doc.createNode({});
+			// Комментарий из строки ключа встаёт над записью, а не под ней.
+			map.commentBefore = [node.commentBefore, node.comment].filter(Boolean).join('\n') || null;
+			map.anchor = node.anchor;
+			doc.setIn(at, map);
+		}
+		// setIn создаёт недостающие узлы и не трогает соседей и их комментарии.
+		if (c.kind === 'yaml-set') doc.setIn(c.path, c.value);
+		else {
+			const node = doc.getIn(c.path, true);
+			if (isSeq(node)) node.add(doc.createNode(c.value));
+			else if (node === undefined || (isScalar(node) && node.value === null)) {
+				// yaml держит комментарии пустого ключа на null-скаляре: переносим на новую последовательность.
+				const seq = doc.createNode([c.value]);
+				if (node?.comment) seq.comment = node.comment;
+				if (node?.commentBefore) seq.commentBefore = node.commentBefore;
+				doc.setIn(c.path, seq);
+			} else throw new Error(`${file}: ${c.path.join('.')} is not a sequence`);
+		}
+	}
+	return doc.toString(YAML_OUTPUT);
+}
 
 function renderFile(file: string, current: string | undefined, changes: Change[]): string {
 	// Список по файлу не бывает пустым: правки группирует renderChanges.
 	const first = changes[0] as Change;
-	// Совместимость по формату файла: yaml-set и yaml-append — один формат.
-	const format = (c: Change) => (c.kind === 'yaml-append' ? 'yaml-set' : c.kind);
+	// Совместимость по формату файла: yaml-set, yaml-append и yaml-delete — один формат.
+	const format = (c: Change) =>
+		c.kind === 'yaml-append' || c.kind === 'yaml-delete' ? 'yaml-set' : c.kind;
 	if (changes.some((c) => format(c) !== format(first))) {
 		throw new Error(`conflicting changes for ${file}`);
 	}
@@ -31,31 +89,7 @@ function renderFile(file: string, current: string | undefined, changes: Change[]
 			throw new Error(`conflicting changes for ${file}`);
 		}
 	}
-	if (format(first) === 'yaml-set') {
-		const doc = parseDocument(current ?? '');
-		for (const c of changes) {
-			// setIn создаёт недостающие узлы и не трогает соседей и их комментарии.
-			if (c.kind === 'yaml-set') doc.setIn(c.path, c.value);
-			else if (c.kind === 'yaml-append') {
-				const node = doc.getIn(c.path, true);
-				if (isSeq(node)) node.add(doc.createNode(c.value));
-				else if (node === undefined || (isScalar(node) && node.value === null)) {
-					// yaml держит комментарии пустого ключа на null-скаляре: переносим на новую последовательность.
-					const seq = doc.createNode([c.value]);
-					if (node?.comment) seq.comment = node.comment;
-					if (node?.commentBefore) seq.commentBefore = node.commentBefore;
-					doc.setIn(c.path, seq);
-				} else throw new Error(`${file}: ${c.path.join('.')} is not a sequence`);
-			}
-		}
-		// singleQuote: oxfmt (canon .oxfmtrc.jsonc) formats YAML with singleQuote:true, and
-		// pnpm-workspace.yaml's own pre-existing catalogs already use single quotes for scoped names.
-		// New scoped-package keys (@foo/bar isn't a plain-scalar-safe start char) default to
-		// double quotes otherwise, so a freshly-synced workspace fails `oxfmt --check`.
-		// lineWidth: 0 — без переноса: по умолчанию yaml режет скаляры длиннее 80 колонок во
-		// всём документе, и sync переписал бы строки, к каталогам не относящиеся.
-		return doc.toString({ singleQuote: true, lineWidth: 0 });
-	}
+	if (format(first) === 'yaml-set') return renderYaml(file, current ?? '', changes);
 	let text = current ?? '';
 	for (const c of changes) {
 		// modify+applyEdits меняет только значение поля: отступы и порядок ключей остаются.

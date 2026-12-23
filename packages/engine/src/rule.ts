@@ -7,7 +7,7 @@ import { RULE_NAMES, type RuleName, type RuleParams } from './rule-settings.ts';
 /** Встроенное правило вне групп: правка, которую sync умеет закрыть (`plan`), и/или находки «только отчёт» (`report`). */
 export interface RuleModule<P> {
 	plan?: (repo: Repo, canon: Canon, params: P, exceptions: readonly Exception[]) => Drift[];
-	report?: (repo: Repo, canon: Canon, params: P) => Finding[];
+	report?: (repo: Repo, canon: Canon, params: P, exceptions: readonly Exception[]) => Finding[];
 }
 
 /** Таблица правил: имя из RULE_NAMES → модуль; имя без записи не компилируется. */
@@ -42,6 +42,11 @@ export function planRules(
 	return walk(table, canon, (mod, params) => mod.plan?.(repo, canon, params, exceptions));
 }
 
-export function reportRules(table: RuleTable, repo: Repo, canon: Canon): Finding[] {
-	return walk(table, canon, (mod, params) => mod.report?.(repo, canon, params));
+export function reportRules(
+	table: RuleTable,
+	repo: Repo,
+	canon: Canon,
+	exceptions: readonly Exception[],
+): Finding[] {
+	return walk(table, canon, (mod, params) => mod.report?.(repo, canon, params, exceptions));
 }

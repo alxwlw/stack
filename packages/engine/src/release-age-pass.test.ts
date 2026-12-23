@@ -7,7 +7,7 @@ import type { Canon } from './canon.ts';
 import { check, checkRepo, syncRepo } from './check.ts';
 import type { Exception } from './exceptions.ts';
 import { WORKSPACE_FILE } from './repo.ts';
-import { repoDir, testCanon, testRepo } from './testkit.ts';
+import { catalogRefsFiles, repoDir, testCanon, testRepo } from './testkit.ts';
 import { renderedWorkspace } from './testkit-render.ts';
 import { rulesOnly, TEST_SETTINGS } from './testkit-sources.ts';
 
@@ -31,7 +31,7 @@ const codes = (text: string, c: Canon = canon, exceptions: Exception[] = []) =>
 	found(text, c, exceptions).map((f) => f.code);
 
 test('один sync пишет ключ и записи своих пакетов, повторный check чист', () => {
-	const dir = repoDir({ 'pnpm-workspace.yaml': TEXT });
+	const dir = repoDir({ 'pnpm-workspace.yaml': TEXT, ...catalogRefsFiles(canon) });
 	expect(syncRepo(dir, canon, []).applied.map((d) => d.target)).toStrictEqual([
 		'pnpm-workspace.yaml:minimumReleaseAge',
 		'minimumReleaseAgeExclude.@test/stack',

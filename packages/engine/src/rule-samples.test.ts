@@ -4,7 +4,7 @@ import type { Canon } from './canon.ts';
 import { checkRepo, RULE_MODULES, syncRepo } from './check.ts';
 import type { RuleTable } from './rule.ts';
 import { RULE_NAMES, type RuleName, type RuleSettings } from './rule-settings.ts';
-import { repoDir, testCanon } from './testkit.ts';
+import { catalogRefsFiles, repoDir, testCanon } from './testkit.ts';
 import { rulesOnly, rulesWithout, TEST_SETTINGS } from './testkit-sources.ts';
 
 interface Sample {
@@ -38,7 +38,7 @@ const SAMPLES: Record<RuleName, Sample> = {
 	},
 	'catalog-source': {
 		files: {
-			'pnpm-workspace.yaml': WORKSPACE_DEV('    oxlint: 1.83.0\n'),
+			'pnpm-workspace.yaml': `${WORKSPACE_DEV('    oxlint: 1.83.0\n')}catalog:\n  oxlint: 1.80.0\n`,
 			'packages/a/package.json': '{ "name": "a", "devDependencies": { "oxlint": "catalog:" } }',
 		},
 		canon: { catalogs: { dev: { oxlint: '1.83.0' } } },
@@ -72,7 +72,7 @@ const SAMPLES: Record<RuleName, Sample> = {
 function run(name: RuleName, rules: RuleSettings) {
 	const s = SAMPLES[name];
 	const canon = testCanon({ ...s.canon, settings: { ...TEST_SETTINGS, rules } });
-	return { dir: repoDir(s.files), canon };
+	return { dir: repoDir({ ...catalogRefsFiles(canon), ...s.files }), canon };
 }
 
 test.each(RULE_NAMES)('%s: включено одно — находки есть, и все с кодом правила', (name) => {
@@ -90,11 +90,12 @@ test.each(RULE_NAMES)('%s: выключено — находок с его ко�
 // `satisfies` оставляет у записей свои типы: у записи без плана нет ключа `plan`, отсюда `in`.
 const PLANNED = RULE_NAMES.filter((n) => 'plan' in RULE_MODULES[n]);
 
-test('правила с планом — release-age, release-age-exclude, package-manager, moon-default-branch, toolchain-pin, action-input-pin', () => {
+test('правила с планом — release-age, release-age-exclude, package-manager, catalog-source, moon-default-branch, toolchain-pin, action-input-pin', () => {
 	expect(PLANNED).toStrictEqual([
 		'release-age',
 		'release-age-exclude',
 		'package-manager',
+		'catalog-source',
 		'moon-default-branch',
 		'toolchain-pin',
 		'action-input-pin',

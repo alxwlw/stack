@@ -4,8 +4,11 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 
 import type { Canon } from './canon.ts';
-import { plan, syncRepo } from './check.ts';
-import { planRepo, repoDir, testCanon, testRepo } from './testkit.ts';
+import { planCatalogs } from './catalogs.ts';
+import { check, plan, syncRepo } from './check.ts';
+import type { Exception } from './exceptions.ts';
+import { loadRepo } from './repo.ts';
+import { catalogRefsFiles, planRepo, repoDir, testCanon, testRepo } from './testkit.ts';
 
 const canon = testCanon({ catalogs: { dev: { oxlint: '1.83.0', typescript: '7.0.2' } } });
 const withCatalogs = (catalogs: Canon['catalogs']): Canon => ({ ...canon, catalogs });
@@ -15,6 +18,10 @@ const catalogDrift = (ws: string | null, c: Canon = canon) =>
 	plan(testRepo(c, { 'pnpm-workspace.yaml': ws }), c).filter(
 		(f) => f.code === 'catalog-drift' || f.code === 'catalog-missing',
 	);
+
+// Каталог на диске: pnpm-workspace.yaml и ссылки на все записи канона c.
+const wsDir = (ws: string, c: Canon = canon) =>
+	repoDir({ 'pnpm-workspace.yaml': ws, ...catalogRefsFiles(c) });
 
 // Применить план — то, что делает `stack sync`; возвращает applied из syncRepo, чтобы пинить строки fix.
 function sync(repo: string, c: Canon = canon) {
@@ -34,7 +41,7 @@ minimumReleaseAge: 1440
 `;
 
 test('выставляет версии dev и сохраняет комментарии и чужие каталоги', () => {
-	const repo = repoDir({ 'pnpm-workspace.yaml': WS_WITH_COMMENT });
+	const repo = wsDir(WS_WITH_COMMENT);
 	sync(repo);
 	const out = readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8');
 	expect(out).toContain('# версии инструментов приходят из канона');
@@ -44,7 +51,7 @@ test('выставляет версии dev и сохраняет коммент
 });
 
 test('пин строк fix: dev.oxlint — апдейт, dev.typescript — новая запись', () => {
-	const applied = sync(repoDir({ 'pnpm-workspace.yaml': WS_WITH_COMMENT }));
+	const applied = sync(wsDir(WS_WITH_COMMENT));
 	expect(applied.map((d) => [d.code, d.fix])).toEqual([
 		['catalog-drift', 'catalog dev.oxlint: 1.74.0 → 1.83.0'],
 		['catalog-missing', 'catalog dev.typescript: — → 7.0.2'],
@@ -63,7 +70,7 @@ overrides:
 const fromOverrides = (s: string) => s.slice(s.indexOf('\noverrides:'));
 
 test('sync не переносит длинные строки вне каталогов', () => {
-	const repo = repoDir({ 'pnpm-workspace.yaml': WS_WITH_LONG_LINES });
+	const repo = wsDir(WS_WITH_LONG_LINES);
 	sync(repo);
 	const out = readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8');
 	expect(out).toContain('typescript: 7.0.2');
@@ -71,7 +78,7 @@ test('sync не переносит длинные строки вне катал
 });
 
 test('повторный sync — пустой план, файл байт-в-байт тот же', () => {
-	const repo = repoDir({ 'pnpm-workspace.yaml': WS_WITH_LONG_LINES });
+	const repo = wsDir(WS_WITH_LONG_LINES);
 	sync(repo);
 	const once = readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8');
 	expect(sync(repo)).toEqual([]);
@@ -84,27 +91,24 @@ test('повторный sync — пустой план, файл байт-в-б
 // Mutation: dropping `{ singleQuote: true }` from doc.toString() in renderChanges (apply.ts) turns
 // this red.
 test('новая scoped-запись каталога пишется в одинарных кавычках (singleQuote: true)', () => {
-	const repo = repoDir({ 'pnpm-workspace.yaml': 'packages:\n  - packages/*\n' });
-	sync(repo, withCatalogs({ dev: { '@scope/pkg': '2.0.0' } }));
+	const c = withCatalogs({ dev: { '@scope/pkg': '2.0.0' } });
+	const repo = wsDir('packages:\n  - packages/*\n', c);
+	sync(repo, c);
 	const out = readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8');
 	expect(out).toContain("'@scope/pkg': 2.0.0");
 	expect(out).not.toContain('"@scope/pkg"');
 });
 
 test('создаёт узел catalogs, если его не было', () => {
-	const repo = repoDir({ 'pnpm-workspace.yaml': 'packages:\n  - packages/*\n' });
+	const repo = wsDir('packages:\n  - packages/*\n');
 	sync(repo);
 	expect(readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8')).toContain('dev:');
 });
 
 test('план покрывает все группы канона, не только dev', () => {
-	const repo = repoDir({
-		'pnpm-workspace.yaml': 'packages:\n  - packages/*\nminimumReleaseAge: 1440\n',
-	});
-	const applied = sync(
-		repo,
-		withCatalogs({ dev: { oxlint: '1.83.0' }, libs: { react: '19.2.7' } }),
-	);
+	const c = withCatalogs({ dev: { oxlint: '1.83.0' }, libs: { react: '19.2.7' } });
+	const repo = wsDir('packages:\n  - packages/*\nminimumReleaseAge: 1440\n', c);
+	const applied = sync(repo, c);
 	expect(applied.map((d) => d.fix)).toEqual([
 		'catalog dev.oxlint: — → 1.83.0',
 		'catalog libs.react: — → 19.2.7',
@@ -113,7 +117,7 @@ test('план покрывает все группы канона, не тол�
 });
 
 test('sync идемпотентен: после применения план пуст', () => {
-	const repo = repoDir({ 'pnpm-workspace.yaml': 'packages:\n  - packages/*\n' });
+	const repo = wsDir('packages:\n  - packages/*\n');
 	sync(repo);
 	expect(planRepo(repo, canon)).toEqual([]);
 });
@@ -121,7 +125,7 @@ test('sync идемпотентен: после применения план п
 test('план краснеет на устаревшей версии и на отсутствующей записи', () => {
 	const ws = 'packages:\n  - packages/*\n\ncatalogs:\n  dev:\n    oxlint: 1.74.0\n';
 	expect(catalogDrift(ws).map((f) => f.code)).toEqual(['catalog-drift', 'catalog-missing']);
-	const repo = repoDir({ 'pnpm-workspace.yaml': ws });
+	const repo = wsDir(ws);
 	sync(repo);
 	expect(planRepo(repo, canon)).toEqual([]);
 });
@@ -155,4 +159,254 @@ test('число без кавычек в YAML (typescript: 7) не считае
 
 test('репозиторий без pnpm-workspace.yaml не проверяется', () => {
 	expect(catalogDrift(null)).toEqual([]);
+});
+
+// Канон двух групп и репозиторий, в котором ссылки — только те, что даёт тест.
+const both = withCatalogs({
+	dev: { oxlint: '1.83.0', typescript: '7.0.2' },
+	libs: { react: '19.2.7' },
+});
+const HEAD = 'packages:\n  - packages/*\n';
+const dev = (...rows: string[]) =>
+	`${HEAD}catalogs:\n  dev:\n${rows.map((r) => `    ${r}\n`).join('')}`;
+const deps = (refs: Record<string, string>, section = 'devDependencies') =>
+	JSON.stringify({ [section]: refs });
+const drift = (files: Record<string, string>) =>
+	planCatalogs(testRepo(both, { 'packages/catalog-refs/package.json': null, ...files }), both, []);
+const brief = (files: Record<string, string>) => drift(files).map((d) => `${d.code} ${d.target}`);
+
+test('нужная запись: нет — catalog-missing, другая версия — catalog-drift', () => {
+	const refs = { oxlint: 'catalog:dev', typescript: 'catalog:dev', react: 'catalog:libs' };
+	const files = {
+		'pnpm-workspace.yaml': dev('oxlint: 1.80.0', 'typescript: 7.0.2'),
+		'packages/a/package.json': deps(refs),
+	};
+	expect(brief(files)).toStrictEqual([
+		'catalog-drift catalogs.dev.oxlint',
+		'catalog-missing catalogs.libs.react',
+	]);
+});
+
+test('на запись не ссылаются и её нет — находок нет', () => {
+	expect(brief({ 'pnpm-workspace.yaml': HEAD })).toStrictEqual([]);
+	expect(brief({ 'pnpm-workspace.yaml': dev('oxlint:') })).toStrictEqual([]);
+});
+
+test.each(['1.83.0', '1.80.0'])(
+	'запись есть (%s), ссылок нет — catalog-unused при любой версии, sync удаляет',
+	(version) => {
+		const text = dev(`oxlint: ${version}`, 'typescript: 7.0.2');
+		const pkg = deps({ typescript: 'catalog:dev' });
+		expect(drift({ 'pnpm-workspace.yaml': text, 'package.json': pkg })).toStrictEqual([
+			{
+				code: 'catalog-unused',
+				target: 'catalogs.dev.oxlint',
+				catalog: 'dev',
+				name: 'oxlint',
+				message: 'nothing takes oxlint from "catalog:dev"',
+				fix: `catalog dev.oxlint: ${version} → —`,
+				change: {
+					kind: 'yaml-delete',
+					file: 'pnpm-workspace.yaml',
+					path: ['catalogs', 'dev', 'oxlint'],
+				},
+			},
+		]);
+		const repo = repoDir({ 'pnpm-workspace.yaml': text, 'package.json': pkg });
+		sync(repo, both);
+		expect(readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8')).toBe(
+			`${dev('typescript: 7.0.2')}minimumReleaseAge: 1440\n`,
+		);
+	},
+);
+
+test.each([
+	[
+		'pnpm-workspace.yaml',
+		{ 'pnpm-workspace.yaml': `${HEAD}overrides:\n  'a>oxlint@1': catalog:dev\n` },
+	],
+	[
+		'package.json',
+		{
+			'pnpm-workspace.yaml': HEAD,
+			'package.json': '{ "pnpm": { "overrides": { "oxlint": "catalog:dev" } } }',
+		},
+	],
+])('ссылка только в overrides (%s) — запись нужна', (_, files) => {
+	expect(brief(files)).toStrictEqual(['catalog-missing catalogs.dev.oxlint']);
+});
+
+test.each(['dependencies', 'peerDependencies', 'optionalDependencies'])(
+	'ссылка только в %s — запись нужна',
+	(section) => {
+		const pkg = deps({ oxlint: 'catalog:dev' }, section);
+		expect(brief({ 'pnpm-workspace.yaml': HEAD, 'packages/a/package.json': pkg })).toStrictEqual([
+			'catalog-missing catalogs.dev.oxlint',
+		]);
+	},
+);
+
+// Мажор у чужой записи другой: такую ссылку никто не переводит, и она остаётся на чужом каталоге.
+test('ссылка на тот же пакет из чужого каталога запись канона не требует', () => {
+	const text = `${dev('typescript: 7.0.2')}  legacy:\n    typescript: 5.9.3\n`;
+	const pkg = deps({ typescript: 'catalog:legacy' });
+	expect(brief({ 'pnpm-workspace.yaml': text, 'package.json': pkg })).toStrictEqual([
+		'catalog-unused catalogs.dev.typescript',
+	]);
+});
+
+test('пакет в двух группах канона: нужна запись той группы, на которую ссылка', () => {
+	const c = withCatalogs({ dev: { react: '19.2.7' }, libs: { react: '19.2.7' } });
+	const repo = testRepo(c, {
+		'packages/catalog-refs/package.json': null,
+		'pnpm-workspace.yaml': dev('react: 19.2.7'),
+		'package.json': deps({ react: 'catalog:libs' }),
+	});
+	expect(planCatalogs(repo, c, []).map((d) => `${d.code} ${d.target}`)).toStrictEqual([
+		'catalog-unused catalogs.dev.react',
+		'catalog-missing catalogs.libs.react',
+	]);
+});
+
+test('версия строкой записи не требует', () => {
+	const files = { 'pnpm-workspace.yaml': HEAD, 'package.json': deps({ oxlint: '1.83.0' }) };
+	expect(brief(files)).toStrictEqual([]);
+});
+
+test('своя запись репозитория в каталоге dev остаётся', () => {
+	const text = dev('lodash: 4.17.21', 'oxlint: 1.83.0');
+	const repo = repoDir({ 'pnpm-workspace.yaml': text });
+	expect(sync(repo, both).map((d) => d.target)).toContain('catalogs.dev.oxlint');
+	const out = readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8');
+	expect(out).toContain(dev('lodash: 4.17.21'));
+	expect(out).not.toContain('oxlint');
+});
+
+test('package.json не разобрался — catalog-unused нет, catalog-drift есть', () => {
+	const files = {
+		'pnpm-workspace.yaml': dev('oxlint: 1.80.0', 'typescript: 7.0.1'),
+		'package.json': deps({ oxlint: 'catalog:dev' }),
+	};
+	expect(brief({ ...files, 'packages/a/package.json': '{' })).toStrictEqual([
+		'catalog-drift catalogs.dev.oxlint',
+	]);
+	expect(brief({ ...files, 'packages/a/package.json': '{}' })).toStrictEqual([
+		'catalog-drift catalogs.dev.oxlint',
+		'catalog-unused catalogs.dev.typescript',
+	]);
+});
+
+test.each([
+	['dev: *base', 'base: &base\n  oxlint: 1.83.0\ncatalogs:\n  dev: *base\n'],
+	['dev: &base {…}', 'catalogs:\n  dev: &base { oxlint: 1.83.0 }\n  own: *base\n'],
+	['dev: &base блоком', 'catalogs:\n  dev: &base\n    oxlint: 1.83.0\n  own: *base\n'],
+	['catalogs: &all', 'catalogs: &all\n  dev:\n    oxlint: 1.83.0\nown: *all\n'],
+	['catalogs: *all', 'own: &all\n  dev:\n    oxlint: 1.83.0\ncatalogs: *all\n'],
+	['oxlint: &v 1.83.0', 'catalogs:\n  dev:\n    oxlint: &v 1.83.0\nown: *v\n'],
+	['oxlint: *v', 'own: &v 1.83.0\ncatalogs:\n  dev:\n    oxlint: *v\n'],
+	['&k oxlint: 1.83.0', 'catalogs:\n  dev:\n    &k oxlint: 1.83.0\nown: *k\n'],
+	['oxlint: словарь', 'catalogs:\n  dev:\n    oxlint:\n      pinned: true\n'],
+	['oxlint: на две строки', 'catalogs:\n  dev:\n    oxlint: >\n      1.83.0\n'],
+])('каталог под ссылкой YAML или запись с якорем — catalog-unused нет (%s)', (_, text) => {
+	expect(brief({ 'pnpm-workspace.yaml': HEAD + text })).toStrictEqual([]);
+	const repo = repoDir({ 'pnpm-workspace.yaml': `${HEAD}minimumReleaseAge: 1440\n${text}` });
+	sync(repo, both);
+	expect(readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8')).toBe(
+		`${HEAD}minimumReleaseAge: 1440\n${text}`,
+	);
+});
+
+test('второй sync ничего не меняет', () => {
+	const repo = repoDir({
+		'pnpm-workspace.yaml': `${dev('oxlint: 1.80.0', 'typescript: 7.0.2')}  libs:\n    react: 19.2.7\n`,
+		'package.json': deps({ oxlint: 'catalog:dev' }),
+	});
+	expect(
+		sync(repo, both)
+			.filter((d) => d.code.startsWith('catalog'))
+			.map((d) => d.fix),
+	).toEqual([
+		'catalog dev.oxlint: 1.80.0 → 1.83.0',
+		'catalog dev.typescript: 7.0.2 → —',
+		'catalog libs.react: 19.2.7 → —',
+	]);
+	const once = readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8');
+	expect(once).toBe(`${dev('oxlint: 1.83.0')}minimumReleaseAge: 1440\n`);
+	expect(sync(repo, both)).toEqual([]);
+	expect(readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8')).toBe(once);
+});
+
+const AGE = 'minimumReleaseAge: 1440\n';
+const NEEDS = { 'package.json': deps({ oxlint: 'catalog:dev' }) };
+const readWs = (dir: string) => readFileSync(join(dir, 'pnpm-workspace.yaml'), 'utf8');
+
+test.each([
+	[
+		'catalogs:',
+		'packages: [a]\ncatalogs:\n',
+		'packages: [ a ]\ncatalogs:\n  dev:\n    oxlint: 1.83.0\n',
+	],
+	['dev:', 'catalogs:\n  dev:\n', 'catalogs:\n  dev:\n    oxlint: 1.83.0\n'],
+	[
+		'dev: # why',
+		'catalogs:\n  dev: # why\n  own:\n    a: 1\n',
+		'catalogs:\n  dev:\n    # why\n    oxlint: 1.83.0\n  own:\n    a: 1\n',
+	],
+	[
+		'dev: &base',
+		'catalogs:\n  dev: &base\n    oxlint: 1.80.0\nown: *base\n',
+		'catalogs:\n  dev: &base\n    oxlint: 1.83.0\nown: *base\n',
+	],
+	[
+		'oxlint: &v',
+		'catalogs:\n  dev:\n    oxlint: &v 1.80.0\nown: *v\n',
+		'catalogs:\n  dev:\n    oxlint: &v 1.83.0\nown: *v\n',
+	],
+	[
+		'oxlint: *v',
+		'v: &v 1.80.0\ncatalogs:\n  dev:\n    oxlint: *v\n',
+		'v: &v 1.80.0\ncatalogs:\n  dev:\n    oxlint: 1.83.0\n',
+	],
+])('нужная запись пишется, второй sync ничего не меняет (%s)', (_, before, after) => {
+	const repo = repoDir({ 'pnpm-workspace.yaml': AGE + before, ...NEEDS });
+	expect(sync(repo, both).map((d) => d.target)).toEqual(['catalogs.dev.oxlint']);
+	expect(readWs(repo)).toBe(AGE + after);
+	expect(sync(repo, both)).toEqual([]);
+	expect(readWs(repo)).toBe(AGE + after);
+});
+
+test.each([
+	['dev: *base', 'base: &base\n  oxlint: 1.83.0\ncatalogs:\n  dev: *base\n'],
+	['catalogs: *all', 'all: &all\n  dev:\n    oxlint: 1.83.0\ncatalogs: *all\n'],
+	['oxlint: *v', 'v: &v 1.83.0\ncatalogs:\n  dev:\n    oxlint: *v\n'],
+])('версия канона под ссылкой YAML — находок нет, файл прежний (%s)', (_, text) => {
+	const repo = repoDir({ 'pnpm-workspace.yaml': AGE + text, ...NEEDS });
+	expect(check(loadRepo(repo, both), both, []).filter((f) => f.code.startsWith('catalog'))).toEqual(
+		[],
+	);
+	expect(sync(repo, both)).toEqual([]);
+	expect(readWs(repo)).toBe(AGE + text);
+});
+
+// Записать под ссылку нельзя: словарь лежит в другом месте файла. Находка одна и без правки.
+const OLD = { code: 'catalog-drift', message: '1.80.0 instead of 1.83.0' } as const;
+const NONE = {
+	code: 'catalog-missing',
+	message: 'catalog entry missing: expected 1.83.0',
+} as const;
+test.each([
+	['dev: *base', OLD, 'base: &base\n  oxlint: 1.80.0\ncatalogs:\n  dev: *base\n'],
+	['catalogs: *all', OLD, 'all: &all\n  dev:\n    oxlint: 1.80.0\ncatalogs: *all\n'],
+	['dev: *base', NONE, 'base: &base\n  other: 1.0.0\ncatalogs:\n  dev: *base\n'],
+	['dev: *none', NONE, 'catalogs:\n  dev: *none\n'],
+])('каталог под ссылкой YAML (%s) — %j без правки, sync не пишет', (_, finding, text) => {
+	const repo = repoDir({ 'pnpm-workspace.yaml': AGE + text, ...NEEDS });
+	const found = (exceptions: Exception[]) =>
+		check(loadRepo(repo, both), both, exceptions).filter((f) => f.code !== 'renovate-preset');
+	const full = { ...finding, target: 'catalogs.dev.oxlint', catalog: 'dev', name: 'oxlint' };
+	expect(found([])).toStrictEqual([full]);
+	const e: Exception = { catalog: 'dev', name: 'oxlint', reason: 'r' };
+	expect(found([e])).toStrictEqual([{ ...full, suppressedBy: e }]);
+	expect(sync(repo, both)).toEqual([]);
+	expect(readWs(repo)).toBe(AGE + text);
 });

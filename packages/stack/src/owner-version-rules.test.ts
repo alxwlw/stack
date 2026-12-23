@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { BARE, repoDir } from '../../engine/src/testkit.ts';
+import { BARE, catalogRefsFiles, put, repoDir } from '../../engine/src/testkit.ts';
 import { loadCanon, OWNER_SOURCE } from './testkit-owner.ts';
 import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 
@@ -104,7 +104,7 @@ const CASES: Case[] = [
 		fixed: { has: `\nminimumReleaseAge: ${AGE}\n` },
 	},
 	{
-		name: 'пакет канона из чужого каталога',
+		name: 'пакет канона из чужого каталога, записи в нём нет',
 		file: 'package.json',
 		broken: JSON.stringify({
 			name: 'r',
@@ -118,7 +118,7 @@ const CASES: Case[] = [
 ];
 
 function synced() {
-	const dir = repoDir(BARE);
+	const dir = repoDir({ ...BARE, ...catalogRefsFiles(CANON) });
 	initRepo(dir, { with: ['libs'] });
 	syncDir(dir);
 	return dir;
@@ -144,6 +144,52 @@ test.each(CASES)('приёмка: $name', async (c) => {
 		else expect(read(dir, c.file)).toContain(c.fixed.has);
 		expect(checkDir(dir).code).toBe(0);
 	}
+});
+
+test('приёмка: sync переводит пакет канона из чужого каталога в каталог канона', () => {
+	const dir = synced();
+	const before = read(dir, 'pnpm-workspace.yaml');
+	const version = CANON.catalogs.dev?.typescript ?? '';
+	const older = `^${version.split('.')[0]}.0.0`;
+	const pkg = (from: string) =>
+		`{\n  "name": "r",\n  "engines": { "node": ">=26.8.1" },\n  "devDependencies": { "typescript": "catalog:${from}" }\n}\n`;
+	put(dir, 'package.json', pkg('legacy'));
+	const legacy = `catalogs:\n  legacy:\n    typescript: ${older}\n`;
+	put(dir, 'pnpm-workspace.yaml', before.replace('catalogs:\n', legacy));
+
+	const checked = checkDir(dir);
+	expect(checked.code).toBe(1);
+	expect(findings(checked.err)).toStrictEqual([
+		'catalog-source: package.json:typescript — typescript is declared as "catalog:legacy" instead of "catalog:dev"',
+		`catalog-source: catalogs.legacy.typescript — typescript ${older} is also an entry of catalog "legacy": the canon keeps it in "dev"`,
+	]);
+	expect(syncDir(dir).out).toBe(
+		`package.json: typescript catalog:legacy → catalog:dev\ncatalog legacy.typescript: ${older} → —\ncanon applied\n`,
+	);
+	expect(read(dir, 'package.json')).toBe(pkg('dev'));
+	expect(read(dir, 'pnpm-workspace.yaml')).toBe(before);
+	expect(checkDir(dir).code).toBe(0);
+});
+
+test('приёмка: общий веб-пакет переезжает в libs, в каталогах только то, на что ссылаются', () => {
+	const dir = repoDir(BARE);
+	initRepo(dir, { with: ['libs'] });
+	syncDir(dir);
+	const typescript = CANON.catalogs.dev?.typescript ?? '';
+	const vite = CANON.catalogs.libs?.vite ?? '';
+	const older = `${vite.split('.')[0]}.0.0`;
+	const pkg = (from: string) =>
+		`{\n  "name": "r",\n  "engines": { "node": ">=26.8.1" },\n  "devDependencies": { "typescript": "catalog:dev", "vite": "catalog:${from}" }\n}\n`;
+	put(dir, 'package.json', pkg('build'));
+	const own = `catalogs:\n  build:\n    vite: ${older}\n`;
+	put(dir, 'pnpm-workspace.yaml', read(dir, 'pnpm-workspace.yaml') + own);
+
+	syncDir(dir);
+
+	expect(read(dir, 'package.json')).toBe(pkg('libs'));
+	const workspace = Bun.YAML.parse(read(dir, 'pnpm-workspace.yaml')) as { catalogs: unknown };
+	expect(workspace.catalogs).toStrictEqual({ dev: { typescript }, libs: { vite } });
+	expect(checkDir(dir).code).toBe(0);
 });
 
 // Канон читается для каждого профиля и без каталога libs: параметры правил не требуют того, чего у потребителя нет.

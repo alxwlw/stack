@@ -92,7 +92,6 @@ test('фикстуры вместе получают каждый файл фа�
 for (const profile of ['node', 'contracts', 'infra'] as const) {
 	test(`${profile}: sync идемпотентен, после него check зелёный`, () => {
 		const { dir, cfg } = syncedFixture(profile);
-		// Не planRepo: у node живое исключение держит запись каталога, и план после sync не пуст.
 		expect(sync(dir, cfg).applied).toEqual([]);
 		// Правила deps.ts в план не входят: для них check зелёный по факту фикстуры, не по построению.
 		expect(
@@ -109,9 +108,10 @@ test('check краснеет на каждой категории нарушен
 		'file-drift',
 	);
 
+	// На typescript фикстура ссылается: запись без ссылки sync не пишет.
 	const ws = readFileSync(join(dir, 'pnpm-workspace.yaml'), 'utf8').replace(
-		/oxlint: .*/,
-		'oxlint: 1.0.0',
+		/typescript: .*/,
+		'typescript: 1.0.0',
 	);
 	writeFileSync(join(dir, 'pnpm-workspace.yaml'), ws);
 	expect(checkRepo(dir, loadCanon(cfg), cfg.exceptions).findings.map((f) => f.code)).toContain(
@@ -153,7 +153,11 @@ test('infra: появился pnpm-workspace.yaml — синхронизация
 	const dir = copyFixture('infra');
 	const cfg = readStackConfig(dir, OWNER_SOURCE.settings);
 	writeFileSync(join(dir, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n');
-	expect(catalogDrift(dir, cfg).length).toBeGreaterThan(0);
+	writeFileSync(
+		join(dir, 'package.json'),
+		'{ "devDependencies": { "typescript": "catalog:dev" } }',
+	);
+	expect(catalogDrift(dir, cfg).map((d) => d.target)).toEqual(['catalogs.dev.typescript']);
 });
 
 // node несёт живое исключение на inline-version (packages/app/package.json держит "knip" не

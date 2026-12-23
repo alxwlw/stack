@@ -144,6 +144,48 @@ test.each([
 	expect(out).toContain(comment);
 });
 
+const setIn = (...path: string[]): Change => ({ file: W, kind: 'yaml-set', path, value: '2.0.0' });
+
+test.each([
+	['верхний ключ', 'a:\nnext: 1\n', 'a:\n  b:\n    c: 2.0.0\nnext: 1\n'],
+	['вложенный ключ', 'a:\n  b:\n  d: 1\n', 'a:\n  b:\n    c: 2.0.0\n  d: 1\n'],
+	['комментарий в строке ключа', 'a:\n  b: # why\n', 'a:\n  b:\n    # why\n    c: 2.0.0\n'],
+	[
+		'комментарий под ключом',
+		'a:\n  # why\nnext: 1\n',
+		'a:\n  # why\n  b:\n    c: 2.0.0\nnext: 1\n',
+	],
+	['якорь', 'a:\n  b: &x\nown: *x\n', 'a:\n  b: &x\n    c: 2.0.0\nown: *x\n'],
+	[
+		'явный null под комментарием',
+		'a:\n  b:\n    # why\n    ~\n',
+		'a:\n  b:\n    # why\n    c: 2.0.0\n',
+	],
+	[
+		'оба комментария: в строке ключа и над явным null',
+		'a:\n  b: # one\n    # two\n    ~\n',
+		'a:\n  b:\n    # one\n    # two\n    c: 2.0.0\n',
+	],
+	[
+		'комментарий над null и комментарий в его строке — в этом порядке',
+		'a:\n  b:\n    # why\n    ~ # t\n',
+		'a:\n  b:\n    # why\n    # t\n    c: 2.0.0\n',
+	],
+])(
+	'yaml-set: ключ без значения на пути записи становится словарём — %s',
+	(_, current, expected) => {
+		expect(render(current, [setIn('a', 'b', 'c')])).toBe(expected);
+	},
+);
+
+test('yaml-append: ключ без значения на пути записи становится словарём', () => {
+	expect(render('a:\n', [append('x', ['a', 'list'])])).toBe('a:\n  list:\n    - x\n');
+});
+
+test('yaml-set: значение на пути записи не затирается — ошибка', () => {
+	expect(() => render('a: 5\n', [setIn('a', 'b')])).toThrow('Expected YAML collection at a');
+});
+
 test('yaml-append: нестроковые элементы последовательности остаются на месте', () => {
 	const out = render('list:\n  - 5\n  - { a: b }\n  -\n', [append('a@1')]);
 	expect(js(out).list).toEqual([5, { a: 'b' }, null, 'a@1']);
@@ -221,4 +263,40 @@ test('splice файла, которого нет в снимке, — ошибк
 			{ file: 'w.yml', kind: 'splice', edits: [{ start: 0, end: 0, text: 'x' }] },
 		]),
 	).toThrow('w.yml: splice needs the file');
+});
+
+// Документ с `---`, опустевший от удалений, — не пустой: его содержимое — null-скаляр.
+test.each([
+	[
+		'без комментария',
+		'---\ncatalog:\n  react: 19.0.0\n',
+		'---\ncatalogs:\n  libs:\n    react: 19.3.1\n',
+	],
+	[
+		'комментарий под `---` остаётся',
+		'---\n# шапка\n\ncatalog:\n  react: 19.0.0\n',
+		'---\n# шапка\ncatalogs:\n  libs:\n    react: 19.3.1\n',
+	],
+	[
+		'комментарий в строке `---` остаётся',
+		'--- # шапка\ncatalog:\n  react: 19.0.0\n',
+		'---\n# шапка\ncatalogs:\n  libs:\n    react: 19.3.1\n',
+	],
+])('запись в документ с `---`, опустевший от удалений, — %s', (_, current, expected) => {
+	const changes: Change[] = [
+		{ file: W, kind: 'yaml-delete', path: ['catalog', 'react'] },
+		{ file: W, kind: 'yaml-set', path: ['catalogs', 'libs', 'react'], value: '19.3.1' },
+	];
+	expect(render(current, changes)).toBe(expected);
+});
+
+test('запись в документ из явного null — комментарий над ним остаётся', () => {
+	const change: Change = { file: W, kind: 'yaml-set', path: ['a'], value: 'x' };
+	expect(render('# шапка\n~\n', [change])).toBe('# шапка\na: x\n');
+});
+
+test('запись в документ из одного значения — ошибка, значение не затирается', () => {
+	expect(() => render('5\n', [setIn('a')])).toThrow(
+		'Expected a YAML collection as document contents',
+	);
 });

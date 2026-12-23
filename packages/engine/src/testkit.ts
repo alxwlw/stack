@@ -122,13 +122,32 @@ snapshots:
   peer@1.0.0: {}
 `;
 
+// Пакет со ссылкой `catalog:<группа>` на каждую запись каталогов канона: запись без ссылки не нужна. Имя,
+// которое в devDependencies уже занято ссылкой на другую группу, идёт в peerDependencies. Записей нет — нет и файла.
+export function catalogRefsFiles({ catalogs }: Pick<Canon, 'catalogs'>): Record<string, string> {
+	const devDependencies: Record<string, string> = {};
+	const peerDependencies: Record<string, string> = {};
+	for (const [group, entries] of Object.entries(catalogs)) {
+		for (const name of Object.keys(entries)) {
+			const section = Object.hasOwn(devDependencies, name) ? peerDependencies : devDependencies;
+			section[name] = `catalog:${group}`;
+		}
+	}
+	if (Object.keys(devDependencies).length === 0) return {};
+	const pkg = { name: 'catalog-refs', devDependencies, peerDependencies };
+	return { 'packages/catalog-refs/package.json': JSON.stringify(pkg) };
+}
+
 // Репозиторий, согласованный с каноном: файлы канона, pnpm-workspace.yaml с его каталогами,
 // package.json с packageManager на пине, renovate.json5 с пресетом. Правила, которых тест не касается, молчат.
+// Ссылки на записи каталогов лежат в отдельном пакете (catalogRefsFiles): тест, который заменяет корневой
+// package.json, их не теряет.
 // Если канон сам кладёт конфиг Renovate (любое из имён RENOVATE_CONFIGS), своего не добавляется:
 // у репозитория один конфиг, и содержимое берётся из канона.
 export function canonRepoFiles(canon: Canon): Map<string, string> {
 	const files = new Map<string, string>();
 	for (const f of canon.files) files.set(f.dest, f.content);
+	for (const [path, text] of Object.entries(catalogRefsFiles(canon))) files.set(path, text);
 	// Правило release-age включено — ключ уже стоит на значении канона; выключено — ключа нет.
 	const minutes = canon.settings.rules['release-age']?.minutes;
 	files.set(

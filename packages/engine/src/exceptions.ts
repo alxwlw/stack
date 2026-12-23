@@ -1,3 +1,4 @@
+import type { CatalogState } from './catalogs.ts';
 import type { Finding, FindingCode, FindingOf } from './findings.ts';
 import { MOON_TOOLCHAINS } from './repo.ts';
 
@@ -91,6 +92,7 @@ const ADDRESS: { [C in FindingCode]: ((f: FindingOf<C>) => Address) | 'unsuppres
 	'file-missing': (f) => ({ file: f.file }),
 	'catalog-drift': (f) => ({ catalog: f.catalog, name: f.name }),
 	'catalog-missing': (f) => ({ catalog: f.catalog, name: f.name }),
+	'catalog-unused': (f) => ({ catalog: f.catalog, name: f.name }),
 	'inline-version': (f) => ({ name: f.name }),
 	// Адрес — чужой каталог (`default` для `catalog:`), а не запись канона: исключение держит и ссылку, и запись
 	// там, но не дрейф записи канона того же пакета. У записи `overrides` адрес — файл: она меняет версию у всего
@@ -161,24 +163,27 @@ export function covers(e: Exception, f: Finding): boolean {
 	return 'name' in a && a.name === e.name && (!('catalog' in a) || a.catalog === e.catalog);
 }
 
+// Коды, которыми суженное исключение держит запись каталога, а с ней и тег образа, в этом состоянии. Находки с
+// таким кодом может и не быть (записи нет и она не нужна; ненужная запись под якорем). Где ответ неизвестен
+// (`pnpm-workspace.yaml` или package.json есть, но не разбирается), подходит код каждого возможного ответа.
+function entryCodes({ present, needed }: CatalogState): FindingCode[] {
+	const codes: FindingCode[] = [];
+	if (present !== true) codes.push('catalog-missing');
+	if (present !== false && needed !== false) codes.push('catalog-drift');
+	if (present !== false && needed !== true) codes.push('catalog-unused');
+	return codes;
+}
+
 /**
  * Держит ли набор сам файл или саму запись каталога: суженное исключение держит их только кодом, который
- * подходит их состоянию в репозитории (`present`): нет — `file-missing` или `catalog-missing`, есть —
- * `file-drift` или `catalog-drift`, неизвестно (только у записи каталога: `pnpm-workspace.yaml` есть, но не
- * разбирается) — любой из двух. Исключение без `rule` держит в любом состоянии.
+ * подходит их состоянию в репозитории: файла нет — `file-missing`, есть — `file-drift`; у записи каталога —
+ * одним из entryCodes. Исключение без `rule` держит в любом состоянии.
  */
 export function holdsItem(
 	exceptions: readonly Exception[],
-	item:
-		| { file: string; present: boolean }
-		| { catalog: string; name: string; present: boolean | undefined },
+	item: { file: string; present: boolean } | ({ catalog: string; name: string } & CatalogState),
 ): boolean {
-	const drift: FindingCode = 'file' in item ? 'file-drift' : 'catalog-drift';
-	const missing: FindingCode = 'file' in item ? 'file-missing' : 'catalog-missing';
-	// Состояние неизвестно (запись каталога: `pnpm-workspace.yaml` есть, но не разбирается): держит исключение,
-	// суженное до любого из двух кодов.
-	const codes: readonly FindingCode[] =
-		item.present === undefined ? [drift, missing] : [item.present ? drift : missing];
+	const codes = 'file' in item ? [item.present ? 'file-drift' : 'file-missing'] : entryCodes(item);
 	return exceptions.some((e) => {
 		if (e.rule !== undefined && !codes.includes(e.rule)) return false;
 		return 'file' in item
@@ -199,8 +204,9 @@ export function resolve<F extends Finding>(
 	findings: F[],
 	exceptions: readonly Exception[],
 ): { findings: (F | Held<F>)[]; stale: Finding[] } {
-	// Единственный вызов covers: матрица «находка × исключение». resolve зовут для всего плана (check,
-	// sync) и правило release-age-exclude над планом planReleaseAge: ему нужно лишь, удержана ли находка.
+	// Единственный вызов covers: матрица «находка × исключение». resolve зовут для всего плана (check, sync), а
+	// правило release-age-exclude над планом planReleaseAge и refsAfterMoves над планом planCatalogMoves — чтобы
+	// узнать, удержана ли находка.
 	const hits = findings.map((f) => exceptions.map((e) => covers(e, f)));
 	const resolved = findings.map((f, i): F | Held<F> => {
 		const at = hits[i]?.indexOf(true) ?? -1;
