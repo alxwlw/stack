@@ -63,7 +63,7 @@ subtree (a nested config REPLACES the root one for that subtree, which is why
 
 A nested `.oxlintrc.json` covers one subtree. When the React rules belong to
 several globs of a repo, or repo-specific trees sit outside the tsc programs,
-write `oxlint.config.ts` instead: the package exports every preset (`base`,
+write `oxlint.config.{ts,mts}` instead: the package exports every preset (`base`,
 `node`, `nest`, `react`, `next`, `library`) as an object, read from the same
 `.jsonc` files, plus two layers to spread into `overrides`:
 
@@ -94,7 +94,7 @@ is enabled, and the layer turns them off, as the `react` preset does. A repo
 that keeps them on writes `error` in its own override, as above.
 
 oxlint rejects two configs in one directory (`.oxlintrc.json` next to
-`oxlint.config.ts`), a JSON config cannot extend a TypeScript file, and
+`oxlint.config.{ts,mts}`), a JSON config cannot extend a TypeScript file, and
 `--config` switches off the search for nested configs.
 
 ## Sharp edges (all empirically verified)
@@ -117,7 +117,7 @@ oxlint rejects two configs in one directory (`.oxlintrc.json` next to
   inferred strict program by tsgolint; `base.jsonc` mirrors tseslint's
   `disableTypeChecked` for the universal globs — extend that override in the
   consuming repo for repo-specific out-of-program trees (`scripts/`, `e2e/`,
-  bundler-frontend subdirs). In `oxlint.config.ts`, spread
+  bundler-frontend subdirs). In `oxlint.config.{ts,mts}`, spread
   `outOfProgramLayer` with your own `files` (see Rule layers). Tool config files are an explicit list
   (vite/vitest/playwright/…); production `src/**/*.config.ts` stays type-checked.
 - **`import type` conversions can break NestJS DI**: `nest.jsonc` turns off
