@@ -163,7 +163,7 @@ a test in `scripts/release.test.ts` keeps that graph closed.
 
 ## Move the floating v1 tag
 
-Consumers pin `v1`: the reusable workflows `check.yml`, `sync.yml` and `renovate.yml` (`@v1`), the setup
+Consumers pin `v1`: the reusable workflows `check.yml`, `gates.yml`, `sync.yml` and `renovate.yml` (`@v1`), the setup
 action, and the Renovate presets (`#v1`: `canon.json5`, `automerge.json5` and `night.json5`). After a release
 within major 1 the tag has to move to it.
 
@@ -193,7 +193,7 @@ previous `sync.yml`: the rollout runs before the tag moves.
 
 A new major gets its own floating tag (`v2`) and a new literal wherever `v1` is written. Find the places
 with `git grep -n '@v1\|#v1'`: the Renovate preset in `packages/stack/canon/settings.json` (`rules.renovate-preset.preset`), the canon workflow files,
-`check.yml` and `sync.yml`, the Renovate seed, the root `renovate.json5`, the comments and rule descriptions of
+`check.yml`, `gates.yml` and `sync.yml`, the Renovate seed, the root `renovate.json5`, the comments and rule descriptions of
 the presets in `renovate/`, the tests that pin the literal (and `TEST_RENOVATE_PRESET` in
 `packages/engine/src/testkit-sources.ts`), the README, `GLOSSARY.md` and this file. Move the literal and the tag
 in the same release.

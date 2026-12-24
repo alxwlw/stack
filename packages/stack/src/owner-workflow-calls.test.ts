@@ -6,7 +6,7 @@ import { parse as parseYaml } from 'yaml';
 
 import { DISPATCH_WORKFLOW, dispatchRequest } from '../../../scripts/rollout.ts';
 import { readCanonSource } from '../../engine/src/canon.ts';
-import { canonFile, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
+import { canonFile, declaresWorkflowCall, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Вызов reusable workflow стека должен укладываться в on.workflow_call цели: иначе у потребителя
 // workflow падает при запуске. Таблицу вызовов строит обход файлов (корень + канон-файлы), а не список
@@ -90,14 +90,6 @@ function callsOf(from: string, text: string): Call[] {
 		}
 		return calls;
 	});
-}
-
-// Файл reusable, если ключ workflow_call есть в любой из форм `on`: пустой `workflow_call:` (null), `{}`,
-// строка `on: workflow_call`, список `on: [workflow_call]`. Проверка значения на null их теряет.
-function declaresWorkflowCall(on: Workflow['on']): boolean {
-	if (typeof on === 'string') return on === 'workflow_call';
-	if (Array.isArray(on)) return on.includes('workflow_call');
-	return on != null && Object.hasOwn(on, 'workflow_call');
 }
 
 function workflowCallOf(on: Workflow['on']): Partial<Contract> | null {

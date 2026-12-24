@@ -966,19 +966,20 @@ var `STACK_REGISTRY_TOKEN` (pnpm reads it), so the job only declares that variab
 The project `.npmrc` must still map the scope to the registry (e.g.
 `@acme:registry=https://npm.pkg.github.com`); the action only adds the auth line.
 
-The reusable workflows `check.yml`, `sync.yml` and `renovate.yml` pass this through: each takes an
+The reusable workflows `check.yml`, `gates.yml`, `sync.yml` and `renovate.yml` pass this through: each takes an
 optional `registry` input (host without scheme, default empty) and an optional `registry-token`
-secret. With `registry` empty they behave as before and no npmrc is written. The canon files
+secret. With `registry` empty no npmrc is written. The canon files
 synced into a consumer (all but the check workflow of the `infra` profile) wire them to the repository
 variable `STACK_REGISTRY` and the secret `STACK_REGISTRY_TOKEN`, so a repo opts in by setting those two (for `acme/app`: variable
-`STACK_REGISTRY=npm.pkg.github.com`, secret `STACK_REGISTRY_TOKEN`). `check.yml` and `sync.yml` call
+`STACK_REGISTRY=npm.pkg.github.com`, secret `STACK_REGISTRY_TOKEN`). No canon file calls `gates.yml`: your own caller passes
+`registry` and `registry-token` itself. `check.yml`, `gates.yml` and `sync.yml` call
 the action with `registry` only and set `STACK_REGISTRY_TOKEN` in the job env from the
 `registry-token` secret. `renovate.yml` also gives Renovate an npm host rule for that host and token.
 
 The four canon workflow files that `stack sync` writes into a consumer (two check variants, the sync and the
 renovate workflow) declare `permissions: contents: read`; for the sync one that is a ceiling kept in reserve. The permissions of
-a caller are the ceiling of the workflow it calls, so the reusable workflows ask for no more: `check.yml` and
-`renovate.yml` ask for `contents: read`, `sync.yml` for nothing (its tokens are GitHub App tokens). A workflow of
+a caller are the ceiling of the workflow it calls, so the reusable workflows ask for no more: `check.yml`,
+`gates.yml` and `renovate.yml` ask for `contents: read`, `sync.yml` for nothing (its tokens are GitHub App tokens). A workflow of
 your own that calls them with its own `permissions` must give at least that; otherwise GitHub does not start it
 at all (`Error calling workflow …`). Each canon file also declares a `concurrency` group. The group of your own
 caller must differ from the group of the job it calls, `stack-sync-<version>` in `sync.yml` and
@@ -991,6 +992,65 @@ repository-root `.prototools` pins them. It does not export `UV_BIN`: in CI `pro
 
 With the `guardrails` group, `stack check` takes the binaries from these variables and compares their version with the pin.
 
+### Gates
+
+One reusable workflow, `alxwlw/stack/.github/workflows/gates.yml@v1`, runs the `lint`, `format`, `typecheck` and
+`test` tasks of a repository through moon. The task names are the contract. Call it from a workflow of your own,
+for example `.github/workflows/gates.yml` in a repository that has no `format` task:
+
+```yaml
+name: gates
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  gates:
+    uses: alxwlw/stack/.github/workflows/gates.yml@v1
+    with:
+      absent: format
+```
+
+A draft pull request is not checked, so `ready_for_review` has to be in `types`: without it, a pull request that
+leaves draft gets no run.
+
+| Input             | Default | Meaning                                                                                                         |
+| ----------------- | ------- | --------------------------------------------------------------------------------------------------------------- |
+| `absent`          | empty   | the tasks of the four that the repository does not run in CI, separated by spaces or new lines                  |
+| `elsewhere`       | empty   | the tasks that exist but run in another job of the caller, separated the same way                               |
+| `install`         | `true`  | run `pnpm install --frozen-lockfile`; `false` for a repository without a root `package.json`                    |
+| `concurrency`     | `1`     | how many tasks moon runs at once, a whole number from 1                                                         |
+| `timeout-minutes` | `30`    | the time limit of the job                                                                                       |
+| `registry`        | empty   | the host of a private npm registry without the scheme; pass the secret `registry-token` with it (see [CI](#ci)) |
+
+The repository needs `moon` and `bun` pinned in `.prototools` (and `pnpm` with its lockfile unless
+`install: false`) and a `.moon/workspace.yml`. Keep `concurrency` at 1 unless you know that your runner can take
+more: on a self-hosted runner, proto gets in its own way when tasks run in parallel.
+
+The job is red when a task that neither `absent` nor `elsewhere` names would not run:
+
+- no project has it. A task with `command: noop` and no `script` or `deps` counts as no task;
+- it has `runInCI: false` or `skip` in every project, so CI never runs it. It counts as absent;
+- it has `internal: true` in every project, which hides it from the command line. It counts as absent too.
+
+A stale input is red as well: `absent` with a task that CI would run, `elsewhere` with a task that no project
+has, an unknown name, or one name in both inputs. So is a run that has nothing left to do. The check asks for one
+project with the task, so it does not catch a single project that lost its `test`.
+
+After the run the workflow reads the report of moon. The job is red when moon skipped a task in every project
+(`options.os`, `checks`) or when `allowFailure` forgave a failure; `expectFailure` is allowed. One case is not
+caught: a task made of `deps` only, when moon skipped all of them. The report is read from `.moon/cache`, so the
+`.config/moon` layout is not supported: the run is red.
+
+The checkout has one commit. Moon therefore runs the tasks in all projects, not only in the affected ones. A test
+that reads the git history does not get it here.
+
 ### Variables and secrets
 
 What the canon workflow files and the reusable workflows read from the settings of a consumer, at the repository or the
@@ -998,8 +1058,8 @@ organization level. None of the variables is required.
 
 | Name                                          | Kind     | Read for                                                                                                                | Without it                        |
 | --------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `RUNNER_LABEL`                                | variable | the `runs-on` label (one label) of the check, sync and Renovate jobs                                                    | `ubuntu-latest`                   |
-| `STACK_REGISTRY`                              | variable | the host of a private npm registry, in all three workflows                                                              | no registry is set up             |
+| `RUNNER_LABEL`                                | variable | the `runs-on` label (one label) of the check, gates, sync and Renovate jobs                                             | `ubuntu-latest`                   |
+| `STACK_REGISTRY`                              | variable | the host of a private npm registry, in the check, sync and Renovate workflows                                           | no registry is set up             |
 | `STACK_SYNC_BASE`                             | variable | the base branch of the sync PR                                                                                          | the default branch                |
 | `STACK_REGISTRY_TOKEN`                        | secret   | the read token of that registry                                                                                         | needed only with `STACK_REGISTRY` |
 | `STACK_BOT_APP_ID`, `STACK_BOT_PRIVATE_KEY`   | secrets  | the ID and the private key of the GitHub App that opens the sync PR (see [Rollout to consumers](#rollout-to-consumers)) | the sync run fails                |

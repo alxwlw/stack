@@ -139,7 +139,7 @@ The single version number shared by the five packages (`@alxwlw/stack`, `@alxwlw
 _Avoid_: unified version, monorepo version
 
 **Floating major tag**:
-The git tag `v1`, moved to the latest `v1.x.y` release so consumers can pin the reusable workflows, the setup action and the Renovate presets to a major. Referenced as `@v1` by the canon workflow files (which call `check.yml`, `sync.yml` and `renovate.yml`) and by `check.yml` and `sync.yml` themselves (which call the setup action), and as `#v1` in the paths of the Renovate presets.
+The git tag `v1`, moved to the latest `v1.x.y` release so consumers can pin the reusable workflows, the setup action and the Renovate presets to a major. Referenced as `@v1` by the canon workflow files (which call `check.yml`, `sync.yml` and `renovate.yml`), by the workflow of a consumer that calls `gates.yml`, and by `check.yml`, `gates.yml` and `sync.yml` themselves (which call the setup action), and as `#v1` in the paths of the Renovate presets.
 _Avoid_: latest tag, alias tag
 
 **Rollout**:
