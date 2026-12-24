@@ -220,12 +220,33 @@ test('moon-tasks: правка lock-файла и .prototools меняет хе�
 		const afterRootConfig = step();
 		expect(afterRootConfig.lint, 'root .oxlintrc.json → lint').not.toBe(afterNested.lint);
 
+		// Остальные три имени, в каталоге проекта и в корне. Два конфига в одном каталоге oxlint не
+		// принимает, поэтому прежний переименовывается.
+		let last = afterRootConfig;
+		for (const prefix of ['app/', '']) {
+			let current = `${prefix}.oxlintrc.json`;
+			for (const name of ['.oxlintrc.jsonc', 'oxlint.config.ts', 'oxlint.config.mts']) {
+				const next = `${prefix}${name}`;
+				git(dir, 'mv', current, next);
+				writeFileSync(join(dir, next), name.startsWith('.') ? '{}\n' : 'export default {};\n');
+				git(dir, 'add', '-A');
+				git(dir, 'commit', '-m', next);
+				const renamed = step();
+				edit(next, '// правка\n');
+				const edited = step();
+				expect(edited.lint, `${next} → lint`).not.toBe(renamed.lint);
+				expect(renamed.lint, `${current} → ${next}`).not.toBe(last.lint);
+				last = edited;
+				current = next;
+			}
+		}
+
 		// git-игнорируемые файлы проекта (dist) в хеш format не входят: их содержимое зависит от прогонов.
 		mkdirSync(join(dir, 'app/dist'), { recursive: true });
 		writeFileSync(join(dir, 'app/dist/out.js'), 'a\n');
-		expect(step()).toEqual(afterRootConfig);
+		expect(step()).toEqual(last);
 		writeFileSync(join(dir, 'app/dist/out.js'), 'b\n');
-		expect(step()).toEqual(afterRootConfig);
+		expect(step()).toEqual(last);
 
 		// Контроль текста предупреждения: настоящий пропавший вход его печатает.
 		const task = join(dir, '.moon/tasks/oxfmt.yml');

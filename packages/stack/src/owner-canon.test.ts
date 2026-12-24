@@ -233,9 +233,9 @@ const TASK_INPUTS: Record<string, { task: string; inputs: string[] }> = {
 		inputs: [
 			'@group(tests)',
 			'/pnpm-lock.yaml',
-			'/{.oxlintrc.json,.oxlintrc.jsonc,oxlint.config.ts,oxlint.config.mts}',
+			'/{.oxlintrc.json,.oxlintrc.jsonc,oxlint.config.{ts,mts}}',
 			'/{.prototools,.gitignore,package.json}',
-			'{.gitignore,package.json,bunfig.toml,.oxlintrc.json,.oxlintrc.jsonc,oxlint.config.ts,oxlint.config.mts}',
+			'{.gitignore,package.json,bunfig.toml,.oxlintrc.json,.oxlintrc.jsonc,oxlint.config.{ts,mts}}',
 		],
 	},
 	oxfmt: {
