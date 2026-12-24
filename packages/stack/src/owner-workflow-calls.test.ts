@@ -336,6 +336,7 @@ test('sync.yml: вход install объявлен — его передают к
 describe('declaresWorkflowCall', () => {
 	test.each([
 		['нет on', undefined, false],
+		['пустой on:', null, false],
 		['on без workflow_call', { push: null }, false],
 		['пустой workflow_call:', { workflow_call: null }, true],
 		['workflow_call: {}', { workflow_call: {} }, true],
