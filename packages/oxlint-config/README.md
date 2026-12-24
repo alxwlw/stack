@@ -91,7 +91,7 @@ const config: OxlintConfig = {
 export default config;
 ```
 
-The type is written out rather than inferred through `defineConfig`: under
+The type is written out rather than inferred through oxlint's defineConfig helper: under
 `declaration: true` (which the `@alxwlw/tsconfig` presets set) the inferred
 default export fails to type-check with TS4082, because it names private types of
 oxlint.
