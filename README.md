@@ -1037,14 +1037,15 @@ The job is red when a task that neither `absent` nor `elsewhere` names would not
 
 - no project has it. A task with `command: noop` and no `script` or `deps` counts as no task;
 - it has `runInCI: false` or `skip` in every project, so CI never runs it. It counts as absent;
-- it has `internal: true` in every project, which hides it from the command line. It counts as absent too.
+- it has `internal: true` in every project, which hides it from the command line. It counts as absent too;
+- its `options.os` leaves out the system of the runner in every project. It counts as absent too.
 
 A stale input is red as well: `absent` with a task that CI would run, `elsewhere` with a task that no project
 has, an unknown name, or one name in both inputs. So is a run that has nothing left to do. The check asks for one
 project with the task, so it does not catch a single project that lost its `test`.
 
 After the run the workflow reads the report of moon. The job is red when moon skipped one of `lint`, `format`,
-`typecheck` or `test` in every project that was to run it (`options.os`, `checks`). A skipped dependency is not
+`typecheck` or `test` in every project that was to run it (`checks`). A skipped dependency is not
 reported, so a task made of `deps` only stays green when moon skipped all of them. A failure that `allowFailure`
 forgives is red for any task that ran, dependencies included; `expectFailure` is allowed. The report is read from
 `.moon/cache`, so the `.config/moon` layout is not supported: the run is red.
