@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -90,15 +90,16 @@ test('gates.yml: один job, без своего concurrency, черновик
 	expect(job?.env?.STACK_REGISTRY_TOKEN).toBe('${{ secrets.registry-token }}');
 });
 
-test('gates.yml: checkout → setup → состав → запуск', () => {
+test('gates.yml: checkout → setup → состав → запуск → отчёт', () => {
 	const steps = gates().jobs?.gates?.steps ?? [];
 	expect(steps.map((s) => s.uses ?? s.id)).toEqual([
 		'actions/checkout@v7',
 		'alxwlw/stack/.github/actions/setup@v1',
 		'tasks',
 		'run',
+		'report',
 	]);
-	const [checkout, setup, tasks, run] = steps;
+	const [checkout, setup, tasks, run, report] = steps;
 	expect(checkout).not.toHaveProperty('with');
 	expect(setup?.with).toStrictEqual({
 		install: '${{ inputs.install }}',
@@ -113,17 +114,31 @@ test('gates.yml: checkout → setup → состав → запуск', () => {
 		TARGETS: '${{ steps.tasks.outputs.targets }}',
 		MOON_CONCURRENCY: '${{ inputs.concurrency }}',
 	});
-	for (const s of [tasks, run]) {
+	expect(report?.env).toStrictEqual({ TARGETS: '${{ steps.tasks.outputs.targets }}' });
+	// Отчёт читается только после зелёного запуска: своего if у шага нет.
+	expect(report).not.toHaveProperty('if');
+	for (const s of [tasks, run, report]) {
 		expect(s?.shell).toBe('bash');
 		expect(s?.run).not.toContain('${{');
 	}
 });
 
-// runInCI задачи у проекта; undefined — опции нет.
+// runInCI задачи у проекта (undefined — опции нет) или поля задачи, как их отдаёт `moon query tasks`.
 type RunInCI = boolean | 'skip' | undefined;
-type Projects = Record<string, Record<string, RunInCI>>;
+type MoonTask = {
+	command?: string;
+	script?: string;
+	deps?: { target: string }[];
+	options?: { runInCI?: RunInCI; os?: string[] };
+};
+type Projects = Record<string, Record<string, RunInCI | MoonTask>>;
+const OWN_OS = process.platform === 'darwin' ? 'macos' : 'linux';
+const FOREIGN_OS = 'windows';
+const NOOP = { command: 'noop', options: {} };
+const moonTask = (spec: RunInCI | MoonTask): MoonTask =>
+	typeof spec === 'object' ? spec : { command: 'echo', options: { runInCI: spec } };
 const ALL = { lint: true, format: true, typecheck: true, test: true } as const;
-const without = (...names: string[]): Record<string, RunInCI> =>
+const without = (...names: string[]): Record<string, RunInCI | MoonTask> =>
 	Object.fromEntries(Object.entries(ALL).filter(([n]) => !names.includes(n)));
 
 type Inputs = { absent?: string; elsewhere?: string; concurrency?: string };
@@ -142,9 +157,7 @@ function runTasks(
 			tasks: Object.fromEntries(
 				Object.entries(projects).map(([project, tasks]) => [
 					project,
-					Object.fromEntries(
-						Object.entries(tasks).map(([name, runInCI]) => [name, { options: { runInCI } }]),
-					),
+					Object.fromEntries(Object.entries(tasks).map(([name, spec]) => [name, moonTask(spec)])),
 				]),
 			),
 			options: {},
@@ -235,6 +248,25 @@ const OK: Ok[] = [
 		'targets=:lint :format :typecheck\n',
 	],
 	['опции runInCI нет — задача идёт', { a: { ...ALL, test: undefined } }, {}, EVERY],
+	[
+		'noop с deps — агрегатор',
+		{ a: { ...ALL, test: { ...NOOP, deps: [{ target: 'a:u' }] } } },
+		{},
+		EVERY,
+	],
+	['noop со script', { a: { ...ALL, test: { ...NOOP, script: 'noop && true' } } }, {}, EVERY],
+	[
+		'noop из-за os чужой системы — задача есть, пропуск увидит report',
+		{ a: { ...ALL, test: { command: 'noop', options: { os: [FOREIGN_OS] } } } },
+		{},
+		EVERY,
+	],
+	[
+		'noop без deps названа в absent',
+		{ a: { ...ALL, test: NOOP } },
+		{ absent: 'test' },
+		'targets=:lint :format :typecheck\n',
+	],
 ];
 
 test.each(OK)('шаг tasks: %s', (_name, projects, inputs, output) => {
@@ -250,6 +282,13 @@ type Red = [string, Projects, Inputs, string[]];
 const RED: Red[] = [
 	['задачи нет', { a: without('test') }, {}, [missing('test')]],
 	['runInCI false', { a: { ...ALL, test: false } }, {}, [skipped('test')]],
+	['noop без script и deps', { a: { ...ALL, test: NOOP } }, {}, [missing('test')]],
+	[
+		'noop с os своей системы',
+		{ a: { ...ALL, test: { command: 'noop', options: { os: [OWN_OS] } } } },
+		{},
+		[missing('test')],
+	],
 	['runInCI skip', { a: { ...ALL, test: 'skip' } }, {}, [skipped('test')]],
 	[
 		'в absent названа задача, которая идёт',
@@ -333,14 +372,224 @@ test('шаг tasks: сводка называет запущенные, отсу
 	]);
 });
 
+type Action = [target: string, status: string];
+
+/** Шаг report в каталоге с отчётом `report`; null — отчёта нет. */
+function runReport(
+	targets: string,
+	report: string | null,
+): { status: number | null; errors: string[] } {
+	const dir = mkdtempSync(join(tmpdir(), 'gates-report-'));
+	if (report !== null) {
+		mkdirSync(join(dir, '.moon', 'cache'), { recursive: true });
+		writeFileSync(join(dir, '.moon', 'cache', 'runReport.json'), report);
+	}
+	const res = runStep(gatesStep('report'), {
+		cwd: dir,
+		env: { ...process.env, TARGETS: targets },
+	});
+	rmSync(dir, { recursive: true, force: true });
+	return {
+		status: res.status,
+		errors: res.stdout.split('\n').filter((l) => l.startsWith('::error::')),
+	};
+}
+
+// Отчёт формы moon: кроме задач в нём есть действия без цели.
+const reportOf = (actions: Action[]): string =>
+	JSON.stringify({
+		actions: [
+			{ node: { action: 'sync-workspace' }, status: 'passed' },
+			...actions.map(([target, status]) => ({
+				node: { action: 'run-task', params: { target } },
+				status,
+			})),
+		],
+	});
+const notRun = (name: string) =>
+	`::error::gates: задача «${name}» не выполнена ни у одного проекта: moon её пропустил (options.os или checks); уберите условие или назовите её в elsewhere, если её запускает другой job`;
+const hidden = (target: string) =>
+	`::error::gates: «${target}» упала, а allowFailure это скрыл; уберите опцию`;
+const NO_REPORT =
+	'::error::gates: нет отчёта moon (.moon/cache/runReport.json): что выполнено, не видно';
+
+type Report = [string, string, string | null, string[]];
+const REPORTS: Report[] = [
+	['passed', ':test', reportOf([['a:test', 'passed']]), []],
+	['cached', ':test', reportOf([['a:test', 'cached']]), []],
+	[
+		'у одного проекта пропущена, у другого выполнена',
+		':test',
+		reportOf([
+			['a:test', 'skipped'],
+			['b:test', 'passed'],
+		]),
+		[],
+	],
+	['пропущена у всех проектов', ':test', reportOf([['a:test', 'skipped']]), [notRun('test')]],
+	['действия у цели нет', ':lint', reportOf([['a:test', 'passed']]), [notRun('lint')]],
+	[
+		'задача с похожим именем цель не заменяет',
+		':test',
+		reportOf([
+			['a:test', 'skipped'],
+			['a:unit-test', 'passed'],
+		]),
+		[notRun('test')],
+	],
+	[
+		'из двух целей пропущена одна',
+		':lint :test',
+		reportOf([
+			['a:lint', 'passed'],
+			['a:test', 'skipped'],
+		]),
+		[notRun('test')],
+	],
+	['упавшая цель', ':test', reportOf([['a:test', 'failed']]), [hidden('a:test')]],
+	[
+		'упавшая задача из deps и пропущенная цель разом',
+		':test',
+		reportOf([
+			['a:build', 'failed'],
+			['a:test', 'skipped'],
+		]),
+		[notRun('test'), hidden('a:build')],
+	],
+	['отчёта нет', ':test', null, [NO_REPORT]],
+	['отчёт не JSON', ':test', 'not json', [NO_REPORT]],
+];
+
+test.each(REPORTS)('шаг report: %s', (_name, targets, report, errors) => {
+	expect(runReport(targets, report)).toStrictEqual({
+		status: errors.length === 0 ? 0 : 1,
+		errors,
+	});
+});
+
 describe('на настоящем moon', () => {
 	let restore: () => void;
+	const temp: string[] = [];
 	beforeAll(() => {
 		restore = isolateGitConfig();
 	});
 	afterAll(() => {
 		restore();
+		for (const d of temp) rmSync(d, { recursive: true, force: true });
 	});
+
+	const tempDir = (prefix: string): string => {
+		const d = mkdtempSync(join(tmpdir(), prefix));
+		temp.push(d);
+		return d;
+	};
+	// Репозиторий с пином moon из корня стека и одним проектом `a`.
+	const moonRepo = (moonYml: string): { dir: string; remote: string } => {
+		const pin = readFileSync(join(ROOT, '.prototools'), 'utf8')
+			.split('\n')
+			.find((l) => l.startsWith('moon ='));
+		expect(pin).toBeDefined();
+		const repo = gitRepo({
+			'.prototools': `${pin}\n`,
+			'.gitignore': '.moon/cache\n',
+			'.moon/workspace.yml': "projects:\n  a: 'a'\nvcs:\n  defaultBranch: main\n",
+			'a/moon.yml': moonYml,
+		});
+		temp.push(repo.dir, repo.remote);
+		return repo;
+	};
+	// Окружение PR-джоба: своё окружение CI и MOON_* из него убрано.
+	const prEnv = (): NodeJS.ProcessEnv => ({
+		...Object.fromEntries(
+			Object.entries(process.env).filter(([k]) => !/^(CI|GITHUB_\w+|RUNNER_\w+|MOON_\w+)$/.test(k)),
+		),
+		CI: 'true',
+		GITHUB_ACTIONS: 'true',
+		GITHUB_EVENT_NAME: 'pull_request',
+		GITHUB_BASE_REF: 'main',
+		GITHUB_REF: 'refs/pull/1/merge',
+		PATH: `${dirname(protoBin('moon'))}:${process.env.PATH}`,
+	});
+	// Шаги tasks → run → report по очереди, как в job: следующий получает цели первого.
+	const gatesRun = (cwd: string) => {
+		const env = prEnv();
+		const output = join(tempDir('gates-out-'), 'output');
+		writeFileSync(output, '');
+		const tasks = runStep(gatesStep('tasks'), {
+			cwd,
+			env: {
+				...env,
+				ABSENT: '',
+				ELSEWHERE: '',
+				CONCURRENCY: '1',
+				GITHUB_OUTPUT: output,
+				GITHUB_STEP_SUMMARY: `${output}.summary`,
+			},
+		});
+		const TARGETS = readFileSync(output, 'utf8')
+			.replace(/^targets=/, '')
+			.trim();
+		const run = runStep(gatesStep('run'), {
+			cwd,
+			env: { ...env, TARGETS, MOON_CONCURRENCY: '1' },
+		});
+		const report = runStep(gatesStep('report'), { cwd, env: { ...env, TARGETS } });
+		const ctx = [tasks, run, report].map((r) => r.stdout + r.stderr).join('\n---\n');
+		return {
+			statuses: [tasks.status, run.status, report.status],
+			errors: report.stdout.split('\n').filter((l) => l.startsWith('::error::')),
+			ctx,
+		};
+	};
+	const withTest = (test: string[]) =>
+		[
+			'tasks:',
+			...['lint', 'format', 'typecheck'].map((n) => `  ${n}: {command: 'echo ${n}'}`),
+			...test,
+			'',
+		].join('\n');
+
+	test.each([
+		['обычный набор', ["  test: {command: 'echo test'}"]],
+		['агрегатор из deps', ["  unit: {command: 'echo unit'}", "  test: {deps: ['unit']}"]],
+		[
+			'expectFailure на упавшей команде',
+			["  test: {script: 'exit 1', options: {expectFailure: true}}"],
+		],
+	])(
+		'настоящий moon, зелёный: %s',
+		(_name, lines) => {
+			const r = gatesRun(moonRepo(withTest(lines)).dir);
+			expect(r.statuses, r.ctx).toEqual([0, 0, 0]);
+		},
+		60_000,
+	);
+
+	test.each([
+		[
+			'os чужой системы',
+			`  test: {script: 'exit 1', options: {os: '${FOREIGN_OS}'}}`,
+			notRun('test'),
+		],
+		[
+			'checks с условием',
+			"  test: {script: 'exit 1', checks: [{check: 'condition', script: 'true'}]}",
+			notRun('test'),
+		],
+		[
+			'allowFailure на упавшей команде',
+			"  test: {script: 'exit 1', options: {allowFailure: true}}",
+			hidden('a:test'),
+		],
+	])(
+		'настоящий moon, run зелёный, report красный: %s',
+		(_name, line, error) => {
+			const r = gatesRun(moonRepo(withTest([line])).dir);
+			expect(r.statuses, r.ctx).toEqual([0, 0, 1]);
+			expect(r.errors, r.ctx).toEqual([error]);
+		},
+		60_000,
+	);
 
 	// printf, а не echo: маркер «RAN-<имя>» есть только в выводе выполненной задачи, не в тексте команды,
 	// который moon тоже печатает.
@@ -357,16 +606,7 @@ describe('на настоящем moon', () => {
 		].join('\n');
 
 	test('шаги gates.yml на настоящем moon: мелкий клон PR, runInCI и упавшая проверка', () => {
-		const pin = readFileSync(join(ROOT, '.prototools'), 'utf8')
-			.split('\n')
-			.find((l) => l.startsWith('moon ='));
-		expect(pin).toBeDefined();
-		const { dir, remote } = gitRepo({
-			'.prototools': `${pin}\n`,
-			'.gitignore': '.moon/cache\n',
-			'.moon/workspace.yml': "projects:\n  a: 'a'\nvcs:\n  defaultBranch: main\n",
-			'a/moon.yml': project('; exit 1'),
-		});
+		const { dir, remote } = moonRepo(project('; exit 1'));
 		git(dir, 'checkout', '-b', 'feature');
 		writeFileSync(join(dir, 'a', 'note'), 'x\n');
 		git(dir, 'add', '-A');
@@ -376,24 +616,13 @@ describe('на настоящем moon', () => {
 		git(dir, 'push', 'origin', 'HEAD:refs/pull/1/merge');
 		git(remote, 'symbolic-ref', 'HEAD', 'refs/heads/main');
 		const work = shallowPrCheckout(remote);
-		const control = mkdtempSync(join(tmpdir(), 'gates-control-'));
+		temp.push(work);
+		const control = tempDir('gates-control-');
 		cpSync(work, control, { recursive: true });
 		writeFileSync(join(control, 'a', 'moon.yml'), project(''));
 
-		const env: NodeJS.ProcessEnv = {
-			...Object.fromEntries(
-				Object.entries(process.env).filter(
-					([k]) => !/^(CI|GITHUB_\w+|RUNNER_\w+|MOON_\w+)$/.test(k),
-				),
-			),
-			CI: 'true',
-			GITHUB_ACTIONS: 'true',
-			GITHUB_EVENT_NAME: 'pull_request',
-			GITHUB_BASE_REF: 'main',
-			GITHUB_REF: 'refs/pull/1/merge',
-			PATH: `${dirname(protoBin('moon'))}:${process.env.PATH}`,
-		};
-		const output = join(mkdtempSync(join(tmpdir(), 'gates-out-')), 'output');
+		const env = prEnv();
+		const output = join(tempDir('gates-out-'), 'output');
 		const summary = `${output}.summary`;
 		const tasks = (absent: string) => {
 			writeFileSync(output, '');
