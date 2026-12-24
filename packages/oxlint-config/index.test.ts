@@ -13,7 +13,7 @@ import {
 	writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { afterAll, expect, test } from 'bun:test';
 import { parse } from 'jsonc-parser';
@@ -146,9 +146,10 @@ test('без override для файлов вне программ модуль �
 	}
 	mkdirSync(join(dir, 'node_modules'));
 	symlinkSync(join(PKG, 'node_modules', 'jsonc-parser'), join(dir, 'node_modules', 'jsonc-parser'));
-	const res = await exec([process.execPath, join(dir, 'index.mjs')], dir);
-	expect(res.code, res.out).not.toBe(0);
-	expect(res.out).toContain('в base.jsonc нет override с **/*.test.ts');
+	// Только сообщение: трассировка bun цитирует исходник вместе с текстом самой ошибки.
+	const script = `await import('./index.mjs').catch((e) => process.stdout.write(e.message));`;
+	const res = await exec([process.execPath, '-e', script], dir);
+	expect(res.out).toBe('@alxwlw/oxlint-config: в base.jsonc нет override с **/*.test.ts');
 });
 
 test.concurrent('слой react действует только в своих путях', async () => {
@@ -184,8 +185,11 @@ function unpack(): Promise<string> {
 		const tar = await exec(['tar', '-xzf', `alxwlw-oxlint-config-${pkg.version}.tgz`], dir);
 		expect(tar.code, tar.out).toBe(0);
 		mkdirSync(join(store, 'node_modules'));
-		for (const dep of ['jsonc-parser', '@microsoft']) {
-			symlinkSync(join(PKG, 'node_modules', dep), join(store, 'node_modules', dep));
+		// Только объявленные зависимости: забытая в package.json делает тест красным.
+		for (const dep of Object.keys(pkg.dependencies)) {
+			const link = join(store, 'node_modules', dep);
+			mkdirSync(dirname(link), { recursive: true });
+			symlinkSync(join(PKG, 'node_modules', dep), link);
 		}
 		return join(dir, 'package');
 	})();
