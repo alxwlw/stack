@@ -308,6 +308,18 @@ const OK: Ok[] = [
 	],
 	['noop другого проекта не входит в expected', { a: ALL, b: { test: NOOP } }, {}, EVERY],
 	[
+		'задача в двух проектах — в expected обе',
+		{ a: ALL, b: { test: true } },
+		{},
+		outputs(':lint :format :typecheck :test', 'a:lint a:format a:typecheck a:test b:test'),
+	],
+	[
+		'os списком, своя система не первая',
+		{ a: { ...ALL, test: { command: 'echo', options: { os: [FOREIGN_OS, OWN_OS] } } } },
+		{},
+		EVERY,
+	],
+	[
 		'noop без deps названа в absent',
 		{ a: { ...ALL, test: NOOP } },
 		{ absent: 'test' },
