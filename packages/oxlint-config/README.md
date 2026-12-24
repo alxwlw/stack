@@ -71,8 +71,12 @@ write `oxlint.config.{ts,mts}` instead: the package exports every preset (`base`
 - `outOfProgramLayer` — the `base` override for files outside the tsc programs,
   with its own `files`; replace them with your trees.
 
+Name the file `oxlint.config.mts` unless the root `package.json` has `"type": "module"`:
+without that field node prints a warning for the `.ts` name on every run, and with
+`"type": "commonjs"` the config does not load.
+
 ```ts
-// oxlint.config.ts
+// oxlint.config.mts
 import { library, nest, outOfProgramLayer, reactLayer } from '@alxwlw/oxlint-config';
 import type { OxlintConfig } from 'oxlint';
 
@@ -102,7 +106,12 @@ that keeps them on writes `error` in its own override, as above.
 
 oxlint rejects two configs in one directory (`.oxlintrc.json` next to
 `oxlint.config.{ts,mts}`), a JSON config cannot extend a TypeScript file, and
-`--config` switches off the search for nested configs.
+`--config` switches off the search for nested configs. So once the TypeScript file
+replaces `.oxlintrc.json`, change the `--config` flag of the lint command (see Usage)
+to the new name or drop it.
+
+A local file imported by the config is not an input of the canon's moon task `lint`:
+if you split the config, add that file to the inputs of the task.
 
 ## Sharp edges (all empirically verified)
 

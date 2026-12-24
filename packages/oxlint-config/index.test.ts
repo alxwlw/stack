@@ -43,14 +43,14 @@ function temp(): string {
 	return dir;
 }
 
-async function exec(cmd: string[], cwd = PKG): Promise<{ code: number; out: string }> {
+async function exec(cmd: string[], cwd = PKG): Promise<{ code: number; out: string; err: string }> {
 	const proc = Bun.spawn(cmd, { cwd, stdout: 'pipe', stderr: 'pipe' });
 	const [stdout, stderr, code] = await Promise.all([
 		new Response(proc.stdout).text(),
 		new Response(proc.stderr).text(),
 		proc.exited,
 	]);
-	return { code, out: stdout + stderr };
+	return { code, out: stdout + stderr, err: stderr };
 }
 
 /** Коды находок по каждому файлу; код выхода выше 1 — конфиг не загрузился. */
@@ -252,6 +252,35 @@ export default { extends: [nest], overrides: [{ ...reactLayer, files: ['**/*.tsx
 	30_000,
 );
 
+/** Блок `ts` из раздела `Rule layers` README пакета. */
+function readmeExample(): string {
+	const readme = readFileSync(join(PKG, 'README.md'), 'utf8');
+	return /^### Rule layers$[\s\S]*?^```ts$\n([\s\S]*?)^```$/m.exec(readme)?.[1] ?? '';
+}
+
+test.concurrent.each([
+	['без "type"', '{}'],
+	['с "type": "commonjs"', '{ "type": "commonjs" }'],
+])(
+	'пример из README под названным им именем грузится под node в пакете %s',
+	async (_name, manifest) => {
+		const { app } = await consumerApp();
+		symlinkSync(join(PKG, 'node_modules', 'oxlint'), join(app, 'node_modules', 'oxlint'));
+		const example = readmeExample();
+		// Имя файла — из первой строки самого примера: README называет то, что потребитель и создаст.
+		const name = /^\/\/ (\S+)\n/.exec(example)?.[1] ?? '';
+		expect(name).toStartWith('oxlint.config.');
+		writeFileSync(join(app, 'package.json'), manifest);
+		writeFileSync(join(app, name), example);
+		writeFileSync(join(app, 'sort.ts'), readFileSync(join(FIXTURES, 'sort.ts'), 'utf8'));
+		const res = await exec(['node', 'node_modules/oxlint/bin/oxlint', '.'], app);
+		expect(res.code, res.out).toBe(1);
+		expect(res.out).toContain('simple-import-sort(imports)');
+		expect(res.err).not.toContain('Warning');
+	},
+	30_000,
+);
+
 /**
  * Проверка типов одного файла потребителя в каталоге `dir`. `declaration` не трогается: пресет
  * `@alxwlw/tsconfig` его включает, и конфиг потребителя должен проходить вместе с ним.
@@ -291,10 +320,9 @@ test.concurrent('типы модуля сходятся с типами oxlint',
 }, 30_000);
 
 test.concurrent('пример из README проходит проверку типов с пресетом tsconfig', async () => {
-	const readme = readFileSync(join(PKG, 'README.md'), 'utf8');
-	const example = /^### Rule layers$[\s\S]*?^```ts$\n([\s\S]*?)^```$/m.exec(readme)?.[1];
+	const example = readmeExample();
 	expect(example).toContain('export default');
-	const res = await typecheck(linkedDir(), 'oxlint.config.ts', example ?? '');
+	const res = await typecheck(linkedDir(), 'oxlint.config.ts', example);
 	expect(res.code, res.out).toBe(0);
 }, 30_000);
 

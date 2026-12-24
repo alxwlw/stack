@@ -37,13 +37,13 @@ for that exact stack.
 
 Released in lockstep — all five always share one version number.
 
-| Package                 | What it ships                                                                                                                                                                                  |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@alxwlw/stack`         | The `stack` CLI (`init`, `sync`, `check`) and the canon file/catalog sources it syncs                                                                                                          |
-| `@alxwlw/stack-engine`  | The engine of `stack`: rules, groups, readers and the command function. The canon package `@alxwlw/stack` depends on it; it is not installed directly                                          |
-| `@alxwlw/oxlint-config` | oxlint presets — `base`, `node`, `nest`, `react`, `next`, plus the `library` overlay — plus an in-house `stack` JS plugin                                                                      |
-| `@alxwlw/tsconfig`      | TypeScript 7 `tsconfig` presets — `base`, `node`, `library`, `react`, `refs`, `nest`, `bun`                                                                                                    |
-| `@alxwlw/repo-rules`    | Whole-repo rules from the defect corpus — long files, unjustified suppressions, skipped tests, `Number(x) \|\| <default>`, removed assertions — with a shrink-only baseline; Node ≥ 20, no bun |
+| Package                 | What it ships                                                                                                                                                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@alxwlw/stack`         | The `stack` CLI (`init`, `sync`, `check`) and the canon file/catalog sources it syncs                                                                                                                                                  |
+| `@alxwlw/stack-engine`  | The engine of `stack`: rules, groups, readers and the command function. The canon package `@alxwlw/stack` depends on it; it is not installed directly                                                                                  |
+| `@alxwlw/oxlint-config` | oxlint presets — `base`, `node`, `nest`, `react`, `next`, plus the `library` overlay — plus an in-house `stack` JS plugin; an object entry with the same presets and two [rule layers](./packages/oxlint-config/README.md#rule-layers) |
+| `@alxwlw/tsconfig`      | TypeScript 7 `tsconfig` presets — `base`, `node`, `library`, `react`, `refs`, `nest`, `bun`                                                                                                                                            |
+| `@alxwlw/repo-rules`    | Whole-repo rules from the defect corpus — long files, unjustified suppressions, skipped tests, `Number(x) \|\| <default>`, removed assertions — with a shrink-only baseline; Node ≥ 20, no bun                                         |
 
 `@alxwlw/oxlint-config` and `@alxwlw/tsconfig` also work standalone — see each package's own README.
 `@alxwlw/stack` is what wires all of it into a repo and keeps it there.
@@ -533,7 +533,7 @@ copies.
 
 Upgrading to the release that checks seeds: on the first `stack/v<version>` PR after it, `check` goes red on `canon-not-extended` in a repo whose gitleaks seed, `.oxlintrc.json` or `tsconfig.options.json` no longer extends the canon — typically a gitleaks config that predates the canon ruleset and still says `useDefault = true`, or a `tsconfig.options.json` that spells every option out. `sync` does not fix it. In that PR, restore the link (for gitleaks: replace `useDefault = true` with the `path` the finding names) or hold the file with an exception (`{ "file": "<path>", "reason": "…" }`). The link can also be restored before the release: it needs nothing from the new version.
 
-Upgrading to the release that accepts `oxlint.config.{ts,mts}`: `canon-not-extended` can now come from the `jsonc` form of `.oxlintrc.{json,jsonc}` and from `oxlint.config.{ts,mts}` as well, which `check` did not read before. `sync` also stops seeding `.oxlintrc.json` next to one of them; a `.oxlintrc.json` seeded earlier stays where it is and is still checked. When you write `oxlint.config.{ts,mts}`, delete the seeded `.oxlintrc.json`: oxlint refuses both in one directory. An exception on `.oxlintrc.json` in such a repo then turns into `stale-exception`, so remove it in the same change.
+Upgrading to the release that accepts `oxlint.config.{ts,mts}`: `canon-not-extended` can now come from the `jsonc` form of `.oxlintrc.{json,jsonc}` and from `oxlint.config.{ts,mts}` as well, which `check` did not read before. `sync` also stops seeding `.oxlintrc.json` next to one of them; a `.oxlintrc.json` seeded earlier stays where it is and is still checked. When you write `oxlint.config.{ts,mts}`, delete the seeded `.oxlintrc.json`: oxlint refuses both in one directory. An exception on `.oxlintrc.json` in such a repo then turns into `stale-exception`, so remove it in the same change. For the presets and layers such a file imports, see [Rule layers](./packages/oxlint-config/README.md#rule-layers).
 
 Upgrading to the release that adds the `guardrails` group: the first `stack/v<version>` PR adds the hadolint pin and
 its plugin to `.prototools` and to the moon proto plugins directory, changes the lockfile (markdownlint-cli2 joins
