@@ -15,14 +15,26 @@ import {
 export const TEST_RENOVATE_PRESET = 'github>test/stack//renovate/canon.json5#v1';
 
 // Засевы тестового канона: тексты находок записаны литералами.
+const OXLINT_JSON: SeedSpec = {
+	kind: 'json-extends',
+	package: '@test/oxlint-config',
+	message:
+		'"extends" must include a preset of @test/oxlint-config, such as "./node_modules/@test/oxlint-config/node.jsonc" — without it the canon lint rules do not apply',
+};
+
+const OXLINT_MODULE: SeedSpec = {
+	kind: 'module-import',
+	package: '@test/oxlint-config',
+	message:
+		'must import a preset of @test/oxlint-config, such as "import { node } from \'@test/oxlint-config\'" — without it the canon lint rules do not apply',
+};
+
 export const TEST_SEEDS: Readonly<Record<string, SeedSpec>> = {
 	'.gitleaks.toml': { kind: 'gitleaks' },
-	'.oxlintrc.json': {
-		kind: 'json-extends',
-		package: '@test/oxlint-config',
-		message:
-			'"extends" must include a preset of @test/oxlint-config, such as "./node_modules/@test/oxlint-config/node.jsonc" — without it the canon lint rules do not apply',
-	},
+	'.oxlintrc.json': OXLINT_JSON,
+	'.oxlintrc.jsonc': OXLINT_JSON,
+	'oxlint.config.ts': OXLINT_MODULE,
+	'oxlint.config.mts': OXLINT_MODULE,
 	'tsconfig.options.json': {
 		kind: 'json-extends',
 		package: '@test/tsconfig',

@@ -255,6 +255,22 @@ test.each(badManifests)('readCanonSource отклоняет manifest: %s', (_nam
 	);
 });
 
+test('readCanonSource: ключ seeds, названный только в satisfiedBy, проходит', () => {
+	const seeds = { 'seed.ts': { kind: 'gitleaks' } } as const;
+	const dir = repoDir({
+		'settings.json': JSON.stringify(
+			pinFree({ ...TEST_SETTINGS, rules: { 'canon-not-extended': { seeds } } }),
+		),
+		'manifest.json': JSON.stringify({
+			files: [entry({ strategy: 'create-if-absent', satisfiedBy: ['seed.ts'] })],
+		}),
+		'catalogs.json': '{ "dev": {} }',
+		'files/a': 'A',
+	});
+	const { settings } = readCanonSource({ dir, manifest: TEST_PACKAGE_JSON });
+	expect(settings.rules['canon-not-extended']?.seeds).toStrictEqual(seeds);
+});
+
 test('readCanonSource: засев называет dest, которого не пишет ни одна запись манифеста', () => {
 	const dir = repoDir({
 		'settings.json': JSON.stringify({

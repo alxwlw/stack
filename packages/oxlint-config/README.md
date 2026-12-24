@@ -92,9 +92,9 @@ export default config;
 ```
 
 The type is written out rather than inferred through oxlint's defineConfig helper: under
-`declaration: true` (which the `@alxwlw/tsconfig` presets set) the inferred
-default export fails to type-check with TS4082, because it names private types of
-oxlint.
+`declaration: true` (which the `@alxwlw/tsconfig` presets set, except `bun`) the
+inferred default export fails to type-check with TS4082, because it names private
+types of oxlint.
 
 `react/refs` and `react/set-state-in-effect` are on as soon as the `react` plugin
 is enabled, and the layer turns them off, as the `react` preset does. A repo

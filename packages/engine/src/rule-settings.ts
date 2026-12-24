@@ -110,10 +110,14 @@ export const GROUP_PINS: { readonly [K in RuleGroup]: readonly string[] | null }
 // Имя пакета npm: со scope или без; тем же образцом canon-settings.ts проверяет ownPackages.
 export const PACKAGE_NAME = /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 
-/** Засев, который канон просит держать подключённым: gitleaks — встроенный вид, JSON — extends на пакет пресета. */
+/**
+ * Засев, который канон просит держать подключённым: gitleaks — встроенный вид, JSON — extends на пакет
+ * пресета, модуль — статический импорт этого пакета.
+ */
 export type SeedSpec =
 	| { readonly kind: 'gitleaks' }
-	| { readonly kind: 'json-extends'; readonly package: string; readonly message: string };
+	| { readonly kind: 'json-extends'; readonly package: string; readonly message: string }
+	| { readonly kind: 'module-import'; readonly package: string; readonly message: string };
 
 export type NoParams = Readonly<Record<string, never>>;
 
@@ -151,15 +155,13 @@ const noParams = (raw: Record<string, unknown>, at: string): NoParams => {
 	return {};
 };
 
-const SEED_KINDS = ['gitleaks', 'json-extends'] as const;
+const SEED_KINDS = ['gitleaks', 'json-extends', 'module-import'] as const;
 
 function checkSeed(raw: unknown, dest: string, at: string): SeedSpec {
 	const head = `"${at}" entry ${JSON.stringify(dest)}`;
 	if (!isRecord(raw)) return bad(`${head} must be an object`);
-	const { kind } = raw;
-	if (!(SEED_KINDS as readonly unknown[]).includes(kind)) {
-		return bad(`${head} has "kind" outside: ${SEED_KINDS.join(', ')}`);
-	}
+	const kind = SEED_KINDS.find((k) => k === raw['kind']);
+	if (kind === undefined) return bad(`${head} has "kind" outside: ${SEED_KINDS.join(', ')}`);
 	const allowed = kind === 'gitleaks' ? ['kind'] : ['kind', 'package', 'message'];
 	for (const key of Object.keys(raw)) {
 		if (!allowed.includes(key)) bad(`${head} has unknown key ${JSON.stringify(key)}`);
@@ -172,7 +174,7 @@ function checkSeed(raw: unknown, dest: string, at: string): SeedSpec {
 	if (typeof message !== 'string' || message === '') {
 		return bad(`${head} needs a non-empty "message"`);
 	}
-	return { kind: 'json-extends', package: pkg, message };
+	return { kind, package: pkg, message };
 }
 
 const NO_SPACE = /^\S+$/;
