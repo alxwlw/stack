@@ -59,6 +59,60 @@ For browser code in a mixed repo, drop a nested `.oxlintrc.json` extending
 subtree (a nested config REPLACES the root one for that subtree, which is why
 `react.jsonc` extends `base.jsonc` itself).
 
+### Rule layers
+
+A nested `.oxlintrc.json` covers one subtree. When the React rules belong to
+several globs of a repo, or repo-specific trees sit outside the tsc programs,
+write `oxlint.config.{ts,mts}` instead: the package exports every preset (`base`,
+`node`, `nest`, `react`, `next`, `library`) as an object, read from the same
+`.jsonc` files, plus two layers to spread into `overrides`:
+
+- `reactLayer` — what `react` adds to `base` (`plugins`, `env`, `rules`); you set `files`;
+- `outOfProgramLayer` — the `base` override for files outside the tsc programs,
+  with its own `files`; replace them with your trees.
+
+Of the two names in `oxlint.config.{ts,mts}`, take the `.mts` one unless the root `package.json` has `"type": "module"`:
+without that field node prints a warning for the `.ts` name on every run, and with
+`"type": "commonjs"` the config does not load.
+
+```ts
+// oxlint.config.mts
+import { library, nest, outOfProgramLayer, reactLayer } from '@alxwlw/oxlint-config';
+import type { OxlintConfig } from 'oxlint';
+
+const config: OxlintConfig = {
+	extends: [nest, library],
+	overrides: [
+		{
+			...reactLayer,
+			files: ['apps/frontend/src/**/*.{ts,tsx}'],
+			rules: { ...reactLayer.rules, 'react/refs': 'error', 'react/set-state-in-effect': 'error' },
+		},
+		{ ...outOfProgramLayer, files: ['scripts/**/*.ts'] },
+	],
+};
+
+export default config;
+```
+
+The type is written out rather than inferred through oxlint's defineConfig helper: under
+`declaration: true` (which the `@alxwlw/tsconfig` presets set, except `bun`) the
+inferred default export fails to type-check with TS4082, because it names private
+types of oxlint.
+
+`react/refs` and `react/set-state-in-effect` are on as soon as the `react` plugin
+is enabled, and the layer turns them off, as the `react` preset does. A repo
+that keeps them on writes `error` in its own override, as above.
+
+oxlint rejects two configs in one directory (`.oxlintrc.json` next to
+`oxlint.config.{ts,mts}`), a JSON config cannot extend a TypeScript file, and
+`--config` switches off the search for nested configs. So once the TypeScript file
+replaces `.oxlintrc.json`, change the `--config` flag of the lint command (see Usage)
+to the new name or drop it.
+
+A local file imported by the config is not an input of the canon's moon task `lint`:
+if you split the config, add that file to the inputs of the task.
+
 ## Sharp edges (all empirically verified)
 
 - **`--type-aware` is load-bearing.** Without the flag every `typescript/*`
@@ -79,7 +133,8 @@ subtree (a nested config REPLACES the root one for that subtree, which is why
   inferred strict program by tsgolint; `base.jsonc` mirrors tseslint's
   `disableTypeChecked` for the universal globs — extend that override in the
   consuming repo for repo-specific out-of-program trees (`scripts/`, `e2e/`,
-  bundler-frontend subdirs). Tool config files are an explicit list
+  bundler-frontend subdirs). In `oxlint.config.{ts,mts}`, spread
+  `outOfProgramLayer` with your own `files` (see Rule layers). Tool config files are an explicit list
   (vite/vitest/playwright/…); production `src/**/*.config.ts` stays type-checked.
 - **`import type` conversions can break NestJS DI**: `nest.jsonc` turns off
   `typescript/consistent-type-imports` — oxlint does not model

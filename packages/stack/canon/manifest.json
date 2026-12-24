@@ -83,7 +83,8 @@
 			"src": "files/oxlintrc.template.json",
 			"dest": ".oxlintrc.json",
 			"appliesTo": ["node", "contracts"],
-			"strategy": "create-if-absent"
+			"strategy": "create-if-absent",
+			"satisfiedBy": [".oxlintrc.jsonc", "oxlint.config.ts", "oxlint.config.mts"]
 		},
 		{
 			"src": "files/tsconfig.options.template.json",

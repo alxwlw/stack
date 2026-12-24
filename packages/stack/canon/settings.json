@@ -22,6 +22,21 @@
 					"package": "@alxwlw/oxlint-config",
 					"message": "\"extends\" must include a preset of @alxwlw/oxlint-config, such as \"./node_modules/@alxwlw/oxlint-config/node.jsonc\" — without it the canon lint rules do not apply"
 				},
+				".oxlintrc.jsonc": {
+					"kind": "json-extends",
+					"package": "@alxwlw/oxlint-config",
+					"message": "\"extends\" must include a preset of @alxwlw/oxlint-config, such as \"./node_modules/@alxwlw/oxlint-config/node.jsonc\" — without it the canon lint rules do not apply"
+				},
+				"oxlint.config.ts": {
+					"kind": "module-import",
+					"package": "@alxwlw/oxlint-config",
+					"message": "must import a preset of @alxwlw/oxlint-config, such as \"import { node } from '@alxwlw/oxlint-config'\" — without it the canon lint rules do not apply"
+				},
+				"oxlint.config.mts": {
+					"kind": "module-import",
+					"package": "@alxwlw/oxlint-config",
+					"message": "must import a preset of @alxwlw/oxlint-config, such as \"import { node } from '@alxwlw/oxlint-config'\" — without it the canon lint rules do not apply"
+				},
 				"tsconfig.options.json": {
 					"kind": "json-extends",
 					"package": "@alxwlw/tsconfig",

@@ -16,6 +16,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const notParsed = (format: string, reason: string, command: string) =>
 	`does not parse as ${format} (${reason}) — ${command} ${NOT_PARSED_TAIL}`;
 
+const firstLine = (text: string): string => text.split('\n')[0] ?? '';
+
 // Ключ записи так, как его находит gitleaks: регистр не важен, а при нескольких написаниях действует то,
 // что идёт первым по ASCII (замер gitleaks 8.30.1: `EXTEND` раньше `Extend`, `Extend` раньше `extend`;
 // остальные написания молча отбрасываются).
@@ -49,8 +51,8 @@ function readGitleaks(text: string, command: string): string | undefined {
 	try {
 		data = Bun.TOML.parse(text);
 	} catch (error) {
-		const first = (error instanceof Error ? error.message : String(error)).split('\n')[0] ?? '';
-		return notParsed('TOML', first, command);
+		const reason = error instanceof Error ? error.message : String(error);
+		return notParsed('TOML', firstLine(reason), command);
 	}
 	const extend = isRecord(data) ? keyOf(data, 'extend') : undefined;
 	const rawDefault = isRecord(extend) ? keyOf(extend, 'usedefault') : undefined;
@@ -92,6 +94,24 @@ function jsonSeed(pattern: RegExp, message: string): SeedCheck {
 	};
 }
 
+// Засев-модуль: канон подключён, когда пакет целиком стоит в статическом импорте или реэкспорте.
+// Подпуть, динамический импорт, require и импорт одних типов не считаются.
+function moduleSeed(pkg: string, message: string): SeedCheck {
+	return (text, command) => {
+		let imports: ReturnType<Bun.Transpiler['scanImports']>;
+		try {
+			imports = new Bun.Transpiler({ loader: 'ts' }).scanImports(text);
+		} catch (error) {
+			// Несколько ошибок разбора приходят AggregateError без причины в тексте. BuildMessage — не Error.
+			const first: unknown = error instanceof AggregateError ? error.errors[0] : error;
+			const { message: reason } = first as { message: string };
+			return notParsed('TypeScript', firstLine(reason), command);
+		}
+		const linked = imports.some((i) => i.kind === 'import-statement' && i.path === pkg);
+		return linked ? undefined : message;
+	};
+}
+
 /** Чтение текста засева: undefined — канон подключён, строка — текст находки; command — команда канона. */
 export type SeedCheck = (text: string, command: string) => string | undefined;
 
@@ -100,13 +120,14 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 /** Чтение засева по его описанию из настроек канона. */
 export function seedCheck(spec: SeedSpec): SeedCheck {
 	if (spec.kind === 'gitleaks') return readGitleaks;
+	if (spec.kind === 'module-import') return moduleSeed(spec.package, spec.message);
 	return jsonSeed(new RegExp(`(^|/)${escapeRegExp(spec.package)}/`), spec.message);
 }
 
 // Правило только для отчёта: засев на месте, но канон не подключает. Засевы — из настроек канона
 // (`rules.canon-not-extended.seeds`); идёт по файлам канона, не по ключам засевов: файла нет в каноне —
-// проверять нечего. Отсутствие засева сообщает file-missing.
-// Имя команды в тексте находки — из настроек канона.
+// проверять нечего. Читаются сам засев и его замены из satisfiedBy, у которых есть своя запись в seeds.
+// Отсутствие засева сообщает file-missing. Имя команды в тексте находки — из настроек канона.
 export function checkSeedExtends(
 	repo: Repo,
 	canon: Canon,
@@ -114,18 +135,20 @@ export function checkSeedExtends(
 ): Finding[] {
 	const { command } = canon.settings;
 	const findings: Finding[] = [];
-	for (const { dest } of canon.files) {
-		// dest — имя из канона: читается только собственное свойство, не ключ прототипа.
-		const spec = Object.hasOwn(seeds, dest) ? seeds[dest] : undefined;
-		if (!spec || !repo.paths.has(dest)) continue;
-		const read = seedCheck(spec);
-		const text = repo.files.get(dest);
-		const message =
-			text === undefined
-				? `is not a readable file — ${command} ${NOT_PARSED_TAIL}`
-				: read(text, command);
-		if (message !== undefined) {
-			findings.push({ code: 'canon-not-extended', target: dest, file: dest, message });
+	for (const { dest, satisfiedBy = [] } of canon.files) {
+		for (const path of [dest, ...satisfiedBy]) {
+			// path — имя из канона: читается только собственное свойство, не ключ прототипа.
+			const spec = Object.hasOwn(seeds, path) ? seeds[path] : undefined;
+			if (!spec || !repo.paths.has(path)) continue;
+			const read = seedCheck(spec);
+			const text = repo.files.get(path);
+			const message =
+				text === undefined
+					? `is not a readable file — ${command} ${NOT_PARSED_TAIL}`
+					: read(text, command);
+			if (message !== undefined) {
+				findings.push({ code: 'canon-not-extended', target: path, file: path, message });
+			}
 		}
 	}
 	return findings;

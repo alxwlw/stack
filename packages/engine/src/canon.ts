@@ -255,7 +255,7 @@ export function readCanonSource(pkg: CanonPackage): CanonSource {
 	}
 	const seeds = settings.rules['canon-not-extended']?.seeds ?? {};
 	for (const dest of Object.keys(seeds)) {
-		if (!entries.some((e) => e.dest === dest)) {
+		if (!entries.some((e) => e.dest === dest || e.satisfiedBy?.includes(dest))) {
 			throw new Error(
 				`canon settings: "rules.canon-not-extended.seeds" names ${JSON.stringify(dest)}, which no manifest entry writes`,
 			);

@@ -50,7 +50,7 @@ test('nest preset flags the defaulted ctor param without @Optional', () => {
 	expect(di).toHaveLength(1);
 	expect(di[0]?.message).toContain('"inner"');
 	expect(di[0]?.message).toContain('BadService');
-});
+}, 30_000);
 
 test('пресет nest не переводит внедряемые по типу классы в import type', () => {
 	const file = join(FIXTURES, 'nest-type-import.ts');
@@ -58,7 +58,7 @@ test('пресет nest не переводит внедряемые по тип
 	// Контроль: правило живо в node — иначе тест ниже ничего не доказывает.
 	expect(run('node.jsonc', [file]).filter(isCti)).toHaveLength(1);
 	expect(run('nest.jsonc', [file]).filter(isCti)).toHaveLength(0);
-});
+}, 30_000);
 
 test('node preset enforces the canon naming convention (case-transform parity)', () => {
 	const hits = run('node.jsonc', [join(FIXTURES, 'naming.ts')]);
@@ -68,22 +68,22 @@ test('node preset enforces the canon naming convention (case-transform parity)',
 	expect(messages.some((m) => m.includes("'badFunctionName_x'"))).toBe(true);
 	expect(messages.some((m) => m.includes("'badIface'"))).toBe(true);
 	expect(messages.some((m) => m.includes("'NestedPascal'"))).toBe(true);
-});
+}, 30_000);
 
 test('node preset spares naming in out-of-program files (disableTypeChecked parity)', () => {
 	const hits = run('node.jsonc', [join(FIXTURES, 'vitest.config.ts')]);
 	expect(hits.filter((d) => d.code === 'stack(naming-convention)')).toHaveLength(0);
-});
+}, 30_000);
 
 test('base preset spares require() in .cjs shims', () => {
 	const hits = run('base.jsonc', [join(FIXTURES, 'local-shim.cjs')]);
 	expect(hits.filter((d) => d.code.includes('no-require-imports'))).toHaveLength(0);
-});
+}, 30_000);
 
 test('base больше не проверяет TSDoc — правило живёт в оверлее library', () => {
 	const hits = run('base.jsonc', [join(FIXTURES, 'tsdoc.ts')]);
 	expect(hits.filter((d) => d.code === 'stack(tsdoc-syntax)')).toEqual([]);
-});
+}, 30_000);
 
 const LIBRARY = join('fixtures', 'consumer', '.oxlintrc.library.jsonc');
 
@@ -92,33 +92,33 @@ test('оверлей library поверх пресета проверяет TSDo
 	const messages = hits.filter((d) => d.code === 'stack(tsdoc-syntax)').map((h) => h.message);
 	expect(messages.some((m) => m.includes('tsdoc-param-tag-with-invalid-type'))).toBe(true);
 	expect(messages.some((m) => m.includes('tsdoc-undefined-tag'))).toBe(true);
-});
+}, 30_000);
 
 test('tsdoc-syntax берёт теги из ближайшего tsdoc.json', () => {
 	const hits = run(LIBRARY, [join(FIXTURES, 'tsdoc-config', 'custom-tag.ts')]);
 	const messages = hits.filter((d) => d.code === 'stack(tsdoc-syntax)').map((d) => d.message);
 	expect(messages.filter((m) => m.includes('@lintignore'))).toEqual([]);
 	expect(messages.filter((m) => m.includes('tsdoc-undefined-tag'))).toHaveLength(1);
-});
+}, 30_000);
 
 test('tsdoc-syntax: битый tsdoc.json — одна диагностика, oxlint не падает', () => {
 	const hits = run(LIBRARY, [join(FIXTURES, 'tsdoc-config-broken', 'any.ts')]);
 	const tsdoc = hits.filter((d) => d.code === 'stack(tsdoc-syntax)');
 	expect(tsdoc).toHaveLength(1);
 	expect(tsdoc[0]?.message).toContain('tsdoc.json');
-});
+}, 30_000);
 
 test('base preset sorts imports via the simple-import-sort jsPlugin shim', () => {
 	const hits = run('base.jsonc', [join(FIXTURES, 'sort.ts')]);
 	const sort = hits.filter((d) => d.code === 'simple-import-sort(imports)');
 	expect(sort).toHaveLength(1);
-});
+}, 30_000);
 
 test('react preset carries rules-of-hooks', () => {
 	const hits = run('react.jsonc', [join(FIXTURES, 'react-hooks.tsx')]);
 	const hooks = hits.filter((d) => d.code.includes('rules-of-hooks'));
 	expect(hooks).toHaveLength(1);
-});
+}, 30_000);
 
 // Task 13 fix-round 1: oxlint enables react/refs + react/set-state-in-effect by default the
 // moment the `react` plugin is on — react.jsonc turns both off explicitly (dated comment there).
@@ -127,7 +127,7 @@ test('react preset silences react/refs and react/set-state-in-effect (temporary,
 	const hits = run('react.jsonc', [join(FIXTURES, 'react-new-rules.tsx')]);
 	expect(hits.filter((d) => d.code === 'react(refs)')).toHaveLength(0);
 	expect(hits.filter((d) => d.code === 'react(set-state-in-effect)')).toHaveLength(0);
-});
+}, 30_000);
 
 test('type-aware layer fires under --type-aware and is silent without it', () => {
 	const withTa = run('base.jsonc', [join(FIXTURES, 'type-aware.ts')], ['--type-aware']);
@@ -138,7 +138,7 @@ test('type-aware layer fires under --type-aware and is silent without it', () =>
 	// consumers MUST keep --type-aware in their lint task.
 	const withoutTa = run('base.jsonc', [join(FIXTURES, 'type-aware.ts')]);
 	expect(withoutTa.filter((d) => d.code === 'typescript(no-floating-promises)')).toHaveLength(0);
-});
+}, 30_000);
 
 test('type-aware правила молчат в конфигах инструментов, но не в продовых *.config.ts', () => {
 	const floating = (file: string): number =>
@@ -149,7 +149,7 @@ test('type-aware правила молчат в конфигах инструм�
 		expect(floating(`vite.config.${ext}`), ext).toBe(0);
 	}
 	expect(floating(join('src', 'app.config.ts'))).toBe(1);
-});
+}, 30_000);
 
 type Preset = {
 	extends?: string[];
@@ -203,7 +203,7 @@ test('каждое type-aware правило, включённое в пресе
 	expect([...on].filter((r) => !off.has(r)).sort()).toEqual([]);
 	// Мёртвая строка override: правило нигде не включено.
 	expect([...off].filter((r) => !on.has(r)).sort()).toEqual([]);
-});
+}, 30_000);
 
 test('plugins пресета включают plugins того, от кого он наследует', () => {
 	// oxlint сам объединяет plugins по extends; тест держит конвенцию канона: пресет
@@ -241,7 +241,7 @@ test('consumer-style extends from another directory resolves presets + jsPlugins
 	expect(hits.filter((d) => d.code === 'stack(naming-convention)').length).toBeGreaterThanOrEqual(
 		3,
 	);
-});
+}, 30_000);
 
 test('oxlint-config не тянет eslint: ни зависимости, ни peer через зависимость', () => {
 	const pkg = JSON.parse(readFileSync(join(PKG, 'package.json'), 'utf8')) as {

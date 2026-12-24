@@ -11,7 +11,7 @@ test('читатели засевов берут команду параметр
 		'does not parse as JSON with comments (CloseBracketExpected at offset 14) — acme cannot tell whether it extends the canon',
 	);
 	expect(seedCheck(TEST_SEEDS['.gitleaks.toml']!)('[extend\n', 'acme')).toMatch(
-		/^does not parse as TOML \(.+\) — acme cannot tell whether it extends the canon$/,
+		/^does not parse as TOML \(TOML Parse error: .+\) — acme cannot tell whether it extends the canon$/,
 	);
 });
 
@@ -21,6 +21,39 @@ test('образец JSON-засева: точка пакета экраниро
 	expect(run('{ "extends": ["@a.b/x/node.json"] }', 'stack')).toBeUndefined();
 	expect(run('{ "extends": ["./node_modules/@a.b/x/node.jsonc"] }', 'stack')).toBeUndefined();
 	expect(run('{ "extends": ["@a.b/xy/node.json"] }', 'stack')).toBe('m');
+});
+
+const UNPARSED =
+	/^does not parse as TypeScript \(.+\) — acme cannot tell whether it extends the canon$/;
+
+const BOM_CRLF = "\uFEFFimport { node } from '@a.b/x';\r\nexport default { extends: [node] };\r\n";
+
+test.each<[name: string, text: string, expected: string | undefined | RegExp]>([
+	['импорт', "import { node } from '@a.b/x';\nexport default { extends: [node] };", undefined],
+	['реэкспорт', "export { node as default } from '@a.b/x';", undefined],
+	['BOM и CRLF', BOM_CRLF, undefined],
+	['import type', "import type { X } from '@a.b/x';\nexport default {};", 'm'],
+	['import { type X }', "import { type X } from '@a.b/x';\nexport default {};", 'm'],
+	['комментарий', "// import '@a.b/x'\nexport default {};", 'm'],
+	['подпуть', "import p from '@a.b/x/plugin';\nexport default p;", 'm'],
+	['имя-продолжение', "import { node } from '@a.b/xy';\nexport default node;", 'm'],
+	['динамический импорт', "const x = await import('@a.b/x');\nexport default x.node;", 'm'],
+	['пустой файл', '', 'm'],
+	['не разбирается', 'export default { extends: [ };', UNPARSED],
+	[
+		'причина — первая строка ошибки',
+		'export default { extends: [ };',
+		'does not parse as TypeScript (Unexpected }) — acme cannot tell whether it extends the canon',
+	],
+	[
+		'несколько ошибок — причина первой',
+		'const = ;\nconst = ;\n',
+		'does not parse as TypeScript (Expected identifier but found "=") — acme cannot tell whether it extends the canon',
+	],
+])('module-import: %s', (_name, text, expected) => {
+	const got = seedCheck({ kind: 'module-import', package: '@a.b/x', message: 'm' })(text, 'acme');
+	if (expected instanceof RegExp) expect(got).toMatch(expected);
+	else expect(got).toBe(expected);
 });
 
 test('checkRepo: засевы идут из настроек канона, а не зашиты — чужой пакет пресета', () => {

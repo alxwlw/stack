@@ -1,4 +1,4 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { beforeAll, expect, test } from 'bun:test';
@@ -8,6 +8,7 @@ import { canonFor, readCanonSource } from '../../engine/src/canon.ts';
 import { check, plan, syncRepo } from '../../engine/src/check.ts';
 import type { Exception } from '../../engine/src/exceptions.ts';
 import { loadRepo } from '../../engine/src/repo.ts';
+import type { SeedSpec } from '../../engine/src/rule-settings.ts';
 import { checkSeedExtends, GITLEAKS_CANON, seedCheck } from '../../engine/src/seed-extends.ts';
 import {
 	BARE,
@@ -21,7 +22,7 @@ import {
 	toolJson,
 } from '../../engine/src/testkit.ts';
 import { ACME_SETTINGS, TEST_SEEDS } from '../../engine/src/testkit-sources.ts';
-import { canonFile, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
+import { canonFile, loadCanon, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 
 // Тексты находок заданы планом и записаны литералами, не через константы модуля.
@@ -39,6 +40,9 @@ const M3 =
 
 const M4 =
 	'"extends" must name a preset of @test/tsconfig, such as "@test/tsconfig/node.json" — without it the canon compiler options do not apply';
+
+const M7 =
+	'must import a preset of @test/oxlint-config, such as "import { node } from \'@test/oxlint-config\'" — without it the canon lint rules do not apply';
 
 const read = (dest: string, text: string): string | undefined => {
 	const spec = TEST_SEEDS[dest];
@@ -263,9 +267,16 @@ test.each(TSCONFIG)('засев tsconfig: %s', (_name, text, expected) => {
 	expectRow('tsconfig.options.json', text, expected);
 });
 
-test('засевы канона владельца: три, в порядке манифеста', () => {
+test('засевы канона владельца: ключи в порядке манифеста', () => {
 	expect(Object.keys(OWNER_SOURCE.settings.rules['canon-not-extended']?.seeds ?? {})).toStrictEqual(
-		['.gitleaks.toml', '.oxlintrc.json', 'tsconfig.options.json'],
+		[
+			'.gitleaks.toml',
+			'.oxlintrc.json',
+			'.oxlintrc.jsonc',
+			'oxlint.config.ts',
+			'oxlint.config.mts',
+			'tsconfig.options.json',
+		],
 	);
 });
 
@@ -399,18 +410,78 @@ test('ключи таблицы — засевы настоящего канон
 	}
 });
 
-test('замена из satisfiedBy не читается; сам засев рядом с ней — читается', () => {
-	const replaced = testCanon({
-		files: [{ ...seed('.oxlintrc.json'), satisfiedBy: ['oxlint.config.ts'] }],
-	});
+const replaced = testCanon({
+	files: [{ ...seed('.oxlintrc.json'), satisfiedBy: ['oxlint.config.ts'] }],
+});
+
+const BARE_MODULE = 'export default {};\n';
+
+const extended = (seedMap: Readonly<Record<string, SeedSpec>>, over: Over) =>
+	checkSeedExtends(testRepo(replaced, over), replaced, seedMap);
+
+const finding = (path: string, message: string) => ({
+	code: 'canon-not-extended' as const,
+	target: path,
+	file: path,
+	message,
+});
+
+test('замена без записи в seeds не читается; сам засев рядом с ней — читается', () => {
+	const only = { '.oxlintrc.json': TEST_SEEDS['.oxlintrc.json']! };
+	const over = { '.oxlintrc.json': null, 'oxlint.config.ts': BARE_MODULE };
+	expect(extended(only, over)).toStrictEqual([]);
+	expect(extended(only, { 'oxlint.config.ts': BARE_MODULE, '.oxlintrc.json': '{}' })).toStrictEqual(
+		[finding('.oxlintrc.json', M3)],
+	);
+});
+
+test('замена с записью в seeds читается, находка названа её путём', () => {
 	expect(
-		seeds({ '.oxlintrc.json': null, 'oxlint.config.ts': 'export default {};\n' }, [], replaced),
-	).toStrictEqual([]);
+		extended(TEST_SEEDS, { '.oxlintrc.json': null, 'oxlint.config.ts': BARE_MODULE }),
+	).toStrictEqual([finding('oxlint.config.ts', M7)]);
+});
+
+// Настоящий канон: каждое из трёх других имён закрывает засев .oxlintrc.json.
+const IMPORTS =
+	"import { node } from '@alxwlw/oxlint-config';\nexport default { extends: [node] };\n";
+const EXTENDS = '{ "extends": ["./node_modules/@alxwlw/oxlint-config/node.jsonc"] }\n';
+
+const ownerCanon = () => loadCanon({ profile: 'node', with: [], exceptions: [] });
+
+test.each([
+	['.oxlintrc.jsonc', EXTENDS],
+	['oxlint.config.ts', IMPORTS],
+	['oxlint.config.mts', IMPORTS],
+])('засев oxlint: рядом с %s второго файла нет и находок нет', (name, text) => {
+	const real = ownerCanon();
+	const dir = repoDir({ ...BARE, [name]: text });
+	const { applied } = syncRepo(dir, real, []);
+	expect(applied.length).toBeGreaterThan(0);
+	expect(existsSync(join(dir, '.oxlintrc.json'))).toBe(false);
+	const codes = check(loadRepo(dir, real), real, [])
+		.filter((f) => f.target === name || f.target === '.oxlintrc.json')
+		.map((f) => f.code);
+	expect(codes).toStrictEqual([]);
+});
+
+test('oxlint.config.ts без канона — находка на нём, и исключение по этому файлу её держит', () => {
+	const over = { '.oxlintrc.json': null, 'oxlint.config.ts': BARE_MODULE };
+	const found = seeds(over, [], replaced);
+	expect(found.map((f) => [f.code, f.target, f.message])).toStrictEqual([
+		['canon-not-extended', 'oxlint.config.ts', M7],
+	]);
+	const held = { file: 'oxlint.config.ts', reason: 'свой набор правил' };
 	expect(
-		seeds({ '.oxlintrc.json': '{}', 'oxlint.config.ts': 'export default {};\n' }, [], replaced).map(
-			(f) => f.code,
-		),
-	).toStrictEqual(['canon-not-extended']);
+		seeds(over, [held], replaced).map((f) => [f.code, f.target, f.suppressedBy?.reason]),
+	).toStrictEqual([['canon-not-extended', 'oxlint.config.ts', 'свой набор правил']]);
+});
+
+test('оба конфига: читаются оба', () => {
+	const found = seeds({ '.oxlintrc.json': '{}', 'oxlint.config.ts': BARE_MODULE }, [], replaced);
+	expect(found.map((f) => [f.target, f.message])).toStrictEqual([
+		['.oxlintrc.json', M3],
+		['oxlint.config.ts', M7],
+	]);
 });
 
 test('sync засев не меняет и находку не снимает', () => {

@@ -83,10 +83,15 @@ test.each([
 const seeds = (raw: unknown) => checkRules({ 'canon-not-extended': { seeds: raw } });
 const AT = '"rules.canon-not-extended.seeds"';
 
-test('seeds: gitleaks и json-extends как есть', () => {
+test('seeds: gitleaks, json-extends и module-import как есть', () => {
 	const raw = {
 		'.gitleaks.toml': { kind: 'gitleaks' },
 		'.oxlintrc.json': { kind: 'json-extends', package: '@acme/lint', message: 'extend @acme/lint' },
+		'oxlint.config.ts': {
+			kind: 'module-import',
+			package: '@acme/lint',
+			message: 'import @acme/lint',
+		},
 	} as const;
 	expect(seeds(raw)).toStrictEqual({ 'canon-not-extended': { seeds: raw } });
 });
@@ -95,7 +100,10 @@ test.each([
 	[{}, `${AT} must be a non-empty object of dest → seed`],
 	[[], `${AT} must be a non-empty object of dest → seed`],
 	[{ a: 'gitleaks' }, `${AT} entry "a" must be an object`],
-	[{ a: { kind: 'toml' } }, `${AT} entry "a" has "kind" outside: gitleaks, json-extends`],
+	[
+		{ a: { kind: 'toml' } },
+		`${AT} entry "a" has "kind" outside: gitleaks, json-extends, module-import`,
+	],
 	[{ a: { kind: 'gitleaks', package: 'x' } }, `${AT} entry "a" has unknown key "package"`],
 	[
 		{ a: { kind: 'json-extends', package: '@acme/lint/', message: 'm' } },
@@ -119,6 +127,26 @@ test.each([
 	],
 	[
 		{ a: { kind: 'json-extends', package: '@acme/lint', message: 'm', x: 1 } },
+		`${AT} entry "a" has unknown key "x"`,
+	],
+	[
+		{ a: { kind: 'module-import', package: '@acme/lint/', message: 'm' } },
+		`${AT} entry "a" has "package" that is not a package name: "@acme/lint/"`,
+	],
+	[
+		{ a: { kind: 'module-import', package: '', message: 'm' } },
+		`${AT} entry "a" has "package" that is not a package name: ""`,
+	],
+	[
+		{ a: { kind: 'module-import', package: '@acme/lint' } },
+		`${AT} entry "a" needs a non-empty "message"`,
+	],
+	[
+		{ a: { kind: 'module-import', package: '@acme/lint', message: '' } },
+		`${AT} entry "a" needs a non-empty "message"`,
+	],
+	[
+		{ a: { kind: 'module-import', package: '@acme/lint', message: 'm', x: 1 } },
 		`${AT} entry "a" has unknown key "x"`,
 	],
 ])('seeds %j — ошибка пакета канона', (raw, text) => {

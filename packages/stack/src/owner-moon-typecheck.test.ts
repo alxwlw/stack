@@ -210,12 +210,43 @@ test('moon-tasks: правка lock-файла и .prototools меняет хе�
 		expect(afterIgnore.lint, 'app/.gitignore → lint').not.toBe(afterRootIgnore.lint);
 		expect(afterIgnore.format, 'app/.gitignore → format').not.toBe(afterRootIgnore.format);
 
+		// Вложенный конфиг oxlint проекта и корневой читает lint; test и typecheck от них не зависят.
+		edit('app/.oxlintrc.json', '{ "rules": {} }\n');
+		const afterNested = step();
+		expect(afterNested.lint, 'app/.oxlintrc.json → lint').not.toBe(afterIgnore.lint);
+		expect(afterNested.test, 'app/.oxlintrc.json → test').toBe(afterIgnore.test);
+		expect(afterNested.typecheck, 'app/.oxlintrc.json → typecheck').toBe(afterIgnore.typecheck);
+		edit('.oxlintrc.json', '\n');
+		const afterRootConfig = step();
+		expect(afterRootConfig.lint, 'root .oxlintrc.json → lint').not.toBe(afterNested.lint);
+
+		// Остальные три имени, в каталоге проекта и в корне. Два конфига в одном каталоге oxlint не
+		// принимает, поэтому прежний переименовывается.
+		let last = afterRootConfig;
+		for (const prefix of ['app/', '']) {
+			let current = `${prefix}.oxlintrc.json`;
+			for (const name of ['.oxlintrc.jsonc', 'oxlint.config.ts', 'oxlint.config.mts']) {
+				const next = `${prefix}${name}`;
+				git(dir, 'mv', current, next);
+				writeFileSync(join(dir, next), name.startsWith('.') ? '{}\n' : 'export default {};\n');
+				git(dir, 'add', '-A');
+				git(dir, 'commit', '-m', next);
+				const renamed = step();
+				edit(next, '// правка\n');
+				const edited = step();
+				expect(edited.lint, `${next} → lint`).not.toBe(renamed.lint);
+				expect(renamed.lint, `${current} → ${next}`).not.toBe(last.lint);
+				last = edited;
+				current = next;
+			}
+		}
+
 		// git-игнорируемые файлы проекта (dist) в хеш format не входят: их содержимое зависит от прогонов.
 		mkdirSync(join(dir, 'app/dist'), { recursive: true });
 		writeFileSync(join(dir, 'app/dist/out.js'), 'a\n');
-		expect(step()).toEqual(afterIgnore);
+		expect(step()).toEqual(last);
 		writeFileSync(join(dir, 'app/dist/out.js'), 'b\n');
-		expect(step()).toEqual(afterIgnore);
+		expect(step()).toEqual(last);
 
 		// Контроль текста предупреждения: настоящий пропавший вход его печатает.
 		const task = join(dir, '.moon/tasks/oxfmt.yml');
