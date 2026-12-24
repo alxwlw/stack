@@ -80,7 +80,7 @@ canon's dependency versions the repo refers to into `pnpm-workspace.yaml#catalog
 (canon owns the content forever, e.g. `.prototools`, `.oxfmtrc.jsonc`); others are **seeded once**
 and then left alone (`create-if-absent`, e.g. `.gitleaks.toml`, `.oxlintrc.json` — the repo owns them
 from that point on). The oxlint seed is not written when the repo already has the config under another of its names,
-`.oxlintrc.jsonc` or `oxlint.config.{ts,mts}`: a second config would not be added next to it. Running `sync` again with nothing changed touches nothing (idempotent).
+`.oxlintrc.{json,jsonc}` or `oxlint.config.{ts,mts}`: `sync` adds no second config next to it. Running `sync` again with nothing changed touches nothing (idempotent).
 Anything held by an exception (see [Exceptions](#exceptions)) is left as it is: `sync` prints it
 as `allowed (<reason>): …` and moves on, and `check` reports the same item as allowed — `sync`
 never turns a held item into a stale exception. (Among `check`'s report-only rules — `engines.node`,
@@ -111,12 +111,12 @@ entry, then `pnpm install`.
 
 A seed stays under one check after that: it has to keep extending the canon. `check` reports `canon-not-extended` when one of these files is present but does not pull the canon in:
 
-| Seed                                | What it has to keep                                                                                                                                                                                                              |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the gitleaks seed                   | an `[extend]` table whose `path` is the canon ruleset file next to it, and no `useDefault = true` in that table: gitleaks refuses a config that sets both                                                                        |
-| `.oxlintrc.json`, `.oxlintrc.jsonc` | an `extends` entry inside `@alxwlw/oxlint-config/`, such as `./node_modules/@alxwlw/oxlint-config/node.jsonc`                                                                                                                    |
-| `oxlint.config.{ts,mts}`            | a static import or re-export of `@alxwlw/oxlint-config` itself (not a subpath, not `import type`), such as `import { node } from '@alxwlw/oxlint-config'`. The check sees the import, not whether the preset gets into `extends` |
-| `tsconfig.options.json`             | an `extends` entry inside `@alxwlw/tsconfig/`, such as `@alxwlw/tsconfig/node.json`                                                                                                                                              |
+| Seed                     | What it has to keep                                                                                                                                                                                                              |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the gitleaks seed        | an `[extend]` table whose `path` is the canon ruleset file next to it, and no `useDefault = true` in that table: gitleaks refuses a config that sets both                                                                        |
+| `.oxlintrc.{json,jsonc}` | an `extends` entry inside `@alxwlw/oxlint-config/`, such as `./node_modules/@alxwlw/oxlint-config/node.jsonc`                                                                                                                    |
+| `oxlint.config.{ts,mts}` | a static import or re-export of `@alxwlw/oxlint-config` itself (not a subpath, not `import type`), such as `import { node } from '@alxwlw/oxlint-config'`. The check sees the import, not whether the preset gets into `extends` |
+| `tsconfig.options.json`  | an `extends` entry inside `@alxwlw/tsconfig/`, such as `@alxwlw/tsconfig/node.json`                                                                                                                                              |
 
 Every one of these files that is present is read, so with both `.oxlintrc.json` and `oxlint.config.{ts,mts}` in the repo each has to keep the link. Only the file itself is read: a seed that extends a file of the repo's own, which in turn extends the canon, is reported too. So is a seed that does not parse, and a directory in its place. A missing seed is not this finding (`sync` seeds it), and a profile whose canon has no such seed is not checked. `sync` never edits a seed, so it does not fix `canon-not-extended`: restore the link by hand, or hold the file with an exception whose `file` is the finding's target (with a `reason`).
 
@@ -533,7 +533,7 @@ copies.
 
 Upgrading to the release that checks seeds: on the first `stack/v<version>` PR after it, `check` goes red on `canon-not-extended` in a repo whose gitleaks seed, `.oxlintrc.json` or `tsconfig.options.json` no longer extends the canon — typically a gitleaks config that predates the canon ruleset and still says `useDefault = true`, or a `tsconfig.options.json` that spells every option out. `sync` does not fix it. In that PR, restore the link (for gitleaks: replace `useDefault = true` with the `path` the finding names) or hold the file with an exception (`{ "file": "<path>", "reason": "…" }`). The link can also be restored before the release: it needs nothing from the new version.
 
-Upgrading to the release that accepts `oxlint.config.{ts,mts}`: `canon-not-extended` can now come from `.oxlintrc.jsonc` or `oxlint.config.{ts,mts}` as well, which `check` did not read before. `sync` also stops seeding `.oxlintrc.json` next to one of them; a `.oxlintrc.json` seeded earlier stays where it is and is still checked.
+Upgrading to the release that accepts `oxlint.config.{ts,mts}`: `canon-not-extended` can now come from the `jsonc` form of `.oxlintrc.{json,jsonc}` and from `oxlint.config.{ts,mts}` as well, which `check` did not read before. `sync` also stops seeding `.oxlintrc.json` next to one of them; a `.oxlintrc.json` seeded earlier stays where it is and is still checked.
 
 Upgrading to the release that adds the `guardrails` group: the first `stack/v<version>` PR adds the hadolint pin and
 its plugin to `.prototools` and to the moon proto plugins directory, changes the lockfile (markdownlint-cli2 joins

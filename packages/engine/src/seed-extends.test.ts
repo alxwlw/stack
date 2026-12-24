@@ -11,7 +11,7 @@ test('читатели засевов берут команду параметр
 		'does not parse as JSON with comments (CloseBracketExpected at offset 14) — acme cannot tell whether it extends the canon',
 	);
 	expect(seedCheck(TEST_SEEDS['.gitleaks.toml']!)('[extend\n', 'acme')).toMatch(
-		/^does not parse as TOML \(.+\) — acme cannot tell whether it extends the canon$/,
+		/^does not parse as TOML \(TOML Parse error: .+\) — acme cannot tell whether it extends the canon$/,
 	);
 });
 
