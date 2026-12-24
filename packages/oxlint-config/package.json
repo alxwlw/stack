@@ -22,11 +22,17 @@
 	},
 	"files": [
 		"*.jsonc",
+		"index.mjs",
+		"index.d.ts",
 		"rules",
 		"NOTICE"
 	],
 	"type": "module",
 	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.mjs"
+		},
 		"./base.jsonc": "./base.jsonc",
 		"./node.jsonc": "./node.jsonc",
 		"./nest.jsonc": "./nest.jsonc",
@@ -41,7 +47,8 @@
 	},
 	"dependencies": {
 		"@microsoft/tsdoc": "0.17.1",
-		"@microsoft/tsdoc-config": "^0.18.3"
+		"@microsoft/tsdoc-config": "^0.18.3",
+		"jsonc-parser": "^3.3.1"
 	},
 	"devDependencies": {
 		"oxlint": "catalog:dev",
