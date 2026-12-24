@@ -94,6 +94,11 @@ test('у каждого пресета из exports есть объект, ли�
 	expect(Object.keys(entry).sort()).toEqual([...PRESETS, 'reactLayer', 'outOfProgramLayer'].sort());
 });
 
+test('пресет без extends в файле не получает его в объекте', () => {
+	expect(entry.base).not.toHaveProperty('extends');
+	expect(entry.library).not.toHaveProperty('extends');
+});
+
 test.concurrent.each(PRESETS)('пресет %s объектом разбирается так же, как файлом', async (name) => {
 	const dir = temp();
 	// library — оверлей: сам по себе не работает, проверяется поверх node.
