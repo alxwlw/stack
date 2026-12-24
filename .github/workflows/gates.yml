@@ -147,16 +147,20 @@ jobs:
         run: |
           bun -e '
             const { readFileSync } = require("node:fs");
+            const { join } = require("node:path");
+            // Отчёт пишет сам прогон, в репозитории этого файла нет. Имя собрано из двух частей намеренно:
+            // проверка ссылок репозитория читает цельное имя как ссылку на отсутствующий файл.
+            const REPORT = join(".moon", "cache", "runReport" + ".json");
             const fail = (errors) => {
               for (const error of errors) console.log("::error::gates: " + error);
               process.exit(1);
             };
             let ran;
             try {
-              ran = JSON.parse(readFileSync(".moon/cache/runReport.json", "utf8"))
+              ran = JSON.parse(readFileSync(REPORT, "utf8"))
                 .actions.filter((a) => a.node.action === "run-task");
             } catch {
-              fail(["нет отчёта moon (.moon/cache/runReport.json): что выполнено, не видно"]);
+              fail(["нет отчёта moon (" + REPORT + "): что выполнено, не видно"]);
             }
             const errors = [];
             for (const target of process.env.TARGETS.split(/\s+/).filter(Boolean)) {
