@@ -1,5 +1,5 @@
 {
 	"extends": "../../../tsconfig/node.json",
-	"compilerOptions": { "noEmit": true, "declaration": false, "skipLibCheck": false },
+	"compilerOptions": { "noEmit": true, "skipLibCheck": false },
 	"include": ["layers.config.ts"]
 }

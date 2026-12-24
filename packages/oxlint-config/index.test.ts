@@ -27,6 +27,7 @@ const CONSUMER = join(FIXTURES, 'ts-consumer');
 const OXLINT = join(PKG, 'node_modules', 'oxlint', 'bin', 'oxlint');
 const TSC = join(PKG, '..', '..', 'node_modules', '.bin', 'tsc');
 const LAYERS = join(CONSUMER, 'layers.config.ts');
+const TSCONFIG_NODE = join(PKG, '..', 'tsconfig', 'node.json');
 
 const PRESETS = Object.keys(pkg.exports)
 	.filter((key) => key.endsWith('.jsonc'))
@@ -190,8 +191,9 @@ function unpack(): Promise<string> {
 		const tar = await exec(['tar', '-xzf', `alxwlw-oxlint-config-${pkg.version}.tgz`], dir);
 		expect(tar.code, tar.out).toBe(0);
 		mkdirSync(join(store, 'node_modules'));
-		// Только объявленные зависимости: забытая в package.json делает тест красным.
-		for (const dep of Object.keys(pkg.dependencies)) {
+		// Только объявленные зависимости и пир oxlint (его типы импортирует index.d.ts):
+		// забытая в package.json делает тест красным.
+		for (const dep of [...Object.keys(pkg.dependencies), 'oxlint']) {
 			const link = join(store, 'node_modules', dep);
 			mkdirSync(dirname(link), { recursive: true });
 			symlinkSync(join(PKG, 'node_modules', dep), link);
@@ -201,16 +203,22 @@ function unpack(): Promise<string> {
 	return packed;
 }
 
+/** Приложение потребителя: пакет из архива стоит в `node_modules` символической ссылкой. */
+async function consumerApp(): Promise<{ app: string; unpacked: string }> {
+	const unpacked = await unpack();
+	const app = temp();
+	mkdirSync(join(app, 'node_modules', '@alxwlw'), { recursive: true });
+	symlinkSync(unpacked, join(app, 'node_modules', '@alxwlw', 'oxlint-config'));
+	return { app, unpacked };
+}
+
 test.concurrent.each([
 	['node', 'node'],
 	['bun', process.execPath],
 ])(
 	'пакет из архива грузится под %s',
 	async (_name, runtime) => {
-		const unpacked = await unpack();
-		const app = temp();
-		mkdirSync(join(app, 'node_modules', '@alxwlw'), { recursive: true });
-		symlinkSync(unpacked, join(app, 'node_modules', '@alxwlw', 'oxlint-config'));
+		const { app, unpacked } = await consumerApp();
 		writeFileSync(
 			join(app, 'names.mjs'),
 			`import * as all from '@alxwlw/oxlint-config';
@@ -244,27 +252,65 @@ export default { extends: [nest], overrides: [{ ...reactLayer, files: ['**/*.tsx
 	30_000,
 );
 
-test.concurrent('типы модуля сходятся с типами oxlint', async () => {
+/**
+ * Проверка типов одного файла потребителя в каталоге `dir`. `declaration` не трогается: пресет
+ * `@alxwlw/tsconfig` его включает, и конфиг потребителя должен проходить вместе с ним.
+ */
+function typecheck(dir: string, file: string, source: string, base = TSCONFIG_NODE) {
+	writeFileSync(join(dir, 'package.json'), '{ "type": "module" }');
+	writeFileSync(join(dir, file), source);
+	writeFileSync(
+		join(dir, 'tsconfig.json'),
+		JSON.stringify({
+			extends: base,
+			compilerOptions: { noEmit: true, types: [] },
+			include: [file],
+		}),
+	);
+	return exec([TSC, '-p', dir]);
+}
+
+/** Каталог, где пакет и oxlint резолвятся из репозитория. */
+function linkedDir(): string {
 	const dir = temp();
 	mkdirSync(join(dir, 'node_modules', '@alxwlw'), { recursive: true });
 	symlinkSync(PKG, join(dir, 'node_modules', '@alxwlw', 'oxlint-config'));
 	symlinkSync(join(PKG, 'node_modules', 'oxlint'), join(dir, 'node_modules', 'oxlint'));
-	writeFileSync(join(dir, 'package.json'), '{ "type": "module" }');
-	writeFileSync(
-		join(dir, 'tsconfig.json'),
-		JSON.stringify({
-			extends: join(CONSUMER, 'tsconfig.json'),
-			compilerOptions: { types: [] },
-			include: ['layers.config.ts'],
-		}),
-	);
+	return dir;
+}
+
+test.concurrent('типы модуля сходятся с типами oxlint', async () => {
 	const broken = readFileSync(LAYERS, 'utf8').replace('extends: [node]', "extends: ['node']");
-	writeFileSync(join(dir, 'layers.config.ts'), broken);
 	const [good, bad] = await Promise.all([
-		exec([TSC, '--noEmit', '-p', CONSUMER]),
-		exec([TSC, '--noEmit', '-p', dir]),
+		exec([TSC, '-p', CONSUMER]),
+		typecheck(linkedDir(), 'layers.config.ts', broken, join(CONSUMER, 'tsconfig.json')),
 	]);
 	expect(good.code, good.out).toBe(0);
 	expect(bad.code, bad.out).not.toBe(0);
 	expect(bad.out).toContain("Type 'string' has no properties in common with type 'OxlintConfig'");
+}, 30_000);
+
+test.concurrent('пример из README проходит проверку типов с пресетом tsconfig', async () => {
+	const readme = readFileSync(join(PKG, 'README.md'), 'utf8');
+	const example = /^### Rule layers$[\s\S]*?^```ts$\n([\s\S]*?)^```$/m.exec(readme)?.[1];
+	expect(example).toContain('export default');
+	const res = await typecheck(linkedDir(), 'oxlint.config.ts', example ?? '');
+	expect(res.code, res.out).toBe(0);
+}, 30_000);
+
+test.concurrent('архив отдаёт потребителю типы всех восьми имён', async () => {
+	const { app } = await consumerApp();
+	// Сам потребитель ставит oxlint: его типы нужны и файлу, и index.d.ts.
+	symlinkSync(join(PKG, 'node_modules', 'oxlint'), join(app, 'node_modules', 'oxlint'));
+	const res = await typecheck(
+		app,
+		'types.ts',
+		`import { base, library, nest, next, node, outOfProgramLayer, react, reactLayer } from '@alxwlw/oxlint-config';
+import type { OxlintConfig } from 'oxlint';
+
+export const presets: OxlintConfig[] = [base, node, nest, react, next, library];
+export const layers: object[] = [reactLayer, outOfProgramLayer];
+`,
+	);
+	expect(res.code, res.out).toBe(0);
 }, 30_000);

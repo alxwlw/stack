@@ -74,9 +74,9 @@ write `oxlint.config.{ts,mts}` instead: the package exports every preset (`base`
 ```ts
 // oxlint.config.ts
 import { library, nest, outOfProgramLayer, reactLayer } from '@alxwlw/oxlint-config';
-import { defineConfig } from 'oxlint';
+import type { OxlintConfig } from 'oxlint';
 
-export default defineConfig({
+const config: OxlintConfig = {
 	extends: [nest, library],
 	overrides: [
 		{
@@ -86,8 +86,15 @@ export default defineConfig({
 		},
 		{ ...outOfProgramLayer, files: ['scripts/**/*.ts'] },
 	],
-});
+};
+
+export default config;
 ```
+
+The type is written out rather than inferred through `defineConfig`: under
+`declaration: true` (which the `@alxwlw/tsconfig` presets set) the inferred
+default export fails to type-check with TS4082, because it names private types of
+oxlint.
 
 `react/refs` and `react/set-state-in-effect` are on as soon as the `react` plugin
 is enabled, and the layer turns them off, as the `react` preset does. A repo

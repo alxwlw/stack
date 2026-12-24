@@ -1,8 +1,8 @@
 // Конфиг потребителя: обе формы из README (раздел «Rule layers»). Им же тесты гоняют слои.
 import { node, outOfProgramLayer, reactLayer } from '@alxwlw/oxlint-config';
-import { defineConfig } from 'oxlint';
+import type { OxlintConfig } from 'oxlint';
 
-export default defineConfig({
+const config: OxlintConfig = {
 	extends: [node],
 	overrides: [
 		{
@@ -12,4 +12,6 @@ export default defineConfig({
 		},
 		{ ...outOfProgramLayer, files: ['**/type-aware.ts'] },
 	],
-});
+};
+
+export default config;
