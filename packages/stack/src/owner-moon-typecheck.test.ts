@@ -210,12 +210,22 @@ test('moon-tasks: правка lock-файла и .prototools меняет хе�
 		expect(afterIgnore.lint, 'app/.gitignore → lint').not.toBe(afterRootIgnore.lint);
 		expect(afterIgnore.format, 'app/.gitignore → format').not.toBe(afterRootIgnore.format);
 
+		// Вложенный конфиг oxlint проекта и корневой читает lint; test и typecheck от них не зависят.
+		edit('app/.oxlintrc.json', '{ "rules": {} }\n');
+		const afterNested = step();
+		expect(afterNested.lint, 'app/.oxlintrc.json → lint').not.toBe(afterIgnore.lint);
+		expect(afterNested.test, 'app/.oxlintrc.json → test').toBe(afterIgnore.test);
+		expect(afterNested.typecheck, 'app/.oxlintrc.json → typecheck').toBe(afterIgnore.typecheck);
+		edit('.oxlintrc.json', '\n');
+		const afterRootConfig = step();
+		expect(afterRootConfig.lint, 'root .oxlintrc.json → lint').not.toBe(afterNested.lint);
+
 		// git-игнорируемые файлы проекта (dist) в хеш format не входят: их содержимое зависит от прогонов.
 		mkdirSync(join(dir, 'app/dist'), { recursive: true });
 		writeFileSync(join(dir, 'app/dist/out.js'), 'a\n');
-		expect(step()).toEqual(afterIgnore);
+		expect(step()).toEqual(afterRootConfig);
 		writeFileSync(join(dir, 'app/dist/out.js'), 'b\n');
-		expect(step()).toEqual(afterIgnore);
+		expect(step()).toEqual(afterRootConfig);
 
 		// Контроль текста предупреждения: настоящий пропавший вход его печатает.
 		const task = join(dir, '.moon/tasks/oxfmt.yml');
