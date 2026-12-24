@@ -52,9 +52,11 @@ jobs:
       # Состав проверяется до запуска: moon exec молча пропускает задачу, которой нет, и задачу с
       # runInCI false или skip — прогон остался бы зелёным без проверки. Поэтому «задача есть» значит
       # «есть у проекта, где CI её запустит», а command noop без script и deps — не задача: ею отключают
-      # унаследованную. Задачу с os чужой системы moon тоже показывает как noop, но она есть (её может
-      # запускать другой job), а пропуск увидит шаг report. JSON сначала попадает в переменную: упавший
-      # moon роняет шаг своим сообщением, а не пустым разбором.
+      # унаследованную. Задача с os чужой системы есть (её может запускать другой job), но здесь не идёт.
+      # Исполнимые проект:задача уходят в выход expected: шаг report засчитывает только их, иначе passed у
+      # noop другого проекта сошёл бы за прогон. JSON сначала попадает в переменную: упавший moon роняет
+      # шаг своим сообщением, а не пустым разбором. bun --config=/dev/null в этом шаге и в report: иначе
+      # исполнился бы preload из bunfig.toml вызывающего.
       - id: tasks
         name: состав проверок
         shell: bash
@@ -64,10 +66,10 @@ jobs:
           CONCURRENCY: ${{ inputs.concurrency }}
         run: |
           json="$(moon query tasks)"
-          bun -e '
+          bun --config=/dev/null -e '
             const { appendFileSync, readFileSync } = require("node:fs");
             const NAMES = ["lint", "format", "typecheck", "test"];
-            const projects = Object.values(JSON.parse(readFileSync(0, "utf8")).tasks ?? {});
+            const projects = Object.entries(JSON.parse(readFileSync(0, "utf8")).tasks ?? {});
             const errors = [];
             const runner = { linux: "linux", darwin: "macos", win32: "windows" }[process.platform];
             const foreign = (t) => t.options?.os?.length > 0 && ![t.options.os].flat().includes(runner);
@@ -84,17 +86,21 @@ jobs:
             const absent = listOf("absent");
             const elsewhere = listOf("elsewhere");
             const targets = [];
+            const expected = [];
             for (const name of NAMES) {
               if (absent.has(name) && elsewhere.has(name)) {
                 errors.push("«" + name + "» названа и в absent, и в elsewhere");
                 continue;
               }
               const own = projects
-                .filter((tasks) => Object.hasOwn(tasks, name))
-                .map((tasks) => tasks[name])
-                .filter(does);
+                .filter(([, tasks]) => Object.hasOwn(tasks, name))
+                .map(([project, tasks]) => [project, tasks[name]])
+                .filter(([, t]) => does(t));
               const exists = own.length > 0;
-              const inCI = own.some((t) => t.options?.runInCI !== false && t.options?.runInCI !== "skip");
+              const runnable = own
+                .filter(([, t]) => t.options?.runInCI !== false && t.options?.runInCI !== "skip" && !foreign(t))
+                .map(([project]) => project + ":" + name);
+              const inCI = runnable.length > 0;
               if (absent.has(name)) {
                 if (inCI) errors.push("«" + name + "» названа в absent, но задача есть; уберите её из входа");
               } else if (elsewhere.has(name)) {
@@ -102,9 +108,10 @@ jobs:
               } else if (!exists) {
                 errors.push("задачи «" + name + "» нет ни у одного проекта; если так и задумано, назовите её в absent");
               } else if (!inCI) {
-                errors.push("задача «" + name + "» есть, но CI её не запустит: у всех проектов runInCI false или skip; назовите её в absent или elsewhere");
+                errors.push("задача «" + name + "» есть, но CI её не запустит: у всех проектов runInCI false или skip либо чужая options.os; назовите её в absent или elsewhere");
               } else {
                 targets.push(name);
+                expected.push(...runnable);
               }
             }
             if (targets.length === 0 && errors.length === 0) {
@@ -120,6 +127,7 @@ jobs:
               process.exit(1);
             }
             appendFileSync(process.env.GITHUB_OUTPUT, "targets=" + targets.map((n) => ":" + n).join(" ") + "\n");
+            appendFileSync(process.env.GITHUB_OUTPUT, "expected=" + expected.join(" ") + "\n");
             const summary = ["### gates", "", "- запускаются: " + targets.join(", ")];
             const listed = (set) => NAMES.filter((n) => set.has(n)).join(", ");
             if (absent.size > 0) summary.push("- нет в CI (absent): " + listed(absent));
@@ -139,16 +147,17 @@ jobs:
         run: |
           read -ra targets <<<"$TARGETS"
           moon exec --on-failure continue --base HEAD --head HEAD "${targets[@]}"
-      # Зелёный код moon не значит, что проверки шли: задачу с чужой os или с checks он пропускает, а падение
-      # задачи с allowFailure прощает. Опции не перечисляются — сверяется отчёт самого прогона. expectFailure
-      # разрешён: moon краснеет, если такая команда не упала.
+      # Зелёный код moon не значит, что проверки шли: задачу с checks он пропускает, а падение задачи с
+      # allowFailure прощает. Сверяется отчёт самого прогона: цель засчитана, только если выполнена задача из
+      # списка expected. expectFailure разрешён: moon краснеет, если такая команда не упала.
       - id: report
         name: отчёт moon
         shell: bash
         env:
           TARGETS: ${{ steps.tasks.outputs.targets }}
+          EXPECTED: ${{ steps.tasks.outputs.expected }}
         run: |
-          bun -e '
+          bun --config=/dev/null -e '
             const { readFileSync } = require("node:fs");
             const REPORT = process.cwd() + "/.moon/cache/runReport.json";
             const fail = (errors) => {
@@ -163,9 +172,11 @@ jobs:
               fail(["нет отчёта moon (" + REPORT + "): что выполнено, не видно"]);
             }
             const errors = [];
+            const expected = new Set(process.env.EXPECTED.split(/\s+/));
+            const done = ran.filter((a) => expected.has(a.node.params.target) && a.status !== "skipped");
             for (const target of process.env.TARGETS.split(/\s+/).filter(Boolean)) {
-              if (!ran.some((a) => a.node.params.target.endsWith(target) && a.status !== "skipped")) {
-                errors.push("задача «" + target.slice(1) + "» не выполнена ни у одного проекта: moon её пропустил (options.os или checks); уберите условие или назовите её в elsewhere, если её запускает другой job");
+              if (!done.some((a) => a.node.params.target.endsWith(target))) {
+                errors.push("задача «" + target.slice(1) + "» не выполнена ни у одного проекта: moon её пропустил (checks); уберите условие или назовите её в elsewhere, если её запускает другой job");
               }
             }
             for (const a of ran) {
