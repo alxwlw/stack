@@ -16,9 +16,9 @@ them when it switches to the layer, unless its override writes `error` for both.
 
 `stack` accepts `oxlint.config.{ts,mts}` in place of the seeded `.oxlintrc.json`: `sync` does not add the JSON file
 next to it, and `check` reports `canon-not-extended` when the file does not import `@alxwlw/oxlint-config`. `check`
-now reads `.oxlintrc.jsonc` the same way. oxlint refuses a JSON and a TypeScript config in one directory, so delete
+now reads the `jsonc` form of `.oxlintrc.{json,jsonc}` the same way. oxlint refuses a JSON and a TypeScript config in one directory, so delete
 the seeded `.oxlintrc.json` when you write the TypeScript one.
 
 The `lint` task of the `moon-tasks` group now hashes the oxlint config under any of its four names, at the
 repository root and in the project directory, so an edit of a nested config no longer returns a cached result.
-`sync` rewrites `.moon/tasks/oxlint.yml`.
+`sync` rewrites the oxlint tasks file of the group.
