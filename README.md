@@ -1043,10 +1043,11 @@ A stale input is red as well: `absent` with a task that CI would run, `elsewhere
 has, an unknown name, or one name in both inputs. So is a run that has nothing left to do. The check asks for one
 project with the task, so it does not catch a single project that lost its `test`.
 
-After the run the workflow reads the report of moon. The job is red when moon skipped a task in every project
-(`options.os`, `checks`) or when `allowFailure` forgave a failure; `expectFailure` is allowed. One case is not
-caught: a task made of `deps` only, when moon skipped all of them. The report is read from `.moon/cache`, so the
-`.config/moon` layout is not supported: the run is red.
+After the run the workflow reads the report of moon. The job is red when moon skipped one of `lint`, `format`,
+`typecheck` or `test` in every project that was to run it (`options.os`, `checks`). A skipped dependency is not
+reported, so a task made of `deps` only stays green when moon skipped all of them. A failure that `allowFailure`
+forgives is red for any task that ran, dependencies included; `expectFailure` is allowed. The report is read from
+`.moon/cache`, so the `.config/moon` layout is not supported: the run is red.
 
 The checkout has one commit. Moon therefore runs the tasks in all projects, not only in the affected ones. A test
 that reads the git history does not get it here.
