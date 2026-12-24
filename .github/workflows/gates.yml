@@ -1,0 +1,130 @@
+name: gates
+on:
+  workflow_call:
+    inputs:
+      absent:
+        description: задачи из lint format typecheck test, которых в репозитории нет в CI; через пробел или с новой строки
+        type: string
+        default: ''
+      elsewhere:
+        description: задачи, которые есть, но идут в другом job вызывающего; через пробел или с новой строки
+        type: string
+        default: ''
+      install:
+        description: есть ли pnpm-воркспейс — ставить ли зависимости pnpm install
+        type: boolean
+        default: true
+      concurrency:
+        description: сколько задач moon идёт одновременно (MOON_CONCURRENCY); целое число от 1
+        type: string
+        default: '1'
+      timeout-minutes:
+        description: предел времени job в минутах
+        type: number
+        default: 30
+      registry:
+        description: хост приватного npm-реестра без схемы (пусто — реестр не подключается)
+        type: string
+        default: ''
+    secrets:
+      registry-token:
+        description: токен чтения приватного реестра; нужен вместе с входом registry
+        required: false
+# Токен берёт только actions/checkout — contents: read; больше ничего: реестр читается секретом registry-token,
+# а не GITHUB_TOKEN. Сверху, а не в джобе: потолок вызываемого задаёт вызывающий.
+permissions:
+  contents: read
+# Своего concurrency нет: вызывающий объявляет свою группу, и та же группа внутри вызываемого даёт тупик.
+jobs:
+  gates:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    env:
+      # Значение не печатается и не пишется на диск: setup по умолчанию берёт эту переменную и кладёт в npmrc джоба ссылку ${STACK_REGISTRY_TOKEN}.
+      STACK_REGISTRY_TOKEN: ${{ secrets.registry-token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: alxwlw/stack/.github/actions/setup@v1
+        with:
+          install: ${{ inputs.install }}
+          registry: ${{ inputs.registry }}
+      # Состав проверяется до запуска: moon exec молча пропускает задачу, которой нет, и задачу с
+      # runInCI false или skip — прогон остался бы зелёным без проверки. Поэтому «задача есть» значит
+      # «есть у проекта, где CI её запустит». JSON сначала попадает в переменную: упавший moon роняет шаг
+      # своим сообщением, а не пустым разбором.
+      - id: tasks
+        shell: bash
+        env:
+          ABSENT: ${{ inputs.absent }}
+          ELSEWHERE: ${{ inputs.elsewhere }}
+          CONCURRENCY: ${{ inputs.concurrency }}
+        run: |
+          json="$(moon query tasks)"
+          bun -e '
+            const { appendFileSync, readFileSync } = require("node:fs");
+            const NAMES = ["lint", "format", "typecheck", "test"];
+            const projects = Object.values(JSON.parse(readFileSync(0, "utf8")).tasks ?? {});
+            const errors = [];
+            const listOf = (input) => {
+              const names = new Set((process.env[input.toUpperCase()] ?? "").split(/\s+/).filter(Boolean));
+              for (const name of names) {
+                if (!NAMES.includes(name)) {
+                  errors.push(input + ": неизвестная задача «" + name + "»; допустимы " + NAMES.join(", "));
+                }
+              }
+              return names;
+            };
+            const absent = listOf("absent");
+            const elsewhere = listOf("elsewhere");
+            const targets = [];
+            for (const name of NAMES) {
+              if (absent.has(name) && elsewhere.has(name)) {
+                errors.push("«" + name + "» названа и в absent, и в elsewhere");
+                continue;
+              }
+              const own = projects.filter((tasks) => Object.hasOwn(tasks, name)).map((tasks) => tasks[name]);
+              const exists = own.length > 0;
+              const inCI = own.some((t) => t.options?.runInCI !== false && t.options?.runInCI !== "skip");
+              if (absent.has(name)) {
+                if (inCI) errors.push("«" + name + "» названа в absent, но задача есть; уберите её из входа");
+              } else if (elsewhere.has(name)) {
+                if (!exists) errors.push("«" + name + "» названа в elsewhere, но задачи нет ни у одного проекта");
+              } else if (!exists) {
+                errors.push("задачи «" + name + "» нет ни у одного проекта; если так и задумано, назовите её в absent");
+              } else if (!inCI) {
+                errors.push("задача «" + name + "» есть, но CI её не запустит: у всех проектов runInCI false или skip; назовите её в absent или elsewhere");
+              } else {
+                targets.push(name);
+              }
+            }
+            if (targets.length === 0 && errors.length === 0) {
+              errors.push("запускать нечего: все четыре задачи названы в absent или elsewhere");
+            }
+            const concurrency = process.env.CONCURRENCY ?? "";
+            // moon с MOON_CONCURRENCY=0 висит без вывода до таймаута job.
+            if (!/^[1-9][0-9]*$/.test(concurrency)) {
+              errors.push("concurrency: нужно целое число от 1, получено «" + concurrency + "»");
+            }
+            if (errors.length > 0) {
+              for (const error of errors) console.log("::error::gates: " + error);
+              process.exit(1);
+            }
+            appendFileSync(process.env.GITHUB_OUTPUT, "targets=" + targets.map((n) => ":" + n).join(" ") + "\n");
+            const summary = ["### gates", "", "- запускаются: " + targets.join(", ")];
+            const listed = (set) => NAMES.filter((n) => set.has(n)).join(", ");
+            if (absent.size > 0) summary.push("- нет в CI (absent): " + listed(absent));
+            if (elsewhere.size > 0) summary.push("- идут в другом job (elsewhere): " + listed(elsewhere));
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join("\n") + "\n");
+          ' <<<"$json"
+      # --base HEAD --head HEAD: checkout берёт один коммит, и базовой ветки, с которой moon сравнивает в PR,
+      # в клоне нет — без флагов moon падает на каждом PR. С ними идут все задачи, а история не нужна.
+      # --on-failure continue: упавшая проверка не отменяет остальные, итог всё равно красный.
+      - id: run
+        shell: bash
+        env:
+          TARGETS: ${{ steps.tasks.outputs.targets }}
+          MOON_CONCURRENCY: ${{ inputs.concurrency }}
+        run: |
+          read -ra targets <<<"$TARGETS"
+          moon exec --on-failure continue --base HEAD --head HEAD "${targets[@]}"
