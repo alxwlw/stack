@@ -26,6 +26,7 @@ import { runStep, type WorkflowStep } from './testkit-owner-step.ts';
 
 type Step = WorkflowStep & {
 	id?: string;
+	name?: string;
 	uses?: string;
 	with?: Record<string, unknown>;
 	env?: Record<string, string>;
@@ -129,6 +130,12 @@ test('gates.yml: checkout → setup → состав → запуск → отч
 		expect(s?.shell).toBe('bash');
 		expect(s?.run).not.toContain('${{');
 	}
+	// Имена видны в интерфейсе вместо команды: без name шаг выглядит как «Run bun -e '».
+	expect([tasks?.name, run?.name, report?.name]).toStrictEqual([
+		'состав проверок',
+		'проверки',
+		'отчёт moon',
+	]);
 });
 
 // runInCI задачи у проекта (undefined — опции нет) или поля задачи, как их отдаёт `moon query tasks`.

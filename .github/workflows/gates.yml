@@ -56,6 +56,7 @@ jobs:
       # запускать другой job), а пропуск увидит шаг report. JSON сначала попадает в переменную: упавший
       # moon роняет шаг своим сообщением, а не пустым разбором.
       - id: tasks
+        name: состав проверок
         shell: bash
         env:
           ABSENT: ${{ inputs.absent }}
@@ -130,6 +131,7 @@ jobs:
       # файлам, и история не нужна. Что выполнено на самом деле, сверяет шаг report.
       # --on-failure continue: упавшая проверка не отменяет остальные, итог всё равно красный.
       - id: run
+        name: проверки
         shell: bash
         env:
           TARGETS: ${{ steps.tasks.outputs.targets }}
@@ -141,6 +143,7 @@ jobs:
       # задачи с allowFailure прощает. Опции не перечисляются — сверяется отчёт самого прогона. expectFailure
       # разрешён: moon краснеет, если такая команда не упала.
       - id: report
+        name: отчёт moon
         shell: bash
         env:
           TARGETS: ${{ steps.tasks.outputs.targets }}
