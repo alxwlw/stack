@@ -1030,7 +1030,7 @@ leaves draft gets no run.
 | `registry`        | empty   | the host of a private npm registry without the scheme; pass the secret `registry-token` with it (see [CI](#ci)) |
 
 The repository needs `moon` and `bun` pinned in `.prototools` (and `pnpm` with its lockfile unless
-`install: false`) and a `.moon/workspace.yml`. Keep `concurrency` at 1 unless you know that your runner can take
+`install: false`), and a moon workspace configured in `.moon/`. Keep `concurrency` at 1 unless you know that your runner can take
 more: on a self-hosted runner, proto gets in its own way when tasks run in parallel.
 
 The job is red when a task that neither `absent` nor `elsewhere` names would not run:
