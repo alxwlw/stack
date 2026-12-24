@@ -1,4 +1,12 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	cpSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -388,10 +396,15 @@ function runReport(
 		cwd: dir,
 		env: { ...process.env, TARGETS: targets },
 	});
+	// Шаг печатает путь отчёта от своего cwd — каталога без симлинков.
+	const cwd = realpathSync(dir);
 	rmSync(dir, { recursive: true, force: true });
 	return {
 		status: res.status,
-		errors: res.stdout.split('\n').filter((l) => l.startsWith('::error::')),
+		errors: res.stdout
+			.split('\n')
+			.filter((l) => l.startsWith('::error::'))
+			.map((l) => l.replace(`(${cwd}/`, '(<cwd>/')),
 	};
 }
 
@@ -411,7 +424,7 @@ const notRun = (name: string) =>
 const hidden = (target: string) =>
 	`::error::gates: «${target}» упала, а allowFailure это скрыл; уберите опцию`;
 const NO_REPORT =
-	'::error::gates: нет отчёта moon (.moon/cache/runReport.json): что выполнено, не видно';
+	'::error::gates: нет отчёта moon (<cwd>/.moon/cache/runReport.json): что выполнено, не видно';
 
 type Report = [string, string, string | null, string[]];
 const REPORTS: Report[] = [

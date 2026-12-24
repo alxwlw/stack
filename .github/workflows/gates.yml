@@ -147,10 +147,7 @@ jobs:
         run: |
           bun -e '
             const { readFileSync } = require("node:fs");
-            const { join } = require("node:path");
-            // Отчёт пишет сам прогон, в репозитории этого файла нет. Имя собрано из двух частей намеренно:
-            // проверка ссылок репозитория читает цельное имя как ссылку на отсутствующий файл.
-            const REPORT = join(".moon", "cache", "runReport" + ".json");
+            const REPORT = process.cwd() + "/.moon/cache/runReport.json";
             const fail = (errors) => {
               for (const error of errors) console.log("::error::gates: " + error);
               process.exit(1);
