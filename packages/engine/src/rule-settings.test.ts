@@ -142,6 +142,10 @@ test.each([
 		`${AT} entry "a" needs a non-empty "message"`,
 	],
 	[
+		{ a: { kind: 'module-import', package: '@acme/lint', message: '' } },
+		`${AT} entry "a" needs a non-empty "message"`,
+	],
+	[
 		{ a: { kind: 'module-import', package: '@acme/lint', message: 'm', x: 1 } },
 		`${AT} entry "a" has unknown key "x"`,
 	],
