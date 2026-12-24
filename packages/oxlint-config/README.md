@@ -71,7 +71,7 @@ write `oxlint.config.{ts,mts}` instead: the package exports every preset (`base`
 - `outOfProgramLayer` — the `base` override for files outside the tsc programs,
   with its own `files`; replace them with your trees.
 
-Name the file `oxlint.config.mts` unless the root `package.json` has `"type": "module"`:
+Of the two names in `oxlint.config.{ts,mts}`, take the `.mts` one unless the root `package.json` has `"type": "module"`:
 without that field node prints a warning for the `.ts` name on every run, and with
 `"type": "commonjs"` the config does not load.
 
