@@ -1,6 +1,6 @@
 # @alxwlw/oxlint-config
 
-The alxwlw lint canon for **oxlint 1.x + oxlint-tsgolint**, built for repos on
+The alxwlw lint canon for **oxlint 1.79 or later + oxlint-tsgolint**, built for repos on
 **TypeScript 7** (typescript-eslint has no TS7-compatible compiler API until
 TS 7.1 and upstream will not support 7.0; tsgolint embeds typescript-go, so
 the repo's `typescript` version is irrelevant to linting).

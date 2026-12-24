@@ -66,7 +66,7 @@
 		// React components are PascalCase (function declarations and arrow
 		// consts) — the canon camelCase naming does not fit browser code.
 		"stack/naming-convention": "off",
-		// 2026-09-18: oxlint >=1.75 turns these two on by default the moment the `react` plugin is
+		// 2026-09-18: oxlint >=1.79 turns these two on by default the moment the `react` plugin is
 		// enabled — not because this preset asked for them (neither was ever in the list above).
 		// A live-acceptance run against one adopting org's existing frontend code found 35
 		// unreviewed findings from these two rules alone, 0 elsewhere; the dev catalog stays

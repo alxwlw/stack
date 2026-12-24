@@ -55,7 +55,7 @@
 		"oxlint-tsgolint": "catalog:dev"
 	},
 	"peerDependencies": {
-		"oxlint": ">=1.74.0",
+		"oxlint": ">=1.79.0",
 		"oxlint-tsgolint": ">=0.25.0"
 	},
 	"peerDependenciesMeta": {
