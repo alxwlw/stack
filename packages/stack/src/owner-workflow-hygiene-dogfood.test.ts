@@ -186,7 +186,7 @@ describe('excess: уровни прав', () => {
 	});
 });
 
-test.each(['check.yml', 'sync.yml', 'renovate.yml'])(
+test.each(['check.yml', 'sync.yml', 'renovate.yml', 'gates.yml'])(
 	'права %s — в пределах ограниченной политики по умолчанию',
 	(callee) => {
 		// Копия канона без `permissions` у потребителя, пока sync-PR не смержен, а `v1` уже перенесён,

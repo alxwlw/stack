@@ -37,6 +37,14 @@ export function canonFile(dest: string, profile: Profile = 'node'): string {
 	return file.content;
 }
 
+// Файл reusable, если ключ workflow_call есть в любой из форм `on`: пустой `workflow_call:` (null), `{}`,
+// строка `on: workflow_call`, список `on: [workflow_call]`. Проверка значения на null их теряет.
+export function declaresWorkflowCall(on: unknown): boolean {
+	if (typeof on === 'string') return on === 'workflow_call';
+	if (Array.isArray(on)) return on.includes('workflow_call');
+	return typeof on === 'object' && on !== null && Object.hasOwn(on, 'workflow_call');
+}
+
 export function matchesAny(patterns: readonly string[], name: string): boolean {
 	return patterns.some((p) => new Bun.Glob(p).match(name));
 }

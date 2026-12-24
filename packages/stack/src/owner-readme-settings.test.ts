@@ -6,17 +6,16 @@ import { parse as parseYaml } from 'yaml';
 
 import { ROOT } from '../../engine/src/testkit.ts';
 import { WORKFLOW_FILE } from '../../engine/src/toolchain-pins.ts';
-import { OWNER_SOURCE } from './testkit-owner.ts';
+import { declaresWorkflowCall, OWNER_SOURCE } from './testkit-owner.ts';
 
-// Настройка потребителя — `vars.*` и `secrets.*` канонных workflow и reusable workflow, которые они зовут.
-// Таблица README перечисляет их руками, поэтому сверяется в обе стороны.
+// Настройка потребителя — `vars.*` и `secrets.*` канонных workflow и reusable workflow стека: их зовут не
+// только канон-файлы, но и свой вызов потребителя. Таблица README перечисляет их руками, поэтому сверяется в
+// обе стороны.
 
 type Workflow = {
 	on?: { workflow_call?: { secrets?: Record<string, unknown> } | null } | string | string[] | null;
-	jobs?: Record<string, { uses?: string }>;
 };
 
-const REUSABLE = /^alxwlw\/stack\/\.github\/workflows\/([\w.-]+\.ya?ml)@/;
 const SETTING = /\b(vars|secrets)(?:\.([A-Za-z_][\w-]*)|\['([^']+)'\])/g;
 
 // Имена ищутся в разобранном YAML: комментарии в него не попадают. JSON.stringify пишет перевод строки
@@ -38,16 +37,11 @@ function settingsOf(text: string): string[] {
 
 const CANON = OWNER_SOURCE.entries.filter((e) => WORKFLOW_FILE.test(e.dest)).map((e) => e.content);
 
-const CALLED = [
-	...new Set(
-		CANON.flatMap((text) =>
-			Object.values((parseYaml(text) as Workflow).jobs ?? {}).flatMap((job) => {
-				const file = REUSABLE.exec(job.uses ?? '')?.[1];
-				return file == null ? [] : [file];
-			}),
-		),
-	),
-].toSorted();
+const REUSABLE = [...new Bun.Glob('.github/workflows/*.{yml,yaml}').scanSync({ cwd: ROOT })]
+	.filter((path) =>
+		declaresWorkflowCall((parseYaml(readFileSync(join(ROOT, path), 'utf8')) as Workflow).on),
+	)
+	.toSorted();
 
 // Строки таблицы раздела «Variables and secrets»: вид из второй ячейки, по записи на каждую часть первой
 // ячейки между запятыми, в обратных кавычках она или нет; пустая ячейка даёт запись с пустым именем.
@@ -70,15 +64,15 @@ function readmeSettings(): string[] {
 }
 
 test('README: таблица «Variables and secrets» называет ровно то, что читают канонные и reusable workflow', () => {
-	const reusable = CALLED.map((file) =>
-		readFileSync(join(ROOT, '.github/workflows', file), 'utf8'),
-	);
+	const reusable = REUSABLE.map((path) => readFileSync(join(ROOT, path), 'utf8'));
 	const read = [...new Set([...CANON, ...reusable].flatMap(settingsOf))].toSorted();
 	expect(readmeSettings()).toStrictEqual(read);
 });
 
-test('обход видит три reusable workflow', () => {
-	expect(CALLED).toStrictEqual(['check.yml', 'renovate.yml', 'sync.yml']);
+test('обход видит четыре reusable workflow', () => {
+	expect(REUSABLE).toStrictEqual(
+		['check.yml', 'gates.yml', 'renovate.yml', 'sync.yml'].map((f) => `.github/workflows/${f}`),
+	);
 });
 
 test('`settingsOf`: комментарий и секрет вызова — не настройки', () => {

@@ -6,7 +6,7 @@ import { parse as parseYaml } from 'yaml';
 
 import { DISPATCH_WORKFLOW, dispatchRequest } from '../../../scripts/rollout.ts';
 import { readCanonSource } from '../../engine/src/canon.ts';
-import { canonFile, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
+import { canonFile, declaresWorkflowCall, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Вызов reusable workflow стека должен укладываться в on.workflow_call цели: иначе у потребителя
 // workflow падает при запуске. Таблицу вызовов строит обход файлов (корень + канон-файлы), а не список
@@ -92,14 +92,6 @@ function callsOf(from: string, text: string): Call[] {
 	});
 }
 
-// Файл reusable, если ключ workflow_call есть в любой из форм `on`: пустой `workflow_call:` (null), `{}`,
-// строка `on: workflow_call`, список `on: [workflow_call]`. Проверка значения на null их теряет.
-function declaresWorkflowCall(on: Workflow['on']): boolean {
-	if (typeof on === 'string') return on === 'workflow_call';
-	if (Array.isArray(on)) return on.includes('workflow_call');
-	return on != null && Object.hasOwn(on, 'workflow_call');
-}
-
 function workflowCallOf(on: Workflow['on']): Partial<Contract> | null {
 	return on != null && typeof on === 'object' && !Array.isArray(on)
 		? (on.workflow_call ?? null)
@@ -163,14 +155,15 @@ test('обход находит вызовы reusable workflow и своего a
 		['.github/workflows/renovate-self.yml', '.github/workflows/renovate.yml'],
 		['.github/workflows/check.yml', '.github/actions/setup/action.yml'],
 		['.github/workflows/sync.yml', '.github/actions/setup/action.yml'],
+		['.github/workflows/gates.yml', '.github/actions/setup/action.yml'],
 		['.github/workflows/ci.yml', '.github/actions/setup/action.yml'],
 		['.github/workflows/publish.yml', '.github/actions/setup/action.yml'],
 		['.github/workflows/rollout.yml', '.github/actions/setup/action.yml'],
 	]) {
 		expect(pairs).toContainEqual(pair);
 	}
-	// Пол: вызовы setup, что уже стояли в корне (check 1, ci 6, publish 2, rollout 1, sync 1); новые его только поднимают.
-	expect(calls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(11);
+	// Пол: вызовы setup, что уже стояли в корне (check 1, ci 6, gates 1, publish 2, rollout 1, sync 1); новые его только поднимают.
+	expect(calls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(12);
 });
 
 describe('вызовы в рамках контракта цели', () => {
@@ -261,6 +254,7 @@ test('свой setup с registry без registry-token-var: job несёт пе�
 	const froms = rows.map((c) => c.from);
 	expect(froms).toContain(`${WORKFLOWS}check.yml`);
 	expect(froms).toContain(`${WORKFLOWS}sync.yml`);
+	expect(froms).toContain(`${WORKFLOWS}gates.yml`);
 	for (const c of rows) {
 		expect({ from: c.from, has: Object.hasOwn(c.env, DEFAULT) }).toStrictEqual({
 			from: c.from,
@@ -268,8 +262,8 @@ test('свой setup с registry без registry-token-var: job несёт пе�
 		});
 	}
 	// Умолчание получает секрет, который объявляет сам workflow.
-	for (const c of rows.filter(
-		(r) => r.from === `${WORKFLOWS}check.yml` || r.from === `${WORKFLOWS}sync.yml`,
+	for (const c of rows.filter((r) =>
+		['check.yml', 'sync.yml', 'gates.yml'].some((f) => r.from === `${WORKFLOWS}${f}`),
 	)) {
 		expect({ from: c.from, value: c.env[DEFAULT] }).toStrictEqual({
 			from: c.from,
@@ -278,8 +272,8 @@ test('свой setup с registry без registry-token-var: job несёт пе�
 	}
 });
 
-test('проводка registry: свой setup в check.yml и sync.yml получает input registry самого workflow', () => {
-	for (const f of ['check.yml', 'sync.yml']) {
+test('проводка registry: свой setup в check.yml, sync.yml и gates.yml получает input registry самого workflow', () => {
+	for (const f of ['check.yml', 'sync.yml', 'gates.yml']) {
 		const wf = parseYaml(readFileSync(join(ROOT, WORKFLOWS, f), 'utf8')) as Workflow;
 		const withs = Object.values(wf.jobs ?? {}).flatMap((j) =>
 			(j.steps ?? []).flatMap((s) =>
@@ -342,6 +336,7 @@ test('sync.yml: вход install объявлен — его передают к
 describe('declaresWorkflowCall', () => {
 	test.each([
 		['нет on', undefined, false],
+		['пустой on:', null, false],
 		['on без workflow_call', { push: null }, false],
 		['пустой workflow_call:', { workflow_call: null }, true],
 		['workflow_call: {}', { workflow_call: {} }, true],

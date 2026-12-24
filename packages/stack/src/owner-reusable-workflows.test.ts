@@ -153,7 +153,7 @@ type RegistryWf = {
 const readWf = (name: string) =>
 	parseYaml(readFileSync(join(ROOT, '.github', 'workflows', name), 'utf8')) as RegistryWf;
 
-test.each(['check.yml', 'sync.yml', 'renovate.yml'])(
+test.each(['check.yml', 'sync.yml', 'renovate.yml', 'gates.yml'])(
 	'%s: вход registry с дефолтом "" и необязательный секрет registry-token',
 	(name) => {
 		const call = readWf(name).on?.workflow_call;
