@@ -10,8 +10,8 @@ outside the tsc programs. See
 [Rule layers](https://github.com/alxwlw/stack/blob/main/packages/oxlint-config/README.md#rule-layers).
 
 `reactLayer` turns `react/refs` and `react/set-state-in-effect` off, as the `react` preset does, although oxlint
-enables both together with the `react` plugin. A repository that has them on today through its own rule list loses
-them when it switches to the layer, unless its override writes `error` for both. With
+enables both together with the `react` plugin. A repository whose own override enables that plugin has them on today and
+loses them when it switches to the layer, unless its override writes `error` for both. With
 `--report-unused-disable-directives` the disable comments for these rules then show up as unused.
 
 `stack` accepts `oxlint.config.{ts,mts}` in place of the seeded `.oxlintrc.json`: `sync` does not add the JSON file
