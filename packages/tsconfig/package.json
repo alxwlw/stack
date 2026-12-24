@@ -1,6 +1,6 @@
 {
 	"name": "@alxwlw/tsconfig",
-	"version": "1.24.0",
+	"version": "1.25.0",
 	"description": "TypeScript ≥ 7.1 tsconfig presets: base, node, library, react, refs (project references), nest and bun.",
 	"keywords": [
 		"tsconfig",
