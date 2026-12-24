@@ -133,7 +133,7 @@ test('gates.yml: checkout → setup → состав → запуск → отч
 		expect(s?.shell).toBe('bash');
 		expect(s?.run).not.toContain('${{');
 	}
-	// Имена видны в интерфейсе вместо команды: без name шаг выглядит как «Run bun -e '».
+	// Имена видны в интерфейсе: без name шаг подписан командой из run.
 	expect([tasks?.name, run?.name, report?.name]).toStrictEqual([
 		'состав проверок',
 		'проверки',
