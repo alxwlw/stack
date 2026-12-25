@@ -13,6 +13,8 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
+import { knownGroups } from '../../engine/src/canon.ts';
+import { initConfig } from '../../engine/src/init.ts';
 import { peersBaselineFile } from '../../engine/src/peers.ts';
 import { canonFile, OWNER_SOURCE } from './testkit-owner.ts';
 
@@ -95,4 +97,13 @@ test('canon oxfmtrc: явный аргумент игнор не обходит'
 	expect(res.status).toBe(0);
 	expect(readFileSync(join(dir, REPO_RULES_BASELINE), 'utf8')).toBe(RULES_TEXT);
 	expect(readFileSync(join(dir, 'rules-control.json'), 'utf8')).not.toBe(RULES_TEXT);
+}, 30_000);
+
+test('canon oxfmtrc: .stack.jsonc от init со всеми группами канона проходит --check', () => {
+	const dir = mkdtempSync(join(tmpdir(), 'stack-oxfmtrc-'));
+	writeFileSync(join(dir, '.oxfmtrc.jsonc'), canonFile('.oxfmtrc.jsonc'));
+	const groups = knownGroups(OWNER_SOURCE);
+	const path = initConfig(dir, OWNER_SOURCE, { profile: 'node', with: groups });
+	const res = spawnSync(OXFMT_BIN, ['--check', path], { cwd: dir, encoding: 'utf8' });
+	expect(`${res.status} ${res.stdout}${res.stderr}`).toStartWith('0 ');
 }, 30_000);
