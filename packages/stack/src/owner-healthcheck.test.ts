@@ -40,13 +40,15 @@ function parseCommand(data: Buffer): { args: string[]; size: number } | undefine
 // AUTH приходит отдельной командой или внутри `hello 3`
 const isAuth = (word: string): boolean => word.toLowerCase() === 'auth';
 
-/** Сервер RESP в процессе теста: запоминает команды и число подключений. */
+/**
+ * Сервер RESP в процессе теста: запоминает команды. Чужое подключение не в счёт: на машине
+ * разработчика есть программы, которые опрашивают каждый новый порт по HTTP.
+ */
 function redisServer(
 	keys: string[],
 	refuse: (args: string[]) => string | undefined = () => undefined,
 ) {
 	const commands: string[][] = [];
-	let connections = 0;
 	const reply = (args: string[]): string => {
 		const [name = '', key = ''] = args;
 		const refusal = refuse(args);
@@ -67,11 +69,15 @@ function redisServer(
 		port: 0,
 		socket: {
 			open(socket) {
-				connections++;
 				socket.data = { pending: Buffer.alloc(0) };
 			},
 			data(socket, chunk) {
 				let pending = Buffer.concat([socket.data.pending, chunk]);
+				// Команда Redis — массив RESP; всё прочее не от клиента Redis.
+				if (!pending.toString('latin1').startsWith('*')) {
+					socket.end();
+					return;
+				}
 				for (let next = parseCommand(pending); next; next = parseCommand(pending)) {
 					commands.push(next.args);
 					socket.write(reply(next.args));
@@ -84,7 +90,6 @@ function redisServer(
 	return {
 		port: String(server.port),
 		commands,
-		connections: () => connections,
 		stop: () => server.stop(true),
 	};
 }
@@ -140,12 +145,11 @@ const AUTH_STUB = `export default class Redis {
 }
 `;
 
-/** Порт, на котором никто не слушает. */
-function closedPort(): string {
-	const server = redisServer([]);
-	server.stop();
-	return server.port;
-}
+/**
+ * Порт, на котором никто не слушает: он ниже диапазона, из которого порты раздаются сами, поэтому
+ * к моменту подключения его не займёт чужой сервер, как занял бы только что освобождённый.
+ */
+const CLOSED_PORT = '1';
 
 describe.each(['node', 'bun'])('healthcheck.mjs под %s', (runtime) => {
 	let redis: ReturnType<typeof redisServer>;
@@ -240,7 +244,7 @@ describe.each(['node', 'bun'])('healthcheck.mjs под %s', (runtime) => {
 	test.each(['127.0.0.1', 'localhost'])(
 		'соединение с %s отклонено — код 1 и код ошибки',
 		async (host) => {
-			const r = await healthcheck(['api'], { REDIS_HOST: host, REDIS_PORT: closedPort() });
+			const r = await healthcheck(['api'], { REDIS_HOST: host, REDIS_PORT: CLOSED_PORT });
 			expect(r.code, r.stderr).toBe(1);
 			expectReason(r, 'ECONNREFUSED', host);
 		},
@@ -256,7 +260,7 @@ describe.each(['node', 'bun'])('healthcheck.mjs под %s', (runtime) => {
 
 	test('соединение по URL с паролем отклонено — пароль не печатается', async () => {
 		const r = await healthcheck(['api'], {
-			REDIS_URL: `redis://${USER}:${PASSWORD}@127.0.0.1:${closedPort()}/0`,
+			REDIS_URL: `redis://${USER}:${PASSWORD}@127.0.0.1:${CLOSED_PORT}/0`,
 		});
 		expect(r.code, r.stderr).toBe(1);
 		expectReason(r, 'ECONNREFUSED', PASSWORD, '127.0.0.1');
@@ -439,13 +443,13 @@ describe.each(['node', 'bun'])('healthcheck.mjs под %s', (runtime) => {
 		const r = await healthcheck([]);
 		expect(r.code, r.stderr).toBe(2);
 		expect(r.stderr).toContain('usage: healthcheck.mjs <service-name>');
-		expect(redis.connections()).toBe(0);
+		expect(redis.commands).toEqual([]);
 	});
 
 	test('REDIS_URL важнее REDIS_HOST и REDIS_PORT', async () => {
 		const r = await healthcheck(['api'], {
 			REDIS_URL: `redis://127.0.0.1:${redis.port}`,
-			REDIS_PORT: closedPort(),
+			REDIS_PORT: CLOSED_PORT,
 			REDIS_USERNAME: 'probe',
 			REDIS_PASSWORD: PASSWORD,
 			REDIS_DB: '3',
@@ -460,7 +464,7 @@ describe.each(['node', 'bun'])('healthcheck.mjs под %s', (runtime) => {
 		const r = await healthcheck(['api'], { REDIS_HOST: 'healthcheck.invalid' });
 		expect(r.code, r.stderr).toBe(1);
 		expect(r.stderr).toContain('healthcheck error:');
-		expect(redis.connections()).toBe(0);
+		expect(redis.commands).toEqual([]);
 	});
 
 	test('без REDIS_HOST — localhost', async () => {
