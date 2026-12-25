@@ -401,16 +401,20 @@ opt-in groups layered on top — extra files, one more catalog to take packages 
 | `contracts` | A Hardhat/Solidity repo with a TypeScript test/deploy layer — same JS/TS canon as `node`.                                                                                                                                                                                       |
 | `infra`     | A repo with no pnpm workspace/TS toolchain — canon reduces to what's stack-agnostic (editorconfig, gitleaks, yamllint, markdownlint, `.prototools`, one moon task, its own `stack-check` workflow, Renovate). Catalog checks are skipped when there's no `pnpm-workspace.yaml`. |
 
-| Group        | Adds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Profiles                     |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `libs`       | Catalog pins for common application libraries (a NestJS/Prisma/React-ish stack) and shared web packages (Vite, viem, Testing Library, …), written when the repo refers to them. A package enters a catalog of the canon when at least four consumers declare it, forks not counted; entries added earlier that fall below that stay                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | any                          |
-| `moon-tasks` | Syncs `.moon/tasks/{typescript,oxlint,oxfmt,bun-test}.yml` **verbatim** — Bun-run `typecheck` (`tsc --noEmit`), `lint`, `format`, `test` — for `node`/`contracts`; the task files hash the lockfile, `.prototools` and the package manifests, and `lint` also the oxlint config, root and per-project, under any of its names; seeds `stack.yml` (repo-owned) for every profile, the only file `infra` gets. `typecheck` is `--noEmit` and does not build project `references` (refs/nest presets) — override it with `tsc --build`, calling the compiler in the same form as the canon, `"$MOON_WORKSPACE_ROOT/node_modules/typescript/bin/tsc"` — not moon's workspace-root token, or its hash is its own in every checkout; override a task's args in a project's moon config file with `mergeArgs: 'replace'`; skip the group if you hand-roll moon tasks | `node`, `contracts`, `infra` |
-| `knip`       | Syncs `knip.base.json` **verbatim** — the canon's base for unused-code detection; build your own knip config on top of it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `node`                       |
-| `depcruise`  | Syncs the base dependency-cruiser config **verbatim** — import/architecture boundary rules; your own dependency-cruiser config pulls them in with `extends`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `node`, `contracts`          |
-| `peers`      | Adds the `pnpm peers check` gate to `stack check`, against a committed baseline (see [Peer dependencies](#peer-dependencies)); needs `pnpm-lock.yaml`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `node`, `contracts`          |
-| `repo-rules` | Adds the rules of `@alxwlw/repo-rules` to `stack check`, at the version the engine depends on and against the repo's own repo-rules baseline (see [Repo rules](#repo-rules)); needs a git repository                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | any                          |
-| `guardrails` | Adds actionlint, shellcheck, gitleaks, hadolint, markdownlint-cli2 and yamllint to `stack check`, over the files git tracks; the versions are the pins in the repo's `.prototools` (four tools), the `@alxwlw/stack-engine` dependency (markdownlint-cli2) and a constant in the engine (yamllint, run through the pinned uv); gitleaks also scans the commits of a pull request, and the group requires `timeout-minutes`, `permissions` and `concurrency` in every workflow file (see [Guardrails](#guardrails)); needs a git repository                                                                                                                                                                                                                                                                                                                    | any                          |
-| `renovate`   | Deprecated, does nothing: Renovate is the canon's dependency bot for every profile. Still accepted so older `.stack.jsonc` files parse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | —                            |
+| Group         | Adds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Profiles                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `libs`        | Catalog pins for common application libraries (a NestJS/Prisma/React-ish stack) and shared web packages (Vite, viem, Testing Library, …), written when the repo refers to them. A package enters a catalog of the canon when at least four consumers declare it, forks not counted; entries added earlier that fall below that stay                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | any                          |
+| `moon-tasks`  | Syncs `.moon/tasks/{typescript,oxlint,oxfmt,bun-test}.yml` **verbatim** — Bun-run `typecheck` (`tsc --noEmit`), `lint`, `format`, `test` — for `node`/`contracts`; the task files hash the lockfile, `.prototools` and the package manifests, and `lint` also the oxlint config, root and per-project, under any of its names; seeds `stack.yml` (repo-owned) for every profile, the only file `infra` gets. `typecheck` is `--noEmit` and does not build project `references` (refs/nest presets) — override it with `tsc --build`, calling the compiler in the same form as the canon, `"$MOON_WORKSPACE_ROOT/node_modules/typescript/bin/tsc"` — not moon's workspace-root token, or its hash is its own in every checkout; override a task's args in a project's moon config file with `mergeArgs: 'replace'`; skip the group if you hand-roll moon tasks | `node`, `contracts`, `infra` |
+| `knip`        | Syncs `knip.base.json` **verbatim** — the canon's base for unused-code detection; build your own knip config on top of it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `node`                       |
+| `depcruise`   | Syncs the base dependency-cruiser config **verbatim** — import/architecture boundary rules; your own dependency-cruiser config pulls them in with `extends`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `node`, `contracts`          |
+| `deploy`      | Syncs `scripts/ci/deploy-env.sh` **verbatim** — moves an environment to a commit: re-points its floating image tags, then pushes the `env/<name>` branch (see [Environment branch](#environment-branch))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `node`                       |
+| `healthcheck` | Syncs `scripts/healthcheck.mjs` **verbatim** — the container healthcheck that succeeds while the readiness key of a service is in Redis (see [Readiness key](#readiness-key)); the repository installs `ioredis` itself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `node`                       |
+| `peers`       | Adds the `pnpm peers check` gate to `stack check`, against a committed baseline (see [Peer dependencies](#peer-dependencies)); needs `pnpm-lock.yaml`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `node`, `contracts`          |
+| `repo-rules`  | Adds the rules of `@alxwlw/repo-rules` to `stack check`, at the version the engine depends on and against the repo's own repo-rules baseline (see [Repo rules](#repo-rules)); needs a git repository                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | any                          |
+| `guardrails`  | Adds actionlint, shellcheck, gitleaks, hadolint, markdownlint-cli2 and yamllint to `stack check`, over the files git tracks; the versions are the pins in the repo's `.prototools` (four tools), the `@alxwlw/stack-engine` dependency (markdownlint-cli2) and a constant in the engine (yamllint, run through the pinned uv); gitleaks also scans the commits of a pull request, and the group requires `timeout-minutes`, `permissions` and `concurrency` in every workflow file (see [Guardrails](#guardrails)); needs a git repository                                                                                                                                                                                                                                                                                                                    | any                          |
+| `renovate`    | Deprecated, does nothing: Renovate is the canon's dependency bot for every profile. Still accepted so older `.stack.jsonc` files parse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | —                            |
+
+A group whose files do not apply to the profile is accepted and adds nothing.
 
 ```bash
 npx stack init --profile node --with libs --with moon-tasks
@@ -933,6 +937,149 @@ A file that does not parse, or whose top level is not a mapping, is one finding 
 `cannot read: <reason>`. An exception does not hold the finding. When a key is not needed, its value is the
 decision: `permissions: {}`, a timeout sized for a long job, or a `concurrency` group with
 `${{ github.run_id }}` in it for a workflow that needs parallel runs.
+
+## Deploy and readiness
+
+### Environment branch
+
+The `deploy` group syncs `scripts/ci/deploy-env.sh`. The contract it keeps: the branch `env/production` or
+`env/staging` points at the commit that is deployed to that environment, and the floating tag of each image points
+at the image of that commit. The script moves the tags first (`docker buildx imagetools create`) and pushes the
+branch after that, so whatever deploys on the push (Dokploy or another listener of the branch) pulls the new image.
+
+| Env             | Required | Value                                                                                                                 |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `ENVIRONMENT`   | yes      | `production` or `staging`                                                                                             |
+| `SHA`           | yes      | the full 40-character commit sha                                                                                      |
+| `IMAGES`        | yes      | `<repository>:<floating tag>` entries on one line, separated by spaces; a registry with a port is refused with code 2 |
+| `SOURCE_TAG`    | no       | the immutable tag to promote; default `SHA`                                                                           |
+| `REMOTE`        | no       | the git remote; default `origin`                                                                                      |
+| `PUSH_FLAGS`    | no       | extra flags of `git push`, such as `--no-verify`                                                                      |
+| `GITHUB_OUTPUT` | no       | set by GitHub Actions; the script appends `action=<value>` to the file it names                                       |
+
+`action` says what happened:
+
+- `deployed` — the tags were moved and the branch was created or moved forward to `SHA`;
+- `already-deployed` — the branch is at `SHA` already: the tags are pointed at its image again and nothing is pushed;
+- `superseded` — the branch holds a newer commit (a re-run of an older run): nothing is moved.
+
+Exit codes: `0` — `deployed`, `already-deployed` or `superseded`; `1` — the history of the branch diverged from
+`SHA`, or the remote cannot be read; `2` — bad inputs. A failed promote, fetch or push ends the run with the non-zero
+code of `docker` or `git`.
+
+The job needs the history (`fetch-depth: 0`), the permission to push the branch, a `docker` login to the registry,
+and images already tagged with `SOURCE_TAG`.
+
+Runs that deploy one environment must be serialised, one at a time (`concurrency` with the group
+`deploy-<environment>` and `cancel-in-progress: false`): the script is not atomic. When a newer run finishes after an
+older run has read the branch and before it moves the tags, the older run points the tags back at its own image: the
+branch names the newer commit, the tags the older image.
+
+| What you see                                                        | What is left                                                                                                 | What to do                                                                                                     |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `its history diverged`, exit 1, in a clone without history          | nothing moved                                                                                                | set `fetch-depth: 0` and run again; check this before you touch the branch                                     |
+| `its history diverged`, exit 1, with the full history               | nothing moved                                                                                                | move the branch by hand, on purpose: the canon ships no rollback workflow, whatever the error message says     |
+| `docker` fails on the second or a later image                       | the tags of the images before it moved; the rest and the branch did not                                      | re-run the same commit                                                                                         |
+| `git push` is rejected                                              | every tag moved, the branch did not                                                                          | remove the cause and re-run the same commit; if a newer commit has reached the branch by then, re-run that one |
+| race: the older run had a push to make, and it fails, push rejected | the branch names the newer commit, the tags the older image                                                  | re-run the newer commit; a re-run of the older one ends `superseded` and moves nothing                         |
+| race: the older run was `already-deployed`, and it ends green       | the same, and nothing shows it                                                                               | re-run the newer commit                                                                                        |
+| green run, `IMAGES` with a line break or of spaces only             | the branch moved; no image after the first line was promoted, and none at all when the first line names none | put `IMAGES` on one line and re-run the same commit                                                            |
+
+`sync` does not set the executable bit, so call the script through `bash`. A whole workflow; the images tagged with
+the commit are pushed before it, for example by a job that this one `needs`:
+
+```yaml
+name: deploy
+on: workflow_dispatch
+permissions: { contents: write, packages: write }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: { group: deploy-staging, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: deploy
+        run: bash scripts/ci/deploy-env.sh
+        env:
+          ENVIRONMENT: staging
+          SHA: ${{ github.sha }}
+          IMAGES: ghcr.io/acme/api:staging ghcr.io/acme/web:staging
+```
+
+A push made with `GITHUB_TOKEN` starts no Actions workflow. When a workflow or a check has to run on
+`env/<environment>`, give `actions/checkout` a GitHub App installation token in its `token` input.
+
+### Readiness key
+
+The `healthcheck` group syncs `scripts/healthcheck.mjs`. The contract it keeps: a service is ready while the key
+`sg:service:healthy:<name>` is in Redis. The service itself writes it, with the value `1` and an expiry of 15
+seconds, again every 5 seconds; the canon ships no code for that side. The script only asks whether the key exists.
+
+`<name>` is the argument of the script, and the writer and the compose file have to agree on it. It goes into the key
+as it is, so it can be a compound one, such as `plugin:<plugin>:<service>`.
+
+| Env              | Default     | Value                                              |
+| ---------------- | ----------- | -------------------------------------------------- |
+| `REDIS_URL`      | —           | a Redis URL, used instead when set and not empty   |
+| `REDIS_HOST`     | `localhost` | the host                                           |
+| `REDIS_PORT`     | `6379`      | the port                                           |
+| `REDIS_USERNAME` | —           | the user                                           |
+| `REDIS_PASSWORD` | —           | the password, sent only together with the username |
+| `REDIS_DB`       | `0`         | the database number                                |
+
+With `REDIS_URL` set, the other variables are ignored. The rule about the password is a rule of those variables: a
+bare `REDIS_PASSWORD` would be `AUTH` as the user `default`, and where that user is disabled it fails the whole
+connection. So a Redis that has only `requirepass` needs `REDIS_USERNAME=default` next to the password, or
+`REDIS_URL`. A URL is passed to `ioredis` as it is, so a password in it without a username is sent as `default`.
+
+The output never holds the address, the user or the password, because Docker keeps it in the health log of the
+container. The script prints its own lines only and drops whatever `ioredis` or the runtime would write, a `DEBUG`
+trace included. A check that could not ask Redis prints `healthcheck error: <reason>`. The reason is the code of the
+system error (`ECONNREFUSED`, `ENOTFOUND`, `ETIMEDOUT`, `ENOENT`), the first word of an error reply of Redis
+(`WRONGPASS`, `NOAUTH`, `NOPERM`, `ERR`), or `connection failed` when there is neither.
+
+When Redis refuses `SELECT`, for a database number it does not have, `ioredis` goes on with database 0. The check
+prints `healthcheck warning: SELECT refused (ERR), database 0 was asked`, and the exit code is that of database 0.
+
+Percent-encode the user and the password in `REDIS_URL`: a URL that does not parse ends with
+`healthcheck error: REDIS_URL is not a valid URL`, and one that still parses may point somewhere else.
+
+The key belongs to the name and not to the container: after a redeploy the key of the old container answers for up to
+15 seconds, and replicas of one name answer for each other. So this check alone is no proof of a deploy.
+
+`ioredis` is a dependency of your repository: the group adds none. The script is written for `ioredis` 6; with an
+older one the output stays as clean, but the reason may be another code. It has to resolve from the directory of the file
+in the image, that is from `node_modules` in `scripts/` or above it. The script imports nothing else of the
+repository, so copying this one file is enough. With the `knip` group add `scripts/healthcheck.mjs` to `entry` of
+your own knip config: otherwise `knip` reports the file and `ioredis` as unused.
+
+`sync` does not set the executable bit, so call the script through `node` or `bun`. Paths are relative to `WORKDIR`:
+
+```dockerfile
+# Node image
+COPY scripts/healthcheck.mjs scripts/
+HEALTHCHECK --interval=10s --timeout=5s --retries=3 CMD ["node", "scripts/healthcheck.mjs", "api"]
+```
+
+```dockerfile
+# Bun image
+COPY scripts/healthcheck.mjs scripts/
+HEALTHCHECK --interval=10s --timeout=5s --retries=3 CMD ["bun", "scripts/healthcheck.mjs", "api"]
+```
+
+Keep the `--timeout` (`timeout` in a compose file): the script sets no deadline on a reply, so against a Redis that
+accepted the connection and stays silent it does not end by itself.
+
+Exit codes: `0` — the key exists; `1` — it does not, or Redis could not be asked (then the reason is on stderr); `2` —
+no service name.
 
 ## CI
 

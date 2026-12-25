@@ -20,7 +20,7 @@ test('создаёт .stack.jsonc, который читается обратн�
 // Task 13: plain JSON.stringify(…, null, '\t') always wraps a non-empty array across lines;
 // oxfmt (printWidth 100) collapses one this short onto one line. A repo's first `stack init`
 // used to fail its own just-seeded `oxfmt --check` before a single line of product code changed.
-// Mutation: reverting jsonArrayLine's inline join back to a multi-line template turns this red.
+// Mutation: reverting withLine's inline join back to a multi-line template turns this red.
 test('.stack.jsonc: короткий "with" — одной строкой, как отформатировал бы oxfmt', () => {
 	const dir = repoDir({});
 	const path = initConfig(dir, testSource(), {
@@ -30,6 +30,15 @@ test('.stack.jsonc: короткий "with" — одной строкой, ка�
 	const text = readFileSync(path, 'utf8');
 	expect(text).toContain('"with": ["libs", "moon-tasks", "knip", "depcruise", "renovate"],');
 	expect(text).not.toMatch(/"with": \[\s*\n/);
+});
+
+// Ширина строки `with` с табуляцией в две колонки: 100 — ещё одна строка, 101 — уже перенос.
+test.each([100, 101])('.stack.jsonc: "with" шириной %i колонок', (width) => {
+	const names = ['a', 'x'.repeat(width - '  "with": ["a", ""],'.length)];
+	const path = initConfig(repoDir({}), testSource(), { profile: 'app', with: names });
+	const inline = `\t"with": ["a", "${names[1]}"],\n`;
+	const wrapped = `\t"with": [\n\t\t"a",\n\t\t"${names[1]}",\n\t],\n`;
+	expect(readFileSync(path, 'utf8')).toContain(width > 100 ? wrapped : inline);
 });
 
 test('не перезаписывает существующий файл', () => {
