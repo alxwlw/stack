@@ -470,6 +470,8 @@ describe('sidecar: разбор', () => {
 		['a\\ b \\"c\\" $HOME "$HOME"', ['a b', '"c"', '$HOME', '$HOME']],
 		['a\\\nb c\nd \\\n e', ['ab', 'c', 'd', 'e']],
 		['"a\\"b \\\\ \\$ \\. \\\nz" \'x\\y\'', ['a"b \\ $ \\. z', 'x\\y']],
+		// Слово из одного экранированного знака: само экранирование уже начало слова.
+		['\\  x', [' ', 'x']],
 		['', []],
 	])('splitWords %j', (text, words) => {
 		expect(splitWords('args', text)).toStrictEqual(words);
