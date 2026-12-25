@@ -50,7 +50,7 @@ exec\\ *)
 logs\\ *) printf '::error::из лога\\nконец лога' ;;
 rm\\ *)
 	[ "$FAKE_RM_CODE" != killed ] || kill -9 $$
-	[ "$FAKE_RM_CODE" = 0 ] || { echo "daemon busy" >&2; exit "$FAKE_RM_CODE"; } ;;
+	[ "$FAKE_RM_CODE" = 0 ] || { echo "$FAKE_RM_ERR" >&2; exit "$FAKE_RM_CODE"; } ;;
 esac
 `;
 
@@ -90,6 +90,7 @@ function runner(over: Record<string, string> = {}) {
 		FAKE_EXEC_OUT: 'no response',
 		FAKE_EXEC_FLOOD: '',
 		FAKE_RM_CODE: '0',
+		FAKE_RM_ERR: 'daemon busy',
 		...over,
 	};
 	const calls = () => readFileSync(files.journal, 'utf8').split('\n').filter(Boolean);
@@ -409,6 +410,12 @@ describe('sidecar: уборка', () => {
 		expect(res.code).toBe(0);
 		expect(r.calls()).toEqual([]);
 		expect(existsSync(r.env.FAKE_JOURNAL as string)).toBe(true);
+	});
+
+	test('post: от длинного вывода docker в предупреждении остаются последние 500 знаков', async () => {
+		const r = runner({ FAKE_RM_CODE: '1', FAKE_RM_ERR: `x${'a'.repeat(500)}` });
+		const res = await step('post', { ...r.env, STATE_name: 'stack-sidecar-abc' });
+		expect(res.out).toContain(`вывод: ${'a'.repeat(500)}; найти: `);
 	});
 
 	test('post: docker убит сигналом — в предупреждении его имя', async () => {
