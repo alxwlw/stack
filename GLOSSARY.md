@@ -126,6 +126,10 @@ _Avoid_: lint, linters
 The part of Guardrails that requires every workflow file directly under `.github/workflows` to declare `timeout-minutes` (in each job that runs on a runner), `permissions` and `concurrency` (at the top level or in each job; a workflow triggered only by `workflow_call` needs no `concurrency`). It checks that a key is present, not its value, and reports one `workflow-hygiene` finding per file. `checkWorkflowHygiene` in `packages/engine/src/workflow-hygiene.ts`.
 _Avoid_: workflow lint, CI policy
 
+**Sidecar**:
+A container that a job starts next to itself (Postgres, Redis, MinIO) through the sidecar action, which waits until it is ready and removes it at the end of the job. It joins the network of a runner whose container the same Docker runs on a network of its own; for a runner on the machine of that Docker, or in its container on the `host` network, the port is published on `127.0.0.1`. Its label `stack.sidecar` names the repository, the run and the job. `.github/actions/sidecar/`.
+_Avoid_: service, helper container
+
 ### Commands
 
 **Check**:
@@ -147,7 +151,7 @@ The single version number shared by the five packages (`@alxwlw/stack`, `@alxwlw
 _Avoid_: unified version, monorepo version
 
 **Floating major tag**:
-The git tag `v1`, moved to the latest `v1.x.y` release so consumers can pin the reusable workflows, the setup action and the Renovate presets to a major. Referenced as `@v1` by the canon workflow files (which call `check.yml`, `sync.yml` and `renovate.yml`), by the workflow of a consumer that calls `gates.yml`, and by `check.yml`, `gates.yml` and `sync.yml` themselves (which call the setup action), and as `#v1` in the paths of the Renovate presets.
+The git tag `v1`, moved to the latest `v1.x.y` release so consumers can pin the reusable workflows, the setup action, the sidecar action and the Renovate presets to a major. Referenced as `@v1` by the canon workflow files (which call `check.yml`, `sync.yml` and `renovate.yml`), by the workflow of a consumer that calls `gates.yml` or the sidecar action, and by `check.yml`, `gates.yml` and `sync.yml` themselves (which call the setup action), and as `#v1` in the paths of the Renovate presets.
 _Avoid_: latest tag, alias tag
 
 **Rollout**:

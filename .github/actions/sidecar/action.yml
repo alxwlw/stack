@@ -1,0 +1,42 @@
+name: sidecar
+description: контейнер рядом с джобой (Postgres, Redis, MinIO), который action сам удаляет в конце джобы
+inputs:
+  image:
+    description: образ контейнера
+    required: true
+  port:
+    description: порт внутри контейнера
+    required: true
+  env:
+    description: переменные контейнера, по одной ИМЯ=значение в строке; значение берётся дословно
+    required: false
+    default: ''
+  options:
+    description: флаги docker run; --name, --network, --net и --rm задаёт сам action
+    required: false
+    default: ''
+  args:
+    description: команда контейнера
+    required: false
+    default: ''
+  health-cmd:
+    description: команда проверки готовности внутри контейнера (нужен sh); ровно один из health-cmd и health-url
+    required: false
+    default: ''
+  health-url:
+    description: путь HTTP на порту контейнера, готовность — ответ 2xx; ровно один из health-cmd и health-url
+    required: false
+    default: ''
+  timeout:
+    description: секунд на готовность
+    required: false
+    default: '60'
+outputs:
+  host:
+    description: имя контейнера, когда раннер сам в контейнере, иначе 127.0.0.1
+  port:
+    description: порт, на котором контейнер отвечает по адресу host
+runs:
+  using: node24
+  main: main.mjs
+  post: post.mjs
