@@ -486,6 +486,7 @@ describe('contractOf', () => {
 	test('action: inputs из action.yml, секретов нет', () => {
 		const c = contractOf('.github/actions/setup/action.yml');
 		expect(Object.keys(c.inputs).toSorted()).toStrictEqual([
+			'git-identity',
 			'install',
 			'registry',
 			'registry-token-var',

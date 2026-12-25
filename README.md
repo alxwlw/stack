@@ -1086,6 +1086,32 @@ no service name.
 `alxwlw/stack/.github/actions/setup@v1` installs the toolchain pinned in `.prototools` (via
 `moonrepo/setup-toolchain`) and runs `pnpm install --frozen-lockfile` unless `install: false`.
 
+The proto version comes from the `proto = "x.y.z"` line of the repository-root `.prototools`, which
+`setup-toolchain` does not read by itself. Only an exact version counts (`0.65.0`, `1.0.0-rc.1`): any other
+value (`0.65`, `latest`) gets a warning in the log, and the version is then picked as without the line.
+Without the line `setup-toolchain` picks it: the `proto.version` of a moon toolchain config if there is one,
+the latest release otherwise.
+
+`git-identity: 'true'` is for a job that makes commits, in its tests for instance: git gets the user name
+`ci`, the email `ci@example.invalid` and `main` as the default branch. The default is `'false'`.
+
+```yaml
+- uses: alxwlw/stack/.github/actions/setup@v1
+  with:
+    git-identity: 'true'
+```
+
+It lasts for the job. The action writes a file in the runner's temp directory, and the later steps find it
+through `GIT_CONFIG_GLOBAL`, which needs git 2.32 or newer. `~/.gitconfig` is never written: on a
+self-hosted runner all repositories share it. The file includes the previous global config, so its other
+settings stay; the three above override it, and a repository's own settings still override them. In a later
+step:
+
+- `git config --global` writes to the job's file, and reading with `--global` sees only what that file holds
+  itself, without the included config unless `--includes` is given;
+- a test that writes a `.gitconfig` into its own temporary `HOME` does not see it until it unsets
+  `GIT_CONFIG_GLOBAL`.
+
 For a private npm registry, pass its host and, optionally, the **name** of the job's env var that
 holds the token. The action writes a reference (`${NODE_AUTH_TOKEN}`), never the value, to a user-level
 npmrc of the job — pnpm >= 11.15 ignores env-var credentials in a committed project `.npmrc`. That file
