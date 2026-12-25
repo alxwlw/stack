@@ -122,3 +122,87 @@ jobs:
           install: false
       - name: action не упал и ничего не экспортировал
         run: test -z "${ACTIONLINT_BIN:-}" && test -z "${SHELLCHECK_BIN:-}" && test -z "${GITLEAKS_BIN:-}" && test -z "${HADOLINT_BIN:-}"
+
+  # Action sidecar на настоящем docker. runs-on без RUNNER_LABEL: джоба проверяет ветку «раннер на машине», а
+  # container: следующей на self-hosted раннере, который сам в контейнере, не работает.
+  sidecar-action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          install: false
+      - id: pg
+        uses: ./.github/actions/sidecar
+        with:
+          image: postgres:18-alpine
+          port: '5432'
+          env: |
+            POSTGRES_PASSWORD=p@ss = "q" $x
+          options: --tmpfs /var/lib/postgresql:rw,size=1g
+          args: -c fsync=off
+          health-cmd: pg_isready -h 127.0.0.1 -U postgres
+      - id: web
+        uses: ./.github/actions/sidecar
+        with:
+          image: nginx:alpine
+          port: '80'
+          health-url: /
+      # Запрос сразу после шага: проба pg_isready без -h ответила бы ещё временному серверу образа.
+      - name: пароль дошёл дословно, args применены, nginx отвечает, порты на 127.0.0.1 разные
+        env:
+          PG_PASSWORD: p@ss = "q" $x
+          PG_HOST: ${{ steps.pg.outputs.host }}
+          PG_PORT: ${{ steps.pg.outputs.port }}
+          WEB_HOST: ${{ steps.web.outputs.host }}
+          WEB_PORT: ${{ steps.web.outputs.port }}
+        run: |
+          test "$PG_HOST" = 127.0.0.1
+          test "$WEB_HOST" = 127.0.0.1
+          test "$PG_PORT" != "$WEB_PORT"
+          # shellcheck disable=SC2016 # ${...} в шаблоне JS должен остаться литералом
+          bun -e '
+            const { PG_HOST: hostname, PG_PORT: port, PG_PASSWORD: password } = process.env;
+            const sql = new Bun.SQL({ adapter: "postgres", hostname, port: Number(port), username: "postgres", password, database: "postgres" });
+            const [row] = await sql`show fsync`;
+            await sql.end();
+            if (row.fsync !== "off") throw new Error(`fsync = ${row.fsync}`);
+          '
+          curl --fail --silent --show-error "http://$WEB_HOST:$WEB_PORT/" >/dev/null
+      - id: broken
+        continue-on-error: true
+        uses: ./.github/actions/sidecar
+        with:
+          image: postgres:18-alpine
+          port: '5432'
+          health-cmd: pg_isready -h 127.0.0.1 -U postgres
+      - name: Postgres без пароля не поднялся и не остался
+        env:
+          BROKEN: ${{ steps.broken.outcome }}
+        run: |
+          test "$BROKEN" = failure
+          docker ps --all --filter label=stack.sidecar
+          test "$(docker ps --all --quiet --filter label=stack.sidecar | wc -l)" -eq 2
+
+  # Ветка «раннер в контейнере», которой живут self-hosted раннеры: sidecar встаёт в сеть джобы и виден по имени.
+  sidecar-action-container:
+    runs-on: ubuntu-latest
+    container: docker:29-cli
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - id: web
+        uses: ./.github/actions/sidecar
+        with:
+          image: nginx:alpine
+          port: '80'
+          health-url: /
+      - name: sidecar виден по имени на порту контейнера
+        env:
+          WEB_HOST: ${{ steps.web.outputs.host }}
+          WEB_PORT: ${{ steps.web.outputs.port }}
+        run: |
+          case "$WEB_HOST" in stack-sidecar-*) ;; *) exit 1 ;; esac
+          test "$WEB_PORT" = 80
+          wget -q -O /dev/null "http://$WEB_HOST:$WEB_PORT/"
