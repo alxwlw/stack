@@ -1,0 +1,211 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+
+// Файл канона запускается с места: отсюда `ioredis` находится в node_modules пакета.
+const SCRIPT = join(import.meta.dir, '..', 'canon', 'files', 'scripts', 'healthcheck.mjs');
+const PASSWORD = 's3cret-pw';
+
+const INFO = '# Server\r\nredis_version:7.4.0\r\nloading:0\r\n';
+const HELLO = '%2\r\n+server\r\n+redis\r\n+proto\r\n:3\r\n';
+
+/** Первый целиком пришедший массив RESP и число его байт; undefined — команда ещё не дошла. */
+function parseCommand(data: Buffer): { args: string[]; size: number } | undefined {
+	let offset = 0;
+	const line = (): string | undefined => {
+		const end = data.indexOf('\r\n', offset);
+		if (end === -1) return undefined;
+		const text = data.toString('utf8', offset, end);
+		offset = end + 2;
+		return text;
+	};
+	const count = line();
+	if (count === undefined) return undefined;
+	const args: string[] = [];
+	for (let i = 0; i < Number(count.slice(1)); i++) {
+		const length = line();
+		if (length === undefined) return undefined;
+		const end = offset + Number(length.slice(1));
+		if (data.length < end + 2) return undefined;
+		args.push(data.toString('utf8', offset, end));
+		offset = end + 2;
+	}
+	return { args, size: offset };
+}
+
+/** Сервер RESP в процессе теста: запоминает команды и число подключений. */
+function redisServer(keys: string[]) {
+	const commands: string[][] = [];
+	let connections = 0;
+	const reply = ([name = '', key = '']: string[]): string => {
+		switch (name.toLowerCase()) {
+			case 'hello':
+				return HELLO;
+			case 'info':
+				return `$${Buffer.byteLength(INFO)}\r\n${INFO}\r\n`;
+			case 'exists':
+				return `:${keys.includes(key) ? 1 : 0}\r\n`;
+			default:
+				return '+OK\r\n';
+		}
+	};
+	const server = Bun.listen<{ pending: Buffer }>({
+		hostname: '127.0.0.1',
+		port: 0,
+		socket: {
+			open(socket) {
+				connections++;
+				socket.data = { pending: Buffer.alloc(0) };
+			},
+			data(socket, chunk) {
+				let pending = Buffer.concat([socket.data.pending, chunk]);
+				for (let next = parseCommand(pending); next; next = parseCommand(pending)) {
+					commands.push(next.args);
+					socket.write(reply(next.args));
+					pending = pending.subarray(next.size);
+				}
+				socket.data.pending = pending;
+			},
+		},
+	});
+	return {
+		port: String(server.port),
+		commands,
+		connections: () => connections,
+		stop: () => server.stop(true),
+	};
+}
+
+/** Порт, на котором никто не слушает. */
+function closedPort(): string {
+	const server = redisServer([]);
+	server.stop();
+	return server.port;
+}
+
+describe.each(['node', 'bun'])('healthcheck.mjs под %s', (runtime) => {
+	let redis: ReturnType<typeof redisServer>;
+	// Пустой каталог: bun читает `.env` из рабочего каталога.
+	let cwd = '';
+
+	beforeAll(() => {
+		cwd = mkdtempSync(join(tmpdir(), 'stack-healthcheck-'));
+	});
+	afterAll(() => {
+		rmSync(cwd, { recursive: true, force: true });
+	});
+	beforeEach(() => {
+		redis = redisServer(['sg:service:healthy:api', 'sg:service:healthy:plugin:chat:gateway']);
+	});
+	afterEach(() => {
+		redis.stop();
+	});
+
+	// Окружение — только PATH, HOME и заданное тестом: REDIS_* разработчика до скрипта не доходят.
+	// Запуск асинхронный: синхронный остановил бы сервер.
+	async function healthcheck(args: string[], env: Record<string, string> = {}) {
+		const child = Bun.spawn([runtime, SCRIPT, ...args], {
+			cwd,
+			env: {
+				PATH: process.env.PATH ?? '',
+				HOME: process.env.HOME ?? '',
+				REDIS_HOST: '127.0.0.1',
+				REDIS_PORT: redis.port,
+				...env,
+			},
+			stdout: 'ignore',
+			stderr: 'pipe',
+			timeout: 4000,
+		});
+		const [code, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+		return { code, stderr };
+	}
+
+	const commandAt = (name: string): number =>
+		redis.commands.findIndex(([first = '']) => first.toLowerCase() === name);
+	const sent = (name: string): string[] | undefined => redis.commands[commandAt(name)];
+
+	test('ключ есть — код 0', async () => {
+		const r = await healthcheck(['api']);
+		expect(r.code, r.stderr).toBe(0);
+		expect(sent('exists')).toEqual(['exists', 'sg:service:healthy:api']);
+	});
+
+	test('ключа нет — код 1', async () => {
+		const r = await healthcheck(['worker']);
+		expect(r.code, r.stderr).toBe(1);
+		expect(sent('exists')).toEqual(['exists', 'sg:service:healthy:worker']);
+		expect(r.stderr).toBe('');
+	});
+
+	test('составное имя сервиса входит в ключ как есть', async () => {
+		const r = await healthcheck(['plugin:chat:gateway']);
+		expect(r.code, r.stderr).toBe(0);
+		expect(sent('exists')).toEqual(['exists', 'sg:service:healthy:plugin:chat:gateway']);
+	});
+
+	test('соединение отклонено — код 1 и текст ошибки', async () => {
+		const r = await healthcheck(['api'], { REDIS_PORT: closedPort() });
+		expect(r.code, r.stderr).toBe(1);
+		expect(r.stderr).toContain('healthcheck error:');
+	});
+
+	test('без имени сервиса — код 2, к серверу не подключается', async () => {
+		const r = await healthcheck([]);
+		expect(r.code, r.stderr).toBe(2);
+		expect(r.stderr).toContain('usage: healthcheck.mjs <service-name>');
+		expect(redis.connections()).toBe(0);
+	});
+
+	test('REDIS_URL важнее REDIS_HOST и REDIS_PORT', async () => {
+		const r = await healthcheck(['api'], {
+			REDIS_URL: `redis://127.0.0.1:${redis.port}`,
+			REDIS_PORT: closedPort(),
+		});
+		expect(r.code, r.stderr).toBe(0);
+		expect(sent('exists')).toEqual(['exists', 'sg:service:healthy:api']);
+	});
+
+	test('пустой REDIS_URL — не задан', async () => {
+		const r = await healthcheck(['api'], { REDIS_URL: '' });
+		expect(r.code, r.stderr).toBe(0);
+		expect(sent('exists')).toEqual(['exists', 'sg:service:healthy:api']);
+	});
+
+	test('пароль без имени пользователя не уходит', async () => {
+		const r = await healthcheck(['api'], { REDIS_PASSWORD: PASSWORD });
+		expect(r.code, r.stderr).toBe(0);
+		expect(sent('exists')).toEqual(['exists', 'sg:service:healthy:api']);
+		const words = redis.commands.flat();
+		expect(words.filter((word) => word.toLowerCase() === 'auth')).toEqual([]);
+		expect(words.filter((word) => word.includes(PASSWORD))).toEqual([]);
+	});
+
+	test('пароль с именем пользователя уходит до exists', async () => {
+		const r = await healthcheck(['api'], { REDIS_USERNAME: 'probe', REDIS_PASSWORD: PASSWORD });
+		expect(r.code, r.stderr).toBe(0);
+		// AUTH приходит отдельной командой или внутри `hello 3`
+		const isAuth = (word: string): boolean => word.toLowerCase() === 'auth';
+		const at = redis.commands.findIndex((args) => args.some(isAuth));
+		const args = redis.commands[at] ?? [];
+		expect(args.slice(args.findIndex(isAuth) + 1)).toEqual(['probe', PASSWORD]);
+		expect(at).toBeLessThan(commandAt('exists'));
+	});
+
+	test('REDIS_DB выбирает базу до exists', async () => {
+		const r = await healthcheck(['api'], { REDIS_DB: '3' });
+		expect(r.code, r.stderr).toBe(0);
+		expect(sent('select')).toEqual(['select', '3']);
+		expect(commandAt('select')).toBeLessThan(commandAt('exists'));
+	});
+
+	test('CLIENT MAINT_NOTIFICATIONS не отправляется', async () => {
+		const r = await healthcheck(['api']);
+		expect(r.code, r.stderr).toBe(0);
+		expect(sent('exists')).toEqual(['exists', 'sg:service:healthy:api']);
+		const words = redis.commands.flat().map((word) => word.toUpperCase());
+		expect(words).not.toContain('MAINT_NOTIFICATIONS');
+	});
+});

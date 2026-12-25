@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+// Canon file — sync-managed: edits happen in alxwlw/stack, not here.
+//
+// Container healthcheck: `healthcheck.mjs <service-name>` asks Redis for the readiness key
+// sg:service:healthy:<service-name>. Exit 0 — the key exists; 1 — it does not, or Redis could not
+// be asked; 2 — no service name.
+//
+// Connection: REDIS_URL when it is set and not empty; otherwise REDIS_HOST (localhost),
+// REDIS_PORT (6379), REDIS_USERNAME, REDIS_PASSWORD and REDIS_DB (0).
+//
+// REDIS_PASSWORD is sent only together with REDIS_USERNAME. A bare password is AUTH as the user
+// `default`, and where that user is disabled the AUTH fails and takes the whole connection with it.
+//
+// It imports ioredis and nothing else of the repository: the image copies this one file.
+//
+// Contract: https://github.com/alxwlw/stack#readiness-key
+
+import Redis from 'ioredis';
+
+const [, , service] = process.argv;
+if (!service) {
+	console.error('usage: healthcheck.mjs <service-name>');
+	process.exit(2);
+}
+
+function resolveRedisOptions() {
+	if (process.env.REDIS_URL) {
+		return process.env.REDIS_URL;
+	}
+	const username = process.env.REDIS_USERNAME || undefined;
+	return {
+		host: process.env.REDIS_HOST || 'localhost',
+		port: Number(process.env.REDIS_PORT || '6379'),
+		...(username ? { username, password: process.env.REDIS_PASSWORD || undefined } : {}),
+		db: Number(process.env.REDIS_DB || '0'),
+	};
+}
+
+const connOpts = resolveRedisOptions();
+
+const commonOpts = {
+	lazyConnect: true,
+	connectTimeout: 2000,
+	maxRetriesPerRequest: 1,
+	enableOfflineQueue: false,
+	// ioredis 6 sends CLIENT MAINT_NOTIFICATIONS on connect by default; Redis 7.4 refuses it.
+	maintNotifications: 'disabled',
+};
+
+const redis =
+	typeof connOpts === 'string'
+		? new Redis(connOpts, commonOpts)
+		: new Redis({ ...commonOpts, ...connOpts });
+
+try {
+	await redis.connect();
+	const exists = await redis.exists(`sg:service:healthy:${service}`);
+	process.exit(exists === 1 ? 0 : 1);
+} catch (err) {
+	console.error('healthcheck error:', err instanceof Error ? err.message : err);
+	process.exit(1);
+} finally {
+	redis.disconnect();
+}

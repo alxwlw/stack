@@ -18,6 +18,7 @@
 					"depcruise",
 					"deploy",
 					"guardrails",
+					"healthcheck",
 					"knip",
 					"libs",
 					"moon-tasks",
