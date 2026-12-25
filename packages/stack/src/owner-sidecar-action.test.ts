@@ -42,6 +42,8 @@ port\\ *)
 	echo "$FAKE_PORT" ;;
 exec\\ *)
 	n=$(grep -c '^\\[exec\\]' "$FAKE_JOURNAL")
+	# Молчащая проба: exec — чтобы убитый по пределу sh не оставил sleep с открытыми каналами.
+	[ "$n" -le "$FAKE_EXEC_HANGS" ] && exec sleep 20
 	[ "$n" -ge "$FAKE_EXEC_OK_FROM" ] && exit 0
 	printf '%b' "$FAKE_EXEC_OUT" >&2; exit 2 ;;
 logs\\ *) printf '::error::из лога\\nконец лога' ;;
@@ -81,6 +83,7 @@ function runner(over: Record<string, string> = {}) {
 		FAKE_RUN_CODE: '0',
 		FAKE_PORT: '127.0.0.1:32768',
 		FAKE_EXEC_OK_FROM: '1',
+		FAKE_EXEC_HANGS: '0',
 		FAKE_EXEC_OUT: 'no response',
 		FAKE_RM_CODE: '0',
 		...over,
@@ -221,13 +224,15 @@ describe('sidecar: docker run', () => {
 });
 
 describe('sidecar: готовность', () => {
-	test('exec успешен с третьей пробы', async () => {
+	// Ждущие тесты идут разом: по очереди файл добавлял бы к прогону больше 10 с.
+	test.concurrent('exec успешен с третьей пробы', async () => {
 		const r = runner({ FAKE_EXEC_OK_FROM: '3' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(0);
 		expect(r.called('exec')).toHaveLength(3);
 		// Две паузы по 500 мс между тремя пробами.
 		expect(res.ms).toBeGreaterThan(950);
+		expect(Number(/ готов за (\d+\.\d) с: /.exec(res.out)?.[1])).toBeGreaterThanOrEqual(1);
 		expect(r.output()).toBe(`host=${r.name()}\nport=5432\n`);
 	});
 
@@ -240,8 +245,10 @@ describe('sidecar: готовность', () => {
 			fetch: (req) => {
 				const { pathname } = new URL(req.url);
 				// Посторонний `GET /` в новый порт не должен съедать ответ из очереди.
-				if (pathname !== '/ready') return new Response(null, { status: 404 });
+				if (pathname === '/') return new Response(null, { status: 404 });
 				paths.push(pathname);
+				// Сюда ведёт редирект: пойди проба за ним, она сочла бы контейнер готовым на втором ответе.
+				if (pathname === '/ok') return new Response('ok');
 				return new Response('x', { status: answers.shift() ?? 500, headers: { location: '/ok' } });
 			},
 		});
@@ -258,7 +265,7 @@ describe('sidecar: готовность', () => {
 		expect(r.output()).toBe(`host=127.0.0.1\nport=${server.port}\n`);
 	});
 
-	test('health-url: сервер молчит — проба не переживает timeout', async () => {
+	test.concurrent('health-url: сервер молчит — проба не переживает timeout', async () => {
 		using server = Bun.serve({
 			port: 0,
 			hostname: '127.0.0.1',
@@ -280,7 +287,7 @@ describe('sidecar: готовность', () => {
 		expect(r.calls()).toContain(removal(r));
 	});
 
-	test('не готов за timeout: лог внутри stop-commands, удаление, последняя проба', async () => {
+	test.concurrent('не готов за timeout: лог внутри stop-commands, удаление, последняя проба', async () => {
 		const r = runner({
 			INPUT_TIMEOUT: '1',
 			INPUT_ENV: 'PASSWORD=s3cr3t-value',
@@ -300,6 +307,35 @@ describe('sidecar: готовность', () => {
 		]);
 		expect(res.out + res.err).not.toContain('s3cr3t-value');
 		expect(r.output()).toBe('');
+	});
+
+	test.concurrent('exec молчит: проба не переживает остаток timeout', async () => {
+		const r = runner({ INPUT_TIMEOUT: '1', FAKE_EXEC_HANGS: '1000' });
+		const res = await step('main', r.env);
+		expect(res.code).toBe(1);
+		expect(res.ms).toBeLessThan(4000);
+		expect(errors(res.out)).toEqual([
+			'::error::sidecar: контейнер не готов за 1 с; последняя проба: код ошибки ETIMEDOUT',
+		]);
+	});
+
+	test.concurrent('одна молчащая проба обрывается через 5 с, а не в конце timeout', async () => {
+		const r = runner({ FAKE_EXEC_HANGS: '1' });
+		const res = await step('main', r.env);
+		expect(res.code).toBe(0);
+		expect(r.called('exec')).toHaveLength(2);
+		expect(res.ms).toBeGreaterThan(5000);
+		expect(res.ms).toBeLessThan(8000);
+	}, 15_000);
+
+	test.concurrent('docker port не отвечает, а контейнер идёт: отказ по timeout с его выводом', async () => {
+		const r = runner({ FAKE_NETWORKS: '', FAKE_PORT: '', INPUT_TIMEOUT: '1' });
+		const res = await step('main', r.env);
+		expect(res.code).toBe(1);
+		expect(errors(res.out)).toEqual([
+			'::error::sidecar: контейнер не готов за 1 с; последняя проба: docker port: код 1, вывод: no public port',
+		]);
+		expect(r.called('exec')).toEqual([]);
 	});
 
 	test('контейнер остановился: отказ сразу, а не через timeout', async () => {
