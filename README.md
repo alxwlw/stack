@@ -1149,7 +1149,10 @@ With the `guardrails` group, `stack check` takes the binaries from these variabl
 is ready and removes it at the end of the job, a failed or cancelled one included. A job that does not run in
 `container:` reaches a `services:` container through a port published on the machine of Docker; a runner that itself
 runs in a container does not see that port. The action works for both kinds of runner. It needs the `docker` CLI and
-access to a Docker daemon.
+the right Docker daemon: the one that runs the container of the runner (its socket mounted into it), or one
+whose published ports the runner reaches on its own `127.0.0.1` (a daemon on the machine of the runner, or a `dind`
+container in the network namespace of the runner). With any other daemon, such as a separate `dind` container or a
+remote host in `DOCKER_HOST`, the sidecar cannot be reached from the job.
 
 A whole job:
 
@@ -1188,13 +1191,14 @@ jobs:
 Pass exactly one of `health-cmd` and `health-url`. A redirect is not a `2xx` answer. `health-cmd` needs `sh` in the
 image; for an image without it use `health-url`.
 
-`options` and `args` are split into words as `sh` does it, with quotes and backslashes, and nothing is expanded:
-`$HOME` and `*` stay as they are written. A value in `env` is taken verbatim, quotes, `=` and `$` included; only the
+`options` and `args` are split into words much as `sh` does it, with quotes and backslashes, but nothing is expanded:
+`$HOME` and `*` stay as they are written, and `#` starts no comment, so a commented line in `options` reaches `docker`
+as words. A value in `env` is taken verbatim, quotes, `=` and `$` included; only the
 indentation of a line, empty lines and a carriage return at its end are dropped. `--name`, `--network` (`--net`) and
 `--rm` in `options` are refused: the action sets the name and the network itself, and it removes the container after
 it has printed its log.
 
-The outputs depend on where the runner runs:
+With such a daemon the outputs depend on where the runner runs:
 
 | The runner runs                                     | `host`                                            | `port`                                 |
 | --------------------------------------------------- | ------------------------------------------------- | -------------------------------------- |
@@ -1207,20 +1211,23 @@ Unix socket only, to run its initialisation, and a probe without `-h` reports re
 
 Do not pass a production secret in `env`. The value is in the process list of the runner while `docker run`
 runs and in `docker inspect` of the container afterwards, so everyone with access to that Docker can read it. The log
-of a container that failed to start and the output of the last probe are printed into the log of the step.
+of a container that failed to start and the output of the last probe are printed into the log of the step. The runner
+itself also prints every input under `with:`, `env` included, into that log, and masks only what GitHub holds as a
+secret.
 
-| What you see                                                                                                | What is left                                                                                 | What to do                                                                                                          |
-| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `контейнер остановился до готовности, код выхода <N>` (the container stopped before it was ready)           | nothing: the container and its anonymous volumes are removed                                 | read the log of the container above the error                                                                       |
-| `контейнер не готов за <N> с; последняя проба: …` (not ready within `timeout`)                              | nothing                                                                                      | read the last probe (exit code and output, HTTP status or error code) and the log; fix the check or raise `timeout` |
-| `раннер стоит в сети bridge, …` (the runner is on the default `bridge` network, where names do not resolve) | nothing was started                                                                          | give the container of the runner a network of its own (`docker network create`)                                     |
-| `docker run завершился с кодом <N>` (`docker run` failed)                                                   | nothing; a `No such container` line in place of the log is expected when docker created none | read what docker printed above: a failed pull and an unknown flag in `options` end with `125`                       |
-| the same with code `1`, and a warning that the container is `не удалён` (not removed)                       | nothing, when docker could not be reached at all                                             | check the Docker socket of the runner and the address its CLI uses                                                  |
-| `docker не ответил: <code>` (docker did not answer in 30 seconds)                                           | nothing was started                                                                          | check the Docker daemon and that address                                                                            |
-| `на раннере нет docker` (there is no `docker` CLI)                                                          | nothing was started                                                                          | install the CLI in the image of the runner                                                                          |
-| a warning `контейнер <name> не удалён: …` in the `Post` step; the job is not turned red by it               | the container                                                                                | remove the cause, then `docker rm --force --volumes <name>`                                                         |
-| the job was cancelled while the container was starting, and `Post` says `не появился` (it has not shown up) | `Post` looks for it for 10 seconds; a container that docker creates later stays              | `docker ps --all --filter label=stack.sidecar`, then `docker rm --force --volumes <name>`                           |
-| the runner was killed outright, so `Post` never ran                                                         | the container, still running                                                                 | the same two commands                                                                                               |
+| What you see                                                                                                   | What is left                                                                                 | What to do                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `контейнер остановился до готовности, код выхода <N>` (the container stopped before it was ready)              | nothing: the container and its anonymous volumes are removed                                 | read the log of the container above the error                                                                           |
+| `контейнер не готов за <N> с; последняя проба: …` (not ready within `timeout`)                                 | nothing                                                                                      | read the last probe (exit code and output, HTTP status or error code) and the log; fix the check or raise `timeout`     |
+| `раннер стоит в сети bridge, …` (the runner is on the default `bridge` network, where names do not resolve)    | nothing was started                                                                          | give the container of the runner a network of its own (`docker network create`)                                         |
+| `docker run завершился с кодом <N>` (`docker run` failed)                                                      | nothing; a `No such container` line in place of the log is expected when docker created none | read what docker printed above: a failed pull and an unknown flag in `options` end with `125`                           |
+| the same with code `1`, and a warning that the container is `не удалён` (not removed)                          | nothing, when docker could not be reached at all                                             | check the Docker socket of the runner and the address its CLI uses                                                      |
+| `docker не ответил: <code>` (docker did not answer in 30 seconds)                                              | nothing was started                                                                          | check the Docker daemon and that address                                                                                |
+| `на раннере нет docker` (there is no `docker` CLI)                                                             | nothing was started                                                                          | install the CLI in the image of the runner                                                                              |
+| a warning `контейнер <name> не удалён: …` in the `Post` step; the job is not turned red by it                  | the container                                                                                | remove the cause, then `docker rm --force --volumes <name>`                                                             |
+| the job was cancelled while the container was starting, and `Post` says `не появился` (it has not shown up)    | `Post` looks for it for 10 seconds; a container that docker creates later stays              | `docker ps --all --filter label=stack.sidecar`, then `docker rm --force --volumes <name>`                               |
+| green step with `health-cmd`, then the next step gets a refused connection (with `health-url`: `ECONNREFUSED`) | the container, until `Post` removes it at the end of the job                                 | the daemon is not the one described above: use that of the runner, or run `dind` in the network namespace of the runner |
+| the runner was killed outright, so `Post` never ran                                                            | the container, still running                                                                 | the same two commands                                                                                                   |
 
 The label of a container is `stack.sidecar=<repository>/<run id>/<job id>`, so it names the run that left it.
 
