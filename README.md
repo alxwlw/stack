@@ -414,6 +414,8 @@ opt-in groups layered on top — extra files, one more catalog to take packages 
 | `guardrails`  | Adds actionlint, shellcheck, gitleaks, hadolint, markdownlint-cli2 and yamllint to `stack check`, over the files git tracks; the versions are the pins in the repo's `.prototools` (four tools), the `@alxwlw/stack-engine` dependency (markdownlint-cli2) and a constant in the engine (yamllint, run through the pinned uv); gitleaks also scans the commits of a pull request, and the group requires `timeout-minutes`, `permissions` and `concurrency` in every workflow file (see [Guardrails](#guardrails)); needs a git repository                                                                                                                                                                                                                                                                                                                    | any                          |
 | `renovate`    | Deprecated, does nothing: Renovate is the canon's dependency bot for every profile. Still accepted so older `.stack.jsonc` files parse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | —                            |
 
+A group whose files do not apply to the profile is accepted and adds nothing.
+
 ```bash
 npx stack init --profile node --with libs --with moon-tasks
 ```
@@ -944,19 +946,16 @@ The `deploy` group syncs `scripts/ci/deploy-env.sh`. The contract it keeps: the 
 `env/staging` points at the commit that is deployed to that environment, and the floating tag of each image points
 at the image of that commit. The script moves the tags first (`docker buildx imagetools create`) and pushes the
 branch after that, so whatever deploys on the push (Dokploy or another listener of the branch) pulls the new image.
-A failed promote stops the run before the push.
 
-| Env             | Required | Value                                                                           |
-| --------------- | -------- | ------------------------------------------------------------------------------- |
-| `ENVIRONMENT`   | yes      | `production` or `staging`                                                       |
-| `SHA`           | yes      | the full 40-character commit sha                                                |
-| `IMAGES`        | yes      | `<repository>:<floating tag>` entries, separated by spaces, on one line         |
-| `SOURCE_TAG`    | no       | the immutable tag to promote; default `SHA`                                     |
-| `REMOTE`        | no       | the git remote; default `origin`                                                |
-| `PUSH_FLAGS`    | no       | extra flags of `git push`, such as `--no-verify`                                |
-| `GITHUB_OUTPUT` | no       | set by GitHub Actions; the script appends `action=<value>` to the file it names |
-
-Keep `IMAGES` on one line: the script reads the first line only and ignores the ones after it.
+| Env             | Required | Value                                                                                                                 |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `ENVIRONMENT`   | yes      | `production` or `staging`                                                                                             |
+| `SHA`           | yes      | the full 40-character commit sha                                                                                      |
+| `IMAGES`        | yes      | `<repository>:<floating tag>` entries on one line, separated by spaces; a registry with a port is refused with code 2 |
+| `SOURCE_TAG`    | no       | the immutable tag to promote; default `SHA`                                                                           |
+| `REMOTE`        | no       | the git remote; default `origin`                                                                                      |
+| `PUSH_FLAGS`    | no       | extra flags of `git push`, such as `--no-verify`                                                                      |
+| `GITHUB_OUTPUT` | no       | set by GitHub Actions; the script appends `action=<value>` to the file it names                                       |
 
 `action` says what happened:
 
@@ -966,8 +965,7 @@ Keep `IMAGES` on one line: the script reads the first line only and ignores the 
 
 Exit codes: `0` — `deployed`, `already-deployed` or `superseded`; `1` — the history of the branch diverged from
 `SHA`, or the remote cannot be read; `2` — bad inputs. A failed promote, fetch or push ends the run with the non-zero
-code of `docker` or `git`. A diverged branch is moved by hand, on purpose: the canon ships no rollback workflow,
-whatever the error message says.
+code of `docker` or `git`.
 
 The job needs the history (`fetch-depth: 0`), the permission to push the branch, a `docker` login to the registry,
 and images already tagged with `SOURCE_TAG`.
@@ -975,27 +973,49 @@ and images already tagged with `SOURCE_TAG`.
 Runs that deploy one environment must be serialised, one at a time (`concurrency` with the group
 `deploy-<environment>` and `cancel-in-progress: false`): the script is not atomic. When a newer run finishes after an
 older run has read the branch and before it moves the tags, the older run points the tags back at its own image: the
-branch names the newer commit, the tags the older image. An older run that had a push to make then fails, its push
-rejected. A re-run of the deployed commit (`already-deployed`) pushes nothing and ends green, so nothing shows the
-race. A re-run of the newer commit puts the tags back. A push rejected for any other reason leaves the tags moved too.
+branch names the newer commit, the tags the older image.
 
-`sync` does not set the executable bit, so call the script through `bash`:
+| What you see                                                        | What is left                                                                                                 | What to do                                                                                                     |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `its history diverged`, exit 1, in a clone without history          | nothing moved                                                                                                | set `fetch-depth: 0` and run again; check this before you touch the branch                                     |
+| `its history diverged`, exit 1, with the full history               | nothing moved                                                                                                | move the branch by hand, on purpose: the canon ships no rollback workflow, whatever the error message says     |
+| `docker` fails on the second or a later image                       | the tags of the images before it moved; the rest and the branch did not                                      | re-run the same commit                                                                                         |
+| `git push` is rejected                                              | every tag moved, the branch did not                                                                          | remove the cause and re-run the same commit; if a newer commit has reached the branch by then, re-run that one |
+| race: the older run had a push to make, and it fails, push rejected | the branch names the newer commit, the tags the older image                                                  | re-run the newer commit; a re-run of the older one ends `superseded` and moves nothing                         |
+| race: the older run was `already-deployed`, and it ends green       | the same, and nothing shows it                                                                               | re-run the newer commit                                                                                        |
+| green run, `IMAGES` with a line break or of spaces only             | the branch moved; no image after the first line was promoted, and none at all when the first line names none | put `IMAGES` on one line and re-run the same commit                                                            |
+
+`sync` does not set the executable bit, so call the script through `bash`. A whole workflow; the images tagged with
+the commit are pushed before it, for example by a job that this one `needs`:
 
 ```yaml
+name: deploy
+on: workflow_dispatch
+permissions: { contents: write, packages: write }
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     concurrency: { group: deploy-staging, cancel-in-progress: false }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: bash scripts/ci/deploy-env.sh
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: deploy
+        run: bash scripts/ci/deploy-env.sh
         env:
           ENVIRONMENT: staging
           SHA: ${{ github.sha }}
           IMAGES: ghcr.io/acme/api:staging ghcr.io/acme/web:staging
 ```
+
+A push made with `GITHUB_TOKEN` starts no Actions workflow. When a workflow or a check has to run on
+`env/<environment>`, give `actions/checkout` a GitHub App installation token in its `token` input.
 
 ### Readiness key
 
@@ -1017,11 +1037,19 @@ as it is, so it can be a compound one, such as `plugin:<plugin>:<service>`.
 
 With `REDIS_URL` set, the other variables are ignored. The rule about the password is a rule of those variables: a
 bare `REDIS_PASSWORD` would be `AUTH` as the user `default`, and where that user is disabled it fails the whole
-connection. A URL is passed to `ioredis` as it is, so a password in it without a username is sent as `default`.
+connection. So a Redis that has only `requirepass` needs `REDIS_USERNAME=default` next to the password, or
+`REDIS_URL`. A URL is passed to `ioredis` as it is, so a password in it without a username is sent as `default`.
+
+Percent-encode the user and the password in `REDIS_URL`: a URL that does not parse ends in an error that prints it
+whole, password included, and Docker keeps that output in the health log of the container.
+
+The key belongs to the name and not to the container: after a redeploy the key of the old container answers for up to
+15 seconds, and replicas of one name answer for each other. So this check alone is no proof of a deploy.
 
 `ioredis` is a dependency of your repository: the group adds none. It has to resolve from the directory of the file
 in the image, that is from `node_modules` in `scripts/` or above it. The script imports nothing else of the
-repository, so copying this one file is enough.
+repository, so copying this one file is enough. With the `knip` group add `scripts/healthcheck.mjs` to `entry` of
+your own knip config: otherwise `knip` reports the file and `ioredis` as unused.
 
 `sync` does not set the executable bit, so call the script through `node` or `bun`. Paths are relative to `WORKDIR`:
 
