@@ -126,11 +126,20 @@ describe.each(['node', 'bun'])('healthcheck.mjs под %s', (runtime) => {
 	const commandAt = (name: string): number =>
 		redis.commands.findIndex(([first = '']) => first.toLowerCase() === name);
 	const sent = (name: string): string[] | undefined => redis.commands[commandAt(name)];
+	// AUTH приходит отдельной командой или внутри `hello 3`
+	const isAuth = (word: string): boolean => word.toLowerCase() === 'auth';
+	const authAt = (): number => redis.commands.findIndex((args) => args.some(isAuth));
+	const authArgs = (): string[] | undefined => {
+		const args = redis.commands[authAt()];
+		return args?.slice(args.findIndex(isAuth) + 1);
+	};
 
 	test('ключ есть — код 0', async () => {
 		const r = await healthcheck(['api']);
 		expect(r.code, r.stderr).toBe(0);
 		expect(sent('exists')).toEqual(['exists', 'sg:service:healthy:api']);
+		// база по умолчанию — 0, `select` для неё не нужен
+		expect(sent('select')).toBeUndefined();
 	});
 
 	test('ключа нет — код 1', async () => {
@@ -163,7 +172,25 @@ describe.each(['node', 'bun'])('healthcheck.mjs под %s', (runtime) => {
 		const r = await healthcheck(['api'], {
 			REDIS_URL: `redis://127.0.0.1:${redis.port}`,
 			REDIS_PORT: closedPort(),
+			REDIS_USERNAME: 'probe',
+			REDIS_PASSWORD: PASSWORD,
+			REDIS_DB: '3',
 		});
+		expect(r.code, r.stderr).toBe(0);
+		expect(sent('exists')).toEqual(['exists', 'sg:service:healthy:api']);
+		expect(sent('select')).toBeUndefined();
+		expect(redis.commands.flat().filter((word) => word.toLowerCase() === 'auth')).toEqual([]);
+	});
+
+	test('REDIS_HOST задаёт адрес', async () => {
+		const r = await healthcheck(['api'], { REDIS_HOST: 'healthcheck.invalid' });
+		expect(r.code, r.stderr).toBe(1);
+		expect(r.stderr).toContain('healthcheck error:');
+		expect(redis.connections()).toBe(0);
+	});
+
+	test('без REDIS_HOST — localhost', async () => {
+		const r = await healthcheck(['api'], { REDIS_HOST: '' });
 		expect(r.code, r.stderr).toBe(0);
 		expect(sent('exists')).toEqual(['exists', 'sg:service:healthy:api']);
 	});
@@ -186,12 +213,14 @@ describe.each(['node', 'bun'])('healthcheck.mjs под %s', (runtime) => {
 	test('пароль с именем пользователя уходит до exists', async () => {
 		const r = await healthcheck(['api'], { REDIS_USERNAME: 'probe', REDIS_PASSWORD: PASSWORD });
 		expect(r.code, r.stderr).toBe(0);
-		// AUTH приходит отдельной командой или внутри `hello 3`
-		const isAuth = (word: string): boolean => word.toLowerCase() === 'auth';
-		const at = redis.commands.findIndex((args) => args.some(isAuth));
-		const args = redis.commands[at] ?? [];
-		expect(args.slice(args.findIndex(isAuth) + 1)).toEqual(['probe', PASSWORD]);
-		expect(at).toBeLessThan(commandAt('exists'));
+		expect(authArgs()).toEqual(['probe', PASSWORD]);
+		expect(authAt()).toBeLessThan(commandAt('exists'));
+	});
+
+	test('имя без пароля уходит с пустым паролем', async () => {
+		const r = await healthcheck(['api'], { REDIS_USERNAME: 'probe' });
+		expect(r.code, r.stderr).toBe(0);
+		expect(authArgs()).toEqual(['probe', '']);
 	});
 
 	test('REDIS_DB выбирает базу до exists', async () => {
