@@ -30,8 +30,8 @@ runs:
       id: proto
       shell: bash
       run: |
-        # setup-toolchain .prototools не читает: без proto-version ставит последний proto. Читается только корень
-        # файла, до первой таблицы.
+        # setup-toolchain .prototools не читает: без proto-version берёт proto.version из конфига moon, а без него —
+        # последний proto. Читается только корень файла, до первой таблицы.
         [ -f .prototools ] || exit 0
         exact='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
         double='^"([^"]*)"[[:space:]]*(#.*)?$'
@@ -49,7 +49,7 @@ runs:
           if [[ "$version" =~ $exact ]]; then
             echo "version=$version" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::proto в .prototools — «${value}», не точная версия x.y.z: ставится последняя"
+            echo "::warning::proto в .prototools — «${value}», не точная версия x.y.z: берётся та же, что без этой строки"
           fi
           break
         done < .prototools
@@ -104,18 +104,29 @@ runs:
         own="${RUNNER_TEMP:?RUNNER_TEMP не задан}/stack-setup.gitconfig"
         # Повторный вызов: файл уже действует и мог быть дополнен, а включить сам себя ему нельзя.
         if [ "${GIT_CONFIG_GLOBAL:-}" = "$own" ]; then exit 0; fi
-        rm -f "$own"
-        # Прежний глобальный конфиг — включением, в том порядке, в каком его читает git; нет файла — git молчит.
+        # Прежний глобальный конфиг — копией, в том порядке, в каком его читает git. Не include.path: checkout с
+        # submodules пишет свой include.path и на двух значениях падает, а одно затирает.
         if [ -n "${GIT_CONFIG_GLOBAL:-}" ]; then
           previous=("$GIT_CONFIG_GLOBAL")
         else
           previous=("${XDG_CONFIG_HOME:-$HOME/.config}/git/config" "$HOME/.gitconfig")
         fi
-        for file in "${previous[@]}"; do git config --file "$own" --add include.path "$file"; done
-        # После include: последнее значение выигрывает.
-        git config --file "$own" user.name ci
-        git config --file "$own" user.email ci@example.invalid
-        git config --file "$own" init.defaultBranch main
+        # Права 600: в прежнем конфиге бывают учётные данные.
+        rm -f "$own"
+        (umask 077 && : > "$own")
+        for file in "${previous[@]}"; do
+          [ -f "$file" ] || continue
+          cat "$file" >> "$own"
+          # Файл без перевода строки в конце склеился бы со следующим.
+          echo >> "$own"
+        done
+        # Прежние значения снимаются: у ключа остаётся одно, и `git config --global` потребителя работает.
+        # Код 5 — ключа нет.
+        for key in user.name user.email init.defaultBranch; do
+          git config --file "$own" --unset-all "$key" || [ "$?" -eq 5 ]
+        done
+        # Текстом в конец: git config дописал бы в прежнюю секцию, и [include] после неё перебил бы значение.
+        printf '[user]\n\tname = ci\n\temail = ci@example.invalid\n[init]\n\tdefaultBranch = main\n' >> "$own"
         echo "GIT_CONFIG_GLOBAL=$own" >> "$GITHUB_ENV"
     - name: пути к бинарникам guardrails
       shell: bash

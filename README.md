@@ -1103,14 +1103,14 @@ the latest release otherwise.
 
 It lasts for the job. The action writes a file in the runner's temp directory, and the later steps find it
 through `GIT_CONFIG_GLOBAL`, which needs git 2.32 or newer. `~/.gitconfig` is never written: on a
-self-hosted runner all repositories share it. The file includes the previous global config, so its other
-settings stay; the three above override it, and a repository's own settings still override them. In a later
-step:
+self-hosted runner all repositories share it. The file starts as a copy of the previous global config, taken
+when the step runs and readable by its owner only; the three settings above replace the ones in it, and a
+repository's own settings still override them. A relative `include.path` of the previous config does not work
+in the copy. An `include.path` of its own is also what `actions/checkout` with `submodules` writes: one such
+line of the previous config is replaced by that checkout, and with two the checkout fails.
 
-- `git config --global` writes to the job's file, and reading with `--global` sees only what that file holds
-  itself, without the included config unless `--includes` is given;
-- a test that writes a `.gitconfig` into its own temporary `HOME` does not see it until it unsets
-  `GIT_CONFIG_GLOBAL`.
+In a later step `git config --global` writes to the job's file, and a test that writes a `.gitconfig` into its
+own temporary `HOME` does not see it until it unsets `GIT_CONFIG_GLOBAL`.
 
 For a private npm registry, pass its host and, optionally, the **name** of the job's env var that
 holds the token. The action writes a reference (`${NODE_AUTH_TOKEN}`), never the value, to a user-level

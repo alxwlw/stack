@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -172,7 +180,7 @@ describe('setup: git-identity', () => {
 		expect(git(e, j.dir, 'config', '--default', 'нет', '--get', 'probe.from')).toBe('нет');
 	});
 
-	test('повторный вызов ничего не меняет: файл не включает себя, дописанное цело', () => {
+	test('повторный вызов ничего не меняет: дописанное между вызовами цело', () => {
 		const j = job();
 		write(join(j.home, '.gitconfig'), '[probe]\n\tfrom = home\n');
 		const first = setup(j);
@@ -187,6 +195,81 @@ describe('setup: git-identity', () => {
 		expect(commit(j, second)).toBe(
 			'HEAD -> main|by-job <ci@example.invalid>|by-job <ci@example.invalid>',
 		);
+	});
+
+	// actions/checkout с submodules делает `git config --global include.path <файл с токеном>`.
+	test.each([
+		['прежний конфиг — ~/.gitconfig', false],
+		['GIT_CONFIG_GLOBAL задан заранее', true],
+	])('после шага include.path пишется, прежние настройки целы: %s', (_, preset) => {
+		const j = job();
+		const previous = write(
+			preset ? join(j.dir, 'custom') : join(j.home, '.gitconfig'),
+			'[probe]\n\tfrom = previous\n',
+		);
+		const e = setup(j, preset ? { GIT_CONFIG_GLOBAL: previous } : {});
+		const credentials = write(join(j.dir, 'credentials'), '[probe]\n\ttoken = t\n');
+		git(e, j.dir, 'config', '--global', 'include.path', credentials);
+		expect(read(j, e, 'probe.from')).toBe('previous');
+		expect(read(j, e, 'probe.token')).toBe('t');
+	});
+
+	test('имя было и в XDG, и в ~/.gitconfig: у ключа одно значение, потребитель его меняет', () => {
+		const j = job();
+		const user = '[user]\n\tname = other\n\temail = other@example.invalid\n';
+		write(join(j.home, '.config', 'git', 'config'), `${user}[init]\n\tdefaultBranch = trunk\n`);
+		write(join(j.home, '.gitconfig'), `${user}[init]\n\tdefaultBranch = trunk\n`);
+		const e = setup(j);
+		expect(read(j, e, 'user.name')).toBe('ci');
+		expect(read(j, e, 'user.email')).toBe('ci@example.invalid');
+		expect(read(j, e, 'init.defaultBranch')).toBe('main');
+		git(e, j.dir, 'config', '--global', 'user.name', 'mine');
+		expect(read(j, e, 'user.name')).toBe('mine');
+	});
+
+	test('[include] прежнего конфига с именем не перебивает ci', () => {
+		const j = job();
+		const included = write(
+			join(j.dir, 'included'),
+			'[user]\n\tname = included\n\temail = included@example.invalid\n[probe]\n\tfrom = included\n',
+		);
+		// Секция user стоит раньше include: дописанный в неё ключ include перебил бы.
+		write(
+			join(j.home, '.gitconfig'),
+			`[user]\n\tsigningkey = k\n[include]\n\tpath = ${included}\n`,
+		);
+		const e = setup(j);
+		expect(commit(j, e)).toBe(`HEAD -> main|${CI}|${CI}`);
+		expect(read(j, e, 'probe.from')).toBe('included');
+		expect(read(j, e, 'user.signingkey')).toBe('k');
+	});
+
+	test('конфиг без перевода строки в конце не склеивается со следующим', () => {
+		const j = job();
+		write(join(j.home, '.config', 'git', 'config'), '[probe]\n\tfrom = xdg');
+		write(join(j.home, '.gitconfig'), '[other]\n\tfrom = home');
+		const e = setup(j);
+		expect(read(j, e, 'probe.from')).toBe('xdg');
+		expect(read(j, e, 'other.from')).toBe('home');
+		expect(commit(j, e)).toBe(`HEAD -> main|${CI}|${CI}`);
+	});
+
+	test('файл джобы читает только владелец: в прежнем конфиге бывают учётные данные', () => {
+		const j = job();
+		writeFileSync(own(j), 'stale', { mode: 0o644 });
+		setup(j);
+		expect(statSync(own(j)).mode & 0o777).toBe(0o600);
+	});
+
+	test('прежний конфиг, который git не разбирает, — шаг падает и GIT_CONFIG_GLOBAL не ставит', () => {
+		const j = job();
+		write(join(j.home, '.gitconfig'), '[broken\n');
+		const r = runStep(step, {
+			cwd: j.dir,
+			env: env(j, { RUNNER_TEMP: j.temp, GITHUB_ENV: j.githubEnv }),
+		});
+		expect(r.status).not.toBe(0);
+		expect(readFileSync(j.githubEnv, 'utf8')).toBe('');
 	});
 
 	test('по умолчанию выключен, шаг идёт только при true', () => {

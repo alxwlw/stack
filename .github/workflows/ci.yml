@@ -44,6 +44,10 @@ jobs:
       - name: снимок общего ~/.gitconfig до setup
         run: |
           if [ -f "$HOME/.gitconfig" ]; then sha256sum < "$HOME/.gitconfig"; else echo absent; fi > "$RUNNER_TEMP/home-gitconfig.before"
+      - name: прежний глобальный конфиг джобы — свой файл, ~/.gitconfig раннера не трогается
+        run: |
+          git config --file "$RUNNER_TEMP/previous.gitconfig" stack.probe previous
+          echo "GIT_CONFIG_GLOBAL=$RUNNER_TEMP/previous.gitconfig" >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup
         with:
           install: false
@@ -128,10 +132,13 @@ jobs:
           test "$BAD_VAR" = failure
           test "$VAR_ONLY" = failure
           test ! -e /tmp/pwned
-      # safe.directory и токен checkout пишет при действующем GIT_CONFIG_GLOBAL.
+      # safe.directory, токен и include.path для submodules checkout пишет при действующем GIT_CONFIG_GLOBAL.
       - uses: actions/checkout@v7
-      - name: после git-identity второй checkout оставил токен, fetch проходит
+        with:
+          submodules: true
+      - name: после git-identity checkout с submodules прошёл, прежняя настройка и токен на месте, fetch проходит
         run: |
+          test "$(git config --get stack.probe)" = previous
           test -n "$(git config --get http.https://github.com/.extraheader)"
           git fetch --depth=1 origin "$GITHUB_REF"
 
