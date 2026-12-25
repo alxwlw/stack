@@ -7,7 +7,7 @@
 name: renovate post-sync
 on:
   push:
-    branches: ['renovate/**']
+    branches: [renovate/**]
 # Сам файл токен на запись не берёт (коммит отправляет токен GitHub App), но renovate-post-sync.yml@v1 просит
 # contents: read, а права вызывающего — потолок вызываемого.
 permissions:

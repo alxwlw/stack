@@ -44,7 +44,7 @@ jobs:
       - name: хук stack:post-sync
         run: |
           if ! node -e 'const s = require("./package.json").scripts?.["stack:post-sync"]; process.exit(typeof s === "string" && s !== "" ? 0 : 1)'; then
-            echo '::error::группа renovate-post-sync включена, а скрипта stack:post-sync в корневом package.json нет: добавьте скрипт или уберите группу'
+            echo '::error::группа renovate-post-sync включена, а скрипта stack:post-sync в корневом package.json нет: добавьте скрипт либо уберите группу и удалите этот файл workflow'
             exit 1
           fi
           pnpm run stack:post-sync
@@ -52,12 +52,14 @@ jobs:
         id: diff
         run: |
           git add -A
-          if git diff-index --cached --quiet HEAD; then
+          # От исходного коммита, а не от HEAD: коммит самого хука тоже доходит. Без --ignore-submodules=none строка
+          # ignore = all в .gitmodules прятала бы сдвинутый хуком gitlink.
+          if git diff-index --cached --quiet --ignore-submodules=none "$GITHUB_SHA"; then
             echo 'хук ничего не изменил'
             exit 0
           fi
           # Plumbing-команда: настройки diff.* и color.* из конфига раннера на патч не действуют.
-          git diff-index --cached --patch --binary --no-renames --no-ext-diff --no-color HEAD > "$RUNNER_TEMP/post-sync.patch"
+          git diff-index --cached --patch --binary --no-renames --no-ext-diff --no-color --ignore-submodules=none "$GITHUB_SHA" > "$RUNNER_TEMP/post-sync.patch"
           echo 'changed=1' >> "$GITHUB_OUTPUT"
       - if: steps.diff.outputs.changed == '1'
         uses: actions/upload-artifact@v7

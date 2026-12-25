@@ -43,6 +43,7 @@ type Job = {
 };
 type Workflow = {
 	on: Record<string, unknown>;
+	env?: unknown;
 	concurrency?: unknown;
 	jobs: { compute: Job; push: Job };
 };
@@ -62,12 +63,19 @@ const diffStep = named(compute, 'что изменил хук');
 const guardStep = named(push, 'Нужна GitHub App');
 const pushStep = named(push, 'коммит и push');
 
+// Все `${{ … }}` в значениях узла YAML, по порядку.
+function expressions(node: unknown): string[] {
+	if (typeof node === 'string') return node.match(/\$\{\{.*?\}\}/g) ?? [];
+	if (typeof node !== 'object' || node === null) return [];
+	return Object.values(node).flatMap(expressions);
+}
+
 const DEST = '.github/workflows/renovate-post-sync.yml';
 const COMMIT = 'chore(deps): stack:post-sync';
 const BOT = 'renovate@whitesourcesoftware.com';
 const BRANCH = 'renovate/dep-1.x';
 const NO_SCRIPT =
-	'::error::группа renovate-post-sync включена, а скрипта stack:post-sync в корневом package.json нет: добавьте скрипт или уберите группу';
+	'::error::группа renovate-post-sync включена, а скрипта stack:post-sync в корневом package.json нет: добавьте скрипт либо уберите группу и удалите этот файл workflow';
 const REFUSED = '::error::патч хука трогает .github/: отказ';
 
 const dirs: string[] = [];
@@ -100,9 +108,12 @@ const git = (env: Record<string, string>, cwd: string, ...args: string[]): strin
 	return r.stdout.trim();
 };
 
-// Origin с веткой Renovate и два клона на её голове. `config` — глобальный конфиг раннера; имени git в нём нет:
-// автора коммита задаёт сам шаг.
-function repo(config = ''): Repo {
+// Origin с веткой Renovate и два checkout её головы. `config` — глобальный конфиг раннера; имени git в нём нет:
+// автора коммита задаёт сам шаг. `extra` дополняет исходный коммит.
+function repo(
+	config = '',
+	extra: (env: Record<string, string>, seed: string) => void = () => {},
+): Repo {
 	const base = temp();
 	const cfg = join(base, 'gitconfig');
 	writeFileSync(cfg, `[init]\n\tdefaultBranch = main\n${config}`);
@@ -126,6 +137,7 @@ function repo(config = ''): Repo {
 	// Ссылка из ветки в каталог хуков: писать сквозь неё патч не должен.
 	symlinkSync('.git/hooks', join(seed, 'hooks-link'));
 	git(env, seed, 'add', '-A');
+	extra(env, seed);
 	git(env, seed, ...author, 'commit', '-qm', 'seed');
 	write(seed, 'changed.txt', 'bumped\n');
 	git(env, seed, ...author, 'commit', '-qam', 'chore(deps): update dep');
@@ -133,13 +145,17 @@ function repo(config = ''): Repo {
 	git(env, base, 'clone', '-q', '--bare', seed, origin);
 	git(env, origin, 'branch', BRANCH, 'main');
 	const sha = git(env, origin, 'rev-parse', BRANCH);
-	const clone = (name: string): string => {
+	// Как actions/checkout с `ref: <sha>`: один коммит без истории и без refs/remotes/origin/*.
+	const checkout = (name: string): string => {
 		const dir = join(base, name);
-		git(env, base, 'clone', '-q', origin, dir);
+		mkdirSync(dir);
+		git(env, dir, 'init', '-q');
+		git(env, dir, 'remote', 'add', 'origin', `file://${origin}`);
+		git(env, dir, 'fetch', '-q', '--depth', '1', 'origin', sha);
 		git(env, dir, 'checkout', '-q', '--detach', sha);
 		return dir;
 	};
-	return { base, origin, compute: clone('compute'), push: clone('push'), sha, env };
+	return { base, origin, compute: checkout('compute'), push: checkout('push'), sha, env };
 }
 
 const head = (r: Repo): string => git(r.env, r.origin, 'rev-parse', BRANCH);
@@ -150,7 +166,7 @@ function collect(r: Repo) {
 	writeFileSync(out, '');
 	const result = runStep(diffStep, {
 		cwd: r.compute,
-		env: { ...r.env, RUNNER_TEMP: r.base, GITHUB_OUTPUT: out },
+		env: { ...r.env, RUNNER_TEMP: r.base, GITHUB_OUTPUT: out, GITHUB_SHA: r.sha },
 	});
 	return {
 		status: result.status,
@@ -217,17 +233,42 @@ describe('канон-файл', () => {
 	});
 });
 
+describe('канон-файл и форматтеры потребителя', () => {
+	test('вне комментариев и выражений нет одинарных кавычек', () => {
+		// Форматтер с двойными кавычками переписал бы такую строку, и файл разошёлся бы с каноном.
+		const yaml = canonFile(DEST)
+			.split('\n')
+			.filter((line) => !/^\s*#/.test(line))
+			.join('\n')
+			.replaceAll(/\$\{\{.*?\}\}/g, '');
+		expect(yaml).toContain('branches: [renovate/**]');
+		expect(yaml).not.toContain("'");
+	});
+});
+
 describe('джобы reusable workflow', () => {
-	test('compute: раннер репозитория, checkout без credentials, секретов App нет', () => {
+	test('compute: раннер репозитория, checkout без credentials, в env джобы один ключ', () => {
 		expect(compute['runs-on']).toBe("${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}");
 		const checkout = compute.steps.find((s) => s.uses?.startsWith('actions/checkout@'));
 		expect(checkout?.with).toStrictEqual({ 'persist-credentials': false });
-		const text = JSON.stringify(compute);
-		expect(text).not.toContain('secrets.app-id');
-		expect(text).not.toContain('secrets.app-private-key');
 		expect(compute.env).toStrictEqual({
 			STACK_REGISTRY_TOKEN: '${{ secrets.registry-token }}',
 		});
+	});
+
+	test('compute: из секретов и токенов в джобе только токен чтения реестра', () => {
+		// Белый список всех выражений: secrets['…'], toJSON(secrets), github.token и toJSON(github) в него не входят.
+		expect(expressions(compute)).toStrictEqual([
+			"${{ !github.event.deleted && github.event.head_commit.message != 'chore(deps): stack:post-sync' }}",
+			"${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}",
+			'${{ github.ref }}',
+			'${{ secrets.registry-token }}',
+			'${{ steps.diff.outputs.changed }}',
+			'${{ inputs.registry }}',
+			'${{ runner.temp }}',
+		]);
+		expect(compute.steps.filter((s) => s.env !== undefined)).toStrictEqual([]);
+		expect(reusable.env).toBeUndefined();
 	});
 
 	test('compute: шаги по порядку, патч уходит артефактом только при изменениях', () => {
@@ -400,11 +441,44 @@ describe('от хука до коммита в ветке', () => {
 		);
 	});
 
-	test('коммит самого хука не отправляется: шаг берёт только незакоммиченное', () => {
+	test.each([
+		['только коммит', false],
+		['коммит и незакоммиченное', true],
+	])('коммит самого хука тоже доходит (%s)', (_name, more) => {
 		const r = repo();
-		write(r.compute, 'changed.txt', 'regenerated\n');
-		git(r.env, r.compute, '-c', 'user.name=h', '-c', 'user.email=h@h', 'commit', '-qam', 'hook');
-		expect(collect(r)).toMatchObject({ status: 0, output: '' });
+		const result = deliver(r, (dir) => {
+			write(dir, 'changed.txt', 'regenerated\n');
+			git(r.env, dir, '-c', 'user.name=h', '-c', 'user.email=h@h', 'commit', '-qam', 'hook');
+			if (more) write(dir, 'sub/created.txt', 'created\n');
+		});
+		expect(result.status, result.stderr).toBe(0);
+		expect(git(r.env, r.origin, 'rev-parse', `${BRANCH}^{tree}`)).toBe(
+			git(r.env, r.compute, 'write-tree'),
+		);
+		expect(git(r.env, r.origin, 'log', '-1', '--format=%P|%s', BRANCH)).toBe(`${r.sha}|${COMMIT}`);
+	});
+
+	test('сдвинутый хуком gitlink под ignore = all доходит до коммита', () => {
+		const link = (env: Record<string, string>, dir: string, commit: string): void => {
+			git(env, dir, 'update-index', '--add', '--cacheinfo', `160000,${commit},vendor/sub`);
+		};
+		const r = repo('', (env, seed) => {
+			write(
+				seed,
+				'.gitmodules',
+				'[submodule "s"]\n\tpath = vendor/sub\n\turl = ./s\n\tignore = all\n',
+			);
+			git(env, seed, 'add', '.gitmodules');
+			link(env, seed, '1'.repeat(40));
+			// Пустой каталог на месте подмодуля, как после checkout: без него `git add -A` снял бы gitlink.
+			mkdirSync(join(seed, 'vendor/sub'), { recursive: true });
+		});
+		const moved = '2'.repeat(40);
+		const result = deliver(r, (dir) => link(r.env, dir, moved));
+		expect(result.status, result.stderr).toBe(0);
+		expect(git(r.env, r.origin, 'ls-tree', BRANCH, 'vendor/sub')).toBe(
+			`160000 commit ${moved}\tvendor/sub`,
+		);
 	});
 
 	test('сервер отклонил push — ошибка, ветка на месте', () => {
