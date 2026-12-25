@@ -1041,9 +1041,13 @@ connection. So a Redis that has only `requirepass` needs `REDIS_USERNAME=default
 `REDIS_URL`. A URL is passed to `ioredis` as it is, so a password in it without a username is sent as `default`.
 
 The output never holds the address, the user or the password, because Docker keeps it in the health log of the
-container: a failure prints `healthcheck error: <reason>`. The reason is the code of the system error
-(`ECONNREFUSED`, `ENOTFOUND`, `ETIMEDOUT`, `ENOENT`), the first word of an error reply of Redis (`WRONGPASS`,
-`NOAUTH`, `ERR`), or `connection failed` when there is neither.
+container. The script prints its own lines only and drops whatever `ioredis` or the runtime would write, a `DEBUG`
+trace included. A check that could not ask Redis prints `healthcheck error: <reason>`. The reason is the code of the
+system error (`ECONNREFUSED`, `ENOTFOUND`, `ETIMEDOUT`, `ENOENT`), the first word of an error reply of Redis
+(`WRONGPASS`, `NOAUTH`, `NOPERM`, `ERR`), or `connection failed` when there is neither.
+
+When Redis refuses `SELECT`, for a database number it does not have, `ioredis` goes on with database 0. The check
+prints `healthcheck warning: SELECT refused (ERR), database 0 was asked`, and the exit code is that of database 0.
 
 Percent-encode the user and the password in `REDIS_URL`: a URL that does not parse ends with
 `healthcheck error: REDIS_URL is not a valid URL`, and one that still parses may point somewhere else.
@@ -1051,7 +1055,8 @@ Percent-encode the user and the password in `REDIS_URL`: a URL that does not par
 The key belongs to the name and not to the container: after a redeploy the key of the old container answers for up to
 15 seconds, and replicas of one name answer for each other. So this check alone is no proof of a deploy.
 
-`ioredis` is a dependency of your repository: the group adds none. It has to resolve from the directory of the file
+`ioredis` is a dependency of your repository: the group adds none. The script is written for `ioredis` 6; with an
+older one the output stays as clean, but the reason may be another code. It has to resolve from the directory of the file
 in the image, that is from `node_modules` in `scripts/` or above it. The script imports nothing else of the
 repository, so copying this one file is enough. With the `knip` group add `scripts/healthcheck.mjs` to `entry` of
 your own knip config: otherwise `knip` reports the file and `ioredis` as unused.

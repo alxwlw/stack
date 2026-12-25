@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -101,6 +101,45 @@ const beforeRedis6 = (args: string[]): string | undefined => {
 	return `-ERR unknown command '${name}', with args beginning with: ${echoed}\r\n`;
 };
 
+/** Отказ на одну команду строкой ошибки Redis; остальное сервер принимает. */
+const refusing =
+	(...refusals: Array<[command: string, error: string]>) =>
+	([name = '']: string[]): string | undefined => {
+		const error = refusals.find(([command]) => command === name.toLowerCase())?.[1];
+		return error === undefined ? undefined : `-${error}\r\n`;
+	};
+
+const NOPERM = `NOPERM User ${USER} has no permissions to run this command`;
+const SELECT_WARNING = 'healthcheck warning: SELECT refused (ERR), database 0 was asked\n';
+
+// Заглушка `ioredis`: среда предупреждает с адресом, следом падает соединение.
+const WARNING_STUB = `export default class Redis {
+	on() {}
+	async connect() {
+		process.emitWarning(process.env.REDIS_URL, 'DeprecationWarning');
+		await new Promise(setImmediate);
+		throw new Error(process.env.REDIS_URL);
+	}
+	disconnect() {}
+}
+`;
+
+// Заглушка `ioredis`, который соединяется и после отказа AUTH: так ведёт себя часть версий 5.
+const AUTH_STUB = `export default class Redis {
+	on(event, listener) {
+		this.listener = listener;
+	}
+	async connect() {
+		const error = new Error('WRONGPASS invalid username-password pair');
+		this.listener(Object.assign(error, { name: 'ReplyError', command: { name: 'auth' } }));
+	}
+	async exists() {
+		throw new Error('Connection is closed.');
+	}
+	disconnect() {}
+}
+`;
+
 /** Порт, на котором никто не слушает. */
 function closedPort(): string {
 	const server = redisServer([]);
@@ -128,8 +167,8 @@ describe.each(['node', 'bun'])('healthcheck.mjs под %s', (runtime) => {
 
 	// Окружение — только PATH, HOME и заданное тестом: REDIS_* разработчика до скрипта не доходят.
 	// Запуск асинхронный: синхронный остановил бы сервер.
-	async function healthcheck(args: string[], env: Record<string, string> = {}) {
-		const child = Bun.spawn([runtime, SCRIPT, ...args], {
+	async function healthcheck(args: string[], env: Record<string, string> = {}, script = SCRIPT) {
+		const child = Bun.spawn([runtime, script, ...args], {
 			cwd,
 			env: {
 				PATH: process.env.PATH ?? '',
@@ -292,6 +331,107 @@ describe.each(['node', 'bun'])('healthcheck.mjs под %s', (runtime) => {
 			expectReason(r, 'connection failed', PASSWORD, 'Denied', '127.0.0.1');
 		} finally {
 			odd.stop();
+		}
+	});
+
+	/** Копия файла канона рядом с подставным `ioredis`. */
+	function stubbed(source: string): string {
+		const root = mkdtempSync(join(cwd, 'stub-'));
+		const module = join(root, 'node_modules', 'ioredis');
+		mkdirSync(module, { recursive: true });
+		writeFileSync(join(module, 'package.json'), '{"type":"module","exports":"./index.js"}');
+		writeFileSync(join(module, 'index.js'), source);
+		const script = join(root, 'healthcheck.mjs');
+		copyFileSync(SCRIPT, script);
+		return script;
+	}
+
+	test('ошибка не от SELECT после соединения — без предупреждения, причина своя', async () => {
+		const r = await healthcheck(['api'], {}, stubbed(AUTH_STUB));
+		expect(r.code, r.stderr).toBe(1);
+		expectReason(r, 'WRONGPASS');
+	});
+
+	test.each(['', '--throw-deprecation'])(
+		'предупреждение среды с адресом не печатается (NODE_OPTIONS=%s)',
+		async (options) => {
+			const script = stubbed(WARNING_STUB);
+			const r = await healthcheck(
+				['api'],
+				{ REDIS_URL: `redis://${USER}:${PASSWORD}@127.0.0.1:1`, NODE_OPTIONS: options },
+				script,
+			);
+			expect(r.code, r.stderr).toBe(1);
+			expectReason(r, 'connection failed', PASSWORD, '127.0.0.1');
+		},
+	);
+
+	test('отказ INFO называет пользователя — вывод пуст', async () => {
+		const limited = redisServer(['sg:service:healthy:api'], refusing(['info', NOPERM]));
+		try {
+			const r = await healthcheck(['api'], {
+				REDIS_PORT: limited.port,
+				REDIS_USERNAME: USER,
+				REDIS_PASSWORD: PASSWORD,
+			});
+			expect(limited.commands.map(([name]) => name)).toContain('info');
+			expect(r.code, r.stderr).toBe(0);
+			expect(r.stdout + r.stderr).toBe('');
+		} finally {
+			limited.stop();
+		}
+	});
+
+	test('DEBUG ioredis не печатает адрес и AUTH', async () => {
+		const r = await healthcheck(['api'], {
+			DEBUG: 'ioredis:*',
+			REDIS_USERNAME: USER,
+			REDIS_PASSWORD: PASSWORD,
+		});
+		expect(authArgs()).toEqual([USER, PASSWORD]);
+		expect(r.code, r.stderr).toBe(0);
+		expect(r.stdout + r.stderr).toBe('');
+	});
+
+	test('отказ SELECT — предупреждение, ключ спрошен в базе 0', async () => {
+		const single = redisServer(
+			['sg:service:healthy:api'],
+			refusing(['select', 'ERR DB index is out of range']),
+		);
+		try {
+			const r = await healthcheck(['api'], { REDIS_PORT: single.port, REDIS_DB: '3' });
+			expect(single.commands).toContainEqual(['select', '3']);
+			expect(r.code, r.stderr).toBe(0);
+			expect(r.stdout).toBe('');
+			expect(r.stderr).toBe(SELECT_WARNING);
+		} finally {
+			single.stop();
+		}
+	});
+
+	test('после отказа SELECT поздняя ошибка называет свою причину', async () => {
+		const single = redisServer(
+			[],
+			refusing(['select', 'ERR DB index is out of range'], ['exists', NOPERM]),
+		);
+		try {
+			const r = await healthcheck(['api'], { REDIS_PORT: single.port, REDIS_DB: '3' });
+			expect(r.code, r.stderr).toBe(1);
+			expect(r.stdout).toBe('');
+			expect(r.stderr).toBe(`${SELECT_WARNING}healthcheck error: NOPERM\n`);
+		} finally {
+			single.stop();
+		}
+	});
+
+	test('отказ EXISTS после соединения — первое слово ответа', async () => {
+		const limited = redisServer([], refusing(['exists', NOPERM]));
+		try {
+			const r = await healthcheck(['api'], { REDIS_PORT: limited.port });
+			expect(r.code, r.stderr).toBe(1);
+			expectReason(r, 'NOPERM', '127.0.0.1');
+		} finally {
+			limited.stop();
 		}
 	});
 
