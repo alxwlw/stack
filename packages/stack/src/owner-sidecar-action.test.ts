@@ -42,7 +42,7 @@ container\\ *State*) echo "$FAKE_STATE" ;;
 run\\ *)
 	# «Демон»: create принят и доделывается, даже если CLI убьют.
 	if [ -n "$FAKE_RUN_DAEMON" ]; then
-		( sleep 1; : > "$FAKE_CREATED" ) </dev/null >/dev/null 2>&1 &
+		( sleep 3; : > "$FAKE_CREATED" ) </dev/null >/dev/null 2>&1 &
 		exec sleep 5
 	fi
 	# Долгое скачивание: маркер — это контейнер, созданный уже после него.
