@@ -3,4 +3,5 @@
 import { removeContainer } from './lib.mjs';
 
 const name = process.env.STATE_name;
-if (name) removeContainer(name);
+// После отмены во время `docker run` контейнер может ещё только создаваться.
+if (name) await removeContainer(name, process.env.STATE_cancelled ? 10_000 : 0);

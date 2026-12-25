@@ -1,6 +1,7 @@
 // @ts-check
 // Разбор входов, сеть раннера и вызовы docker. Зависимостей нет: action идёт на раннере без установки.
 import { spawnSync } from 'node:child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 /**
  * @typedef {object} Inputs
@@ -210,15 +211,30 @@ export function outcome(run) {
  * `--volumes` — иначе анонимный том образа остаётся. Неудача не роняет джобу: уборка — не повод краснеть зелёной.
  *
  * @param {string} name
+ * @param {number} [waitMs] сколько ждать контейнера, которого ещё нет: после отмены демон создаёт его с опозданием
  */
-export function removeContainer(name) {
-	const run = docker(['rm', '--force', '--volumes', name], { timeout: 60_000 });
-	console.log(
-		run.status === 0
-			? `sidecar: контейнер ${name} удалён`
-			: annotation(
-					'warning',
-					`контейнер ${name} не удалён: ${outcome(run)}; найти: docker ps --all --filter label=stack.sidecar`,
-				),
-	);
+export async function removeContainer(name, waitMs = 0) {
+	const deadline = Date.now() + waitMs;
+	for (;;) {
+		const run = docker(['rm', '--force', '--volumes', name], { timeout: 60_000 });
+		// `rm --force` отсутствующего кончается кодом 0; удалённое имя он называет в stdout.
+		if (run.status === 0 && run.stdout.trim() !== '') {
+			console.log(`sidecar: контейнер ${name} удалён`);
+			return;
+		}
+		const rest = deadline - Date.now();
+		if (rest <= 0) {
+			if (run.status !== 0) {
+				console.log(
+					annotation(
+						'warning',
+						`контейнер ${name} не удалён: ${outcome(run)}; найти: docker ps --all --filter label=stack.sidecar`,
+					),
+				);
+			} else if (waitMs > 0) console.log(`sidecar: контейнер ${name} не появился`);
+			else console.log(`sidecar: контейнера ${name} уже нет`);
+			return;
+		}
+		await sleep(Math.min(1000, rest));
+	}
 }

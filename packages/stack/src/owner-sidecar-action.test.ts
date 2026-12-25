@@ -35,10 +35,16 @@ const DOCKER = `
 case "$1 $*" in
 container\\ *NetworkSettings*)
 	[ "$FAKE_NETWORKS" != killed ] || kill -9 $$
+	[ -z "$FAKE_VANISH" ] || /bin/rm "$0"
 	[ -n "$FAKE_NETWORKS" ] || { echo "No such container" >&2; exit 1; }
 	echo "$FAKE_NETWORKS" ;;
 container\\ *State*) echo "$FAKE_STATE" ;;
 run\\ *)
+	# «Демон»: create принят и доделывается, даже если CLI убьют.
+	if [ -n "$FAKE_RUN_DAEMON" ]; then
+		( sleep 1; : > "$FAKE_CREATED" ) </dev/null >/dev/null 2>&1 &
+		exec sleep 5
+	fi
 	# Долгое скачивание: маркер — это контейнер, созданный уже после него.
 	[ -z "$FAKE_RUN_SLEEP" ] || { sleep "$FAKE_RUN_SLEEP"; : > "$FAKE_CREATED"; }
 	[ -z "$FAKE_RUN_ERR" ] || echo "$FAKE_RUN_ERR" >&2
@@ -60,7 +66,13 @@ logs\\ *)
 	printf '::error::из лога\\nконец лога' ;;
 rm\\ *)
 	[ "$FAKE_RM_CODE" != killed ] || kill -9 $$
-	[ "$FAKE_RM_CODE" = 0 ] || { echo "$FAKE_RM_ERR" >&2; exit "$FAKE_RM_CODE"; } ;;
+	[ "$FAKE_RM_CODE" = 0 ] || { echo "$FAKE_RM_ERR" >&2; exit "$FAKE_RM_CODE"; }
+	# Как настоящий: имя удалённого в stdout, отсутствующий — код 0 без вывода.
+	if [ -n "$FAKE_RUN_DAEMON" ]; then
+		[ -e "$FAKE_CREATED" ] || exit 0
+		/bin/rm "$FAKE_CREATED"
+	fi
+	[ -n "$FAKE_RM_GONE" ] || echo "$4" ;;
 esac
 `;
 
@@ -96,6 +108,9 @@ function runner(over: Record<string, string> = {}) {
 		FAKE_RUN_CODE: '0',
 		FAKE_RUN_SLEEP: '',
 		FAKE_RUN_ERR: '',
+		FAKE_RUN_DAEMON: '',
+		FAKE_RM_GONE: '',
+		FAKE_VANISH: '',
 		FAKE_CREATED: join(dir, 'created'),
 		FAKE_LOGS_ERR: '',
 		FAKE_EXEC_DELAY: '',
@@ -336,6 +351,51 @@ describe('sidecar: готовность', () => {
 		},
 	);
 
+	test.concurrent('отмена после принятого create: post дожидается контейнера и удаляет', async () => {
+		const r = runner({ FAKE_RUN_DAEMON: '1' });
+		const main = start('main', r.env);
+		await until(() => r.called('run').length > 0);
+		main.kill('SIGINT');
+		expect(await main.exited).toBe(130);
+		const state = Object.fromEntries(
+			readFileSync(r.env.GITHUB_STATE as string, 'utf8')
+				.trim()
+				.split('\n')
+				.map((line) => [`STATE_${line.split('=')[0]}`, line.split('=')[1] as string]),
+		);
+		const res = await step('post', { ...r.env, ...state });
+		expect(res.out).toBe(`sidecar: контейнер ${r.name()} удалён\n`);
+		expect(existsSync(r.env.FAKE_CREATED as string)).toBe(false);
+		expect(r.called('rm').length).toBeGreaterThan(1);
+	});
+
+	// Функция напрямую: post ждёт 10 с, и через него эти два случая удлинили бы файл.
+	test.concurrent.each<[string, Record<string, string>, string]>([
+		['не появился', { FAKE_RM_GONE: '1' }, 'sidecar: контейнер stack-sidecar-abc не появился'],
+		[
+			'rm падает весь срок',
+			{ FAKE_RM_CODE: '1' },
+			'::warning::sidecar: контейнер stack-sidecar-abc не удалён: код 1, вывод: daemon busy; найти: docker ps --all --filter label=stack.sidecar',
+		],
+	])('уборка с ожиданием, контейнер %s: повторы до предела', async (_, over, line) => {
+		const r = runner(over);
+		const lib = JSON.stringify(join(DIR, 'lib.mjs'));
+		const proc = Bun.spawn(
+			[
+				NODE,
+				'--input-type=module',
+				'--eval',
+				`import { removeContainer } from ${lib}; await removeContainer('stack-sidecar-abc', 1500);`,
+			],
+			{ env: r.env, stdout: 'pipe' },
+		);
+		const started = performance.now();
+		expect(await new Response(proc.stdout).text()).toBe(`${line}\n`);
+		expect(performance.now() - started).toBeGreaterThan(1400);
+		// Сразу, через секунду и на пределе.
+		expect(r.called('rm')).toHaveLength(3);
+	});
+
 	test.concurrent('health-url: сервер молчит — проба не переживает timeout', async () => {
 		using server = Bun.serve({
 			port: 0,
@@ -516,6 +576,15 @@ describe('sidecar: уборка', () => {
 		expect(res.out).toBe(`sidecar: контейнер ${name} удалён\n`);
 	});
 
+	test('post после отказа main, который сам всё убрал: уже нет, одним вызовом', async () => {
+		const r = runner({ FAKE_RUN_CODE: '125' });
+		const main = await step('main', r.env);
+		expect(main.out).toContain(`sidecar: контейнер ${r.name()} удалён\n`);
+		const res = await step('post', { ...r.env, STATE_name: r.name(), FAKE_RM_GONE: '1' });
+		expect(res.out).toBe(`sidecar: контейнера ${r.name()} уже нет\n`);
+		expect(r.called('rm')).toHaveLength(2);
+	});
+
 	test('после docker run SIGINT снова убивает main сразу', async () => {
 		const r = runner({ FAKE_EXEC_OK_FROM: '1000', INPUT_TIMEOUT: '20' });
 		const main = start('main', r.env);
@@ -607,6 +676,15 @@ describe('sidecar: отказы до docker run', () => {
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
 		expect(errors(res.out)).toEqual(['::error::sidecar: docker не ответил: SIGKILL']);
+		expect(r.called('run')).toEqual([]);
+	});
+
+	test('docker пропал перед run: отказ называет ENOENT', async () => {
+		const r = runner({ FAKE_VANISH: '1' });
+		// В PATH только подставной: после его удаления настоящий docker машины найтись не должен.
+		const res = await step('main', { ...r.env, PATH: r.env.PATH?.split(':')[0] as string });
+		expect(res.code).toBe(1);
+		expect(errors(res.out)).toEqual(['::error::sidecar: docker run завершился с кодом ENOENT']);
 		expect(r.called('run')).toEqual([]);
 	});
 

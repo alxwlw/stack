@@ -142,7 +142,9 @@ function dockerRun(args) {
 		/** @param {NodeJS.Signals} signal */
 		const cancel = (signal) => {
 			cancelled = signal === 'SIGINT' ? 130 : 143;
-			// SIGKILL: раннер даёт секунды, а создавать контейнер, кроме этого CLI, некому.
+			// Принятый демоном create смерть CLI не отменяет: по этой пометке post дождётся контейнера и уберёт его.
+			appendFileSync(String(process.env.GITHUB_STATE), 'cancelled=1\n');
+			// SIGKILL: раннер даёт секунды.
 			child.kill('SIGKILL');
 		};
 		/** @param {string | number | undefined} failed */
@@ -205,7 +207,7 @@ async function main() {
 		);
 	} catch (e) {
 		printLogs(name);
-		removeContainer(name);
+		await removeContainer(name);
 		throw e;
 	}
 }
