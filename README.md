@@ -1040,8 +1040,11 @@ bare `REDIS_PASSWORD` would be `AUTH` as the user `default`, and where that user
 connection. So a Redis that has only `requirepass` needs `REDIS_USERNAME=default` next to the password, or
 `REDIS_URL`. A URL is passed to `ioredis` as it is, so a password in it without a username is sent as `default`.
 
-Percent-encode the user and the password in `REDIS_URL`: a URL that does not parse ends in an error that prints it
-whole, password included, and Docker keeps that output in the health log of the container.
+Percent-encode the user and the password in `REDIS_URL`. A URL that does not parse ends with code `1` and the line
+`healthcheck error: REDIS_URL is not a valid URL`. One that still parses can mean another address: with an unencoded
+`/` after leading digits of a password the user name is read as the host, and the connection error names it. Start the
+URL with `redis://` or `rediss://`: with `http://`, for one, `ioredis` takes the rest for a socket path, and its error
+prints it, password included, to the health log Docker keeps for the container.
 
 The key belongs to the name and not to the container: after a redeploy the key of the old container answers for up to
 15 seconds, and replicas of one name answer for each other. So this check alone is no proof of a deploy.

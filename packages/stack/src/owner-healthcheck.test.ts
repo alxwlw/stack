@@ -7,6 +7,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 // Файл канона запускается с места: отсюда `ioredis` находится в node_modules пакета.
 const SCRIPT = join(import.meta.dir, '..', 'canon', 'files', 'scripts', 'healthcheck.mjs');
 const PASSWORD = 's3cret-pw';
+const USER = 'hcuser';
+const WRONGPASS = '-WRONGPASS invalid username-password pair or user is disabled.\r\n';
 
 const INFO = '# Server\r\nredis_version:7.4.0\r\nloading:0\r\n';
 const HELLO = '%2\r\n+server\r\n+redis\r\n+proto\r\n:3\r\n';
@@ -35,11 +37,16 @@ function parseCommand(data: Buffer): { args: string[]; size: number } | undefine
 	return { args, size: offset };
 }
 
+// AUTH приходит отдельной командой или внутри `hello 3`
+const isAuth = (word: string): boolean => word.toLowerCase() === 'auth';
+
 /** Сервер RESP в процессе теста: запоминает команды и число подключений. */
-function redisServer(keys: string[]) {
+function redisServer(keys: string[], { denyAuth = false } = {}) {
 	const commands: string[][] = [];
 	let connections = 0;
-	const reply = ([name = '', key = '']: string[]): string => {
+	const reply = (args: string[]): string => {
+		const [name = '', key = ''] = args;
+		if (denyAuth && args.some(isAuth)) return WRONGPASS;
 		switch (name.toLowerCase()) {
 			case 'hello':
 				return HELLO;
@@ -115,19 +122,28 @@ describe.each(['node', 'bun'])('healthcheck.mjs под %s', (runtime) => {
 				REDIS_PORT: redis.port,
 				...env,
 			},
-			stdout: 'ignore',
+			stdout: 'pipe',
 			stderr: 'pipe',
 			timeout: 4000,
 		});
-		const [code, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
-		return { code, stderr };
+		const [code, stdout, stderr] = await Promise.all([
+			child.exited,
+			new Response(child.stdout).text(),
+			new Response(child.stderr).text(),
+		]);
+		return { code, stdout, stderr };
+	}
+
+	// Адрес, имя и пароль не попадают ни в один из потоков: их хранит health log контейнера.
+	function expectHidden(r: { stdout: string; stderr: string }, ...secrets: string[]): void {
+		for (const secret of ['redis://', USER, ...secrets]) {
+			expect(r.stdout + r.stderr).not.toContain(secret);
+		}
 	}
 
 	const commandAt = (name: string): number =>
 		redis.commands.findIndex(([first = '']) => first.toLowerCase() === name);
 	const sent = (name: string): string[] | undefined => redis.commands[commandAt(name)];
-	// AUTH приходит отдельной командой или внутри `hello 3`
-	const isAuth = (word: string): boolean => word.toLowerCase() === 'auth';
 	const authAt = (): number => redis.commands.findIndex((args) => args.some(isAuth));
 	const authArgs = (): string[] | undefined => {
 		const args = redis.commands[authAt()];
@@ -160,6 +176,47 @@ describe.each(['node', 'bun'])('healthcheck.mjs под %s', (runtime) => {
 		expect(r.code, r.stderr).toBe(1);
 		expect(r.stderr).toContain('healthcheck error:');
 	});
+
+	test('REDIS_URL, который не разбирается, не печатается', async () => {
+		const r = await healthcheck(['api'], {
+			REDIS_URL: `redis://${USER}:SEC/RETPW@127.0.0.1:6379/0`,
+		});
+		expect(r.code, r.stderr).toBe(1);
+		expectHidden(r, 'SEC', 'RETPW');
+		expect(r.stderr).toBe('healthcheck error: REDIS_URL is not a valid URL\n');
+		expect(r.stdout).toBe('');
+	});
+
+	test('соединение по URL с паролем отклонено — пароль не печатается', async () => {
+		const r = await healthcheck(['api'], {
+			REDIS_URL: `redis://${USER}:${PASSWORD}@127.0.0.1:${closedPort()}/0`,
+		});
+		expect(r.code, r.stderr).toBe(1);
+		expect(r.stderr).toContain('healthcheck error:');
+		// адрес разобрался — причина остаётся своей
+		expect(r.stderr).not.toContain('not a valid URL');
+		expectHidden(r, PASSWORD);
+	});
+
+	test.each(['REDIS_URL', 'REDIS_USERNAME'])(
+		'отказ AUTH через %s — пароль не печатается',
+		async (source) => {
+			const denying = redisServer([], { denyAuth: true });
+			try {
+				const env: Record<string, string> =
+					source === 'REDIS_URL'
+						? { REDIS_URL: `redis://${USER}:${PASSWORD}@127.0.0.1:${denying.port}/0` }
+						: { REDIS_PORT: denying.port, REDIS_USERNAME: USER, REDIS_PASSWORD: PASSWORD };
+				const r = await healthcheck(['api'], env);
+				expect(denying.commands.find((args) => args.some(isAuth))).toContain(PASSWORD);
+				expect(r.code, r.stderr).toBe(1);
+				expect(r.stderr).toContain('healthcheck error:');
+				expectHidden(r, PASSWORD);
+			} finally {
+				denying.stop();
+			}
+		},
+	);
 
 	test('без имени сервиса — код 2, к серверу не подключается', async () => {
 		const r = await healthcheck([]);

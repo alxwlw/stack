@@ -47,18 +47,22 @@ const commonOpts = {
 	maintNotifications: 'disabled',
 };
 
-const redis =
-	typeof connOpts === 'string'
-		? new Redis(connOpts, commonOpts)
-		: new Redis({ ...commonOpts, ...connOpts });
-
+let redis;
 try {
+	redis =
+		typeof connOpts === 'string'
+			? new Redis(connOpts, commonOpts)
+			: new Redis({ ...commonOpts, ...connOpts });
 	await redis.connect();
 	const exists = await redis.exists(`sg:service:healthy:${service}`);
 	process.exit(exists === 1 ? 0 : 1);
 } catch (err) {
-	console.error('healthcheck error:', err instanceof Error ? err.message : err);
+	let reason = err instanceof Error ? err.message : err;
+	// No client yet: the constructor refused REDIS_URL, and its error can quote the URL, password
+	// included. Docker keeps this output in the health log of the container.
+	if (!redis && typeof connOpts === 'string') reason = 'REDIS_URL is not a valid URL';
+	console.error('healthcheck error:', reason);
 	process.exit(1);
 } finally {
-	redis.disconnect();
+	redis?.disconnect();
 }
