@@ -68,8 +68,9 @@ test('README: пример джобы с sidecar — рабочий', () => {
 		]),
 	);
 	expect(() => readInputs(env)).not.toThrow();
-	// Выражение целиком: опечатка вида `steps.pg.output.host` не подошла бы под образец годной ссылки и прошла бы мимо.
-	const used = [...yaml.matchAll(/\$\{\{\s*(steps\..*?)\s*\}\}/g)].map(([, ref]) => ref ?? '');
+	// Каждое выражение примера целиком: опечатка вида `step.pg…` или `steps.pg.output…` не подошла бы под образец
+	// годной ссылки и прошла бы мимо.
+	const used = [...yaml.matchAll(/\$\{\{\s*(.*?)\s*\}\}/g)].map(([, ref]) => ref ?? '');
 	expect(used.length).toBeGreaterThan(0);
 	const known = new Set(
 		Object.keys(outputs).map((name) => `steps.${calls[0]?.id}.outputs.${name}`),
