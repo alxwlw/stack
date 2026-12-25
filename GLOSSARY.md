@@ -44,6 +44,14 @@ _Avoid_: canon config, canon options
 A file the canon places at a path (`dest`) in a consumer, listed in `canon/manifest.json` and stored under `canon/files/`. Its strategy is either **verbatim** (the consumer's copy must equal the canon's byte for byte) or **seed** (`create-if-absent`: written once, then owned by the consumer, and only its absence is drift; not the seed of a **Fixture**, which holds no canon file). A seed may name `satisfiedBy` paths, other legitimate names that already close the seeding. Three seeds — the gitleaks seed, `.oxlintrc.json` and `tsconfig.options.json` — have to keep extending the canon file or preset they are created with, and so do the oxlint seed's other names, .oxlintrc.jsonc and `oxlint.config.{ts,mts}`: present without that link, such a file is a `canon-not-extended` finding, which `sync` does not fix and an exception on the file holds (the seeds are named in the canon's settings under `rules.canon-not-extended.seeds` — each entry is keyed by a seed's `dest` or `satisfiedBy` path and is of one of three kinds: `gitleaks`, built in; `json-extends`, the preset's package and the finding text; `module-import`, the package the module has to import statically and the finding text; `checkSeedExtends` in `packages/engine/src/seed-extends.ts`). The Renovate seed is under its own rule, `renovate-preset`, which no exception holds. The manifest is checked where it is read (`readCanonSource`): a profile outside the settings' `profiles`, a strategy outside `SYNC_STRATEGIES`, `satisfiedBy` on a verbatim file, an unknown key of an entry, or a `dest` listed twice for one profile is an error of the package, not a finding. `CanonFile`, `SyncStrategy`, `SYNC_STRATEGIES` in `packages/engine/src/canon.ts`; `planFiles` in `packages/engine/src/files.ts`.
 _Avoid_: template (for a verbatim file), config file
 
+**Environment branch**:
+`env/production` or `env/staging`, the branch that points at the commit deployed to that environment, while the floating tag of each image points at the image of that commit; the tags are moved first and the branch is pushed after them. The **Canon file** that moves both is `packages/stack/canon/files/scripts/ci/deploy-env.sh` (group `deploy`).
+_Avoid_: deploy branch, release branch
+
+**Readiness key**:
+`sg:service:healthy:<name>`, the Redis key that says a service is ready while it exists; the service writes it with an expiry, and the container healthcheck only asks for it. The **Canon file** that asks is `packages/stack/canon/files/scripts/healthcheck.mjs` (group `healthcheck`).
+_Avoid_: heartbeat, health key
+
 **Catalog**:
 A set of pinned dependency versions for a consumer's `pnpm-workspace.yaml#catalogs`, one catalog for `dev` (every consumer) and one per catalog group enabled in `with`; only its **Needed entries** land there. `CanonCatalogs` in `packages/engine/src/canon.ts`, `planCatalogs` in `packages/engine/src/catalogs.ts`.
 _Avoid_: version list, lockfile
