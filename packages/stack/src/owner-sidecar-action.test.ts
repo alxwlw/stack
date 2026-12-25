@@ -585,6 +585,13 @@ describe('sidecar: уборка', () => {
 		expect(r.called('rm')).toHaveLength(2);
 	});
 
+	test('docker run не создал контейнер: main пишет «уже нет», а не «удалён»', async () => {
+		const r = runner({ FAKE_RUN_CODE: '125', FAKE_RM_GONE: '1' });
+		const res = await step('main', r.env);
+		expect(res.out).toContain(`sidecar: контейнера ${r.name()} уже нет\n`);
+		expect(r.called('rm')).toHaveLength(1);
+	});
+
 	test('после docker run SIGINT снова убивает main сразу', async () => {
 		const r = runner({ FAKE_EXEC_OK_FROM: '1000', INPUT_TIMEOUT: '20' });
 		const main = start('main', r.env);
