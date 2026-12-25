@@ -1040,11 +1040,13 @@ bare `REDIS_PASSWORD` would be `AUTH` as the user `default`, and where that user
 connection. So a Redis that has only `requirepass` needs `REDIS_USERNAME=default` next to the password, or
 `REDIS_URL`. A URL is passed to `ioredis` as it is, so a password in it without a username is sent as `default`.
 
-Percent-encode the user and the password in `REDIS_URL`. A URL that does not parse ends with code `1` and the line
-`healthcheck error: REDIS_URL is not a valid URL`. One that still parses can mean another address: with an unencoded
-`/` after leading digits of a password the user name is read as the host, and the connection error names it. Start the
-URL with `redis://` or `rediss://`: with `http://`, for one, `ioredis` takes the rest for a socket path, and its error
-prints it, password included, to the health log Docker keeps for the container.
+The output never holds the address, the user or the password, because Docker keeps it in the health log of the
+container: a failure prints `healthcheck error: <reason>`. The reason is the code of the system error
+(`ECONNREFUSED`, `ENOTFOUND`, `ETIMEDOUT`, `ENOENT`), the first word of an error reply of Redis (`WRONGPASS`,
+`NOAUTH`, `ERR`), or `connection failed` when there is neither.
+
+Percent-encode the user and the password in `REDIS_URL`: a URL that does not parse ends with
+`healthcheck error: REDIS_URL is not a valid URL`, and one that still parses may point somewhere else.
 
 The key belongs to the name and not to the container: after a redeploy the key of the old container answers for up to
 15 seconds, and replicas of one name answer for each other. So this check alone is no proof of a deploy.
@@ -1071,7 +1073,7 @@ HEALTHCHECK --interval=10s --timeout=5s --retries=3 CMD ["bun", "scripts/healthc
 Keep the `--timeout` (`timeout` in a compose file): the script sets no deadline on a reply, so against a Redis that
 accepted the connection and stays silent it does not end by itself.
 
-Exit codes: `0` — the key exists; `1` — it does not, or Redis could not be asked (then the error is on stderr); `2` —
+Exit codes: `0` — the key exists; `1` — it does not, or Redis could not be asked (then the reason is on stderr); `2` —
 no service name.
 
 ## CI

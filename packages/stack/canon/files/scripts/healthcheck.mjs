@@ -5,6 +5,10 @@
 // sg:service:healthy:<service-name>. Exit 0 — the key exists; 1 — it does not, or Redis could not
 // be asked; 2 — no service name.
 //
+// A failure prints `healthcheck error: <reason>`, and the reason is a fixed text or an error code,
+// never the text of an error: it can quote the address, the user or the password, and Docker keeps
+// this output in the health log of the container.
+//
 // Connection: REDIS_URL when it is set and not empty; otherwise REDIS_HOST (localhost),
 // REDIS_PORT (6379), REDIS_USERNAME, REDIS_PASSWORD and REDIS_DB (0).
 //
@@ -47,20 +51,32 @@ const commonOpts = {
 	maintNotifications: 'disabled',
 };
 
+// Only the code of a system error or the first word of a Redis reply: a message is never printed.
+function reasonOf(error) {
+	if (typeof error?.code === 'string') return error.code;
+	const reply = error?.name === 'ReplyError' ? /^[A-Z]+\b/.exec(error.message) : null;
+	return reply ? reply[0] : 'connection failed';
+}
+
 let redis;
+let firstError;
 try {
 	redis =
 		typeof connOpts === 'string'
 			? new Redis(connOpts, commonOpts)
 			: new Redis({ ...commonOpts, ...connOpts });
+	// Without a listener ioredis prints every error whole. And `connect()` rejects only with
+	// "Connection is closed.": the cause is in the first event.
+	redis.on('error', (err) => {
+		firstError ??= err;
+	});
 	await redis.connect();
 	const exists = await redis.exists(`sg:service:healthy:${service}`);
 	process.exit(exists === 1 ? 0 : 1);
 } catch (err) {
-	let reason = err instanceof Error ? err.message : err;
-	// No client yet: the constructor refused REDIS_URL, and its error can quote the URL, password
-	// included. Docker keeps this output in the health log of the container.
-	if (!redis && typeof connOpts === 'string') reason = 'REDIS_URL is not a valid URL';
+	// No client yet: the constructor refused REDIS_URL.
+	const badUrl = !redis && typeof connOpts === 'string';
+	const reason = badUrl ? 'REDIS_URL is not a valid URL' : reasonOf(firstError ?? err);
 	console.error('healthcheck error:', reason);
 	process.exit(1);
 } finally {
