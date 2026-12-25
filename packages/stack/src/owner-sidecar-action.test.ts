@@ -1,0 +1,484 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { hostname, tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { describe, expect, test } from 'bun:test';
+import { parse as parseYaml } from 'yaml';
+
+import {
+	containerId,
+	parseEnv,
+	readInputs,
+	runnerNetwork,
+	splitWords,
+} from '../../../.github/actions/sidecar/lib.mjs';
+import { fakeBin, ROOT } from '../../engine/src/testkit.ts';
+
+const DIR = join(ROOT, '.github/actions/sidecar');
+
+type Input = { description?: string; required?: boolean; default?: string };
+type Action = {
+	runs: Record<string, string>;
+	inputs: Record<string, Input>;
+	outputs: Record<string, { description?: string }>;
+};
+const action = (): Action => parseYaml(readFileSync(join(DIR, 'action.yml'), 'utf8')) as Action;
+
+// Настоящий бинарь, а не шим proto: окружение шагов ниже собрано с нуля, и шиму его не хватит.
+const NODE = spawnSync('node', ['-p', 'process.execPath'], { encoding: 'utf8' }).stdout.trim();
+
+// Подставной docker: пишет каждый вызов в журнал аргумент за аргументом и отвечает по FAKE_*.
+const DOCKER = `
+{ printf '[%s]' "$@"; echo; } >> "$FAKE_JOURNAL"
+case "$1 $*" in
+container\\ *NetworkSettings*)
+	[ -n "$FAKE_NETWORKS" ] || { echo "No such container" >&2; exit 1; }
+	echo "$FAKE_NETWORKS" ;;
+container\\ *State*) echo "$FAKE_STATE" ;;
+run\\ *) echo 0123abcd; exit "$FAKE_RUN_CODE" ;;
+port\\ *)
+	[ -n "$FAKE_PORT" ] || { echo "no public port" >&2; exit 1; }
+	echo "$FAKE_PORT" ;;
+exec\\ *)
+	n=$(grep -c '^\\[exec\\]' "$FAKE_JOURNAL")
+	[ "$n" -ge "$FAKE_EXEC_OK_FROM" ] && exit 0
+	printf '%b' "$FAKE_EXEC_OUT" >&2; exit 2 ;;
+logs\\ *) printf '::error::из лога\\nконец лога' ;;
+rm\\ *) [ "$FAKE_RM_CODE" = 0 ] || { echo "daemon busy" >&2; exit "$FAKE_RM_CODE"; } ;;
+esac
+`;
+
+function runner(over: Record<string, string> = {}) {
+	const dir = mkdtempSync(join(tmpdir(), 'stack-sidecar-'));
+	const files = {
+		journal: join(dir, 'journal'),
+		output: join(dir, 'output'),
+		state: join(dir, 'state'),
+	};
+	for (const path of Object.values(files)) writeFileSync(path, '');
+	const inputs = Object.fromEntries(
+		Object.entries(action().inputs).map(([name, i]) => [
+			`INPUT_${name.toUpperCase()}`,
+			i.default ?? '',
+		]),
+	);
+	const env: Record<string, string> = {
+		PATH: `${fakeBin({ docker: DOCKER }).path}:/usr/bin:/bin`,
+		HOME: dir,
+		GITHUB_OUTPUT: files.output,
+		GITHUB_STATE: files.state,
+		GITHUB_REPOSITORY: 'acme/app',
+		GITHUB_RUN_ID: '42',
+		GITHUB_JOB: 'test',
+		...inputs,
+		INPUT_IMAGE: 'postgres:18-alpine',
+		INPUT_PORT: '5432',
+		'INPUT_HEALTH-CMD': 'pg_isready',
+		FAKE_JOURNAL: files.journal,
+		FAKE_NETWORKS: '{"ci-net":{}}',
+		FAKE_STATE: 'true 0',
+		FAKE_RUN_CODE: '0',
+		FAKE_PORT: '127.0.0.1:32768',
+		FAKE_EXEC_OK_FROM: '1',
+		FAKE_EXEC_OUT: 'no response',
+		FAKE_RM_CODE: '0',
+		...over,
+	};
+	const calls = () => readFileSync(files.journal, 'utf8').split('\n').filter(Boolean);
+	return {
+		env,
+		calls,
+		called: (verb: string) => calls().filter((c) => c.startsWith(`[${verb}]`)),
+		output: () => readFileSync(files.output, 'utf8'),
+		name: () => /^name=(.*)$/m.exec(readFileSync(files.state, 'utf8'))?.[1] ?? '',
+	};
+}
+
+type Runner = ReturnType<typeof runner>;
+
+const start = (script: 'main' | 'post', env: Record<string, string>) =>
+	Bun.spawn([NODE, join(DIR, `${script}.mjs`)], { env, stdout: 'pipe', stderr: 'pipe' });
+
+async function step(script: 'main' | 'post', env: Record<string, string>) {
+	const started = performance.now();
+	const proc = start(script, env);
+	const [out, err, code] = await Promise.all([
+		new Response(proc.stdout).text(),
+		new Response(proc.stderr).text(),
+		proc.exited,
+	]);
+	return { code, out, err, ms: performance.now() - started };
+}
+
+const errors = (out: string) => out.split('\n').filter((l) => l.startsWith('::error::sidecar: '));
+const removal = (r: Runner) => `[rm][--force][--volumes][${r.name()}]`;
+
+describe('sidecar: action.yml', () => {
+	test('node24, main и post без post-if; входы, умолчания и выходы', () => {
+		const { runs, inputs, outputs } = action();
+		expect(runs).toEqual({ using: 'node24', main: 'main.mjs', post: 'post.mjs' });
+		expect(Object.entries(inputs).map(([name, i]) => [name, i.required, i.default])).toStrictEqual([
+			['image', true, undefined],
+			['port', true, undefined],
+			['env', false, ''],
+			['options', false, ''],
+			['args', false, ''],
+			['health-cmd', false, ''],
+			['health-url', false, ''],
+			['timeout', false, '60'],
+		]);
+		expect(Object.keys(outputs)).toEqual(['host', 'port']);
+	});
+});
+
+describe('sidecar: сеть и адрес', () => {
+	test('раннер в контейнере: сеть раннера, host — имя контейнера, port — из входа', async () => {
+		const r = runner();
+		const res = await step('main', r.env);
+		expect(res.code).toBe(0);
+		const self = containerId(readFileSync('/proc/self/mountinfo', 'utf8')) ?? hostname();
+		expect(r.calls()[0]).toBe(
+			`[container][inspect][--format][{{json .NetworkSettings.Networks}}][${self}]`,
+		);
+		expect(r.called('run')[0]).toContain('[--network][ci-net]');
+		expect(r.called('run')[0]).not.toContain('[--publish]');
+		expect(r.called('exec')).toEqual([`[exec][${r.name()}][sh][-c][pg_isready]`]);
+		expect(r.called('port')).toEqual([]);
+		expect(r.output()).toBe(`host=${r.name()}\nport=5432\n`);
+		expect(res.out).toContain(`sidecar: ${r.name()} (postgres:18-alpine) готов за `);
+		expect(res.out).toContain(`${r.name()}:5432`);
+		expect(r.called('rm')).toEqual([]);
+	});
+
+	test.each([
+		['на машине (inspect — код 1)', ''],
+		['в контейнере с сетью host', '{"host":{}}'],
+	])('раннер %s: порт публикуется на 127.0.0.1', async (_, networks) => {
+		const r = runner({ FAKE_NETWORKS: networks });
+		const res = await step('main', r.env);
+		expect(res.code).toBe(0);
+		expect(r.called('run')[0]).toContain('[--publish][127.0.0.1::5432]');
+		expect(r.called('run')[0]).not.toContain('[--network]');
+		expect(r.called('port')).toEqual([`[port][${r.name()}][5432/tcp]`]);
+		expect(r.output()).toBe('host=127.0.0.1\nport=32768\n');
+	});
+
+	test('сети bridge и ci-net: берётся не bridge', async () => {
+		const r = runner({ FAKE_NETWORKS: '{"bridge":{},"ci-net":{}}' });
+		expect((await step('main', r.env)).code).toBe(0);
+		expect(r.called('run')[0]).toContain('[--network][ci-net]');
+	});
+
+	test('только bridge: отказ, контейнер не запускается', async () => {
+		const r = runner({ FAKE_NETWORKS: '{"bridge":{}}' });
+		const res = await step('main', r.env);
+		expect(res.code).toBe(1);
+		expect(errors(res.out)).toEqual([
+			'::error::sidecar: раннер стоит в сети bridge, имена контейнеров в ней не работают: дайте ему свою сеть',
+		]);
+		expect(r.called('run')).toEqual([]);
+	});
+
+	test('runnerNetwork: host — раннер на машине, без пригодной сети — отказ', () => {
+		expect(runnerNetwork({ host: {} })).toBeUndefined();
+		expect(runnerNetwork({ bridge: {}, a: {}, b: {} })).toBe('a');
+		expect(() => runnerNetwork({})).toThrow('раннер стоит в сети bridge');
+	});
+});
+
+describe('sidecar: docker run', () => {
+	test('весь список аргументов: свои флаги, env, options, образ, args', async () => {
+		const r = runner({
+			INPUT_ENV: 'A=1',
+			INPUT_OPTIONS: '--tmpfs /data:rw,size=1g --hostname db',
+			INPUT_ARGS: "-c 'fsync=off'",
+		});
+		expect((await step('main', r.env)).code).toBe(0);
+		expect(r.called('run')).toEqual([
+			`[run][--detach][--name][${r.name()}][--label][stack.sidecar=acme/app/42/test]` +
+				'[--network][ci-net][--env][A=1][--tmpfs][/data:rw,size=1g][--hostname][db]' +
+				'[postgres:18-alpine][-c][fsync=off]',
+		]);
+	});
+
+	test('значения env доходят дословно', async () => {
+		const r = runner({ INPUT_ENV: '  A=b c\r\nB=x=y\nC="q"\n\n   \nD=$HOME\n' });
+		expect((await step('main', r.env)).code).toBe(0);
+		expect(r.called('run')[0]).toContain(
+			'[ci-net][--env][A=b c][--env][B=x=y][--env][C="q"][--env][D=$HOME][postgres:18-alpine]',
+		);
+	});
+
+	test('имя контейнера случайное, метка из репозитория, прогона и джобы', async () => {
+		const [a, b] = [runner(), runner()];
+		await Promise.all([step('main', a.env), step('main', b.env)]);
+		expect(a.name()).toMatch(/^stack-sidecar-[0-9a-f]{12}$/);
+		expect(b.name()).toMatch(/^stack-sidecar-[0-9a-f]{12}$/);
+		expect(a.name()).not.toBe(b.name());
+		expect(a.called('run')[0]).toContain('[--label][stack.sidecar=acme/app/42/test]');
+	});
+});
+
+describe('sidecar: готовность', () => {
+	test('exec успешен с третьей пробы', async () => {
+		const r = runner({ FAKE_EXEC_OK_FROM: '3' });
+		const res = await step('main', r.env);
+		expect(res.code).toBe(0);
+		expect(r.called('exec')).toHaveLength(3);
+		// Две паузы по 500 мс между тремя пробами.
+		expect(res.ms).toBeGreaterThan(950);
+		expect(r.output()).toBe(`host=${r.name()}\nport=5432\n`);
+	});
+
+	test('health-url: 503 и редирект — ещё не готов, 200 — готов', async () => {
+		const answers = [503, 302, 200];
+		const paths: string[] = [];
+		using server = Bun.serve({
+			port: 0,
+			hostname: '127.0.0.1',
+			fetch: (req) => {
+				const { pathname } = new URL(req.url);
+				// Посторонний `GET /` в новый порт не должен съедать ответ из очереди.
+				if (pathname !== '/ready') return new Response(null, { status: 404 });
+				paths.push(pathname);
+				return new Response('x', { status: answers.shift() ?? 500, headers: { location: '/ok' } });
+			},
+		});
+		const r = runner({
+			FAKE_NETWORKS: '',
+			FAKE_PORT: `127.0.0.1:${server.port}`,
+			'INPUT_HEALTH-CMD': '',
+			'INPUT_HEALTH-URL': '/ready',
+		});
+		const res = await step('main', r.env);
+		expect(res.code).toBe(0);
+		expect(paths).toEqual(['/ready', '/ready', '/ready']);
+		expect(r.called('exec')).toEqual([]);
+		expect(r.output()).toBe(`host=127.0.0.1\nport=${server.port}\n`);
+	});
+
+	test('health-url: сервер молчит — проба не переживает timeout', async () => {
+		using server = Bun.serve({
+			port: 0,
+			hostname: '127.0.0.1',
+			fetch: () => new Promise<Response>(() => {}),
+		});
+		const r = runner({
+			FAKE_NETWORKS: '',
+			FAKE_PORT: `127.0.0.1:${server.port}`,
+			'INPUT_HEALTH-CMD': '',
+			'INPUT_HEALTH-URL': '/ready',
+			INPUT_TIMEOUT: '1',
+		});
+		const res = await step('main', r.env);
+		expect(res.code).toBe(1);
+		expect(res.ms).toBeLessThan(4000);
+		expect(errors(res.out)).toEqual([
+			'::error::sidecar: контейнер не готов за 1 с; последняя проба: код ошибки TimeoutError',
+		]);
+		expect(r.calls()).toContain(removal(r));
+	});
+
+	test('не готов за timeout: лог внутри stop-commands, удаление, последняя проба', async () => {
+		const r = runner({
+			INPUT_TIMEOUT: '1',
+			INPUT_ENV: 'PASSWORD=s3cr3t-value',
+			FAKE_EXEC_OK_FROM: '1000',
+			FAKE_EXEC_OUT: 'no response\\n100%\\r\\n',
+		});
+		const res = await step('main', r.env);
+		expect(res.code).toBe(1);
+		expect(res.ms).toBeGreaterThan(950);
+		expect(res.out).toMatch(
+			/^::stop-commands::([0-9a-f]{32})\n::error::из лога\nконец лога\n::\1::\n/m,
+		);
+		expect(r.called('logs')).toEqual([`[logs][--tail][200][${r.name()}]`]);
+		expect(r.calls()).toContain(removal(r));
+		expect(errors(res.out)).toEqual([
+			'::error::sidecar: контейнер не готов за 1 с; последняя проба: код 2, вывод: no response%0A100%25',
+		]);
+		expect(res.out + res.err).not.toContain('s3cr3t-value');
+		expect(r.output()).toBe('');
+	});
+
+	test('контейнер остановился: отказ сразу, а не через timeout', async () => {
+		const r = runner({ FAKE_EXEC_OK_FROM: '1000', FAKE_STATE: 'false 1' });
+		const res = await step('main', r.env);
+		expect(res.code).toBe(1);
+		expect(res.ms).toBeLessThan(3000);
+		expect(errors(res.out)).toEqual([
+			'::error::sidecar: контейнер остановился до готовности, код выхода 1',
+		]);
+		expect(r.calls()).toContain(
+			`[container][inspect][--format][{{.State.Running}} {{.State.ExitCode}}][${r.name()}]`,
+		);
+		expect(r.calls()).toContain(removal(r));
+	});
+
+	test('раннер на машине, контейнер умер до docker port: тот же отказ, проб нет', async () => {
+		const r = runner({ FAKE_NETWORKS: '', FAKE_PORT: '', FAKE_STATE: 'false 3' });
+		const res = await step('main', r.env);
+		expect(res.code).toBe(1);
+		expect(errors(res.out)).toEqual([
+			'::error::sidecar: контейнер остановился до готовности, код выхода 3',
+		]);
+		expect(r.called('exec')).toEqual([]);
+		expect(r.calls()).toContain(removal(r));
+	});
+
+	test('docker run упал: контейнер удалён, проб не было', async () => {
+		const r = runner({ FAKE_RUN_CODE: '125' });
+		const res = await step('main', r.env);
+		expect(res.code).toBe(1);
+		expect(errors(res.out)).toEqual(['::error::sidecar: docker run завершился с кодом 125']);
+		expect(r.calls()).toContain(removal(r));
+		expect(r.called('exec')).toEqual([]);
+	});
+});
+
+describe('sidecar: уборка', () => {
+	test('main убит во время ожидания: post удаляет тот же контейнер', async () => {
+		// Свой предел у main — timeout: прерванный прогон не оставит вечный процесс.
+		const r = runner({ FAKE_EXEC_OK_FROM: '1000', INPUT_TIMEOUT: '20' });
+		const main = start('main', r.env);
+		const giveUp = Date.now() + 4000;
+		while (r.called('exec').length === 0 && Date.now() < giveUp) await Bun.sleep(10);
+		main.kill('SIGKILL');
+		await main.exited;
+		const name = r.name();
+		expect(name).toMatch(/^stack-sidecar-/);
+		expect(r.called('rm')).toEqual([]);
+		const res = await step('post', { ...r.env, STATE_name: name });
+		expect(res.code).toBe(0);
+		expect(r.called('rm')).toEqual([`[rm][--force][--volumes][${name}]`]);
+		expect(res.out).toBe(`sidecar: контейнер ${name} удалён\n`);
+	});
+
+	test('post без STATE_name не зовёт docker', async () => {
+		const r = runner();
+		const res = await step('post', r.env);
+		expect(res.code).toBe(0);
+		expect(r.calls()).toEqual([]);
+		expect(existsSync(r.env.FAKE_JOURNAL as string)).toBe(true);
+	});
+
+	test('post: удалить не вышло — предупреждение, код 0', async () => {
+		const r = runner({ FAKE_RM_CODE: '1' });
+		const res = await step('post', { ...r.env, STATE_name: 'stack-sidecar-abc' });
+		expect(res.code).toBe(0);
+		expect(res.out).toBe(
+			'::warning::sidecar: контейнер stack-sidecar-abc не удалён: код 1, вывод: daemon busy; найти: docker ps --all --filter label=stack.sidecar\n',
+		);
+	});
+});
+
+const BOTH = 'нужен ровно один вход из health-cmd и health-url';
+const UNBALANCED = 'незакрытая кавычка или \\ в конце';
+const own = (flag: string) => `options: ${flag} задаёт сам action, уберите его`;
+
+describe('sidecar: отказы до docker run', () => {
+	test.each<[Record<string, string>, string]>([
+		[{ INPUT_IMAGE: '' }, 'image: нужно имя образа, получено «»'],
+		[{ INPUT_IMAGE: 'a b' }, 'image: нужно имя образа, получено «a b»'],
+		[{ INPUT_IMAGE: '--privileged' }, 'image: нужно имя образа, получено «--privileged»'],
+		[{ INPUT_PORT: '0' }, 'port: нужно целое число от 1 до 65535, получено «0»'],
+		[{ INPUT_PORT: '65536' }, 'port: нужно целое число от 1 до 65535, получено «65536»'],
+		[{ INPUT_PORT: '80.5' }, 'port: нужно целое число от 1 до 65535, получено «80.5»'],
+		[{ INPUT_TIMEOUT: '0' }, 'timeout: нужно целое число секунд от 1, получено «0»'],
+		[{ INPUT_TIMEOUT: '1m' }, 'timeout: нужно целое число секунд от 1, получено «1m»'],
+		[{ 'INPUT_HEALTH-URL': '/ready' }, BOTH],
+		[{ 'INPUT_HEALTH-CMD': ' ' }, BOTH],
+		[
+			{ 'INPUT_HEALTH-CMD': '', 'INPUT_HEALTH-URL': 'ready' },
+			'health-url: нужен путь, который начинается с /, получено «ready»',
+		],
+		[{ INPUT_OPTIONS: '--name db' }, own('--name')],
+		[{ INPUT_OPTIONS: '--network=host' }, own('--network')],
+		[{ INPUT_OPTIONS: '--net host' }, own('--net')],
+		[{ INPUT_OPTIONS: '--tmpfs /d --rm' }, own('--rm')],
+		[{ INPUT_OPTIONS: '--rm=false' }, own('--rm')],
+		[{ INPUT_OPTIONS: "--label 'a" }, `options: ${UNBALANCED}`],
+		[{ INPUT_ARGS: '-c x\\' }, `args: ${UNBALANCED}`],
+		[{ INPUT_IMAGE: 'a%\r\nb' }, 'image: нужно имя образа, получено «a%25%0D%0Ab»'],
+	])('%j', async (over, text) => {
+		const r = runner(over);
+		const res = await step('main', r.env);
+		expect(res.code).toBe(1);
+		expect(errors(res.out)).toEqual([`::error::sidecar: ${text}`]);
+		expect(r.calls()).toEqual([]);
+	});
+
+	test('строка env не разобрана: номер есть, самой строки нет', async () => {
+		const r = runner({ INPUT_ENV: 'A=1\ns3cr3t-value' });
+		const res = await step('main', r.env);
+		expect(res.code).toBe(1);
+		expect(errors(res.out)).toEqual(['::error::sidecar: env, строка 2: нужно ИМЯ=значение']);
+		expect(res.out + res.err).not.toContain('s3cr3t-value');
+		expect(r.calls()).toEqual([]);
+	});
+
+	test('docker нет в PATH', async () => {
+		const r = runner();
+		const res = await step('main', { ...r.env, PATH: mkdtempSync(join(tmpdir(), 'stack-none-')) });
+		expect(res.code).toBe(1);
+		expect(errors(res.out)).toEqual(['::error::sidecar: на раннере нет docker']);
+	});
+});
+
+describe('sidecar: разбор', () => {
+	test.each<[string, string[]]>([
+		['  --a  b\t c ', ['--a', 'b', 'c']],
+		["'a b' \"c d\" e'f g'h", ['a b', 'c d', 'ef gh']],
+		['a \'\' "" b', ['a', '', '', 'b']],
+		['a\\ b \\"c\\" $HOME "$HOME"', ['a b', '"c"', '$HOME', '$HOME']],
+		['a\\\nb c\nd \\\n e', ['ab', 'c', 'd', 'e']],
+		['"a\\"b \\\\ \\$ \\. \\\nz" \'x\\y\'', ['a"b \\ $ \\. z', 'x\\y']],
+		['', []],
+	])('splitWords %j', (text, words) => {
+		expect(splitWords('args', text)).toStrictEqual(words);
+	});
+
+	test('splitWords: открытая двойная кавычка с \\ в конце', () => {
+		expect(() => splitWords('args', '"a\\')).toThrow(`args: ${UNBALANCED}`);
+	});
+
+	test('parseEnv: имя без пробелов и непустое', () => {
+		expect(() => parseEnv('=x')).toThrow('env, строка 1');
+		expect(() => parseEnv('A B=x')).toThrow('env, строка 1');
+		expect(parseEnv('A=\nB= x ')).toStrictEqual(['A=', 'B= x ']);
+	});
+
+	test('readInputs: границы port и timeout проходят', () => {
+		const env = { INPUT_IMAGE: ' nginx\n', INPUT_PORT: '1', INPUT_TIMEOUT: '1' };
+		const inputs = readInputs({ ...env, 'INPUT_HEALTH-URL': '/' });
+		expect([inputs.image, inputs.port, inputs.timeout]).toEqual(['nginx', 1, 1]);
+		expect(readInputs({ ...env, INPUT_PORT: '65535', 'INPUT_HEALTH-URL': '/' }).port).toBe(65_535);
+	});
+
+	const id = 'ab12'.repeat(16);
+	const mount = (root: string, point: string) =>
+		`5296 5287 9:2 ${root} ${point} rw,relatime - ext4 /dev/md2 rw`;
+
+	test.each<[string, string, string | undefined]>([
+		['контейнер', mount(`/var/lib/docker/containers/${id}/hostname`, '/etc/hostname'), id],
+		[
+			'сеть host',
+			`${mount('/', '/')}\n${mount(`/var/lib/docker/containers/${id}/hostname`, '/etc/hostname')}\n`,
+			id,
+		],
+		[
+			'rootless',
+			mount(`/home/u/.local/share/docker/containers/${id}/hostname`, '/etc/hostname'),
+			id,
+		],
+		[
+			'сама машина',
+			mount(`/var/lib/docker/containers/${id}/mounts/shm`, `/var/lib/docker/x/${id}/shm`),
+			undefined,
+		],
+		['чужая точка', mount(`/var/lib/docker/containers/${id}/hostname`, '/etc/hosts'), undefined],
+	])('containerId: %s', (_, mountinfo, expected) => {
+		expect(containerId(mountinfo)).toBe(expected);
+	});
+});
