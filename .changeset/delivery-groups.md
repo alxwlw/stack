@@ -13,5 +13,9 @@ commit and then moves the `env/<production|staging>` branch to that commit. See
 [Readiness key](https://github.com/alxwlw/stack#readiness-key).
 
 A repository that enables a group and already has its own file at that path: `sync` overwrites it with the canon's
-file, so compare the two first. `sync` does not set the executable bit, so call the files through `bash`, `node` or
-`bun`. Without the new groups nothing changes.
+file, so compare the two first. A healthcheck of your own may differ in behaviour: this one goes to `localhost` when
+neither `REDIS_URL` nor `REDIS_HOST` is set, exits `2` without a service name and sets no deadline on a reply, so keep
+a `--timeout` on the container healthcheck.
+
+`sync` does not set the executable bit, so call the files through `bash`, `node` or `bun`. Without the new groups
+nothing changes.
