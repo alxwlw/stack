@@ -1152,7 +1152,7 @@ runs in a container does not see that port. The action works for both kinds of r
 the right Docker daemon: the one that runs the container of the runner (its socket mounted into it), or one
 whose published ports the runner reaches on its own `127.0.0.1` (a daemon on the machine of the runner, or a `dind`
 container in the network namespace of the runner). With any other daemon, such as a separate `dind` container or a
-remote host in `DOCKER_HOST`, the sidecar cannot be reached from the job.
+daemon on a remote host, the sidecar cannot be reached from the job.
 
 A whole job:
 
