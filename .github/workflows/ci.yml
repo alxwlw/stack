@@ -37,7 +37,10 @@ jobs:
       TEST_TOKEN: not-a-real-token
       STACK_REGISTRY_TOKEN: not-a-real-token
     steps:
+      # submodules — только до setup с git-identity: после него такой checkout оставляет токен в файле джобы.
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - name: снимок общего ~/.npmrc до setup
         run: |
           if [ -f "$HOME/.npmrc" ]; then sha256sum < "$HOME/.npmrc"; else echo absent; fi > "$RUNNER_TEMP/home-npmrc.before"
@@ -132,11 +135,9 @@ jobs:
           test "$BAD_VAR" = failure
           test "$VAR_ONLY" = failure
           test ! -e /tmp/pwned
-      # safe.directory, токен и include.path для submodules checkout пишет при действующем GIT_CONFIG_GLOBAL.
+      # safe.directory и токен checkout пишет при действующем GIT_CONFIG_GLOBAL.
       - uses: actions/checkout@v7
-        with:
-          submodules: true
-      - name: после git-identity checkout с submodules прошёл, прежняя настройка и токен на месте, fetch проходит
+      - name: после git-identity второй checkout прошёл, прежняя настройка и токен на месте, fetch проходит
         run: |
           test "$(git config --get stack.probe)" = previous
           test -n "$(git config --get http.https://github.com/.extraheader)"
