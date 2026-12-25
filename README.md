@@ -975,15 +975,15 @@ Runs that deploy one environment must be serialised, one at a time (`concurrency
 older run has read the branch and before it moves the tags, the older run points the tags back at its own image: the
 branch names the newer commit, the tags the older image.
 
-| What you see                                                        | What is left                                                                                                 | What to do                                                                                                     |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `its history diverged`, exit 1, in a clone without history          | nothing moved                                                                                                | set `fetch-depth: 0` and run again; check this before you touch the branch                                     |
-| `its history diverged`, exit 1, with the full history               | nothing moved                                                                                                | move the branch by hand, on purpose: the canon ships no rollback workflow, whatever the error message says     |
-| `docker` fails on the second or a later image                       | the tags of the images before it moved; the rest and the branch did not                                      | re-run the same commit                                                                                         |
-| `git push` is rejected                                              | every tag moved, the branch did not                                                                          | remove the cause and re-run the same commit; if a newer commit has reached the branch by then, re-run that one |
-| race: the older run had a push to make, and it fails, push rejected | the branch names the newer commit, the tags the older image                                                  | re-run the newer commit; a re-run of the older one ends `superseded` and moves nothing                         |
-| race: the older run was `already-deployed`, and it ends green       | the same, and nothing shows it                                                                               | re-run the newer commit                                                                                        |
-| green run, `IMAGES` with a line break or of spaces only             | the branch moved; no image after the first line was promoted, and none at all when the first line names none | put `IMAGES` on one line and re-run the same commit                                                            |
+| What you see                                                        | What is left                                                                                                 | What to do                                                                                                                             |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `its history diverged`, exit 1, in a clone without history          | nothing moved                                                                                                | set `fetch-depth: 0` and run again; check this before you touch the branch                                                             |
+| `its history diverged`, exit 1, with the full history               | nothing moved                                                                                                | move the branch by hand, on purpose: the canon ships no rollback workflow, whatever the error message says                             |
+| `docker` fails on the second or a later image                       | the tags of the images before it moved; the rest and the branch did not                                      | re-run the same commit                                                                                                                 |
+| `git push` is rejected                                              | every tag moved, the branch did not                                                                          | remove the cause and re-run the same commit; if a newer commit has reached the branch by then, re-run that one                         |
+| race: the older run had a push to make, and it fails, push rejected | the branch names the newer commit, the tags the older image                                                  | re-run the newer commit; a re-run of the older one ends `superseded` and moves nothing                                                 |
+| race: the older run was `already-deployed`, and it ends green       | the same, and nothing shows it                                                                               | re-run the newer commit                                                                                                                |
+| green run, `IMAGES` with a line break or of spaces only             | the branch moved; no image after the first line was promoted, and none at all when the first line names none | put `IMAGES` on one line and re-run the same commit; a value written in the workflow itself takes a new commit, with images of its own |
 
 `sync` does not set the executable bit, so call the script through `bash`. A whole workflow; the images tagged with
 the commit are pushed before it, for example by a job that this one `needs`:
@@ -1142,6 +1142,87 @@ behind the proto shims, which race each other when run in parallel — only for 
 repository-root `.prototools` pins them. It does not export `UV_BIN`: in CI `proto bin uv` passes the trust check.
 
 With the `guardrails` group, `stack check` takes the binaries from these variables and compares their version with the pin.
+
+### Service containers
+
+`alxwlw/stack/.github/actions/sidecar@v1` starts a container next to a job (Postgres, Redis, MinIO), waits until it
+is ready and removes it at the end of the job, a failed or cancelled one included. A job that does not run in
+`container:` reaches a `services:` container through a port published on the machine of Docker; a runner that itself
+runs in a container does not see that port. The action works for both kinds of runner. It needs the `docker` CLI and
+access to a Docker daemon.
+
+A whole job:
+
+```yaml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - id: pg
+        uses: alxwlw/stack/.github/actions/sidecar@v1
+        with:
+          image: postgres:18-alpine
+          port: '5432'
+          env: |
+            POSTGRES_PASSWORD=test-only
+          options: --tmpfs /var/lib/postgresql:rw,size=1g
+          args: -c fsync=off
+          health-cmd: pg_isready -h 127.0.0.1 -U postgres
+      - run: psql "$DATABASE_URL" -c 'select 1'
+        env:
+          DATABASE_URL: postgres://postgres:test-only@${{ steps.pg.outputs.host }}:${{ steps.pg.outputs.port }}/postgres
+```
+
+| Input        | Default  | Meaning                                                                             |
+| ------------ | -------- | ----------------------------------------------------------------------------------- |
+| `image`      | required | the image of the container                                                          |
+| `port`       | required | the port inside the container                                                       |
+| `env`        | empty    | the variables of the container, one `NAME=value` per line                           |
+| `options`    | empty    | flags of `docker run`                                                               |
+| `args`       | empty    | the command of the container                                                        |
+| `health-cmd` | empty    | a command run by `sh -c` inside the container; ready when it exits `0`              |
+| `health-url` | empty    | a path, starting with `/`, asked with HTTP GET on `port`; ready on a `2xx` answer   |
+| `timeout`    | `60`     | seconds to become ready, counted once `docker run` has returned: a pull is not part |
+
+Pass exactly one of `health-cmd` and `health-url`. A redirect is not a `2xx` answer. `health-cmd` needs `sh` in the
+image; for an image without it use `health-url`.
+
+`options` and `args` are split into words as `sh` does it, with quotes and backslashes, and nothing is expanded:
+`$HOME` and `*` stay as they are written. A value in `env` is taken verbatim, quotes, `=` and `$` included; only the
+indentation of a line, empty lines and a carriage return at its end are dropped. `--name`, `--network` (`--net`) and
+`--rm` in `options` are refused: the action sets the name and the network itself, and it removes the container after
+it has printed its log.
+
+The outputs depend on where the runner runs:
+
+| The runner runs                                     | `host`                                                 | `port`                                 |
+| --------------------------------------------------- | ------------------------------------------------------ | -------------------------------------- |
+| in a container on a Docker network of its own       | the name of the sidecar, which joins that network      | the `port` input                       |
+| on the machine, or in a container on `host` network | `127.0.0.1`, where the port is published for this only | the port that Docker picked for `port` |
+
+For Postgres, keep `-h 127.0.0.1` in `pg_isready`: the image first starts a temporary server that listens on the
+Unix socket only, to run its initialisation, and a probe without `-h` reports ready while that server is up. The
+`tmpfs` path in the example is that of Postgres 18; for an older version mount `/var/lib/postgresql/data`.
+
+A value of `env` is not a place for a production secret. It is in the process list of the runner while `docker run`
+runs and in `docker inspect` of the container afterwards, so everyone with access to that Docker can read it. The log
+of a container that failed to start and the output of the last probe are printed into the log of the step.
+
+| What you see                                                                                                | What is left                                                                                 | What to do                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `контейнер остановился до готовности, код выхода <N>` (the container stopped before it was ready)           | nothing: the container and its anonymous volumes are removed                                 | read the log of the container above the error                                                                       |
+| `контейнер не готов за <N> с; последняя проба: …` (not ready within `timeout`)                              | nothing                                                                                      | read the last probe (exit code and output, HTTP status or error code) and the log; fix the check or raise `timeout` |
+| `раннер стоит в сети bridge, …` (the runner is on the default `bridge` network, where names do not resolve) | nothing was started                                                                          | give the container of the runner a network of its own (`docker network create`)                                     |
+| `docker run завершился с кодом <N>` (`docker run` failed)                                                   | nothing; a `No such container` line in place of the log is expected when docker created none | read what docker printed above: a failed pull and an unknown flag in `options` end with `125`                       |
+| the same with code `1`, and a warning that the container is `не удалён` (not removed)                       | nothing, when docker could not be reached at all                                             | check the Docker socket and `DOCKER_HOST` of the runner                                                             |
+| `docker не ответил: <code>` (docker did not answer in 30 seconds)                                           | nothing was started                                                                          | check the Docker daemon and `DOCKER_HOST`                                                                           |
+| `на раннере нет docker` (there is no `docker` CLI)                                                          | nothing was started                                                                          | install the CLI in the image of the runner                                                                          |
+| a warning `контейнер <name> не удалён: …` in the `Post` step; the job is not turned red by it               | the container                                                                                | remove the cause, then `docker rm --force --volumes <name>`                                                         |
+| the job was cancelled while the container was starting, and `Post` says `не появился` (it has not shown up) | `Post` looks for it for 10 seconds; a container that docker creates later stays              | `docker ps --all --filter label=stack.sidecar`, then `docker rm --force --volumes <name>`                           |
+| the runner was killed outright, so `Post` never ran                                                         | the container, still running                                                                 | the same two commands                                                                                               |
+
+The label of a container is `stack.sidecar=<repository>/<run id>/<job id>`, so it names the run that left it.
 
 ### Gates
 
