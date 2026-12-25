@@ -41,7 +41,10 @@ function parseCommand(data: Buffer): { args: string[]; size: number } | undefine
 const isAuth = (word: string): boolean => word.toLowerCase() === 'auth';
 
 /** Сервер RESP в процессе теста: запоминает команды и число подключений. */
-function redisServer(keys: string[], refuse: (args: string[]) => string | undefined = () => undefined) {
+function redisServer(
+	keys: string[],
+	refuse: (args: string[]) => string | undefined = () => undefined,
+) {
 	const commands: string[][] = [];
 	let connections = 0;
 	const reply = (args: string[]): string => {
