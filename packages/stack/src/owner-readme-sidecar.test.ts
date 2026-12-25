@@ -68,10 +68,11 @@ test('README: пример джобы с sidecar — рабочий', () => {
 		]),
 	);
 	expect(() => readInputs(env)).not.toThrow();
-	const used = [...yaml.matchAll(/steps\.([\w-]+)\.outputs\.([\w-]+)/g)];
+	// Выражение целиком: опечатка вида `steps.pg.output.host` не подошла бы под образец годной ссылки и прошла бы мимо.
+	const used = [...yaml.matchAll(/\$\{\{\s*(steps\..*?)\s*\}\}/g)].map(([, ref]) => ref ?? '');
 	expect(used.length).toBeGreaterThan(0);
-	const unknown = used
-		.filter(([, id, name]) => id !== calls[0]?.id || !Object.hasOwn(outputs, name ?? ''))
-		.map(([ref]) => ref);
-	expect(unknown).toStrictEqual([]);
+	const known = new Set(
+		Object.keys(outputs).map((name) => `steps.${calls[0]?.id}.outputs.${name}`),
+	);
+	expect(used.filter((ref) => !known.has(ref))).toStrictEqual([]);
 });

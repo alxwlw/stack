@@ -143,24 +143,14 @@ jobs:
           options: --tmpfs /var/lib/postgresql:rw,size=1g
           args: -c fsync=off
           health-cmd: pg_isready -h 127.0.0.1 -U postgres
-      - id: web
-        uses: ./.github/actions/sidecar
-        with:
-          image: nginx:alpine
-          port: '80'
-          health-url: /
       # Запрос сразу после шага: проба pg_isready без -h ответила бы ещё временному серверу образа.
-      - name: пароль дошёл дословно, args применены, nginx отвечает, порты на 127.0.0.1 разные
+      - name: пароль дошёл дословно, args применены
         env:
           PG_PASSWORD: p@ss = "q" $x
           PG_HOST: ${{ steps.pg.outputs.host }}
           PG_PORT: ${{ steps.pg.outputs.port }}
-          WEB_HOST: ${{ steps.web.outputs.host }}
-          WEB_PORT: ${{ steps.web.outputs.port }}
         run: |
           test "$PG_HOST" = 127.0.0.1
-          test "$WEB_HOST" = 127.0.0.1
-          test "$PG_PORT" != "$WEB_PORT"
           # shellcheck disable=SC2016 # ${...} в шаблоне JS должен остаться литералом
           bun -e '
             const { PG_HOST: hostname, PG_PORT: port, PG_PASSWORD: password } = process.env;
@@ -169,6 +159,20 @@ jobs:
             await sql.end();
             if (row.fsync !== "off") throw new Error(`fsync = ${row.fsync}`);
           '
+      - id: web
+        uses: ./.github/actions/sidecar
+        with:
+          image: nginx:alpine
+          port: '80'
+          health-url: /
+      - name: nginx отвечает, порты на 127.0.0.1 разные
+        env:
+          PG_PORT: ${{ steps.pg.outputs.port }}
+          WEB_HOST: ${{ steps.web.outputs.host }}
+          WEB_PORT: ${{ steps.web.outputs.port }}
+        run: |
+          test "$WEB_HOST" = 127.0.0.1
+          test "$PG_PORT" != "$WEB_PORT"
           curl --fail --silent --show-error "http://$WEB_HOST:$WEB_PORT/" >/dev/null
       - id: broken
         continue-on-error: true
