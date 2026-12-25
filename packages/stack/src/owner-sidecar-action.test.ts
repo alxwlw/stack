@@ -11,6 +11,7 @@ import {
 	parseEnv,
 	readInputs,
 	runnerNetwork,
+	selfId,
 	splitWords,
 } from '../../../.github/actions/sidecar/lib.mjs';
 import { fakeBin, ROOT } from '../../engine/src/testkit.ts';
@@ -33,10 +34,15 @@ const DOCKER = `
 { printf '[%s]' "$@"; echo; } >> "$FAKE_JOURNAL"
 case "$1 $*" in
 container\\ *NetworkSettings*)
+	[ "$FAKE_NETWORKS" != killed ] || kill -9 $$
 	[ -n "$FAKE_NETWORKS" ] || { echo "No such container" >&2; exit 1; }
 	echo "$FAKE_NETWORKS" ;;
 container\\ *State*) echo "$FAKE_STATE" ;;
-run\\ *) echo 0123abcd; exit "$FAKE_RUN_CODE" ;;
+run\\ *)
+	# Долгое скачивание: маркер — это контейнер, созданный уже после него.
+	[ -z "$FAKE_RUN_SLEEP" ] || { sleep "$FAKE_RUN_SLEEP"; : > "$FAKE_CREATED"; }
+	[ -z "$FAKE_RUN_ERR" ] || echo "$FAKE_RUN_ERR" >&2
+	echo 0123abcd; exit "$FAKE_RUN_CODE" ;;
 port\\ *)
 	[ -n "$FAKE_PORT" ] || { echo "no public port" >&2; exit 1; }
 	echo "$FAKE_PORT" ;;
@@ -44,10 +50,14 @@ exec\\ *)
 	n=$(grep -c '^\\[exec\\]' "$FAKE_JOURNAL")
 	# Молчащая проба: exec — чтобы убитый по пределу sh не оставил sleep с открытыми каналами.
 	[ "$n" -le "$FAKE_EXEC_HANGS" ] && exec sleep 20
+	[ -n "$FAKE_EXEC_HANG_FROM" ] && [ "$n" -ge "$FAKE_EXEC_HANG_FROM" ] && exec sleep 20
 	[ -z "$FAKE_EXEC_FLOOD" ] || head -c "$FAKE_EXEC_FLOOD" /dev/zero
+	[ -z "$FAKE_EXEC_DELAY" ] || sleep "$FAKE_EXEC_DELAY"
 	[ "$n" -ge "$FAKE_EXEC_OK_FROM" ] && exit 0
 	printf '%b' "$FAKE_EXEC_OUT" >&2; exit 2 ;;
-logs\\ *) printf '::error::из лога\\nконец лога' ;;
+logs\\ *)
+	[ -z "$FAKE_LOGS_ERR" ] || echo "$FAKE_LOGS_ERR" >&2
+	printf '::error::из лога\\nконец лога' ;;
 rm\\ *)
 	[ "$FAKE_RM_CODE" != killed ] || kill -9 $$
 	[ "$FAKE_RM_CODE" = 0 ] || { echo "$FAKE_RM_ERR" >&2; exit "$FAKE_RM_CODE"; } ;;
@@ -84,9 +94,15 @@ function runner(over: Record<string, string> = {}) {
 		FAKE_NETWORKS: '{"ci-net":{}}',
 		FAKE_STATE: 'true 0',
 		FAKE_RUN_CODE: '0',
+		FAKE_RUN_SLEEP: '',
+		FAKE_RUN_ERR: '',
+		FAKE_CREATED: join(dir, 'created'),
+		FAKE_LOGS_ERR: '',
+		FAKE_EXEC_DELAY: '',
 		FAKE_PORT: '127.0.0.1:32768',
 		FAKE_EXEC_OK_FROM: '1',
 		FAKE_EXEC_HANGS: '0',
+		FAKE_EXEC_HANG_FROM: '',
 		FAKE_EXEC_OUT: 'no response',
 		FAKE_EXEC_FLOOD: '',
 		FAKE_RM_CODE: '0',
@@ -104,6 +120,12 @@ function runner(over: Record<string, string> = {}) {
 }
 
 type Runner = ReturnType<typeof runner>;
+
+// Ждёт события в другом процессе; предел — чтобы отказ был утверждением теста, а не таймаутом раннера.
+async function until(done: () => boolean) {
+	const giveUp = Date.now() + 4000;
+	while (!done() && Date.now() < giveUp) await Bun.sleep(10);
+}
 
 const start = (script: 'main' | 'post', env: Record<string, string>) =>
 	Bun.spawn([NODE, join(DIR, `${script}.mjs`)], { env, stdout: 'pipe', stderr: 'pipe' });
@@ -145,7 +167,7 @@ describe('sidecar: сеть и адрес', () => {
 		const r = runner();
 		const res = await step('main', r.env);
 		expect(res.code).toBe(0);
-		const self = containerId(readFileSync('/proc/self/mountinfo', 'utf8')) ?? hostname();
+		const self = selfId(readFileSync('/proc/self/mountinfo', 'utf8'), hostname());
 		expect(r.calls()[0]).toBe(
 			`[container][inspect][--format][{{json .NetworkSettings.Networks}}][${self}]`,
 		);
@@ -218,6 +240,12 @@ describe('sidecar: docker run', () => {
 		);
 	});
 
+	test('--network-alias — не --network: доходит до docker run', async () => {
+		const r = runner({ INPUT_OPTIONS: '--network-alias db' });
+		expect((await step('main', r.env)).code).toBe(0);
+		expect(r.called('run')[0]).toContain('[--network-alias][db][postgres:18-alpine]');
+	});
+
 	test('имя контейнера случайное, метка из репозитория, прогона и джобы', async () => {
 		const [a, b] = [runner(), runner()];
 		await Promise.all([step('main', a.env), step('main', b.env)]);
@@ -230,6 +258,7 @@ describe('sidecar: docker run', () => {
 
 describe('sidecar: готовность', () => {
 	// Ждущие тесты идут разом: по очереди файл добавлял бы к прогону больше 10 с.
+	// Они стоят подряд: обычный тест между ними разбил бы их на две очереди.
 	test.concurrent('exec успешен с третьей пробы', async () => {
 		const r = runner({ FAKE_EXEC_OK_FROM: '3' });
 		const res = await step('main', r.env);
@@ -241,15 +270,7 @@ describe('sidecar: готовность', () => {
 		expect(r.output()).toBe(`host=${r.name()}\nport=5432\n`);
 	});
 
-	test('проверка с большим выводом и кодом 0 — готов', async () => {
-		// Больше предела spawnSync по умолчанию (1 МБ): с ним успешная проба выглядела бы отказом.
-		const r = runner({ FAKE_EXEC_FLOOD: '2000000', INPUT_TIMEOUT: '3' });
-		const res = await step('main', r.env);
-		expect(res.code).toBe(0);
-		expect(r.called('exec')).toHaveLength(1);
-	});
-
-	test('health-url: 503 и редирект — ещё не готов, 200 — готов', async () => {
+	test.concurrent('health-url: 503 и редирект — ещё не готов, 200 — готов', async () => {
 		const answers = [503, 302, 200];
 		const paths: string[] = [];
 		using server = Bun.serve({
@@ -277,6 +298,43 @@ describe('sidecar: готовность', () => {
 		expect(r.called('exec')).toEqual([]);
 		expect(r.output()).toBe(`host=127.0.0.1\nport=${server.port}\n`);
 	});
+
+	test.concurrent('fetch без кода ошибки: в отказе текст причины', async () => {
+		// Порт 1 fetch не открывает сам: `bad port`, без cause.code.
+		const r = runner({
+			FAKE_NETWORKS: '',
+			FAKE_PORT: '127.0.0.1:1',
+			'INPUT_HEALTH-CMD': '',
+			'INPUT_HEALTH-URL': '/ready',
+			INPUT_TIMEOUT: '1',
+		});
+		const res = await step('main', r.env);
+		expect(errors(res.out)).toEqual([
+			'::error::sidecar: контейнер не готов за 1 с; последняя проба: код ошибки bad port',
+		]);
+	});
+
+	test.concurrent.each([
+		['SIGINT', 130],
+		['SIGTERM', 143],
+	] as const)(
+		'%s во время docker run: запуск убит, контейнер не появляется',
+		async (signal, code) => {
+			const r = runner({ FAKE_RUN_SLEEP: '1' });
+			const main = start('main', r.env);
+			await until(() => r.called('run').length > 0);
+			// Имя уже записано, хотя `docker run` ещё идёт.
+			const name = r.name();
+			expect(name).toMatch(/^stack-sidecar-/);
+			main.kill(signal);
+			expect(await main.exited).toBe(code);
+			expect((await step('post', { ...r.env, STATE_name: name })).code).toBe(0);
+			// Дольше «скачивания»: переживший отмену запуск успел бы оставить маркер.
+			await Bun.sleep(1500);
+			expect(existsSync(r.env.FAKE_CREATED as string)).toBe(false);
+			expect(r.called('rm')).toEqual([`[rm][--force][--volumes][${name}]`]);
+		},
+	);
 
 	test.concurrent('health-url: сервер молчит — проба не переживает timeout', async () => {
 		using server = Bun.serve({
@@ -332,6 +390,14 @@ describe('sidecar: готовность', () => {
 		]);
 	});
 
+	test.concurrent('молчащая проба с полным пределом заменяет ответ прежней', async () => {
+		const r = runner({ INPUT_TIMEOUT: '7', FAKE_EXEC_OK_FROM: '1000', FAKE_EXEC_HANG_FROM: '2' });
+		const res = await step('main', r.env);
+		expect(errors(res.out)).toEqual([
+			'::error::sidecar: контейнер не готов за 7 с; последняя проба: код ошибки ETIMEDOUT',
+		]);
+	}, 15_000);
+
 	test.concurrent('одна молчащая проба обрывается через 5 с, а не в конце timeout', async () => {
 		const r = runner({ FAKE_EXEC_HANGS: '1' });
 		const res = await step('main', r.env);
@@ -349,6 +415,53 @@ describe('sidecar: готовность', () => {
 			'::error::sidecar: контейнер не готов за 1 с; последняя проба: docker port: код 1, вывод: no public port',
 		]);
 		expect(r.called('exec')).toEqual([]);
+	});
+
+	test.concurrent.each([
+		['1', '0.4'],
+		['3', '0.2'],
+		['5', '0.2'],
+	])(
+		'timeout %s, проба %s с: обрезанная остатком проба не затирает вывод настоящей',
+		async (timeout, delay) => {
+			const r = runner({
+				INPUT_TIMEOUT: timeout,
+				FAKE_EXEC_DELAY: delay,
+				FAKE_EXEC_OK_FROM: '1000',
+			});
+			const res = await step('main', r.env);
+			expect(errors(res.out)).toEqual([
+				`::error::sidecar: контейнер не готов за ${timeout} с; последняя проба: код 2, вывод: no response`,
+			]);
+		},
+		15_000,
+	);
+
+	test('проверка с большим выводом и кодом 0 — готов', async () => {
+		// Больше предела spawnSync по умолчанию (1 МБ): с ним успешная проба выглядела бы отказом.
+		const r = runner({ FAKE_EXEC_FLOOD: '2000000', INPUT_TIMEOUT: '3' });
+		const res = await step('main', r.env);
+		expect(res.code).toBe(0);
+		expect(r.called('exec')).toHaveLength(1);
+	});
+
+	test('::error:: из stderr лога контейнера остаётся внутри stop-commands', async () => {
+		const r = runner({
+			FAKE_STATE: 'false 1',
+			FAKE_EXEC_OK_FROM: '1000',
+			FAKE_LOGS_ERR: '::error::из stderr',
+		});
+		const res = await step('main', r.env);
+		expect(res.out).toMatch(
+			/^::stop-commands::([0-9a-f]{32})\n::error::из stderr\n::error::из лога\nконец лога\n::\1::\n/m,
+		);
+		expect(res.err).not.toContain('из stderr');
+	});
+
+	test('причина отказа из stderr docker run видна в логе шага', async () => {
+		const r = runner({ FAKE_RUN_CODE: '125', FAKE_RUN_ERR: 'manifest unknown' });
+		const res = await step('main', r.env);
+		expect(res.err).toContain('manifest unknown');
 	});
 
 	test('контейнер остановился: отказ сразу, а не через timeout', async () => {
@@ -391,8 +504,7 @@ describe('sidecar: уборка', () => {
 		// Свой предел у main — timeout: прерванный прогон не оставит вечный процесс.
 		const r = runner({ FAKE_EXEC_OK_FROM: '1000', INPUT_TIMEOUT: '20' });
 		const main = start('main', r.env);
-		const giveUp = Date.now() + 4000;
-		while (r.called('exec').length === 0 && Date.now() < giveUp) await Bun.sleep(10);
+		await until(() => r.called('exec').length > 0);
 		main.kill('SIGKILL');
 		await main.exited;
 		const name = r.name();
@@ -404,12 +516,20 @@ describe('sidecar: уборка', () => {
 		expect(res.out).toBe(`sidecar: контейнер ${name} удалён\n`);
 	});
 
+	test('после docker run SIGINT снова убивает main сразу', async () => {
+		const r = runner({ FAKE_EXEC_OK_FROM: '1000', INPUT_TIMEOUT: '20' });
+		const main = start('main', r.env);
+		await until(() => r.called('exec').length > 0);
+		main.kill('SIGINT');
+		await main.exited;
+		expect(main.signalCode).toBe('SIGINT');
+	});
+
 	test('post без STATE_name не зовёт docker', async () => {
 		const r = runner();
 		const res = await step('post', r.env);
 		expect(res.code).toBe(0);
 		expect(r.calls()).toEqual([]);
-		expect(existsSync(r.env.FAKE_JOURNAL as string)).toBe(true);
 	});
 
 	test('post: от длинного вывода docker в предупреждении остаются последние 500 знаков', async () => {
@@ -482,6 +602,14 @@ describe('sidecar: отказы до docker run', () => {
 		expect(r.calls()).toEqual([]);
 	});
 
+	test('inspect сетей не ответил: отказ, а не «раннер на машине»', async () => {
+		const r = runner({ FAKE_NETWORKS: 'killed' });
+		const res = await step('main', r.env);
+		expect(res.code).toBe(1);
+		expect(errors(res.out)).toEqual(['::error::sidecar: docker не ответил: SIGKILL']);
+		expect(r.called('run')).toEqual([]);
+	});
+
 	test('docker нет в PATH', async () => {
 		const r = runner();
 		const res = await step('main', { ...r.env, PATH: mkdtempSync(join(tmpdir(), 'stack-none-')) });
@@ -525,6 +653,13 @@ describe('sidecar: разбор', () => {
 	const id = 'ab12'.repeat(16);
 	const mount = (root: string, point: string) =>
 		`5296 5287 9:2 ${root} ${point} rw,relatime - ext4 /dev/md2 rw`;
+
+	test('selfId: в контейнере — id из mountinfo, на машине — её имя', () => {
+		const container = mount(`/var/lib/docker/containers/${id}/hostname`, '/etc/hostname');
+		const machine = mount(`/var/lib/docker/containers/${id}/mounts/shm`, '/dev/shm');
+		expect(selfId(container, 'custom-name')).toBe(id);
+		expect(selfId(machine, 'custom-name')).toBe('custom-name');
+	});
 
 	test.each<[string, string, string | undefined]>([
 		['контейнер', mount(`/var/lib/docker/containers/${id}/hostname`, '/etc/hostname'), id],
