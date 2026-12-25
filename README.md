@@ -973,9 +973,10 @@ and images already tagged with `SOURCE_TAG`.
 
 Runs that deploy one environment must be serialised, one at a time (`concurrency` with the group
 `deploy-<environment>` and `cancel-in-progress: false`): the script is not atomic. When a newer run finishes after an
-older run has read the branch and before it moves the tags, the older run points the tags back at its own image and
-then its push is rejected: the branch names the newer commit, the tags the older image. A rejected push for any other
-reason leaves the tags moved too. After a race, a re-run of the newer commit puts them back.
+older run has read the branch and before it moves the tags, the older run points the tags back at its own image: the
+branch names the newer commit, the tags the older image. An older run that had a push to make then fails, its push
+rejected. A re-run of the deployed commit (`already-deployed`) pushes nothing and ends green, so nothing shows the
+race. A re-run of the newer commit puts the tags back. A push rejected for any other reason leaves the tags moved too.
 
 `sync` does not set the executable bit, so call the script through `bash`:
 

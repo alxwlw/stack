@@ -223,17 +223,27 @@ describe('deploy-env.sh', () => {
 	);
 
 	// Почему запуски одного окружения идут по очереди: скрипт не атомарен.
-	test(
-		'новый запуск между чтением ветки и тегами старого — ветка новая, теги старые, старый падает',
-		() => {
+	test.each([
+		['ветка позади старого: старый падает на push', false],
+		['ветка уже на старом: старый зелёный, гонку ничто не показывает', true],
+	])(
+		'новый запуск между чтением ветки и тегами старого — ветка новая, теги старые (%s)',
+		(_name, deployed) => {
 			const c0 = commit('c0');
 			setBranch(c0);
 			const c1 = commit('c1');
+			if (deployed) setBranch(c1);
 			const c2 = commit('c2');
 			const r = deploy(c1, { RACE_SHA: c2 });
-			expect(r.code, r.ctx).not.toBe(0);
+			expect(r.code === 0, r.ctx).toBe(deployed);
 			expect(branchHead()).toBe(c2);
-			expect(journal()).toEqual([...promoted(c2), pushed(c2), ...promoted(c1), pushed(c1)]);
+			expect(journal()).toEqual([
+				...promoted(c2),
+				pushed(c2),
+				...promoted(c1),
+				...(deployed ? [] : [pushed(c1)]),
+			]);
+			expect(lines(fx.output)).toEqual(deployed ? ['action=already-deployed'] : []);
 		},
 		TIMEOUT,
 	);
