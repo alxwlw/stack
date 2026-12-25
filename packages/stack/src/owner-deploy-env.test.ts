@@ -18,7 +18,8 @@ const BRANCH = 'env/staging';
 const IMAGES = 'ghcr.io/x/api:staging ghcr.io/x/admin:staging';
 const TIMEOUT = 30_000;
 
-// Подставной docker пишет свои аргументы в журнал; FAKE_DOCKER_FAIL=1 роняет `imagetools create`.
+// Подставной docker пишет свои аргументы в журнал; FAKE_DOCKER_FAIL=1 роняет `imagetools create`,
+// FAKE_DOCKER_FAIL_ON=<подстрока аргументов> — только вызов, в котором она есть.
 // RACE_SHA: до записи первого вызова целиком отрабатывает второй запуск скрипта (RACE_SCRIPT) для этого коммита.
 const FAKE_DOCKER = [
 	'if [ -n "${RACE_SHA:-}" ] && [ ! -e "$JOURNAL.race" ]; then',
@@ -29,6 +30,7 @@ const FAKE_DOCKER = [
 	'case "$*" in',
 	'*"imagetools create"*) if [ "${FAKE_DOCKER_FAIL:-}" = 1 ]; then exit 1; fi ;;',
 	'esac',
+	'if [ -n "${FAKE_DOCKER_FAIL_ON:-}" ]; then case "$*" in *"$FAKE_DOCKER_FAIL_ON"*) exit 1 ;; esac; fi',
 ].join('\n');
 
 type Fixture = {
@@ -73,11 +75,11 @@ const branchHead = (branch: string = BRANCH): string =>
 		`refs/heads/${branch}`,
 	).trim();
 
-function deploy(sha: string, env: Record<string, string> = {}) {
+function deploy(sha: string, env: Record<string, string> = {}, cwd: string = fx.work) {
 	const r = runTool(
 		'bash',
 		[fx.script],
-		fx.work,
+		cwd,
 		testEnv({
 			...fx.bin.env,
 			JOURNAL: fx.journal,
@@ -87,6 +89,7 @@ function deploy(sha: string, env: Record<string, string> = {}) {
 			SOURCE_TAG: '',
 			PUSH_FLAGS: '',
 			FAKE_DOCKER_FAIL: '',
+			FAKE_DOCKER_FAIL_ON: '',
 			RACE_SHA: '',
 			RACE_SCRIPT: fx.script,
 			ENVIRONMENT: 'staging',
@@ -276,6 +279,56 @@ describe('deploy-env.sh', () => {
 			expect(branchHead()).toBe(c1);
 			expect(journal()).toEqual(promoted(c2).slice(0, 1));
 			expect(pushes()).toEqual([]);
+		},
+		TIMEOUT,
+	);
+
+	test(
+		'не продвинулся второй образ — тег первого уже передвинут, ветка на месте',
+		() => {
+			const c1 = commit('c1');
+			setBranch(c1);
+			const c2 = commit('c2');
+			const r = deploy(c2, { FAKE_DOCKER_FAIL_ON: '/admin:' });
+			expect(r.code, r.ctx).not.toBe(0);
+			expect(branchHead()).toBe(c1);
+			// первый вызов прошёл, второй упал, и push за ними не пошёл
+			expect(journal()).toEqual(promoted(c2));
+			expect(pushes()).toEqual([]);
+		},
+		TIMEOUT,
+	);
+
+	test(
+		'клон без истории, ветка на коммит позади — тот же отказ «разошлась»; с историей деплой идёт',
+		() => {
+			const c1 = commit('c1');
+			setBranch(c1);
+			const c2 = commit('c2');
+			git(fx.work, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
+			// file:// — иначе клон по пути игнорирует --depth
+			git(
+				fx.root,
+				'clone',
+				'-q',
+				'--depth',
+				'1',
+				'--branch',
+				'main',
+				`file://${fx.root}/origin.git`,
+				'shallow',
+			);
+			const shallow = join(fx.root, 'shallow');
+			const r = deploy(c2, {}, shallow);
+			expect(r.code, r.ctx).toBe(1);
+			expect(r.out).toContain('diverged');
+			expect(branchHead()).toBe(c1);
+			expect(journal()).toEqual([]);
+
+			git(shallow, 'fetch', '-q', '--unshallow');
+			const full = deploy(c2, {}, shallow);
+			expect(full.code, full.ctx).toBe(0);
+			expect(branchHead()).toBe(c2);
 		},
 		TIMEOUT,
 	);
