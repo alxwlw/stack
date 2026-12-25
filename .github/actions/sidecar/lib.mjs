@@ -144,6 +144,16 @@ export function containerId(mountinfo) {
 }
 
 /**
+ * Что спросить у docker о самом раннере: id из mountinfo, а без него — имя машины.
+ *
+ * @param {string} mountinfo
+ * @param {string} hostname
+ */
+export function selfId(mountinfo, hostname) {
+	return containerId(mountinfo) ?? hostname;
+}
+
+/**
  * Сеть, в которой sidecar виден раннеру по имени; undefined — раннер на машине.
  *
  * @param {Record<string, unknown>} networks
