@@ -1196,16 +1196,16 @@ it has printed its log.
 
 The outputs depend on where the runner runs:
 
-| The runner runs                                     | `host`                                                 | `port`                                 |
-| --------------------------------------------------- | ------------------------------------------------------ | -------------------------------------- |
-| in a container on a Docker network of its own       | the name of the sidecar, which joins that network      | the `port` input                       |
-| on the machine, or in a container on `host` network | `127.0.0.1`, where the port is published for this only | the port that Docker picked for `port` |
+| The runner runs                                     | `host`                                            | `port`                                 |
+| --------------------------------------------------- | ------------------------------------------------- | -------------------------------------- |
+| in a container on a Docker network of its own       | the name of the sidecar, which joins that network | the `port` input                       |
+| on the machine, or in a container on `host` network | `127.0.0.1`: the port is published there only     | the port that Docker picked for `port` |
 
 For Postgres, keep `-h 127.0.0.1` in `pg_isready`: the image first starts a temporary server that listens on the
 Unix socket only, to run its initialisation, and a probe without `-h` reports ready while that server is up. The
 `tmpfs` path in the example is that of Postgres 18; for an older version mount `/var/lib/postgresql/data`.
 
-A value of `env` is not a place for a production secret. It is in the process list of the runner while `docker run`
+Do not pass a production secret in `env`. The value is in the process list of the runner while `docker run`
 runs and in `docker inspect` of the container afterwards, so everyone with access to that Docker can read it. The log
 of a container that failed to start and the output of the last probe are printed into the log of the step.
 
