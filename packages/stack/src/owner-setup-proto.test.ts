@@ -90,6 +90,8 @@ describe('setup: версия proto из .prototools', () => {
 		['proto = "0.65.0-"', '0.65.0-'],
 		['proto = 0.65.0', '0.65.0'],
 		['proto = "0.65.0" x', '"0.65.0" x'],
+		// CRLF: `\r` не часть значения в сообщении.
+		['proto = latest\r', 'latest'],
 	])('не точная версия — одно предупреждение и пустой выход: %s', (line, value) => {
 		expect(run(`${line}\n`)).toStrictEqual({
 			status: 0,
