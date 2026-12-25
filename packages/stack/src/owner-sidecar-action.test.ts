@@ -44,10 +44,13 @@ exec\\ *)
 	n=$(grep -c '^\\[exec\\]' "$FAKE_JOURNAL")
 	# Молчащая проба: exec — чтобы убитый по пределу sh не оставил sleep с открытыми каналами.
 	[ "$n" -le "$FAKE_EXEC_HANGS" ] && exec sleep 20
+	[ -z "$FAKE_EXEC_FLOOD" ] || head -c "$FAKE_EXEC_FLOOD" /dev/zero
 	[ "$n" -ge "$FAKE_EXEC_OK_FROM" ] && exit 0
 	printf '%b' "$FAKE_EXEC_OUT" >&2; exit 2 ;;
 logs\\ *) printf '::error::из лога\\nконец лога' ;;
-rm\\ *) [ "$FAKE_RM_CODE" = 0 ] || { echo "daemon busy" >&2; exit "$FAKE_RM_CODE"; } ;;
+rm\\ *)
+	[ "$FAKE_RM_CODE" != killed ] || kill -9 $$
+	[ "$FAKE_RM_CODE" = 0 ] || { echo "daemon busy" >&2; exit "$FAKE_RM_CODE"; } ;;
 esac
 `;
 
@@ -85,6 +88,7 @@ function runner(over: Record<string, string> = {}) {
 		FAKE_EXEC_OK_FROM: '1',
 		FAKE_EXEC_HANGS: '0',
 		FAKE_EXEC_OUT: 'no response',
+		FAKE_EXEC_FLOOD: '',
 		FAKE_RM_CODE: '0',
 		...over,
 	};
@@ -234,6 +238,14 @@ describe('sidecar: готовность', () => {
 		expect(res.ms).toBeGreaterThan(950);
 		expect(Number(/ готов за (\d+\.\d) с: /.exec(res.out)?.[1])).toBeGreaterThanOrEqual(1);
 		expect(r.output()).toBe(`host=${r.name()}\nport=5432\n`);
+	});
+
+	test('проверка с большим выводом и кодом 0 — готов', async () => {
+		// Больше предела spawnSync по умолчанию (1 МБ): с ним успешная проба выглядела бы отказом.
+		const r = runner({ FAKE_EXEC_FLOOD: '2000000', INPUT_TIMEOUT: '3' });
+		const res = await step('main', r.env);
+		expect(res.code).toBe(0);
+		expect(r.called('exec')).toHaveLength(1);
 	});
 
 	test('health-url: 503 и редирект — ещё не готов, 200 — готов', async () => {
@@ -397,6 +409,15 @@ describe('sidecar: уборка', () => {
 		expect(res.code).toBe(0);
 		expect(r.calls()).toEqual([]);
 		expect(existsSync(r.env.FAKE_JOURNAL as string)).toBe(true);
+	});
+
+	test('post: docker убит сигналом — в предупреждении его имя', async () => {
+		const r = runner({ FAKE_RM_CODE: 'killed' });
+		const res = await step('post', { ...r.env, STATE_name: 'stack-sidecar-abc' });
+		expect(res.code).toBe(0);
+		expect(res.out).toStartWith(
+			'::warning::sidecar: контейнер stack-sidecar-abc не удалён: код ошибки SIGKILL; найти: ',
+		);
 	});
 
 	test('post: удалить не вышло — предупреждение, код 0', async () => {

@@ -192,7 +192,7 @@ export function docker(args, opts = {}) {
 export function outcome(run) {
 	const error = /** @type {NodeJS.ErrnoException | undefined} */ (run.error);
 	if (run.status === null) return `код ошибки ${error?.code ?? run.signal}`;
-	const output = `${run.stdout ?? ''}${run.stderr ?? ''}`.trim().slice(-500);
+	const output = `${run.stdout}${run.stderr}`.trim().slice(-500);
 	return output === '' ? `код ${run.status}` : `код ${run.status}, вывод: ${output}`;
 }
 
