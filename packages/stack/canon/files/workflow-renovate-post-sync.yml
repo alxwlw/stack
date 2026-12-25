@@ -1,0 +1,28 @@
+# Canon file — sync-managed: edits happen in alxwlw/stack, not here.
+# Runs the repository's `stack:post-sync` script on every push to a Renovate branch and commits what it changed.
+# Needs the script in the root package.json and the GitHub App Renovate runs under: secrets RENOVATE_APP_ID and
+# RENOVATE_APP_PRIVATE_KEY, with Repository: Contents read and write. The branch's own code never runs in the job
+# that holds the write token.
+# Optional: STACK_REGISTRY variable + STACK_REGISTRY_TOKEN secret for a private npm registry.
+name: renovate post-sync
+on:
+  push:
+    branches: ['renovate/**']
+# Сам файл токен на запись не берёт (коммит отправляет токен GitHub App), но renovate-post-sync.yml@v1 просит
+# contents: read, а права вызывающего — потолок вызываемого.
+permissions:
+  contents: read
+# Группа уникальна на прогон: очередь по ветке держит джоб compute вызываемого (renovate-post-sync-<ref>).
+# Та же группа у вызывающего и вызываемого дала бы тупик.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  post-sync:
+    uses: alxwlw/stack/.github/workflows/renovate-post-sync.yml@v1
+    with:
+      registry: ${{ vars.STACK_REGISTRY || '' }}
+    secrets:
+      app-id: ${{ secrets.RENOVATE_APP_ID }}
+      app-private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+      registry-token: ${{ secrets.STACK_REGISTRY_TOKEN }}

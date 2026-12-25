@@ -155,6 +155,12 @@
 			"group": "healthcheck"
 		},
 		{
+			"src": "files/workflow-renovate-post-sync.yml",
+			"dest": ".github/workflows/renovate-post-sync.yml",
+			"appliesTo": ["node", "contracts"],
+			"group": "renovate-post-sync"
+		},
+		{
 			"src": "files/workflow-stack-check.yml",
 			"dest": ".github/workflows/stack-check.yml",
 			"appliesTo": ["node", "contracts"]

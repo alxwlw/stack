@@ -128,8 +128,9 @@ test('workflow самого stack проходят гигиену', () => {
 });
 
 describe('канонные workflow проходят гигиену', () => {
-	test('их четыре', () => {
+	test('их пять', () => {
 		expect(canonEntries.map((e) => e.src).toSorted()).toEqual([
+			'files/workflow-renovate-post-sync.yml',
 			'files/workflow-renovate.yml',
 			'files/workflow-stack-check-infra.yml',
 			'files/workflow-stack-check.yml',
@@ -141,8 +142,8 @@ describe('канонные workflow проходят гигиену', () => {
 	});
 });
 
-test('все четыре канонных workflow объявляют permissions ровно contents: read', () => {
-	expect(canonEntries.length).toBe(4);
+test('все пять канонных workflow объявляют permissions ровно contents: read', () => {
+	expect(canonEntries.length).toBe(5);
 	for (const e of canonEntries) {
 		expect({
 			src: e.src,
@@ -155,8 +156,8 @@ test('все четыре канонных workflow объявляют permissio
 });
 
 describe('права вызываемого reusable не шире прав вызывающего', () => {
-	test('вызовов не меньше пяти: четыре канонных и renovate-self.yml', () => {
-		expect(calls.length).toBeGreaterThanOrEqual(5);
+	test('вызовов не меньше шести: пять канонных и renovate-self.yml', () => {
+		expect(calls.length).toBeGreaterThanOrEqual(6);
 		expect(
 			calls.map((c) => `${c.from} → ${c.callee}`).filter((s) => s.includes('renovate-self.yml')),
 		).toEqual(['.github/workflows/renovate-self.yml → renovate.yml']);
@@ -186,7 +187,7 @@ describe('excess: уровни прав', () => {
 	});
 });
 
-test.each(['check.yml', 'sync.yml', 'renovate.yml', 'gates.yml'])(
+test.each(['check.yml', 'sync.yml', 'renovate.yml', 'gates.yml', 'renovate-post-sync.yml'])(
 	'права %s — в пределах ограниченной политики по умолчанию',
 	(callee) => {
 		// Копия канона без `permissions` у потребителя, пока sync-PR не смержен, а `v1` уже перенесён,
@@ -231,7 +232,7 @@ describe('у джоба с uses: нет timeout-minutes', () => {
 		const usesJobs = files.flatMap(([, text]) =>
 			Object.values((parseYaml(text) as Workflow).jobs ?? {}).filter((j) => j.uses !== undefined),
 		);
-		expect(usesJobs.length).toBeGreaterThanOrEqual(5);
+		expect(usesJobs.length).toBeGreaterThanOrEqual(6);
 	});
 	test.each(files.map(([p, t]) => [p, t] as const))('%s', (_p, text) => {
 		for (const j of Object.values((parseYaml(text) as Workflow).jobs ?? {})) {
