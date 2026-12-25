@@ -9,4 +9,7 @@
 	$schema: 'https://docs.renovatebot.com/renovate-schema.json',
 	schedule: ['before 7am'],
 	timezone: 'Europe/Warsaw',
+	// Без этого окно держит только создание веток: уже открытые Renovate пересобирает на любом прогоне
+	// (updateNotScheduled по умолчанию true). За неделю с 18.12.2026 в двух репозиториях днём прошла 81 пересборка из 141.
+	updateNotScheduled: false,
 }

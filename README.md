@@ -585,7 +585,9 @@ its checks are green. The reason is in Renovate's source: the vulnerability rule
 ### Night window
 
 An optional third preset, `github>alxwlw/stack//renovate/night.json5#v1`, sets `schedule: ['before 7am']` in
-`Europe/Warsaw`: Renovate creates and rebases branches only at night, so the CI wave of its PRs lands on idle runners.
+`Europe/Warsaw` and `updateNotScheduled: false`: Renovate creates and rebases branches only at night, so the CI wave of
+its PRs lands on idle runners. A branch that gets a conflict during the day waits for the night; the checkbox in its PR
+rebases it on the next run.
 Add it after the automerge preset. A repo's own `schedule` replaces it whole. Vulnerability PRs ignore any schedule
 (Renovate's design), and automerge still happens on runs outside the window.
 
