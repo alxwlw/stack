@@ -969,18 +969,30 @@ code of `docker` or `git`. A diverged branch is moved by hand, on purpose: the c
 whatever the error message says.
 
 The job needs the history (`fetch-depth: 0`), the permission to push the branch, a `docker` login to the registry,
-and images already tagged with `SOURCE_TAG`. `sync` does not set the executable bit, so call the script through
-`bash`:
+and images already tagged with `SOURCE_TAG`.
+
+Runs that deploy one environment must be serialised, one at a time (`concurrency` with the group
+`deploy-<environment>` and `cancel-in-progress: false`): the script is not atomic. When a newer run finishes after an
+older run has read the branch and before it moves the tags, the older run points the tags back at its own image and
+then its push is rejected: the branch names the newer commit, the tags the older image. A rejected push for any other
+reason leaves the tags moved too. After a race, a re-run of the newer commit puts them back.
+
+`sync` does not set the executable bit, so call the script through `bash`:
 
 ```yaml
-- uses: actions/checkout@v5
-  with:
-    fetch-depth: 0
-- run: bash scripts/ci/deploy-env.sh
-  env:
-    ENVIRONMENT: staging
-    SHA: ${{ github.sha }}
-    IMAGES: ghcr.io/acme/api:staging ghcr.io/acme/web:staging
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    concurrency: { group: deploy-staging, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: bash scripts/ci/deploy-env.sh
+        env:
+          ENVIRONMENT: staging
+          SHA: ${{ github.sha }}
+          IMAGES: ghcr.io/acme/api:staging ghcr.io/acme/web:staging
 ```
 
 ## CI

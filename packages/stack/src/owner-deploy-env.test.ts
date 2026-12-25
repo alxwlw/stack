@@ -19,7 +19,12 @@ const IMAGES = 'ghcr.io/x/api:staging ghcr.io/x/admin:staging';
 const TIMEOUT = 30_000;
 
 // Подставной docker пишет свои аргументы в журнал; FAKE_DOCKER_FAIL=1 роняет `imagetools create`.
+// RACE_SHA: до записи первого вызова целиком отрабатывает второй запуск скрипта (RACE_SCRIPT) для этого коммита.
 const FAKE_DOCKER = [
+	'if [ -n "${RACE_SHA:-}" ] && [ ! -e "$JOURNAL.race" ]; then',
+	'  : >"$JOURNAL.race"',
+	'  SHA="$RACE_SHA" RACE_SHA= GITHUB_OUTPUT= bash "$RACE_SCRIPT" >&2 || exit 1',
+	'fi',
 	'printf "docker %s\\n" "$*" >>"$JOURNAL"',
 	'case "$*" in',
 	'*"imagetools create"*) if [ "${FAKE_DOCKER_FAIL:-}" = 1 ]; then exit 1; fi ;;',
@@ -82,6 +87,8 @@ function deploy(sha: string, env: Record<string, string> = {}) {
 			SOURCE_TAG: '',
 			PUSH_FLAGS: '',
 			FAKE_DOCKER_FAIL: '',
+			RACE_SHA: '',
+			RACE_SCRIPT: fx.script,
 			ENVIRONMENT: 'staging',
 			SHA: sha,
 			IMAGES,
@@ -192,6 +199,41 @@ describe('deploy-env.sh', () => {
 			expect(journal()).toEqual([]);
 			expect(pushes()).toEqual([]);
 			expect(action()).toBe('action=superseded\n');
+		},
+		TIMEOUT,
+	);
+
+	test(
+		'новая вершина окружения, которой нет в клоне, — superseded',
+		() => {
+			const c1 = commit('c1');
+			setBranch(c1);
+			git(fx.root, 'clone', '-q', '--branch', BRANCH, 'origin.git', 'other');
+			const other = join(fx.root, 'other');
+			git(other, 'commit', '-q', '--allow-empty', '-m', 'newer');
+			git(other, 'push', '-q', 'origin', BRANCH);
+			const newer = git(other, 'rev-parse', 'HEAD').trim();
+			const r = deploy(c1);
+			expect(r.code, r.ctx).toBe(0);
+			expect(branchHead()).toBe(newer);
+			expect(journal()).toEqual([]);
+			expect(action()).toBe('action=superseded\n');
+		},
+		TIMEOUT,
+	);
+
+	// Почему запуски одного окружения идут по очереди: скрипт не атомарен.
+	test(
+		'новый запуск между чтением ветки и тегами старого — ветка новая, теги старые, старый падает',
+		() => {
+			const c0 = commit('c0');
+			setBranch(c0);
+			const c1 = commit('c1');
+			const c2 = commit('c2');
+			const r = deploy(c1, { RACE_SHA: c2 });
+			expect(r.code, r.ctx).not.toBe(0);
+			expect(branchHead()).toBe(c2);
+			expect(journal()).toEqual([...promoted(c2), pushed(c2), ...promoted(c1), pushed(c1)]);
 		},
 		TIMEOUT,
 	);
