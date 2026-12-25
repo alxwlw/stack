@@ -143,6 +143,12 @@
 			"group": "depcruise"
 		},
 		{
+			"src": "files/deploy-env.sh",
+			"dest": "scripts/ci/deploy-env.sh",
+			"appliesTo": ["node"],
+			"group": "deploy"
+		},
+		{
 			"src": "files/workflow-stack-check.yml",
 			"dest": ".github/workflows/stack-check.yml",
 			"appliesTo": ["node", "contracts"]

@@ -16,6 +16,7 @@
 				"type": "string",
 				"enum": [
 					"depcruise",
+					"deploy",
 					"guardrails",
 					"knip",
 					"libs",

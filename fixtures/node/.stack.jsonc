@@ -1,6 +1,6 @@
 {
 	"profile": "node",
-	"with": ["libs", "moon-tasks", "knip", "depcruise"],
+	"with": ["libs", "moon-tasks", "knip", "depcruise", "deploy"],
 	"exceptions": [
 		{
 			"catalog": "dev",

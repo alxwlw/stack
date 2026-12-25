@@ -407,6 +407,7 @@ opt-in groups layered on top — extra files, one more catalog to take packages 
 | `moon-tasks` | Syncs `.moon/tasks/{typescript,oxlint,oxfmt,bun-test}.yml` **verbatim** — Bun-run `typecheck` (`tsc --noEmit`), `lint`, `format`, `test` — for `node`/`contracts`; the task files hash the lockfile, `.prototools` and the package manifests, and `lint` also the oxlint config, root and per-project, under any of its names; seeds `stack.yml` (repo-owned) for every profile, the only file `infra` gets. `typecheck` is `--noEmit` and does not build project `references` (refs/nest presets) — override it with `tsc --build`, calling the compiler in the same form as the canon, `"$MOON_WORKSPACE_ROOT/node_modules/typescript/bin/tsc"` — not moon's workspace-root token, or its hash is its own in every checkout; override a task's args in a project's moon config file with `mergeArgs: 'replace'`; skip the group if you hand-roll moon tasks | `node`, `contracts`, `infra` |
 | `knip`       | Syncs `knip.base.json` **verbatim** — the canon's base for unused-code detection; build your own knip config on top of it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `node`                       |
 | `depcruise`  | Syncs the base dependency-cruiser config **verbatim** — import/architecture boundary rules; your own dependency-cruiser config pulls them in with `extends`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `node`, `contracts`          |
+| `deploy`     | Syncs `scripts/ci/deploy-env.sh` **verbatim** — moves an environment to a commit: re-points its floating image tags, then pushes the `env/<name>` branch (see [Environment branch](#environment-branch))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `node`                       |
 | `peers`      | Adds the `pnpm peers check` gate to `stack check`, against a committed baseline (see [Peer dependencies](#peer-dependencies)); needs `pnpm-lock.yaml`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `node`, `contracts`          |
 | `repo-rules` | Adds the rules of `@alxwlw/repo-rules` to `stack check`, at the version the engine depends on and against the repo's own repo-rules baseline (see [Repo rules](#repo-rules)); needs a git repository                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | any                          |
 | `guardrails` | Adds actionlint, shellcheck, gitleaks, hadolint, markdownlint-cli2 and yamllint to `stack check`, over the files git tracks; the versions are the pins in the repo's `.prototools` (four tools), the `@alxwlw/stack-engine` dependency (markdownlint-cli2) and a constant in the engine (yamllint, run through the pinned uv); gitleaks also scans the commits of a pull request, and the group requires `timeout-minutes`, `permissions` and `concurrency` in every workflow file (see [Guardrails](#guardrails)); needs a git repository                                                                                                                                                                                                                                                                                                                    | any                          |
@@ -933,6 +934,54 @@ A file that does not parse, or whose top level is not a mapping, is one finding 
 `cannot read: <reason>`. An exception does not hold the finding. When a key is not needed, its value is the
 decision: `permissions: {}`, a timeout sized for a long job, or a `concurrency` group with
 `${{ github.run_id }}` in it for a workflow that needs parallel runs.
+
+## Deploy and readiness
+
+### Environment branch
+
+The `deploy` group syncs `scripts/ci/deploy-env.sh`. The contract it keeps: the branch `env/production` or
+`env/staging` points at the commit that is deployed to that environment, and the floating tag of each image points
+at the image of that commit. The script moves the tags first (`docker buildx imagetools create`) and pushes the
+branch after that, so whatever deploys on the push (Dokploy or another listener of the branch) pulls the new image.
+A failed promote stops the run before the push.
+
+| Env             | Required | Value                                                                           |
+| --------------- | -------- | ------------------------------------------------------------------------------- |
+| `ENVIRONMENT`   | yes      | `production` or `staging`                                                       |
+| `SHA`           | yes      | the full 40-character commit sha                                                |
+| `IMAGES`        | yes      | `<repository>:<floating tag>` entries, separated by spaces, on one line         |
+| `SOURCE_TAG`    | no       | the immutable tag to promote; default `SHA`                                     |
+| `REMOTE`        | no       | the git remote; default `origin`                                                |
+| `PUSH_FLAGS`    | no       | extra flags of `git push`, such as `--no-verify`                                |
+| `GITHUB_OUTPUT` | no       | set by GitHub Actions; the script appends `action=<value>` to the file it names |
+
+Keep `IMAGES` on one line: the script reads the first line only and ignores the ones after it.
+
+`action` says what happened:
+
+- `deployed` — the tags were moved and the branch was created or moved forward to `SHA`;
+- `already-deployed` — the branch is at `SHA` already: the tags are pointed at its image again and nothing is pushed;
+- `superseded` — the branch holds a newer commit (a re-run of an older run): nothing is moved.
+
+Exit codes: `0` — `deployed`, `already-deployed` or `superseded`; `1` — the history of the branch diverged from
+`SHA`, or the remote cannot be read; `2` — bad inputs. A failed promote, fetch or push ends the run with the non-zero
+code of `docker` or `git`. A diverged branch is moved by hand, on purpose: the canon ships no rollback workflow,
+whatever the error message says.
+
+The job needs the history (`fetch-depth: 0`), the permission to push the branch, a `docker` login to the registry,
+and images already tagged with `SOURCE_TAG`. `sync` does not set the executable bit, so call the script through
+`bash`:
+
+```yaml
+- uses: actions/checkout@v5
+  with:
+    fetch-depth: 0
+- run: bash scripts/ci/deploy-env.sh
+  env:
+    ENVIRONMENT: staging
+    SHA: ${{ github.sha }}
+    IMAGES: ghcr.io/acme/api:staging ghcr.io/acme/web:staging
+```
 
 ## CI
 
