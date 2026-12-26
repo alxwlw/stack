@@ -7,15 +7,31 @@ on:
         type: boolean
         default: true
       version:
-        description: version of @alxwlw/stack for repositories without pnpm
+        description: version of the canon package for repositories without pnpm
         type: string
         default: latest
       gitleaks:
-        description: scan the whole history with gitleaks (config .gitleaks.toml seeded by `stack sync` → canon → default)
+        description: scan the whole history with gitleaks (config .gitleaks.toml seeded by the sync of the canon → canon → default)
         type: boolean
         default: false
       registry:
         description: host of a private npm registry without a scheme (empty means no registry is set up)
+        type: string
+        default: ''
+      package:
+        description: canon package that bunx runs in repositories without pnpm
+        type: string
+        default: '@alxwlw/stack'
+      command:
+        description: command of the canon, run by pnpm exec in repositories with a pnpm workspace
+        type: string
+        default: stack
+      config:
+        description: config file of the canon in the repository root; its groups decide whether the history is fetched
+        type: string
+        default: .stack.jsonc
+      registry-scope:
+        description: scope whose packages live in the private registry (@acme); needed together with the registry input
         type: string
         default: ''
     secrets:
@@ -45,21 +61,32 @@ jobs:
       # create origin/<base>. Without these groups and outside a PR the step downloads nothing; a full clone (gitleaks)
       # already has all the branches. blob:none means commits and trees at once, git fetches the file contents itself
       # later. A failed fetch fails the step: missing history is not read as "clean".
+      # The names of this step and of the check steps repeat what the runner would show for an unnamed step with the
+      # default inputs.
       - id: history
+        name: Run if grep -qE '"(repo-rules|guardrails)"' ${{ inputs.config }} 2>/dev/null && [ "$(git rev-parse --is-shallow-repository)" = true ]; then
         if: github.event_name == 'pull_request'
+        env:
+          CONFIG: ${{ inputs.config }}
         run: |
-          if grep -qE '"(repo-rules|guardrails)"' .stack.jsonc 2>/dev/null && [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+          if grep -qE '"(repo-rules|guardrails)"' "$CONFIG" 2>/dev/null && [ "$(git rev-parse --is-shallow-repository)" = true ]; then
             git fetch --no-tags --filter=blob:none --unshallow origin "+refs/heads/$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
           fi
       - uses: alxwlw/stack/.github/actions/setup@v1
         with:
           install: ${{ inputs.install }}
           registry: ${{ inputs.registry }}
-      - if: inputs.install
-        run: pnpm exec stack check
-      - if: ${{ !inputs.install }}
+          registry-scope: ${{ inputs.registry-scope }}
+      - name: Run pnpm exec ${{ inputs.command }} check
+        if: inputs.install
         env:
+          COMMAND: ${{ inputs.command }}
+        run: pnpm exec "$COMMAND" check
+      - name: Run bunx "${{ inputs.package }}@$VERSION" check
+        if: ${{ !inputs.install }}
+        env:
+          PACKAGE: ${{ inputs.package }}
           VERSION: ${{ inputs.version }}
-        run: bunx "@alxwlw/stack@$VERSION" check
+        run: bunx "$PACKAGE@$VERSION" check
       - if: inputs.gitleaks
         run: gitleaks git --redact --no-banner .

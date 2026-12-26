@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { parse as parseYaml } from 'yaml';
 
 import { git, gitRepo, isolateGitConfig, shallowPrCheckout } from '../../engine/src/testkit.ts';
 import { historyStep } from './testkit-owner.ts';
@@ -23,8 +24,12 @@ describe('check.yml: история PR для групп guardrails и repo-rule
 		`{ "with": [${withList.map((g) => `"${g}"`).join(', ')}] }\n`;
 
 	// origin с PR: feature на коммит от main, main ушёл вперёд, merge-коммит в refs/pull/1/merge.
-	function prOrigin(withList: string[]): string {
-		const { dir, remote } = gitRepo({ '.stack.jsonc': cfg(withList), 'a.txt': 'a\n' });
+	function prOrigin(withList: string[], files: Record<string, string> = {}): string {
+		const { dir, remote } = gitRepo({
+			'.stack.jsonc': cfg(withList),
+			'a.txt': 'a\n',
+			...files,
+		});
 		git(dir, 'checkout', '-b', 'feature');
 		git(dir, 'commit', '--allow-empty', '-m', 'pr commit');
 		git(dir, 'checkout', 'main');
@@ -70,6 +75,27 @@ describe('check.yml: история PR для групп guardrails и repo-rule
 		expect(historyStep(work).code).toBe(0);
 		expect(probe(work, 'rev-parse', '--is-shallow-repository')).toBe('true');
 		expect(() => git(work, 'rev-parse', '--verify', '-q', 'origin/main')).toThrow();
+	});
+
+	// Вход config называет файл канона: читается он, а не .stack.jsonc.
+	test.each([
+		['группа только в .acme.jsonc', [], ['guardrails'], 'false'],
+		['группа только в .stack.jsonc', ['guardrails'], [], 'true'],
+	])('config=.acme.jsonc: %s — мелкий checkout', (_name, stack, acme, shallowAfter) => {
+		const work = shallowPrCheckout(prOrigin(stack, { '.acme.jsonc': cfg(acme) }));
+		made.push(work);
+		expect(historyStep(work, 'main', '.acme.jsonc').code).toBe(0);
+		expect(probe(work, 'rev-parse', '--is-shallow-repository')).toBe(shallowAfter);
+	});
+
+	test('check.yml: history берёт CONFIG из входа config', () => {
+		const wf = parseYaml(
+			readFileSync(join(import.meta.dir, '../../../.github/workflows/check.yml'), 'utf8'),
+		) as { jobs: Record<string, { steps: { id?: string; env?: Record<string, string> }[] }> };
+		const step = Object.values(wf.jobs)
+			.flatMap((j) => j.steps)
+			.find((s) => s.id === 'history');
+		expect(step?.env).toStrictEqual({ CONFIG: '${{ inputs.config }}' });
 	});
 
 	test('полный клон с guardrails: --unshallow не звался, ссылок не прибавилось', () => {

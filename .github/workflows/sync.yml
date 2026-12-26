@@ -3,7 +3,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: the @alxwlw/stack version to apply
+        description: version of the canon package to apply
         type: string
         required: true
       install:
@@ -16,6 +16,14 @@ on:
         default: ''
       registry:
         description: host of a private npm registry without a scheme (empty means no registry is set up)
+        type: string
+        default: ''
+      package:
+        description: canon package whose sync-pr opens the PR
+        type: string
+        default: '@alxwlw/stack'
+      registry-scope:
+        description: scope whose packages live in the private registry (@acme); needed together with the registry input
         type: string
         default: ''
     secrets:
@@ -39,8 +47,8 @@ jobs:
       # The value is neither printed nor written to disk: setup takes this variable by default and puts the reference
       # ${STACK_REGISTRY_TOKEN} into the npmrc of the job.
       STACK_REGISTRY_TOKEN: ${{ secrets.registry-token }}
-    # Concurrent workflow_dispatch runs for one version would race for the branch stack/v<version> and its PR; a later
-    # run waits for the earlier one instead.
+    # Concurrent workflow_dispatch runs for one version would race for the branch <command>/v<version> (the command of
+    # the canon: stack/v<version> by default) and its PR; a later run waits for the earlier one instead.
     concurrency:
       group: stack-sync-${{ inputs.version }}
       cancel-in-progress: false
@@ -58,18 +66,21 @@ jobs:
         with:
           install: false
           registry: ${{ inputs.registry }}
+          registry-scope: ${{ inputs.registry-scope }}
       # No wait for the registry here: the publish job is green only when all versions are in the registry and their
       # tarballs are served, and rollout calls sync after it. If the consumer's runner sees the registry later, bunx
       # fails with "No version matching" or with a 404 on the tarball, having changed nothing; a rerun helps
       # (docs/release.md, "Rollout"). The command itself waits for every own package of the canon before pnpm install:
-      # the @alxwlw/* entries of the dev catalog and the @alxwlw/* dependencies of the canon package (SYNC_PR_WAIT in
+      # those in the dev catalog and in the dependencies of the canon package (SYNC_PR_WAIT in
       # packages/engine/src/sync-pr.ts).
-      # The command is of the package of the same version (>= 1.11.0, the first release with sync-pr); a dispatch of an
-      # older version fails with a usage error (code 2: versions before 1.11.0 do not know --base) — as intended.
+      # sync-pr is of the canon package of the same version. For @alxwlw/stack that is 1.11.0 or later, the first
+      # release with sync-pr; a dispatch of an older version fails with a usage error (code 2: versions before 1.11.0 do
+      # not know --base) — as intended.
       # INSTALL is false only with copies of the canon file older than 1.12.0. The command passes GH_TOKEN neither to
       # git, nor to proto, nor to pnpm.
       - name: open the sync-PR
         env:
+          PACKAGE: ${{ inputs.package }}
           VERSION: ${{ inputs.version }}
           BASE: ${{ inputs.base }}
           INSTALL: ${{ inputs.install }}
@@ -78,4 +89,4 @@ jobs:
         run: |
           args=(sync-pr "--base=$BASE")
           if [ "$INSTALL" = false ]; then args+=(--no-install); fi
-          bunx "@alxwlw/stack@$VERSION" "${args[@]}"
+          bunx "$PACKAGE@$VERSION" "${args[@]}"
