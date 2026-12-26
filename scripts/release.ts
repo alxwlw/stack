@@ -1,7 +1,6 @@
-// Модуль релиза: форма версии, lockstep-версия пакетов и проверка тега. Импортирует только `node:*` и
-// registry.ts и npmrc.ts пакета (те сами — только `node:*`):
-// job dispatch воркфлоу rollout идёт с `install: false` (docs/release.md, «Why the rollout job skips install»),
-// а rollout.ts тянет отсюда stripTagPrefix.
+// The release of a repository with a canon: the version tag, the lockstep version of packages/*, publishing and
+// the wait for the registry. Imports only `node:*` and engine files that do the same: the jobs that hold a key run
+// without installing dependencies.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,11 +16,8 @@ import {
 export const SEMVER_RE = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
 
 /**
- * `github.event.workflow_run.head_branch` для пуша тега — это ИМЯ ТЕГА (`v1.2.3`), не голая
- * версия. `sync.yml` зовёт `bunx @alxwlw/stack@${VERSION}` — необрезанный
- * префикс (`v1.2.3`) такой версии не находит, и каждый потребитель падает (см. docs/release.md,
- * «VERSION arrives with the tag prefix»). Валидирует результат и падает громко на
- * мусоре, а не молча шлёт его по всем потребителям.
+ * The version of a release tag: `v1.2.3` or `1.2.3`. A workflow gets the NAME of the tag, and a package of the
+ * version `v1.2.3` does not exist. Anything else is thrown, not sent on.
  */
 export function stripTagPrefix(tag: string): string {
 	const version = tag.startsWith('v') ? tag.slice(1) : tag;
@@ -32,17 +28,17 @@ export function stripTagPrefix(tag: string): string {
 }
 
 export interface ReleasePackage {
-	/** Имя каталога в `packages/`. */
+	/** The directory name under `packages/`. */
 	dir: string;
 	name: string;
 	version: string;
-	/** `private !== true`: частные пакеты в реестр не уходят. */
+	/** `private !== true`: a private package does not go to a registry. */
 	published: boolean;
 }
 
-/** Пакеты `packages/*` с `package.json`, по алфавиту: пакет, добавленный в `packages/`, входит в релиз сам. */
+/** The packages of `packages/*` with a `package.json`, alphabetically: a new one is part of the release by itself. */
 export function releasePackages(root: string): ReleasePackage[] {
-	// Файл в packages/ отсеивает сам existsSync: `<файл>/package.json` не существует.
+	// A file in packages/ is dropped by existsSync itself: `<file>/package.json` does not exist.
 	return readdirSync(join(root, 'packages'))
 		.filter((dir) => existsSync(join(root, 'packages', dir, 'package.json')))
 		.sort()
@@ -63,7 +59,7 @@ export function releasePackages(root: string): ReleasePackage[] {
 		});
 }
 
-/** Порт реестра с публикацией: чтение — из пакета, `publish` — npm. В тестах — фейк. */
+/** The registry port with publishing: reading is registry.ts, `publish` is npm. A fake in tests. */
 export interface Publisher extends Registry {
 	publish(dir: string): Promise<void>;
 }
@@ -80,12 +76,12 @@ export function npmRegistry(npm: string, root: string, timeoutMs = 30_000): Publ
 			});
 			return r.status === 0
 				? Promise.resolve()
-				: Promise.reject(new Error(`npm publish ${dir} завершился кодом ${String(r.status)}`));
+				: Promise.reject(new Error(`npm publish ${dir} exited with code ${String(r.status)}`));
 		},
 	};
 }
 
-/** Публикует `published`-пакеты по порядку; уже лежащую в реестре версию пропускает (повторный запуск тега). */
+/** Publishes the `published` packages in order; skips a version the registry already has (a rerun of the tag). */
 export async function publishAll(
 	pkgs: ReleasePackage[],
 	registry: Publisher,
@@ -104,10 +100,10 @@ export async function publishAll(
 	return { published, skipped };
 }
 
-/** Бюджет ожидания реестра после публикации; docs/release.md («60 attempts, 10 s apart») сверяется тестом. */
+/** How long to wait for the registry after publishing; a test compares docs/release.md ("60 attempts, 10 s apart"). */
 export const WAIT_BUDGET = { attempts: 60, intervalMs: 10_000 };
 
-/** Ждёт, пока все `published`-пакеты появятся в реестре с версией релиза и tarball каждой версии начнёт отдаваться. */
+/** Waits until every `published` package is in the registry at the release version and serves its tarball. */
 export function waitPublished(
 	pkgs: ReleasePackage[],
 	version: string,
@@ -118,7 +114,7 @@ export function waitPublished(
 	return waitVisible(wanted, registry, opts);
 }
 
-/** Поля манифеста, где пакет репозитория может зависеть от другого пакета репозитория. */
+/** Manifest fields where a package of the repository may depend on another one. */
 export const DEP_FIELDS = [
 	'dependencies',
 	'devDependencies',
@@ -127,9 +123,9 @@ export const DEP_FIELDS = [
 ] as const;
 
 /**
- * Проставляет одну lockstep-версию всем пакетам, каждой зависимости между ними (`DEP_FIELDS`:
- * pnpm при расхождении молча берёт пакет из реестра) и записям `@alxwlw/*`
- * в `canon/catalogs.json`. Фикстуры не трогает: в них только семя, каталоги приносит sync в тестах.
+ * Writes one lockstep version into every package, every dependency between them (`DEP_FIELDS`: on a mismatch pnpm
+ * silently takes the package from the registry) and every entry of the catalogs that names a package of this
+ * repository. Fixtures are not touched: they hold the seed only, sync brings the catalogs in tests.
  */
 export function setVersion(root: string, version: string): void {
 	if (!SEMVER_RE.test(version)) {
@@ -161,25 +157,25 @@ export function setVersion(root: string, version: string): void {
 	writeFileSync(catalogsPath, `${JSON.stringify(catalogs, null, '\t')}\n`);
 }
 
-/** Падает, если версия хоть одного пакета не равна версии тега. */
+/** Throws when the version of any package differs from the version of the tag. */
 export function checkTag(root: string, tag: string): void {
 	const expected = stripTagPrefix(tag);
 	const versions = releasePackages(root).map((p) => [p.dir, p.version] as const);
 	if (versions.some(([, v]) => v !== expected)) {
 		throw new Error(
-			`тег ${tag}; версии пакетов: ${versions.map(([d, v]) => `${d}=${v}`).join(', ')}`,
+			`tag ${tag}; package versions: ${versions.map(([d, v]) => `${d}=${v}`).join(', ')}`,
 		);
 	}
 }
 
-/** Общая lockstep-версия опубликуемых пакетов; расхождение или пустой набор — ошибка. */
+/** The one lockstep version of the published packages; a mismatch or no package at all is an error. */
 function lockstepVersion(pkgs: ReleasePackage[]): string {
 	const pub = pkgs.filter((p) => p.published);
 	const versions = new Set(pub.map((p) => p.version));
 	const [version] = versions;
 	if (version === undefined || versions.size !== 1) {
 		throw new Error(
-			`версии пакетов расходятся: ${pub.map((p) => `${p.dir}=${p.version}`).join(', ')}`,
+			`package versions differ: ${pub.map((p) => `${p.dir}=${p.version}`).join(', ')}`,
 		);
 	}
 	return version;
@@ -192,7 +188,7 @@ if (import.meta.main) {
 	if (command === 'publish') {
 		const npm = process.env.NPM;
 		if (npm === undefined || npm === '') {
-			console.error(`NPM (абсолютный путь к npm CLI) не задан\n${usage}`);
+			console.error(`NPM, the absolute path to the npm CLI, is not set\n${usage}`);
 			process.exit(2);
 		}
 		try {
@@ -208,7 +204,7 @@ if (import.meta.main) {
 		process.exit(0);
 	}
 	if (command === 'sync-version') {
-		// Шаг `release:version` после `changeset version`: тот пишет package.json, а про catalogs.json не знает.
+		// The step after `changeset version`: that one writes package.json and knows nothing about catalogs.json.
 		try {
 			setVersion(process.cwd(), lockstepVersion(releasePackages(process.cwd())));
 		} catch (e) {

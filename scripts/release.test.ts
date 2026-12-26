@@ -356,7 +356,7 @@ describe('checkTag', () => {
 		data.version = '1.7.0';
 		writeFileSync(path, JSON.stringify(data));
 		expect(() => checkTag(root, 'v1.8.0')).toThrow(
-			'тег v1.8.0; версии пакетов: engine=1.8.0, oxlint-config=1.8.0, repo-rules=1.8.0, stack=1.8.0, tsconfig=1.7.0',
+			'tag v1.8.0; package versions: engine=1.8.0, oxlint-config=1.8.0, repo-rules=1.8.0, stack=1.8.0, tsconfig=1.7.0',
 		);
 	});
 
@@ -439,7 +439,7 @@ describe('CLI', () => {
 	test('check-tag с чужим тегом — код 1 и сообщение о версиях', () => {
 		const r = run('check-tag', 'v0.0.0-nope');
 		expect(r.exitCode).toBe(1);
-		expect(r.stderr.toString()).toContain('тег v0.0.0-nope; версии пакетов: ');
+		expect(r.stderr.toString()).toContain('tag v0.0.0-nope; package versions: ');
 	});
 
 	const noNpmEnv = (): Record<string, string | undefined> => {
@@ -466,7 +466,7 @@ describe('CLI', () => {
 			env: { ...noNpmEnv(), NPM: '/nowhere/npm-cli.js' },
 		});
 		expect(r.exitCode).toBe(1);
-		expect(r.stderr.toString()).toContain('версии пакетов расходятся: a=1.0.0, b=1.0.1');
+		expect(r.stderr.toString()).toContain('package versions differ: a=1.0.0, b=1.0.1');
 	});
 
 	// publish целиком: фейковый npm пишет argv и cwd в журнал, preload подменяет fetch фейковым реестром.
