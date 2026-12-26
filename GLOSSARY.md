@@ -15,7 +15,7 @@ The package `@alxwlw/stack-engine` (`packages/engine`, a working name): the rule
 _Avoid_: core, runtime, framework
 
 **Canon package**:
-The package that carries a canon: `canon/` (files, catalogs, bundles, the manifest, the **Canon settings**), `schema.json` and the entry of the command, which calls the engine's `main` with its own directory (`packages/stack/src/cli.ts`). `@alxwlw/stack` is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
+The package that carries a canon: `canon/` (files, catalogs, bundles, the manifest, the **Canon settings**), `schema.json` and the entry of the command, which calls the engine's `start` with its own directory (`packages/stack/src/cli.mjs`). `@alxwlw/stack` is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
 _Avoid_: preset package, config package
 
 **Consumer**:

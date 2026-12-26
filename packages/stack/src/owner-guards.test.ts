@@ -14,27 +14,27 @@ const ENGINE_DIR = join(import.meta.dir, '..', '..', 'engine', 'src');
 // Любое упоминание процесса: окружение, argv и выход, в том числе через Bun.env и деструктуризацию.
 const PROCESS_READ = /\bprocess\b|Bun\.(?:env|argv)/;
 
-test.each(['cli.ts'])('%s не читает процесс: ни окружения, ни cwd, ни argv, ни выхода', (file) => {
+test.each(['cli.mjs'])('%s не читает процесс: ни окружения, ни cwd, ни argv, ни выхода', (file) => {
 	const text = readFileSync(join(import.meta.dir, file), 'utf8');
 	expect(text.match(new RegExp(PROCESS_READ, 'g')) ?? []).toStrictEqual([]);
 });
 
-// Вход — два оператора: всё остальное, включая чтение процесса, делает обёртка main.ts.
-test('cli.ts — вход в две строки: импорт обёртки и вызов со своим каталогом', () => {
-	const lines = readFileSync(join(import.meta.dir, 'cli.ts'), 'utf8')
+// Вход — два оператора: всё остальное, включая чтение процесса, делают start.mjs и main.ts движка.
+test('cli.mjs — вход в три строки: shebang node, импорт start и вызов со своим каталогом', () => {
+	const lines = readFileSync(join(import.meta.dir, 'cli.mjs'), 'utf8')
 		.split('\n')
 		.filter((l) => l.trim() !== '');
 	expect(lines).toStrictEqual([
-		'#!/usr/bin/env bun',
-		"import { main } from '@alxwlw/stack-engine';",
-		"await main(new URL('..', import.meta.url));",
+		'#!/usr/bin/env node',
+		"import { start } from '@alxwlw/stack-engine/start';",
+		"await start(new URL('..', import.meta.url));",
 	]);
 	expect(lines).toHaveLength(3);
 });
 
-// Строка 5 приёмки: сквозных запусков cli.ts мало и они в двух файлах; остальное идёт в процессе. Тесты движка
+// Строка 5 приёмки: сквозных запусков cli.mjs мало и они в двух файлах; остальное идёт в процессе. Тесты движка
 // запускают процесс входом acme (его считает сторож в source-guards.test.ts), здесь — запуски входа владельца.
-test('сквозных запусков cli.ts — не больше пятнадцати, в двух файлах', () => {
+test('сквозных запусков cli.mjs — не больше пятнадцати, в двух файлах', () => {
 	const launches: Record<string, number> = {};
 	const aliased: string[] = [];
 	for (const f of new Bun.Glob('*.test.ts').scanSync(import.meta.dir)) {
@@ -57,7 +57,7 @@ test('сквозных запусков cli.ts — не больше пятна�
 
 // Имена канона владельца живут в его настройках, не в исходниках движка (спецификация, «Чего нельзя допустить»).
 const ENGINE_SOURCES = readdirSync(ENGINE_DIR).filter(
-	(f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && !f.startsWith('testkit'),
+	(f) => /\.(?:ts|mjs)$/.test(f) && !f.endsWith('.test.ts') && !f.startsWith('testkit'),
 );
 // Имена удалённых констант собраны из частей: цельным словом они в тесте были бы остатком удалённого для cite-check.
 const REMOVED = [
@@ -95,6 +95,7 @@ test('граница слова: удалённое имя внутри длин
 test('сторож имён видит исходники', () => {
 	expect(ENGINE_SOURCES.length).toBeGreaterThanOrEqual(50);
 	expect(ENGINE_SOURCES).toContain('canon-settings.ts');
+	expect(ENGINE_SOURCES).toContain('start.mjs');
 	expect(ENGINE_SOURCES).not.toContain('testkit-sources.ts');
 });
 
@@ -222,8 +223,10 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 	'testkit.ts': ["join(import.meta.dir, '..', '..', '..')"],
 	// Тест CLI читает соседний пакет repo-rules, не канон.
 	'cli.test.ts': ["join(import.meta.dir, '../../repo-rules/src/cli.mjs')"],
-	// Подставной канон «acme» пишет вход, который зовёт main.ts движка по абсолютному пути.
-	'testkit-acme.ts': ["join(import.meta.dir, 'main.ts')", "new URL('..', import.meta.url)"],
+	// Подставной канон «acme» пишет вход, который зовёт start.mjs движка по абсолютному пути.
+	'testkit-acme.ts': ["join(import.meta.dir, 'start.mjs')", "new URL('..', import.meta.url)"],
+	// Текст пробного входа — как у пакета канона.
+	'start.test.ts': ["new URL('..', import.meta.url)"],
 	// Сторож исходников читает src/ движка; два фрагмента guardrails-markdownlint.ts и четыре образца — его данные.
 	'source-guards.test.ts': [
 		'join(import.meta.dir, file)',
@@ -253,6 +256,8 @@ const ENGINE_TOOL_FRAGMENTS: Readonly<Record<string, readonly string[]>> = {
 		"{ node: '26.8.1' }, 'node'",
 		"{}, 'node'",
 	],
+	// Бинарник node запускает вход канона.
+	'start.test.ts': ["spawnSync('node'", "join(dir, 'node')"],
 	'deps.test.ts': ['"node": "^24"', '"node": "^25"', '"node": 20'],
 	'testkit.ts': ['"node": ">=26.8.1"'],
 	// Бинарник node запускает repo-rules как отдельную программу для сравнения с проводником.
@@ -282,7 +287,7 @@ const withoutFragments = (
 };
 
 const IMPORT_OWNER =
-	/\b(?:from|import|require)\s*\(?\s*(['"`])(\.\/(?:testkit-owner[\w.-]*|owner-[\w.-]*|cli\.ts))\1/g;
+	/\b(?:from|import|require)\s*\(?\s*(['"`])(\.\/(?:testkit-owner[\w.-]*|owner-[\w.-]*|cli\.mjs))\1/g;
 const OWNER_TEXT =
 	/packages\/stack|(['"`])packages\1\s*[,+]\s*(['"`])stack\2|(['"`])packages\/\3\s*\+\s*(['"`])stack\4|\bfixtures\b|\bcanonDir\b/g;
 const IMPORT_META = /\bimport\.meta(?:\.\w+)?|\b__dirname\b|\b__filename\b/g;
@@ -309,7 +314,7 @@ function packageEscapes(text: string): string[] {
 function sideViolations(file: string, text?: string): string[] {
 	const source = text ?? readFileSync(join(ENGINE_DIR, file), 'utf8');
 	const out: string[] = [];
-	// (а) импорт помощников и тестов стороны канона и входа cli.ts
+	// (а) импорт помощников и тестов стороны канона и входа cli.mjs
 	for (const m of source.matchAll(IMPORT_OWNER)) out.push(`import: ${m[2]}`);
 	// (б) путь в пакет канона, fixtures, canonDir
 	for (const m of source.matchAll(OWNER_TEXT)) out.push(`text: ${m[0]}`);
@@ -380,7 +385,7 @@ test.each([
 	['await import("./testkit-owner.ts")', ['import: ./testkit-owner.ts']],
 	['await import(`./owner-dogfood.test.ts`)', ['import: ./owner-dogfood.test.ts']],
 	["await import(\n\t'./testkit-owner.ts',\n)", ['import: ./testkit-owner.ts']],
-	["import { x } from './cli.ts';", ['import: ./cli.ts']],
+	["import { x } from './cli.mjs';", ['import: ./cli.mjs']],
 	["const FIXTURES = 'fixtures';", ['text: fixtures']],
 	['canonDir()', ['text: canonDir']],
 	["join(import.meta.dir, '..', 'canon')", ['import.meta: import.meta.dir']],
@@ -448,17 +453,17 @@ test('исключение (д): фрагмент acme.test.ts проходит,
 
 test('раскладка: в пакете канона — вход и тесты канона, в пакете движка — ни одного из них', () => {
 	const canon = readdirSync(import.meta.dir).toSorted();
-	expect(canon).toContain('cli.ts');
+	expect(canon).toContain('cli.mjs');
 	expect(
 		canon.filter(
-			(f) => f !== 'cli.ts' && !/^owner-.+\.test\.ts$/.test(f) && !/^testkit-owner.*\.ts$/.test(f),
+			(f) => f !== 'cli.mjs' && !/^owner-.+\.test\.ts$/.test(f) && !/^testkit-owner.*\.ts$/.test(f),
 		),
 	).toStrictEqual([]);
 	expect(ENGINE_FILES).toContain('main.ts');
 	expect(ENGINE_FILES).toContain('testkit.ts');
 	expect(
 		ENGINE_FILES.filter(
-			(f) => f === 'cli.ts' || f.startsWith('owner-') || f.startsWith('testkit-owner'),
+			(f) => f === 'cli.mjs' || f.startsWith('owner-') || f.startsWith('testkit-owner'),
 		),
 	).toStrictEqual([]);
 });
@@ -474,8 +479,8 @@ test('движок не выходит к пакету канона: ни оди
 
 test.each([
 	[
-		"import { main } from '../../stack/src/cli.ts';",
-		['import: ../../stack/src/cli.ts', 'text: ../stack/'],
+		"import { main } from '../../stack/src/cli.mjs';",
+		['import: ../../stack/src/cli.mjs', 'text: ../stack/'],
 	],
 	["import pkg from '../package.json' with { type: 'json' };", ['import: ../package.json']],
 	['await import("../x.ts")', ['import: ../x.ts']],

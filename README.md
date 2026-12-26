@@ -56,9 +56,8 @@ npx stack init --profile node
 npx stack sync
 ```
 
-The CLI requires **bun** on `PATH` (its shebang is `#!/usr/bin/env bun` and it uses Bun-only APIs)
-— with only `node` available, `npx stack …` fails with a shell-level "command not found" instead of
-a helpful message.
+The CLI requires **bun** on `PATH`: it uses Bun-only APIs. The entry itself is a small node script that
+starts Bun, so without Bun `npx stack …` prints one line saying so and exits with code 2.
 
 `init` writes `.stack.jsonc` at the repo root (it refuses to run if one already exists):
 

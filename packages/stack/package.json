@@ -24,10 +24,10 @@
 		"directory": "packages/stack"
 	},
 	"bin": {
-		"stack": "src/cli.ts"
+		"stack": "src/cli.mjs"
 	},
 	"files": [
-		"src/cli.ts",
+		"src/cli.mjs",
 		"canon",
 		"schema.json"
 	],

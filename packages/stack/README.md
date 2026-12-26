@@ -15,7 +15,7 @@ npx stack sync                  # seeds and updates the canon's files and catalo
 npx stack check                 # run this one in CI
 ```
 
-The CLI needs [Bun](https://bun.sh) on `PATH`.
+The CLI needs [Bun](https://bun.sh) on `PATH`; without it the command says so and exits with code 2.
 
 A profile says what kind of repository it is: `node`, `contracts` or `infra`. Opt-in groups add more through
 `with` in `.stack.jsonc`, such as `moon-tasks`, `peers`, `repo-rules`, `guardrails`, `deploy`, `healthcheck` or

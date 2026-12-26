@@ -20,6 +20,7 @@
 	},
 	"exports": {
 		".": "./src/main.ts",
+		"./start": "./src/start.mjs",
 		"./package.json": "./package.json"
 	},
 	"files": [

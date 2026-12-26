@@ -1,6 +1,6 @@
 /**
  * npm normalises the manifest it sends to the registry, and it does so SILENTLY apart from one
- * warning line. A `bin` value written as `./src/cli.ts` is dropped entirely — the published
+ * warning line. A `bin` value written as `./src/cli.mjs` is dropped entirely — the published
  * package then has no `stack` executable at all, breaking both the README quick start and the
  * `stack check` step of the reusable CI workflow. Caught for real on the first publish attempt
  * of 1.0.0; the warning text names the already-stripped value, not the leading `./` that causes
@@ -156,7 +156,7 @@ function closureMisses(
 test('в тарболл stack не попадают помощники тестов и сами тесты', () => {
 	const paths = packedPaths('stack');
 	// Положительный контроль: список непустой и содержит исходники.
-	expect(paths).toContain('src/cli.ts');
+	expect(paths).toContain('src/cli.mjs');
 	expect(paths.filter(isTestFile)).toStrictEqual([]);
 }, 30_000);
 
@@ -166,6 +166,7 @@ test('движок: тарболл без тестов и testkit, с входо
 		'package.json',
 		'LICENSE',
 		'src/main.ts',
+		'src/start.mjs',
 		'src/markdownlint-run.ts',
 		'src/markdownlint-run.bunfig.toml',
 	]) {
@@ -185,7 +186,11 @@ test('движок: каждый импорт тарболла ведёт в т�
 		).dependencies,
 	);
 	expect(paths.filter((p) => p.endsWith('.ts')).length).toBeGreaterThan(50);
-	expect(closureMisses(paths, (p) => readFileSync(join(dir, p), 'utf8'), deps)).toStrictEqual([]);
+	const read = (p: string) => readFileSync(join(dir, p), 'utf8');
+	expect(closureMisses(paths, read, deps)).toStrictEqual([]);
+	// Обратный контроль: динамический импорт из start.mjs фильтр видит.
+	const withoutMain = paths.filter((p) => p !== 'src/main.ts');
+	expect(closureMisses(withoutMain, read, deps)).toContain('src/start.mjs: ./main.ts');
 }, 30_000);
 
 test('closureMisses ловит файл вне тарболла и пакет вне dependencies', () => {
@@ -200,7 +205,7 @@ test('closureMisses ловит файл вне тарболла и пакет в
 
 test('пакет канона: под src/ только вход, есть schema.json и канон', () => {
 	const paths = packedPaths('stack');
-	expect(paths.filter((p) => p.startsWith('src/'))).toStrictEqual(['src/cli.ts']);
+	expect(paths.filter((p) => p.startsWith('src/'))).toStrictEqual(['src/cli.mjs']);
 	for (const want of [
 		'package.json',
 		'LICENSE',
@@ -214,9 +219,9 @@ test('пакет канона: под src/ только вход, есть schem
 	}
 	const dir = join(ROOT, 'packages', 'stack');
 	// Транспайлер не принимает shebang первой строкой: срезаем её.
-	const cli = readFileSync(join(dir, 'src/cli.ts'), 'utf8').replace(/^#!.*\n/, '');
+	const cli = readFileSync(join(dir, 'src/cli.mjs'), 'utf8').replace(/^#!.*\n/, '');
 	const imports = new Bun.Transpiler({ loader: 'ts' }).scanImports(cli).map((i) => i.path);
-	expect(imports).toStrictEqual(['@alxwlw/stack-engine']);
+	expect(imports).toStrictEqual(['@alxwlw/stack-engine/start']);
 	const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
 		dependencies: Record<string, string>;
 	};

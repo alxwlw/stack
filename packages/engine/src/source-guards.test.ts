@@ -7,6 +7,7 @@ import { ROOT } from './testkit.ts';
 
 // Код функции команды и боевых портов получает окружение, cwd и argv параметрами: прочитанное из процесса
 // делает тест в процессе зависимым от места запуска (в GitHub Actions GITHUB_ACTIONS=true меняет группы).
+// Входы вне списка и читают процесс по праву: main.ts (команда под bun) и start.mjs (запуск bun из-под node).
 const NO_PROCESS = [
 	'command.ts',
 	'output.ts',
@@ -55,9 +56,9 @@ test.each(['fs.writeSync(1, s)', 'Bun.stdout.writer()', 'process.stdout.write(s)
 	},
 );
 
-// Запуски входа acme процессом дороги: они живут в двух файлах и их немного. Запуск — вызов runAcme или константа
+// Запуски входа acme процессом дороги: они живут в трёх файлах и их немного. Запуск — вызов runAcme или константа
 // ACME_ENTRY среди аргументов (тест, которому нужны каналы и shell, зовёт вход сам).
-test('запуски входа acme — только в acme.test.ts и cli.test.ts, не больше двадцати', () => {
+test('запуски входа acme: в acme и cli .test.ts не больше двадцати, в start.test.ts — два', () => {
 	const launches: Record<string, number> = {};
 	const aliased: string[] = [];
 	for (const f of new Bun.Glob('*.test.ts').scanSync(import.meta.dir)) {
@@ -71,14 +72,25 @@ test('запуски входа acme — только в acme.test.ts и cli.tes
 		if (n > 0) launches[f] = n;
 	}
 	expect(aliased).toStrictEqual([]);
-	expect(Object.keys(launches).toSorted()).toStrictEqual(['acme.test.ts', 'cli.test.ts']);
-	expect(Object.values(launches).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(20);
+	expect(Object.keys(launches).toSorted()).toStrictEqual([
+		'acme.test.ts',
+		'cli.test.ts',
+		'start.test.ts',
+	]);
+	// Два запуска start.test.ts — вход через ссылку и то, с чем его вывод сравнивается: они считаются отдельно.
+	expect(launches['start.test.ts']).toBe(2);
+	const others = (launches['acme.test.ts'] ?? 0) + (launches['cli.test.ts'] ?? 0);
+	expect(others).toBeLessThanOrEqual(20);
 });
 
 // Исходники движка: не тесты и не помощники тестов.
 const ENGINE_SOURCES = readdirSync(import.meta.dir).filter(
-	(f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && !f.startsWith('testkit'),
+	(f) => /\.(?:ts|mjs)$/.test(f) && !f.endsWith('.test.ts') && !f.startsWith('testkit'),
 );
+
+test('сторожа исходников видят и .mjs', () => {
+	expect(ENGINE_SOURCES).toContain('start.mjs');
+});
 
 // Своё место на диске знает только вход: движок получает каталог канона параметром.
 const OWN_PLACE =
