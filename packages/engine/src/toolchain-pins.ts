@@ -2,11 +2,12 @@ import { isMap, isPair, isScalar, parseDocument, visit } from 'yaml';
 
 import { lineOf, scalarSpan, type TextEdit } from './text-edits.ts';
 
-// Copies of toolchain pins outside .prototools: versions of node, bun, pnpm and proto repeated in a Dockerfile and
-// in a workflow. The module is pure: it finds copies in the text and returns insertions at offsets, it builds no text.
+// Copies of pins outside .prototools in a Dockerfile and a workflow: built in are the versions of node, bun, pnpm and
+// proto; places and images from the rule parameters add others. The module is pure: it finds copies in the text and
+// returns insertions at offsets, it builds no text.
 // A workflow is parsed with `parseDocument`, but only scalar positions are taken, the file is not rebuilt from the
-// tree: so quotes, comments, indents and line ends stay as they were, and the sync diff changes only the digits of
-// the version.
+// tree: so quotes, comments, indents and line ends stay as they were, and the sync diff changes only the versions
+// (with the hash after a replaced package version dropped and quotes added where YAML would misread the number).
 
 // The shape of the `toolchain-pin` rule parameters: places and images the canon adds to the built-in ones.
 // rule-settings.ts checks the shape, canon.ts checks against the canon; the reading of places is below.
@@ -63,7 +64,7 @@ export interface PinCopy {
 	line: number;
 	/** Offset of the version start in the text. */
 	start: number;
-	/** Offset of the end of the replaced span: for `pnpm@<version>+<hash>` it includes the hash. */
+	/** Offset of the end of the replaced span: for a `<package>@<version>+<hash>` literal it includes the hash. */
 	end: number;
 	/** An unquoted version in YAML: a number the parser could read differently. */
 	plain: boolean;
@@ -359,7 +360,7 @@ export function pinCopies(kind: PinSiteKind, text: string, scan: PinScan = NO_SC
 	return kind === 'dockerfile' ? dockerfileCopies(text, scan) : workflowCopies(text, scan);
 }
 
-// `latest` is the whole pin; a numeric copy is the pin cut to its precision.
+// `latest` becomes the whole pin; a numeric copy is the pin cut to its precision.
 function pinFor(found: string, pin: string): string | undefined {
 	if (found !== 'latest') return alignToPin(found, pin);
 	return /^\d+\.\d+\.\d+$/.test(pin) ? pin : undefined;

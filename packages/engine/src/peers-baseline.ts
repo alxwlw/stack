@@ -1,6 +1,6 @@
 // `peers-baseline`: the only place where the baseline file of the peers group is written to disk.
 // init — record the current issues in a new file; lower — only remove the fixed ones; grow — also accept the new
-// ones; drop-fixed — remove the fixed ones if there are any, silent in every other case (sync-pr).
+// ones; drop-fixed (sync-pr) — remove the fixed ones; silent when there is nothing to do, but a failure is reported.
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';

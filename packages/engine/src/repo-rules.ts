@@ -9,7 +9,7 @@ export interface RepoRulesRun {
 	out: string;
 	err: string;
 }
-/** Port: a repo-rules call in process. A repo-rules failure is not an exception but code 2 in the answer. */
+/** Port: a repo-rules call in process. A repo-rules failure does not throw: it is code 2 in the answer. */
 export type RepoRulesReader = (argv: string[], env: NodeJS.ProcessEnv) => RepoRulesRun;
 
 export interface RepoRulesViolation {

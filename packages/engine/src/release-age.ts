@@ -8,8 +8,8 @@ import { LOCKFILE, type Repo, WORKSPACE_FILE } from './repo.ts';
 const KEY = 'minimumReleaseAgeExclude';
 const AGE_KEY = 'minimumReleaseAge';
 
-// Whether an exclude line covers a package version: a bare name, `<pattern>*` (a canon pattern is a prefix
-// the name starts with) or `<name>@<list joined by ||>`.
+// Whether an exclude line covers a package version: a bare name, `<pattern>*` (only for a canon pattern ending in
+// `/`: a prefix the name starts with) or `<name>@<list joined by ||>`.
 function covers(
 	entry: string,
 	name: string,
@@ -59,7 +59,7 @@ export function planReleaseAgeExcludes(
 	const age = releaseAge(doc);
 	if (!(age !== undefined && age > 0) && !writesAgeKey(repo, canon, exceptions)) return [];
 	const existing = doc.get(KEY);
-	// Not a sequence (scalar, map): the structure is not broken by hand.
+	// Not a sequence (scalar, map): its structure is left alone.
 	if (existing != null && !isSeq(existing)) return [];
 	const items: (string | undefined)[] = (existing?.items ?? []).map((n) =>
 		isScalar(n) && typeof n.value === 'string' ? n.value : undefined,
@@ -129,8 +129,8 @@ function topIsMap(doc: Document): boolean {
 	return doc.contents == null || isMap(doc.contents);
 }
 
-// No key (or it is empty) — one edit: the number is put in place, the file's comments stay. A smaller value or
-// not a number is not fixed by an edit: a human decides.
+// No key (or it is empty) — one edit: the number is put in place, the file's comments stay. A smaller or non-numeric
+// value gets no edit: a human decides.
 export function planReleaseAge(repo: Repo, minutes: number): Drift[] {
 	const doc = repo.workspace;
 	if (doc === undefined || !topIsMap(doc) || releaseAge(doc) !== undefined) return [];

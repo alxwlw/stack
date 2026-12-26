@@ -4,7 +4,7 @@ import type { Drift, Finding } from './findings.ts';
 import type { Repo } from './repo.ts';
 import { RULE_NAMES, type RuleName, type RuleParams } from './rule-settings.ts';
 
-/** A built-in rule outside groups: an edit sync can close (`plan`) and/or report-only findings (`report`). */
+/** A built-in rule outside groups: a drift sync can close (`plan`) and/or report-only findings (`report`). */
 export interface RuleModule<P> {
 	plan?: (repo: Repo, canon: Canon, params: P, exceptions: readonly Exception[]) => Drift[];
 	report?: (repo: Repo, canon: Canon, params: P, exceptions: readonly Exception[]) => Finding[];

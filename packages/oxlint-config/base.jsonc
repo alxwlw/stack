@@ -138,7 +138,7 @@
 				"**/*.mjs",
 				"**/*.cjs",
 			],
-			// A test in oxlint-config.test.ts checks this list: every type-aware rule is off in the disableTypeChecked layer.
+			// A test in oxlint-config.test.ts checks this list: exactly the type-aware rules a preset enables are off.
 			"rules": {
 				// tseslint's disableTypeChecked also covered naming-convention (its
 				// selector engine is type-capable) — mirror that scope for the node/

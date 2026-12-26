@@ -10,7 +10,7 @@ import { parsePeersBaseline, type PeerEntry, peersBaselineFile } from './peers.t
 import { pinSiteKind } from './toolchain-pins.ts';
 
 // package.json in these directories is not read: a foreign or built file is not a subject of the check.
-// Files with copies of toolchain pins (Dockerfile, workflow) are not read for the same reasons.
+// Files with copies of toolchain pins (Dockerfile, workflow) are not read there either, for the same reasons.
 // The tree walk (walkFiles) does not enter such directories.
 export const SKIP = /node_modules|\.worktrees|\.moon\/cache|(^|\/)(dist|build)\//;
 
@@ -108,7 +108,8 @@ export type Snapshot = ReadonlyMap<string, Read>;
 // paths (an unreadable one hides the rest), MOON_TOOLCHAINS, the found one of MOON_WORKSPACES, the peers baseline file.
 // The loader does not parse the other paths (LOCKFILE and MOON_TOOLCHAIN_V1 among them) and reports no findings for
 // them: they are in paths, the existence of MOON_TOOLCHAIN_V1 is read by the rule checkMoonV1Toolchain.
-// Order of unreadable: by rank, equal ones in snapshot order.
+// Order of unreadable: by rank; equal ones: nested package.json in snapshot order, the rest as Renovate,
+// MOON_TOOLCHAINS, MOON_WORKSPACES, the peers baseline.
 export function repoFromSnapshot(snapshot: Snapshot, peersFile: string): Repo {
 	const files = new Map<string, string>();
 	const paths = new Set<string>();
@@ -320,9 +321,10 @@ export function readSnapshot(root: string, canon: Canon): Snapshot {
 }
 
 // A verbatim canon file is compared by content, so an unreadable one (a directory, for example) is absent for the
-// rule: file-missing, then sync fails with EISDIR — loudly, on purpose. Rules need create-if-absent
-// dest/satisfiedBy, dependabot configs and MOON_TOOLCHAIN_V1 only as existing paths, LOCKFILE also as
-// text (the loader does not parse them).
+// rule: file-missing, then sync fails with EISDIR — loudly, on purpose. Of a create-if-absent dest/satisfiedBy the
+// rules need the path; canon-not-extended also reads the text, and the loader parses a Renovate config among them.
+// Dependabot configs and MOON_TOOLCHAIN_V1 are needed only as existing paths, LOCKFILE also as text (the loader
+// parses none of these three).
 export function loadRepo(root: string, canon: Canon): Repo {
 	return repoFromSnapshot(readSnapshot(root, canon), peersBaselineFile(canon.settings.command));
 }

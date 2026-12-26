@@ -32,7 +32,7 @@ function keyOf(table: Record<string, unknown>, name: string): unknown {
 const TRUE_STRINGS = new Set(['1', 't', 'T', 'TRUE', 'true', 'True']);
 const FALSE_STRINGS = new Set(['0', 'f', 'F', 'FALSE', 'false', 'False', '']);
 
-// A boolean useDefault: boolean as is, a number — not zero, a string — by ParseBool; anything else — undefined.
+// useDefault as a boolean: a boolean as is, a number is true unless zero, a string by ParseBool; else undefined.
 function readBool(value: unknown): boolean | undefined {
 	if (value === undefined) return false;
 	if (typeof value === 'boolean') return value;
@@ -126,7 +126,7 @@ export function seedCheck(spec: SeedSpec): SeedCheck {
 
 // A report-only rule: the seed is in place but does not connect the canon. Seeds come from the canon settings
 // (`rules.canon-not-extended.seeds`); it walks the canon files, not the seed keys: a file not in the canon means
-// nothing to check. Read are the seed itself and its satisfiedBy substitutes that have their own entry in seeds.
+// nothing to check. A dest and its satisfiedBy substitutes are read, each only if it has its own entry in seeds.
 // A missing seed is reported by file-missing. The command name in the finding text comes from the canon settings.
 export function checkSeedExtends(
 	repo: Repo,

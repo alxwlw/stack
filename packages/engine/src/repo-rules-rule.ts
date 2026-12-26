@@ -59,7 +59,8 @@ export function repoRulesNotes(outcome: RepoRulesOutcome): string[] {
 	return notes;
 }
 
-// The repo-rules group: two calls through the port (check and diff from the PR base); the reader gets the run env.
+// The repo-rules group: up to two calls through the port (check and diff from the PR base); the reader gets the
+// run env.
 export const repoRulesGroup: RuleGroupModule<RepoRulesReader> = (ctx, read) => {
 	const outcome = readRepoRules(ctx.repoRoot, read, ctx.env, ctx.prBase);
 	return {

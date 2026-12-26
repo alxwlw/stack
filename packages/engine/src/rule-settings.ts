@@ -62,7 +62,7 @@ export function checkDeprecatedGroups(
 }
 
 // A rule outside groups: the name is the code of its findings. The canon turns a rule on with the `rules` key of its
-// settings; the order of the list is the order of findings in check.
+// settings; the order of the list is the order of the rules' edits and of their report-only findings in check.
 export const RULE_NAMES = [
 	'release-age',
 	'release-age-exclude',
@@ -82,7 +82,7 @@ export const RULE_NAMES = [
 export type RuleName = (typeof RULE_NAMES)[number];
 
 // What a rule needs from the canon's .prototools: null — nothing; [] — a manifest entry that writes .prototools;
-// a non-empty list — that entry with the named pins (engines-node: node). Complete over RuleName: else no compile.
+// a non-empty list — that entry with the named pins (engines-node: node). A rule without an entry does not compile.
 export const RULE_PINS: { readonly [K in RuleName]: readonly string[] | null } = {
 	'release-age': null,
 	'release-age-exclude': null,
@@ -100,14 +100,14 @@ export const RULE_PINS: { readonly [K in RuleName]: readonly string[] | null } =
 	'action-input-pin': null,
 };
 
-// The same for rule groups. guardrails is []: the group's tools are found by the .prototools the canon writes.
+// The same for rule groups. guardrails is []: the group reads tool pins from the .prototools the canon writes.
 export const GROUP_PINS: { readonly [K in RuleGroup]: readonly string[] | null } = {
 	peers: null,
 	'repo-rules': null,
 	guardrails: [],
 };
 
-// An npm package name: with or without a scope; canon-settings.ts checks ownPackages with the same pattern.
+// An npm package name: with or without a scope; canon-settings.ts accepts it, or a scope pattern, in ownPackages.
 export const PACKAGE_NAME = /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 
 /**

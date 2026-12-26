@@ -5,9 +5,9 @@ import type { CanonSource } from './canon.ts';
 import { type Profile, StackConfigError } from './config.ts';
 
 // The canon's `oxfmt --check` (printWidth 100, tab width 2) keeps a short array on one line and puts a longer one one
-// element per line; `JSON.stringify(…, null, '\t')` always breaks it. A file created by `init` has to pass this gate
-// before the first edit, so `with` is laid out the same way here.
-// ponytail: the width of one line of Latin characters is counted — all group names are such.
+// element per line; `JSON.stringify(…, null, '\t')` always breaks a non-empty one. A file created by `init` has to pass
+// this gate before the first edit, so `with` is laid out the same way here.
+// ponytail: the width of one line of Latin characters is counted — all group names are Latin.
 function withLine(items: readonly string[]): string {
 	const quoted = items.map((s) => JSON.stringify(s));
 	const line = `\t"with": [${quoted.join(', ')}],`;

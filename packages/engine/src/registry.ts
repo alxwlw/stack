@@ -88,7 +88,8 @@ export function npmRegistryReader(timeoutMs = 30_000): Registry {
 				// HEAD on the tarball is sent only once the packument already lists the version. A probe before publication
 				// could cache a 404 for the tarball URL in the CDN, and `npm install` after publication would get that
 				// 404.
-				// Exactly dist.tarball from the packument, no headers or query of ours: the probe sees what npm install does.
+				// Exactly dist.tarball from the packument, no headers or query of ours: the probe must see what
+				// npm install sees.
 				res = await fetch(tarball, { method: 'HEAD', signal: AbortSignal.timeout(timeoutMs) });
 			} catch (e) {
 				throw new Error(

@@ -43,7 +43,8 @@ export interface PublishOptions {
 	appSlug: string;
 }
 
-// The PR body from the template of the canon settings; `{files}` is lines `- <path>\n` in a row, the engine sets them.
+// The PR body from the template of the canon settings; `{files}` is lines `- <path>\n` in a row, the engine sets the
+// line format.
 export function prBody(texts: SyncPrTexts, version: string, files: readonly string[]): string {
 	return syncPrText(texts, 'body', { version, files: files.map((f) => `- ${f}\n`).join('') });
 }
@@ -55,7 +56,8 @@ interface GitResult {
 }
 
 // The child process environment without GH_TOKEN: only gh needs the token. The consumer's git hooks and dependency
-// scripts run foreign code and get no token (sync.yml gives it to one call step; git, proto, pnpm, hook get none).
+// scripts run foreign code and get no token (sync.yml gives it only to the step that runs the command; git, proto,
+// pnpm and the hook get none).
 export function withoutGhToken(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 	const rest = { ...env };
 	delete rest.GH_TOKEN;

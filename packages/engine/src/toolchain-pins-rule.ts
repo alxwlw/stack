@@ -72,8 +72,8 @@ export function pinFiles(
 // Copies of toolchain pins in Dockerfiles and workflows: one finding per file, the edit is a list of insertions at
 // offsets. The rule does not look at files the canon owns (pinFiles) — all dest, both verbatim (planFiles sets their
 // whole text or an exception holds it) and seeded (create-if-absent): a canon `write` is incompatible with rule
-// insertions, and sync merges insertions of different rules of one file into one list. Today no dest has pin copies —
-// a test pins that canon files hold none.
+// insertions, and sync merges insertions of different rules of one file into one list. Today no dest has pin copies:
+// the canon package's test owner-toolchain-pins-rule.test.ts checks it.
 export function planToolchainPins(
 	repo: Repo,
 	canon: Canon,

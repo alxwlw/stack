@@ -1,6 +1,6 @@
 /**
- * Presets and rule layers as objects for `oxlint.config.{ts,mts}`. The source of the rules is the `.jsonc` beside:
- * they are read on load, there is no second copy.
+ * Presets and rule layers as objects for `oxlint.config.{ts,mts}`. The source of the rules is the `.jsonc` files
+ * beside it: they are read on load, there is no second copy.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

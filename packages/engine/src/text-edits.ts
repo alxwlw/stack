@@ -1,8 +1,8 @@
 import { isScalar } from 'yaml';
 
 // Editing text by insertions at offsets: the span [start, end) of the source text is replaced by text.
-// The module is pure and knows neither rules nor formats: rules return lists of insertions, the applier merges
-// the lists of one file and calls spliceText once.
+// The module is pure and knows no rules (only scalarSpan knows a format, YAML): rules return lists of insertions, the
+// applier merges the lists of one file and calls spliceText once.
 export interface TextEdit {
 	readonly start: number;
 	readonly end: number;
