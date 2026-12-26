@@ -4,7 +4,7 @@ The engine behind [`@alxwlw/stack`](https://www.npmjs.com/package/@alxwlw/stack)
 `init`, `sync` and `check` commands.
 
 **You probably want `@alxwlw/stack`.** It depends on this package and brings the canon the engine works with.
-Installing the engine alone gives you no command and no canon.
+Installing the engine alone gives you no canon, only the command of a canon author.
 
 The engine knows mechanisms and holds no value of a canon. Files, versions, profiles and the enabled rules come
 from a canon package, whose command is one `.mjs` file of three lines:
@@ -21,6 +21,12 @@ The argument of `start` is the root of the canon package: the directory with `ca
 The command runs on [Bun](https://bun.sh). The package has two entry points: `@alxwlw/stack-engine/start` starts
 Bun from node (or says that Bun is missing) and calls the command, and `@alxwlw/stack-engine` exports `main`, the
 command itself, for code that already runs under Bun. The package shares its version with `@alxwlw/stack`.
+
+## `stack-engine`: releasing a canon
+
+The command of a canon author, run from the root of the canon repository (packages under `packages/*`):
+`version <X.Y.Z>`, `sync-version`, `check-tag <tag>` and `publish`. A package goes to npm with provenance, or to its
+`publishConfig.registry` with the token of the npmrc. `stack-engine --help` describes them.
 
 More: the [repository guide](https://github.com/alxwlw/stack#readme) and the
 [decision on the split](https://github.com/alxwlw/stack/blob/main/docs/adr/0002-engine-knows-mechanisms-canon-knows-values.md).

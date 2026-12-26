@@ -193,7 +193,7 @@ describe('CLI', () => {
 	test('без аргументов — usage и код 2', () => {
 		const r = run();
 		expect(r.exitCode).toBe(2);
-		expect(r.stderr.toString()).toContain('usage:');
+		expect(r.stderr.toString()).toContain('Usage: stack-engine <command>');
 	});
 
 	const noNpmEnv = (): Record<string, string | undefined> => {
@@ -373,6 +373,7 @@ test('от входа stack-engine статически импортируютс
 		'author-bin.mjs',
 		'author-main.ts',
 		'author.ts',
+		'help.ts',
 		'names.ts',
 		'npmrc.ts',
 		'registry.ts',

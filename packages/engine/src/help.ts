@@ -18,13 +18,13 @@ const say = (text: HelpText, source: CanonSource): string =>
 	typeof text === 'string' ? text : text(source);
 
 // Two columns: indented by two, the right one starts two past the longest label.
-function columns(rows: readonly (readonly [string, string])[]): string[] {
+export function columns(rows: readonly (readonly [string, string])[]): string[] {
 	const width = Math.max(...rows.map(([label]) => label.length)) + 2;
 	return rows.map(([label, text]) => `  ${label.padEnd(width)}${text}`);
 }
 
 // Words onto lines of at most WIDTH characters; a longer word keeps a line of its own.
-function wrap(paragraph: string): string[] {
+export function wrap(paragraph: string): string[] {
 	const [first = '', ...words] = paragraph.split(' ');
 	const lines: string[] = [];
 	let line = first;

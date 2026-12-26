@@ -11,6 +11,7 @@ export interface RegistryTarget {
 export interface Npmrc {
 	forPackage(name: string): RegistryTarget; // the scope's registry, else `registry=`, else https://registry.npmjs.org
 	forUrl(url: string): RegistryTarget; // the same url with the token of its host and path
+	scopeRegistry(name: string): string | undefined; // the registry the scope of the name has, if it has one
 }
 
 const NPM_REGISTRY = 'https://registry.npmjs.org';
@@ -58,12 +59,17 @@ export function parseNpmrc(text: string, env: NodeJS.ProcessEnv): Npmrc {
 		return { url: trimmed };
 	};
 
+	const scopeRegistry = (name: string): string | undefined => {
+		const scope = name.startsWith('@') ? name.slice(0, name.indexOf('/')) : undefined;
+		const scoped = scope === undefined ? undefined : entries.get(`${scope}:registry`);
+		return scoped ? forUrl(scoped).url : undefined;
+	};
+
 	return {
 		forUrl,
+		scopeRegistry,
 		forPackage(name) {
-			const scope = name.startsWith('@') ? name.slice(0, name.indexOf('/')) : undefined;
-			const scoped = scope === undefined ? undefined : entries.get(`${scope}:registry`);
-			return forUrl(scoped || entries.get('registry') || NPM_REGISTRY);
+			return forUrl(scopeRegistry(name) || entries.get('registry') || NPM_REGISTRY);
 		},
 	};
 }

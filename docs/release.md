@@ -90,7 +90,8 @@ it before the first release tag that carries it). Check with `npm view <name> di
 4. Job `publish` runs `bun packages/engine/src/author-bin.mjs publish`. It publishes every non-private package under
    `packages/` from its own directory, with `--provenance`, through npm trusted publishing (OIDC, no
    npm token). A version that is already in the registry is skipped, so a re-run after a partial publish
-   finishes the rest. When the registry answers a 5xx or the network fails during that «already
+   finishes the rest. A package with `publishConfig.registry` (none of these five) goes to that registry
+   instead, with the token of the npmrc of the job and without `--provenance`. When the registry answers a 5xx or the network fails during that «already
    published» check, the script does not publish blindly: the job fails naming the package, and a re-run
    is safe for the same reason. After publishing, the job waits (60 attempts, 10 s apart) until the registry
    lists every published version and a HEAD request on its tarball (`dist.tarball`) answers 200, and goes

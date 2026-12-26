@@ -270,6 +270,8 @@ const ENGINE_TOOL_FRAGMENTS: Readonly<Record<string, readonly string[]>> = {
 	],
 	// Бинарник node запускает вход канона.
 	'start.test.ts': ["spawnSync('node'", "join(dir, 'node')", "const TOOL = 'node'"],
+	// Бинарник node запускает вход stack-engine: под node и по ссылке без bun на PATH.
+	'author.test.ts': ["spawnSync('node'", "join(dir, 'node')"],
 	'deps.test.ts': ['"node": "^24"', '"node": "^25"', '"node": 20'],
 	'testkit.ts': ['"node": ">=26.8.1"'],
 	// Бинарник node запускает repo-rules как отдельную программу для сравнения с проводником.

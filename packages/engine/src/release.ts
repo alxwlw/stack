@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { COMMAND_NAME } from './names.ts';
-import { jobNpmrc } from './npmrc.ts';
+import { jobNpmrc, type Npmrc, type RegistryTarget } from './npmrc.ts';
 import { npmRegistryReader, type Registry, type WaitOptions, waitVisible } from './registry.ts';
 
 export const SEMVER_RE = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
@@ -30,6 +30,8 @@ export interface ReleasePackage {
 	version: string;
 	/** `private !== true`: a private package does not go to a registry. */
 	published: boolean;
+	/** `publishConfig.registry`: the registry the package goes to instead of npm. */
+	registry?: string;
 }
 
 /** The packages of `packages/*` with a `package.json`, alphabetically: a new one is part of the release by itself. */
@@ -45,12 +47,24 @@ export function releasePackages(root: string): ReleasePackage[] {
 				name?: unknown;
 				version?: unknown;
 				private?: unknown;
+				publishConfig?: { registry?: unknown };
 			};
+			const registry = data.publishConfig?.registry;
+			// Not ignored: a package meant for a closed registry would go to npm, public.
+			if (
+				registry !== undefined &&
+				(typeof registry !== 'string' || !/^https?:\/\//.test(registry))
+			) {
+				throw new Error(
+					`packages/${dir}/package.json: "publishConfig.registry" must be an http(s) URL`,
+				);
+			}
 			return {
 				dir,
 				name: String(data.name),
 				version: String(data.version),
 				published: data.private !== true,
+				...(registry === undefined ? {} : { registry }),
 			};
 		});
 }
@@ -60,18 +74,53 @@ export interface Publisher extends Registry {
 	publish(dir: string): Promise<void>;
 }
 
+/** The arguments of `npm publish`: provenance and public access are npm's, another registry gets neither. */
+export function publishArgs(pkg: ReleasePackage): string[] {
+	return pkg.registry === undefined
+		? ['publish', '--provenance', '--access', 'public']
+		: ['publish'];
+}
+
+/** Where each package is looked for and waited for, and with what token: where `npm publish` sends it. */
+export function publishTargets(
+	pkgs: readonly ReleasePackage[],
+	npmrc: Npmrc,
+): (name: string) => RegistryTarget {
+	return (name) => {
+		const registry = pkgs.find((p) => p.name === name)?.registry;
+		if (registry === undefined) return npmrc.forPackage(name);
+		const target = npmrc.forUrl(registry);
+		// npm takes the registry of a scope from the npmrc over "publishConfig.registry".
+		const scoped = npmrc.scopeRegistry(name);
+		if (scoped !== undefined && scoped !== target.url) {
+			throw new Error(
+				`${name}: "publishConfig.registry" is ${target.url}, but the npmrc of the job gives its scope ${scoped}, and npm would publish there`,
+			);
+		}
+		return target;
+	};
+}
+
+export interface PublisherInput {
+	npm: string; // the absolute path to the npm CLI
+	root: string;
+	env: NodeJS.ProcessEnv;
+	pkgs: readonly ReleasePackage[];
+}
+
 export function npmRegistry(
-	npm: string,
-	root: string,
-	env: NodeJS.ProcessEnv,
+	{ npm, root, env, pkgs }: PublisherInput,
 	timeoutMs = 30_000,
 ): Publisher {
-	const reader = npmRegistryReader((name) => jobNpmrc(env).forPackage(name), timeoutMs);
+	// The npmrc is read when a package is asked for, as `npm publish` reads it.
+	const reader = npmRegistryReader((name) => publishTargets(pkgs, jobNpmrc(env))(name), timeoutMs);
 	return {
 		has: (name, version) => reader.has(name, version),
 		served: (name, version) => reader.served(name, version),
 		publish(dir) {
-			const r = spawnSync('node', [npm, 'publish', '--provenance', '--access', 'public'], {
+			const pkg = pkgs.find((p) => p.dir === dir);
+			if (pkg === undefined) return Promise.reject(new Error(`no package in packages/${dir}`));
+			const r = spawnSync('node', [npm, ...publishArgs(pkg)], {
 				cwd: join(root, 'packages', dir),
 				env,
 				stdio: 'inherit',
