@@ -613,6 +613,9 @@ overwritten. The workflow runs on every push to a `renovate/**` branch and calls
 `package.json` and the GitHub App that [Renovate runs under](#dependency-updates) (`RENOVATE_APP_ID`,
 `RENOVATE_APP_PRIVATE_KEY`; Repository: Contents read and write).
 
+GitHub takes the workflow from the commit of the push, so a Renovate branch opened before the file reached the base
+branch gets no run until Renovate rebases it.
+
 It has two jobs, so that the branch's own code never runs next to a token that can write:
 
 - `compute`, on the `RUNNER_LABEL` runner, checks the branch out without keeping credentials, installs with
@@ -640,20 +643,21 @@ What the script has to be ready for:
 - ignored files are not sent; every other change in the working tree is, so whatever the install leaves there
   unignored goes into the commit too.
 
-| What you see                                                                              | What is left                       | What to do                                                                                                                                              |
-| ----------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `compute` fails: the group is on and there is no `stack:post-sync` script                 | the branch is unchanged            | add the script on the base branch, or remove the group and delete the workflow file (`sync` leaves it in place); then rebase the open Renovate branches |
-| `compute` fails in the setup step: `pnpm install --frozen-lockfile` refuses the lock file | the branch is unchanged            | get the lock file of the branch right: rebase it from the Renovate PR, or push the fix yourself (Renovate then treats the branch as edited by you)      |
-| `compute` fails there because a version is younger than `minimumReleaseAge`               | the branch is unchanged            | the lock file is right: re-run later, or list the version in `minimumReleaseAgeExclude`                                                                 |
-| `compute` fails in the hook                                                               | the branch is unchanged            | fix the script on the base branch and rebase the Renovate branch                                                                                        |
-| `compute` is `cancelled`: a newer push to the branch                                      | nothing of this run is sent        | nothing: the newer push started its own run                                                                                                             |
-| `compute` is `cancelled`: "exceeded the maximum execution time" (`timeout-minutes`, 30)   | the branch is unchanged            | make the script faster or fix it on the base branch and rebase the Renovate branch; after a one-off delay re-run the job                                |
-| `push` fails: the patch touches `.github/`                                                | the branch is unchanged, all of it | make the script leave `.github/` alone, or make that change by hand                                                                                     |
-| `push` fails: no `app-id` or `app-private-key`                                            | the branch is unchanged            | set the two secrets and re-run the failed job within a day (the patch is kept one day), later re-run all jobs                                           |
-| `push` fails at the App token step                                                        | the branch is unchanged            | install the App on the repository with Contents read and write, check the two secrets                                                                   |
-| `push` fails: the branch is no longer at the commit, or the server refused the push       | the hook's commit is not pushed    | branch moved: the newer push has its own run, unless it starts none (a push with `GITHUB_TOKEN`); branch deleted: nothing; refused: the reason is above |
-| any other failure                                                                         | the hook's commit is not pushed    | the reason is in the log of the failed step                                                                                                             |
-| both jobs are `skipped`                                                                   | nothing to do                      | the head commit is the workflow's own `chore(deps): stack:post-sync`                                                                                    |
+| What you see                                                                                       | What is left                       | What to do                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compute` fails: the group is on and there is no `stack:post-sync` script                          | the branch is unchanged            | add the script on the base branch, or remove the group and delete the workflow file (`sync` leaves it in place); then rebase the open Renovate branches |
+| `compute` fails in the setup step: `pnpm install --frozen-lockfile` refuses the lock file          | the branch is unchanged            | get the lock file of the branch right: rebase it from the Renovate PR, or push the fix yourself (Renovate then treats the branch as edited by you)      |
+| `compute` fails there because a version is younger than `minimumReleaseAge`                        | the branch is unchanged            | the lock file is right: re-run later, or list the version in `minimumReleaseAgeExclude`                                                                 |
+| `compute` fails in the hook                                                                        | the branch is unchanged            | fix the script on the base branch and rebase the Renovate branch                                                                                        |
+| `compute` is `cancelled`: a newer push to the branch                                               | nothing of this run is sent        | nothing: the newer push started its own run                                                                                                             |
+| `compute` is `cancelled`: "exceeded the maximum execution time" (`timeout-minutes`, 30)            | the branch is unchanged            | make the script faster or fix it on the base branch and rebase the Renovate branch; after a one-off delay re-run the job                                |
+| `push` fails: the patch touches `.github/`                                                         | the branch is unchanged, all of it | make the script leave `.github/` alone, or make that change by hand                                                                                     |
+| `push` fails: no `app-id` or `app-private-key`                                                     | the branch is unchanged            | set the two secrets and re-run the failed job within a day (the patch is kept one day), later re-run all jobs                                           |
+| `push` fails at the App token step                                                                 | the branch is unchanged            | install the App on the repository with Contents read and write, check the two secrets                                                                   |
+| `push` fails: the branch is no longer at the commit, or the server refused the push                | the hook's commit is not pushed    | branch moved: the newer push has its own run, unless it starts none (a push with `GITHUB_TOKEN`); branch deleted: nothing; refused: the reason is above |
+| any other failure                                                                                  | the hook's commit is not pushed    | the reason is in the log of the failed step                                                                                                             |
+| both jobs are `skipped`                                                                            | nothing to do                      | the head commit is the workflow's own `chore(deps): stack:post-sync`                                                                                    |
+| no run at all on a Renovate branch: it was opened before the workflow file reached the base branch | the branch is as Renovate made it  | tick the rebase box in its pull request or in the Dependency Dashboard; with [automerge](#automerge), Renovate rebases by itself only on a conflict     |
 
 A `compute` run that changes nothing is green, and `push` is then skipped.
 
@@ -1387,6 +1391,10 @@ forgives is red for any task that ran, dependencies included; `expectFailure` is
 
 The checkout has one commit. Moon therefore runs the tasks in all projects, not only in the affected ones. A test
 that reads the git history does not get it here.
+
+Nor does the workflow set a git name: it has no `git-identity` input. Tests that make commits and take the name from
+the global git config run in a job of your own, with the setup action and [`git-identity: 'true'`](#ci), and `test`
+goes into `elsewhere`.
 
 ### Variables and secrets
 

@@ -13,3 +13,6 @@ It needs the `stack:post-sync` script in the root `package.json` and the GitHub 
 
 A repository that enables the group and already has its own file at that path: `sync` overwrites it with the
 canon's file, so compare the two first. Without the group nothing changes.
+
+Enable the group once the `v1` tag has moved to this release: until then `renovate-post-sync.yml@v1` does not exist
+and the workflow is invalid.
