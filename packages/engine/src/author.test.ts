@@ -160,6 +160,18 @@ describe('справка и аргументы', () => {
 		);
 	});
 
+	test('справка create: обязательные флаги без скобок, реестр — в скобках', async () => {
+		const { out } = await run(['create', '-h']);
+		expect(out).toStartWith(
+			'Usage: stack-engine create <dir> --package <name> --command <name> --repo <owner/name> [--registry <host>]\n\n',
+		);
+		expect(out).toContain('\n  --repo <owner/name>  GitHub repository the canon will live in');
+		expect(out).toContain('The directory must be new or empty.');
+		expect(out).toEndWith(
+			'\n\nExit codes:\n  0  the files are written\n  1  a file could not be written\n  2  usage error',
+		);
+	});
+
 	test('справка rollout называет файл workflow, переменные окружения и запрет --list в Actions', async () => {
 		const text = (await run(['rollout', '-h'])).out.replaceAll('\n', ' ');
 		expect(text).toContain(
@@ -186,6 +198,7 @@ describe('справка и аргументы', () => {
 		[['publish', '--bogus'], "Unknown option '--bogus'. See stack-engine publish --help"],
 		[['--bogus'], "Unknown option '--bogus'. See stack-engine --help"],
 		[['version'], 'version needs <X.Y.Z>. See stack-engine version --help'],
+		[['create', '--repo', 'a/b'], 'create needs <dir>. See stack-engine create --help'],
 		[['check-tag'], 'check-tag needs <tag>. See stack-engine check-tag --help'],
 		[['check-tag', ''], 'check-tag needs <tag>. See stack-engine check-tag --help'],
 		[['version', ''], 'version needs <X.Y.Z>. See stack-engine version --help'],

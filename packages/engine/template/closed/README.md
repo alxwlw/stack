@@ -46,17 +46,17 @@ gh secret set __PREFIX___BOT_PRIVATE_KEY --repo __REPO__ < bot.pem
 
 ## 3. Release
 
-If `__REGISTRY__` is not GitHub Packages, first give this repository a token that may publish there:
-`gh secret set __PREFIX___PUBLISH_TOKEN --repo __REPO__`.
+The package goes to `__REGISTRY__`. GitHub Packages takes the token of the workflow itself. Any other registry needs a token
+that may publish: set it before the tag with `gh secret set __PREFIX___PUBLISH_TOKEN --repo __REPO__`.
 
 ```bash
 git tag -a v0.1.0 -m v0.1.0
 git push origin v0.1.0
 ```
 
-The `publish` workflow repeats the checks, publishes the version to `__REGISTRY__` and waits until it can be installed.
-Then the `rollout` workflow sends it to the connected repositories. This first time it ends red with `consumers: 0`,
-because there are none yet.
+The `publish` workflow repeats the checks, publishes the version and waits until it can be installed. Then the `rollout`
+workflow sends it to the connected repositories. This first time it ends red with `consumers: 0`, because there are none
+yet.
 
 For a later release run `pnpm exec stack-engine version 0.2.0`, commit and push that, then tag `v0.2.0`.
 
