@@ -1,0 +1,9 @@
+name: probe job caller (temporary)
+on:
+  push:
+    branches: [feat-cld/canon-product-p12]
+permissions:
+  contents: read
+jobs:
+  call:
+    uses: ./.github/workflows/probe-job-called.yml

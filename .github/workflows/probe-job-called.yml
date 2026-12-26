@@ -1,0 +1,29 @@
+name: probe job context (temporary)
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          path: .canon-engine
+          persist-credentials: false
+      - env:
+          REPOSITORY: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          SHA: ${{ fromJSON(toJSON(job)).workflow_sha }}
+        run: |
+          echo "workflow_repository=$REPOSITORY"
+          echo "workflow_sha=$SHA"
+          echo "engine HEAD=$(git -C .canon-engine rev-parse HEAD)"
+          echo "caller HEAD=$(git rev-parse HEAD)"
+      - uses: ./.canon-engine/.github/actions/setup
+        with:
+          install: false
+      - run: bun .canon-engine/packages/engine/src/author-bin.mjs --version
