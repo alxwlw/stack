@@ -105,12 +105,13 @@ it before the first release tag that carries it). Check with `npm view <name> di
 ## Rollout
 
 When `publish` succeeds, which means every tarball is already served, `rollout.yml` runs
-`bun packages/engine/src/author-bin.mjs rollout` (`stack-engine rollout`). It reads the command of the canon from
-its canon package and signs a JWT for the GitHub App, walks its installations with their installation tokens, and
-dispatches `<command>-sync.yml`, the `stack-sync` workflow here, with the version as input, on the default branch of every
-consumer. A consumer is a repository of an installation that is not archived, not disabled and has this workflow
-active, so each canon reaches its own consumers only; there is no list to join. An installation the account owner suspended is skipped on purpose and is not counted. The App
-credentials are `STACK_BOT_APP_ID` and `STACK_BOT_PRIVATE_KEY`.
+`bun packages/engine/src/author-bin.mjs rollout` (`stack-engine rollout`). It reads the command of the canon from its
+canon package and signs a JWT for the GitHub App, walks its installations with their installation tokens, and
+dispatches `<command>-sync.yml`, the `stack-sync` workflow here, with the version as input, on the default branch of
+every consumer. A consumer is a repository of an installation that is not archived, not disabled and has this
+workflow active, so each canon reaches its own consumers only; there is no list to join. An installation the account
+owner suspended is skipped on purpose and is not counted. The App credentials are `STACK_BOT_APP_ID` and
+`STACK_BOT_PRIVATE_KEY`.
 The command takes no arguments except `--list`; any other argument is a usage error (exit code 2) raised before the
 first request, so a mistyped flag never starts a real rollout. A repository without a canon package, with two of
 them or with an unreadable `canon/settings.json` is refused before the first request too.
