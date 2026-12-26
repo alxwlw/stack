@@ -58,9 +58,10 @@ async function run(argv: string[], cwd = tree({}), env: NodeJS.ProcessEnv = {}) 
 
 const GENERAL_HELP = `Usage: stack-engine <command> [options]
 
-Releases a canon repository; run it from the root of the repository.
+Creates a canon repository and releases it. Every command but create runs from its root.
 
 Commands:
+  create        write the repository of a new canon
   version       write one version into every package
   sync-version  carry the version of the packages into the rest
   check-tag     refuse a tag that disagrees with a package
@@ -78,7 +79,15 @@ const tail = (...exits: string[]) =>
 const WRITTEN = ['the versions are written', 'the version could not be written', 'usage error'];
 
 describe('справка и аргументы', () => {
-	const COMMANDS = ['version', 'sync-version', 'check-tag', 'publish', 'rollout', 'schema'];
+	const COMMANDS = [
+		'create',
+		'version',
+		'sync-version',
+		'check-tag',
+		'publish',
+		'rollout',
+		'schema',
+	];
 
 	test.each([['--help'], ['-h']])('%s — общая справка в stdout, код 0', async (flag) => {
 		const r = await run([flag]);

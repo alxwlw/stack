@@ -235,7 +235,9 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 	],
 	// Текст пробного входа — как у пакета канона.
 	'start.test.ts': ["new URL('..', import.meta.url)"],
-	// Сторож исходников читает src/ движка; два фрагмента guardrails-markdownlint.ts, фрагмент main.ts
+	// Ожидаемый текст входа созданного пакета канона.
+	'create.test.ts': ["new URL('..', import.meta.url)"],
+	// Сторож исходников читает src/ движка; два фрагмента guardrails-markdownlint.ts, фрагменты main.ts и create.ts
 	// и пять образцов — его данные.
 	'source-guards.test.ts': [
 		'join(import.meta.dir, file)',
@@ -248,6 +250,7 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 		"new URL('../package.json', import.meta.url)",
 		// То же место у author-main.ts — образец сторожа.
 		"new URL('../package.json', import.meta.url)",
+		"new URL('../template/', import.meta.url)",
 		'join(import.meta.dir, file)',
 		"join(dirname(fileURLToPath(import.meta.url)), '..', 'canon')",
 		"'import.meta.dir'",

@@ -1,0 +1,16 @@
+{
+	"files": [
+		{ "src": "files/editorconfig", "dest": ".editorconfig", "appliesTo": ["node"] },
+		{ "src": "files/prototools", "dest": ".prototools", "appliesTo": ["node"] },
+		{
+			"src": "files/__COMMAND__-check.yml",
+			"dest": ".github/workflows/__COMMAND__-check.yml",
+			"appliesTo": ["node"]
+		},
+		{
+			"src": "files/__COMMAND__-sync.yml",
+			"dest": ".github/workflows/__COMMAND__-sync.yml",
+			"appliesTo": ["node"]
+		}
+	]
+}

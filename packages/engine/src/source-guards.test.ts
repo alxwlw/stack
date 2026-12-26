@@ -18,6 +18,7 @@ const NO_PROCESS = [
 	'canon-package.ts',
 	'args.ts',
 	'author.ts',
+	'create.ts',
 	'release.ts',
 	'rollout.ts',
 	'schema-file.ts',
@@ -106,6 +107,8 @@ const OWN_FILE_FRAGMENTS: Record<string, string[]> = {
 	'main.ts': ["new URL('../package.json', import.meta.url)"],
 	// То же у команды автора.
 	'author-main.ts': ["new URL('../package.json', import.meta.url)"],
+	// Шаблон репозитория канона — файлы пакета движка.
+	'create.ts': ["new URL('../template/', import.meta.url)"],
 	'guardrails-markdownlint.ts': [
 		"new URL('./markdownlint-run.ts', import.meta.url)",
 		"new URL('./markdownlint-run.bunfig.toml', import.meta.url)",

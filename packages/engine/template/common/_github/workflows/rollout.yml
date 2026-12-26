@@ -1,0 +1,31 @@
+name: rollout
+# After a release: starts __COMMAND__-sync.yml in every repository the bot is installed on. Each one gets a pull request
+# with the new version. Run it by hand to send a released version again.
+on:
+  workflow_run:
+    workflows: [publish]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: released version to send again, the name of its tag (v1.2.3)
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.version || github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    uses: alxwlw/stack/.github/workflows/canon-rollout.yml@v1
+    with:
+      # After a publish this is the name of the tag.
+      version: ${{ inputs.version || github.event.workflow_run.head_branch }}
+      # Repository variables; unset means waves of 4 repositories, 15 minutes apart.
+      wave-size: ${{ vars.ROLLOUT_WAVE_SIZE }}
+      wave-pause-minutes: ${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}
+    secrets:
+      app-id: ${{ secrets.__PREFIX___BOT_APP_ID }}
+      app-private-key: ${{ secrets.__PREFIX___BOT_PRIVATE_KEY }}

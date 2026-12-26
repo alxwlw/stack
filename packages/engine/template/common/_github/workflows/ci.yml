@@ -1,0 +1,29 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # publish.yml runs these checks before it publishes.
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # Installs the tools of .prototools and the dependencies of pnpm-lock.yaml.
+      - uses: alxwlw/stack/.github/actions/setup@v1
+      - name: schema.json matches the canon
+        run: pnpm exec stack-engine schema --check
+      - name: an empty repository takes the canon and passes its check
+        run: |
+          repo="$(mktemp -d)"
+          echo '{ "name": "consumer", "private": true }' > "$repo/package.json"
+          bun packages/canon/src/cli.mjs init --profile node --repo "$repo"
+          bun packages/canon/src/cli.mjs sync --repo "$repo"
+          bun packages/canon/src/cli.mjs check --repo "$repo"

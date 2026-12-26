@@ -29,7 +29,8 @@
 	"files": [
 		"src",
 		"!src/**/*.test.ts",
-		"!src/testkit*.ts"
+		"!src/testkit*.ts",
+		"template"
 	],
 	"type": "module",
 	"publishConfig": {

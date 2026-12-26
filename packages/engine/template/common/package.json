@@ -1,0 +1,9 @@
+{
+	"name": "__COMMAND__-workspace",
+	"private": true,
+	"type": "module",
+	"devDependencies": {
+		"__ENGINE__": "__VERSION__"
+	},
+	"packageManager": "pnpm@12.31.0"
+}

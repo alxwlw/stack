@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, join, relative } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 import JSON5 from 'json5';
@@ -22,6 +22,7 @@ const ownRenovate = JSON5.parse(readFileSync(join(ROOT, 'renovate.json5'), 'utf8
 	extends?: string[];
 	osvVulnerabilityAlerts?: unknown;
 	proto?: { managerFilePatterns?: string[] };
+	'github-actions'?: { managerFilePatterns?: string[] };
 	customManagers?: {
 		customType?: string;
 		managerFilePatterns?: string[];
@@ -104,6 +105,9 @@ test('свой renovate.json5: канон и корень — одна груп�
 		'packages/stack/package.json',
 		'packages/engine/package.json',
 		'packages/engine/src/guardrails-yamllint.ts',
+		'packages/engine/template/common/_prototools',
+		'packages/engine/template/common/package.json',
+		'packages/engine/template/common/packages/canon/canon/files/prototools',
 	]) {
 		expect(existsSync(join(ROOT, f))).toBe(true);
 		expect((group?.matchFileNames ?? []).some((g) => new Bun.Glob(g).match(f))).toBe(true);
@@ -112,6 +116,59 @@ test('свой renovate.json5: канон и корень — одна груп�
 	expect(Object.keys(group ?? {}).filter((k) => /^(match|exclude)/.test(k))).toEqual([
 		'matchFileNames',
 	]);
+});
+
+// Пины шаблона репозитория канона равны пинам этого репозитория (owner-template.test.ts), поэтому поднимаются с ними
+// одной веткой. Файлы с пинами находит обход: новый попадает под проверку сам.
+describe('renovate.json5: пины шаблона репозитория канона', () => {
+	const DIR = 'packages/engine/template';
+	const files = readdirSync(join(ROOT, DIR), { recursive: true, withFileTypes: true })
+		.filter((e) => e.isFile())
+		.map((e) => relative(ROOT, join(e.parentPath, e.name)));
+	const withPin = (pin: RegExp) =>
+		files.filter((f) => pin.test(readFileSync(join(ROOT, f), 'utf8'))).toSorted();
+	const group = (ownRenovate.packageRules ?? []).find((r) => r.groupName === 'canon pins');
+	const grouped = (f: string) =>
+		(group?.matchFileNames ?? []).some((g) => new Bun.Glob(g).match(f));
+	const seenBy = (patterns: string[] | undefined, f: string) =>
+		(patterns ?? []).some((p) => hits(p, f));
+
+	test('версии инструментов: менеджер proto, группа canon pins', () => {
+		const found = withPin(/^\w+ = "\d/m);
+		expect(found).toHaveLength(2);
+		for (const f of found) {
+			expect({
+				f,
+				seen: seenBy(ownRenovate.proto?.managerFilePatterns, f),
+				grouped: grouped(f),
+			}).toStrictEqual({ f, seen: true, grouped: true });
+		}
+	});
+
+	test('packageManager: package.json менеджер npm видит сам, группа canon pins', () => {
+		const found = withPin(/"packageManager": "\w+@\d/);
+		expect(found).toHaveLength(1);
+		for (const f of found) {
+			expect({ f, name: basename(f), grouped: grouped(f) }).toStrictEqual({
+				f,
+				name: 'package.json',
+				grouped: true,
+			});
+		}
+	});
+
+	// Своя группа у шаблона разнесла бы action на две ветки, и обе были бы красными: тест держит версии равными.
+	test('чужие actions: менеджер github-actions, без группы — как .github/workflows', () => {
+		const found = withPin(/uses: (?!alxwlw\/stack\/|\.\/)\S+@/);
+		expect(found.length).toBeGreaterThan(0);
+		for (const f of found) {
+			expect({
+				f,
+				seen: seenBy(ownRenovate['github-actions']?.managerFilePatterns, f),
+				grouped: grouped(f),
+			}).toStrictEqual({ f, seen: true, grouped: grouped('.github/workflows/ci.yml') });
+		}
+	});
 });
 
 // Связка из canon/bundles.json бампается одной веткой: своё правило 'bundle <имя>' с тем же matchPackageNames.

@@ -1,0 +1,96 @@
+# `__PACKAGE__`
+
+A canon: the config files, CI workflows and pinned versions a family of repositories shares. A repository takes them with
+`__COMMAND__ sync`, `__COMMAND__ check` turns its CI red when it drifts from them, and every release opens a pull request
+in each connected repository.
+
+The canon itself is `packages/canon/canon`: the files in `files/`, where each one goes in `manifest.json`, versions of
+packages in `catalogs.json`, rules in `settings.json`. After a change there run `pnpm exec stack-engine schema`: it
+rewrites `packages/canon/schema.json`, which CI compares.
+
+The steps below lead to the first release and the first connected repository. You need git, Node, pnpm, Bun and the
+[GitHub CLI](https://cli.github.com), signed in with `gh auth login`. With [proto](https://moonrepo.dev/proto)
+`proto install` brings Node, pnpm and Bun at the versions of `.prototools`.
+
+## 1. Push this repository
+
+In this directory:
+
+```bash
+git init -b main
+pnpm install
+git add .
+git commit -m 'feat: the first version of the canon'
+gh repo create __REPO__ --private --source . --push
+```
+
+Go on when the `ci` workflow is green.
+
+## 2. Create the bot
+
+The pull requests come from a GitHub App of your own. Open the link for the kind of account `__OWNER__` is. The form is
+filled in, permissions included:
+
+- [organization](https://github.com/organizations/__OWNER__/settings/apps/new?name=__COMMAND__-canon-bot&url=https://github.com/__REPO__&public=false&webhook_active=false&actions=write&contents=write&pull_requests=write&workflows=write)
+- [personal account](https://github.com/settings/apps/new?name=__COMMAND__-canon-bot&url=https://github.com/__REPO__&public=false&webhook_active=false&actions=write&contents=write&pull_requests=write&workflows=write)
+
+Change the name if it is taken: it has to be the only one on GitHub. On the page of the new App note the **App ID**, then
+generate a private key. Save the file you get as `bot.pem` in this directory; git ignores it.
+
+Give both to this repository. The first command asks for the App ID:
+
+```bash
+gh secret set __PREFIX___BOT_APP_ID --repo __REPO__
+gh secret set __PREFIX___BOT_PRIVATE_KEY --repo __REPO__ < bot.pem
+```
+
+## 3. Release
+
+If `__REGISTRY__` is not GitHub Packages, first give this repository a token that may publish there:
+`gh secret set __PREFIX___PUBLISH_TOKEN --repo __REPO__`.
+
+```bash
+git tag -a v0.1.0 -m v0.1.0
+git push origin v0.1.0
+```
+
+The `publish` workflow repeats the checks, publishes the version to `__REGISTRY__` and waits until it can be installed.
+Then the `rollout` workflow sends it to the connected repositories. This first time it ends red with `consumers: 0`,
+because there are none yet.
+
+For a later release run `pnpm exec stack-engine version 0.2.0`, commit and push that, then tag `v0.2.0`.
+
+## 4. Connect a repository
+
+A repository of `__OWNER__` with a `package.json` and pnpm; below it is `__OWNER__/app`. Install the bot on it (**Install
+App** on the page of the App) and give it the secrets, still from this directory:
+
+```bash
+gh secret set __PREFIX___BOT_APP_ID --repo __OWNER__/app
+gh secret set __PREFIX___BOT_PRIVATE_KEY --repo __OWNER__/app < bot.pem
+gh secret set __PREFIX___REGISTRY_TOKEN --repo __OWNER__/app
+```
+
+`__PREFIX___REGISTRY_TOKEN` is a token that may read packages from `__REGISTRY__`. For GitHub Packages that is a
+[classic personal access token](https://github.com/settings/tokens/new) with the scope `read:packages`, of an account that
+can read `__REPO__`. Your own machine needs one too, as a line of `~/.npmrc`:
+
+```ini
+//__REGISTRY__/:_authToken=<token>
+```
+
+Then, in the root of `__OWNER__/app`:
+
+```bash
+echo '__SCOPE__:registry=https://__REGISTRY__' >> .npmrc
+pnpm add -D --save-catalog-name=dev __PACKAGE__
+pnpm exec __COMMAND__ init --profile node
+pnpm exec __COMMAND__ sync
+pnpm install
+pnpm exec __COMMAND__ check
+```
+
+In the root of a pnpm workspace `pnpm add` also takes `-w`. Commit the result and merge it into the default branch: from
+then on `__COMMAND__-check.yml` guards the repository, and the next release opens a pull request in it.
+
+Delete `bot.pem` when you are done. GitHub makes another key when the next repository needs one.

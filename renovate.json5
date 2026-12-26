@@ -17,8 +17,19 @@
 	// исправление закреплённой каноном версии приходит только отсюда, с релизом.
 	osvVulnerabilityAlerts: true,
 	proto: {
-		// Дополняет '**/.prototools' по умолчанию: канон-файл назван без точки.
-		managerFilePatterns: ['/^packages/stack/canon/files/prototools$/'],
+		// Дополняет '**/.prototools' по умолчанию: канон-файл назван без точки. То же у двух файлов шаблона
+		// репозитория канона (packages/engine/template).
+		managerFilePatterns: [
+			'/^packages/stack/canon/files/prototools$/',
+			'/^packages/engine/template/common/_prototools$/',
+			'/^packages/engine/template/common/packages/canon/canon/files/prototools$/',
+		],
+	},
+	'github-actions': {
+		// Дополняет '.github/workflows' по умолчанию: в шаблоне каталог назван с подчёркиванием. В группу canon pins эти
+		// файлы не входят: версию action они поднимают одной веткой с .github/workflows, где группы нет, а тест держит их
+		// равными.
+		managerFilePatterns: ['/^packages/engine/template/[^/]+/_github/workflows/[^/]+\\.yml$/'],
 	},
 	customManagers: [
 		{
@@ -136,6 +147,9 @@
 				'packages/stack/package.json',
 				'packages/engine/package.json',
 				'packages/engine/src/guardrails-yamllint.ts',
+				'packages/engine/template/common/_prototools',
+				'packages/engine/template/common/package.json',
+				'packages/engine/template/common/packages/canon/canon/files/prototools',
 			],
 		},
 		// Связки — packages/stack/canon/bundles.json: groupName правила — 'bundle <имя записи>', matchPackageNames — её match; сверяет packages/stack/src/owner-renovate-self.test.ts.

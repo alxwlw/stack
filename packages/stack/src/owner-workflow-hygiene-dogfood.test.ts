@@ -10,6 +10,7 @@ import { protoBin, ROOT, runTool } from '../../engine/src/testkit.ts';
 import { WORKFLOW_FILE } from '../../engine/src/toolchain-pins.ts';
 import { checkWorkflowHygiene } from '../../engine/src/workflow-hygiene.ts';
 import { OWNER_CANON } from './testkit-owner.ts';
+import { excess, permissionRequests, type Perms } from './testkit-owner-calls.ts';
 
 // Правило гигиены (permissions, concurrency, timeout-minutes) видит один файл. Согласованность вызывающего
 // и вызываемого reusable не видит ни оно, ни actionlint: право, которого вызывающий не даёт, делает workflow
@@ -18,7 +19,6 @@ import { OWNER_CANON } from './testkit-owner.ts';
 
 const WORKFLOWS = '.github/workflows/';
 
-type Perms = string | Record<string, string> | null | undefined;
 type Job = {
 	uses?: string;
 	permissions?: Perms;
@@ -35,42 +35,6 @@ const own = new Map(
 const canonEntries = readCanonSource(OWNER_CANON).entries.filter((e) => WORKFLOW_FILE.test(e.dest));
 const ownWf = (name: string): Workflow =>
 	parseYaml(own.get(`${WORKFLOWS}${name}`) ?? '') as Workflow;
-
-// Уровни права: none < read < write; read-all и write-all раскрываются по списку прав GITHUB_TOKEN.
-const LEVEL = { none: 0, read: 1, write: 2 } as const;
-const SCOPES = [
-	'actions',
-	'attestations',
-	'checks',
-	'contents',
-	'deployments',
-	'discussions',
-	'id-token',
-	'issues',
-	'models',
-	'packages',
-	'pages',
-	'pull-requests',
-	'security-events',
-	'statuses',
-];
-
-function levels(p: Perms): Record<string, number> {
-	if (p === 'read-all') return Object.fromEntries(SCOPES.map((s) => [s, LEVEL.read]));
-	if (p === 'write-all') return Object.fromEntries(SCOPES.map((s) => [s, LEVEL.write]));
-	if (p === null || p === undefined || typeof p === 'string') return {};
-	return Object.fromEntries(
-		Object.entries(p).map(([k, v]) => [k, LEVEL[v as keyof typeof LEVEL] ?? Number.NaN]),
-	);
-}
-
-// Что вызываемый просит сверх потолка: по каждому праву запроса, у которого уровень выше.
-function excess(ceiling: Perms, request: Perms): string[] {
-	const have = levels(ceiling);
-	return Object.entries(levels(request))
-		.filter(([scope, lvl]) => !(lvl <= (have[scope] ?? LEVEL.none)))
-		.map(([scope]) => scope);
-}
 
 const CALL = /^(?:alxwlw\/stack\/|\.\/)\.github\/workflows\/([\w.-]+\.yml)(?:@.+)?$/;
 
@@ -105,14 +69,6 @@ const calls = [
 	...[...own].flatMap(([p, t]) => callsOf(p, t)),
 	...canonEntries.flatMap((e) => callsOf(`canon:${e.src}`, e.content)),
 ];
-
-// Запросы вызываемого: верхние permissions и permissions каждого джоба.
-function requests(callee: string): Perms[] {
-	const wf = ownWf(callee);
-	return [wf.permissions, ...Object.values(wf.jobs ?? {}).map((j) => j.permissions)].filter(
-		(p) => p !== undefined,
-	);
-}
 
 function calleeGroups(callee: string): string[] {
 	const wf = ownWf(callee);
@@ -167,7 +123,7 @@ describe('права вызываемого reusable не шире прав вы
 		(_name, call) => {
 			// Без потолка (нет ни прав джоба, ни верхних) тест не проверяет ничего.
 			expect(call.ceiling).not.toBeUndefined();
-			for (const request of requests(call.callee)) {
+			for (const request of permissionRequests(call.callee)) {
 				expect(excess(call.ceiling, request)).toEqual([]);
 			}
 		},
@@ -193,7 +149,7 @@ test.each(['check.yml', 'sync.yml', 'renovate.yml', 'gates.yml', 'renovate-post-
 		// Копия канона без `permissions` у потребителя, пока sync-PR не смержен, а `v1` уже перенесён,
 		// получает политику по умолчанию: contents: read и packages: read.
 		const policy = { contents: 'read', packages: 'read' };
-		const reqs = requests(callee);
+		const reqs = permissionRequests(callee);
 		expect(reqs.length).toBeGreaterThan(0);
 		for (const request of reqs) expect(excess(policy, request)).toEqual([]);
 	},

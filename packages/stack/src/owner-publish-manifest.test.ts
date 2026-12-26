@@ -201,12 +201,30 @@ test('движок: каждый импорт тарболла ведёт в т�
 			}
 		).dependencies,
 	);
-	expect(paths.filter((p) => p.endsWith('.ts')).length).toBeGreaterThan(50);
+	// template/ — не модули движка: import в нём с меткой вместо имени, его держит owner-template.test.ts.
+	const own = paths.filter((p) => !p.startsWith('template/'));
+	expect(own.filter((p) => p.endsWith('.ts')).length).toBeGreaterThan(50);
 	const read = (p: string) => readFileSync(join(dir, p), 'utf8');
-	expect(closureMisses(paths, read, deps)).toStrictEqual([]);
+	expect(closureMisses(own, read, deps)).toStrictEqual([]);
 	// Обратный контроль: динамический импорт из start.mjs фильтр видит.
-	const withoutMain = paths.filter((p) => p !== 'src/main.ts');
+	const withoutMain = own.filter((p) => p !== 'src/main.ts');
 	expect(closureMisses(withoutMain, read, deps)).toContain('src/start.mjs: ./main.ts');
+}, 30_000);
+
+// npm сам выбрасывает из архива .gitignore и .npmrc и читает вложенные .npmignore и files: файл шаблона, которого там
+// нет, `stack-engine create` не напишет.
+test('движок: в тарболле каждый файл шаблона репозитория канона', () => {
+	const root = join(ROOT, 'packages', 'engine', 'template');
+	const files = readdirSync(root, { recursive: true, withFileTypes: true })
+		.filter((e) => e.isFile())
+		.map((e) => relative(join(ROOT, 'packages', 'engine'), join(e.parentPath, e.name)))
+		.toSorted();
+	expect(files.length).toBeGreaterThan(20);
+	expect(
+		packedPaths('engine')
+			.filter((p) => p.startsWith('template/'))
+			.toSorted(),
+	).toStrictEqual(files);
 }, 30_000);
 
 test('closureMisses ловит файл вне тарболла и пакет вне dependencies', () => {

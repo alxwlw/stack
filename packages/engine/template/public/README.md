@@ -1,0 +1,100 @@
+# `__PACKAGE__`
+
+A canon: the config files, CI workflows and pinned versions a family of repositories shares. A repository takes them with
+`__COMMAND__ sync`, `__COMMAND__ check` turns its CI red when it drifts from them, and every release opens a pull request
+in each connected repository.
+
+The canon itself is `packages/canon/canon`: the files in `files/`, where each one goes in `manifest.json`, versions of
+packages in `catalogs.json`, rules in `settings.json`. After a change there run `pnpm exec stack-engine schema`: it
+rewrites `packages/canon/schema.json`, which CI compares.
+
+The steps below lead to the first release and the first connected repository. You need git, Node, pnpm, Bun and the
+[GitHub CLI](https://cli.github.com), signed in with `gh auth login`. With [proto](https://moonrepo.dev/proto)
+`proto install` brings Node, pnpm and Bun at the versions of `.prototools`.
+
+## 1. Push this repository
+
+In this directory:
+
+```bash
+git init -b main
+pnpm install
+git add .
+git commit -m 'feat: the first version of the canon'
+gh repo create __REPO__ --public --source . --push
+```
+
+The repository is public because npm records where a package was built only for a public one. Go on when the `ci`
+workflow is green.
+
+## 2. Create the bot
+
+The pull requests come from a GitHub App of your own. Open the link for the kind of account `__OWNER__` is. The form is
+filled in, permissions included:
+
+- [organization](https://github.com/organizations/__OWNER__/settings/apps/new?name=__COMMAND__-canon-bot&url=https://github.com/__REPO__&public=false&webhook_active=false&actions=write&contents=write&pull_requests=write&workflows=write)
+- [personal account](https://github.com/settings/apps/new?name=__COMMAND__-canon-bot&url=https://github.com/__REPO__&public=false&webhook_active=false&actions=write&contents=write&pull_requests=write&workflows=write)
+
+Change the name if it is taken: it has to be the only one on GitHub. On the page of the new App note the **App ID**, then
+generate a private key. Save the file you get as `bot.pem` in this directory; git ignores it.
+
+Give both to this repository. The first command asks for the App ID:
+
+```bash
+gh secret set __PREFIX___BOT_APP_ID --repo __REPO__
+gh secret set __PREFIX___BOT_PRIVATE_KEY --repo __REPO__ < bot.pem
+```
+
+## 3. Claim the name on npm
+
+A release publishes without a token: npm trusts the workflow `publish.yml` of this repository. The trust can be set up
+only for a package that exists, so a stub goes out by hand first. You need the right to publish `__PACKAGE__`,
+two-factor authentication on your npm account and npm 11.15 or later.
+
+```bash
+npm login
+pnpm exec stack-engine version 0.0.0-bootstrap.0
+npm publish ./packages/canon --tag bootstrap --provenance=false
+pnpm exec stack-engine version 0.1.0
+npm trust github __PACKAGE__ --file publish.yml --repo __REPO__ --allow-publish
+```
+
+Do the next step right away: npm drops a trust that no release has used within two days.
+
+## 4. Release
+
+```bash
+git tag -a v0.1.0 -m v0.1.0
+git push origin v0.1.0
+```
+
+The `publish` workflow repeats the checks, publishes the version to npm and waits until it can be installed. Then the
+`rollout` workflow sends it to the connected repositories. This first time it ends red with `consumers: 0`, because there
+are none yet.
+
+For a later release run `pnpm exec stack-engine version 0.2.0`, commit and push that, then tag `v0.2.0`.
+
+## 5. Connect a repository
+
+A repository of `__OWNER__` with a `package.json` and pnpm; below it is `__OWNER__/app`. Install the bot on it (**Install
+App** on the page of the App) and give it the secrets, still from this directory:
+
+```bash
+gh secret set __PREFIX___BOT_APP_ID --repo __OWNER__/app
+gh secret set __PREFIX___BOT_PRIVATE_KEY --repo __OWNER__/app < bot.pem
+```
+
+Then, in the root of `__OWNER__/app`:
+
+```bash
+pnpm add -D --save-catalog-name=dev __PACKAGE__
+pnpm exec __COMMAND__ init --profile node
+pnpm exec __COMMAND__ sync
+pnpm install
+pnpm exec __COMMAND__ check
+```
+
+In the root of a pnpm workspace `pnpm add` also takes `-w`. Commit the result and merge it into the default branch: from
+then on `__COMMAND__-check.yml` guards the repository, and the next release opens a pull request in it.
+
+Delete `bot.pem` when you are done. GitHub makes another key when the next repository needs one.

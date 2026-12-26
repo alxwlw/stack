@@ -1,8 +1,8 @@
 // The command of a canon author, `stack-engine`: argv, environment, cwd and ports on input, an exit code on output.
 // Imports only `node:*` and engine files that do the same: publishing and the rollout run without installed
-// dependencies; what needs them (`schema`) is imported when it runs.
+// dependencies; what needs them (`create` and `schema`) is imported when it runs.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { parseArgs, ParseArgsConfig } from 'node:util';
 
 import { parseFlags, usage, UsageError } from './args.ts';
@@ -27,6 +27,11 @@ import { consoleOutput, exitCode, type GitHubApi, listConsumers, runRollout } fr
 
 const PROGRAM = 'stack-engine';
 
+export interface Engine {
+	name: string;
+	version: string;
+}
+
 export interface AuthorPorts {
 	print: Print;
 	publisher: (input: PublisherInput) => Publisher;
@@ -37,13 +42,20 @@ export interface AuthorContext {
 	args: readonly string[]; // the positionals after the command
 	flags: ReturnType<typeof parseArgs>['values'];
 	env: NodeJS.ProcessEnv;
-	cwd: string; // the root of the canon repository
+	cwd: string; // the root of the canon repository; for `create`, where its directory is counted from
+	engine: Engine; // the engine this command is part of
 	ports: AuthorPorts;
+}
+
+export interface AuthorFlag {
+	value?: string; // '<name>': the placeholder; absent for a boolean flag
+	required?: true;
+	text: string;
 }
 
 export interface AuthorCommand {
 	args?: string; // '<X.Y.Z>': the placeholder of the one required argument
-	flags: Readonly<Record<string, { value?: string; text: string }>>; // `value`: '<name>'; absent for a boolean
+	flags: Readonly<Record<string, AuthorFlag>>;
 	summary: string; // its line in the general help
 	about: readonly string[]; // paragraphs of its own help
 	exits: Readonly<Partial<Record<0 | 1 | 2, string>>>;
@@ -70,6 +82,51 @@ function requireCanon(cwd: string): { dir: string; command: string } {
 const argument = (args: readonly string[]): string => String(args[0]);
 
 export const AUTHOR_COMMANDS: Record<string, AuthorCommand> = {
+	create: {
+		args: '<dir>',
+		flags: {
+			package: {
+				value: '<name>',
+				required: true,
+				text: 'npm name of the canon package: @acme/canon',
+			},
+			command: {
+				value: '<name>',
+				required: true,
+				text: 'command of the canon: acme; its files, branches and secrets are named after it',
+			},
+			repo: {
+				value: '<owner/name>',
+				required: true,
+				text: 'GitHub repository the canon will live in: acme/canon',
+			},
+			registry: {
+				value: '<host>',
+				text: 'private npm registry to publish to: npm.pkg.github.com (default: npm, public)',
+			},
+		},
+		summary: 'write the repository of a new canon',
+		about: [
+			'Writes a repository with a small canon in packages/canon, whose check, release and rollout already work, and a README.md with the steps that are left to do by hand.',
+			'The directory must be new or empty. Nothing is installed, committed or sent.',
+		],
+		exits: { 0: 'the files are written', 1: 'a file could not be written', 2: USAGE_EXIT },
+		async run({ args, flags, cwd, engine, ports }) {
+			const { createCanon } = await import('./create.ts');
+			const dir = resolve(cwd, argument(args));
+			const written = createCanon({
+				dir,
+				package: String(flags.package),
+				command: String(flags.command),
+				repo: String(flags.repo),
+				...(flags.registry === undefined ? {} : { registry: String(flags.registry) }),
+				engine,
+			});
+			for (const path of written) ports.print('out', path);
+			ports.print('out', `Next: README.md in ${dir}`);
+			return 0;
+		},
+	},
 	version: {
 		args: '<X.Y.Z>',
 		flags: {},
@@ -211,7 +268,7 @@ function generalHelp(): string[] {
 	return [
 		`Usage: ${PROGRAM} <command> [options]`,
 		'',
-		'Releases a canon repository; run it from the root of the repository.',
+		'Creates a canon repository and releases it. Every command but create runs from its root.',
 		'',
 		'Commands:',
 		...columns(Object.entries(AUTHOR_COMMANDS).map(([name, c]) => [name, c.summary] as const)),
@@ -225,22 +282,22 @@ function generalHelp(): string[] {
 }
 
 function commandHelp(name: string, command: AuthorCommand): string[] {
-	const flags = Object.entries(command.flags).map(
-		([flag, { value, text }]) =>
-			[value === undefined ? `--${flag}` : `--${flag} ${value}`, text] as const,
-	);
+	const flags = Object.entries(command.flags).map(([flag, described]) => ({
+		...described,
+		label: described.value === undefined ? `--${flag}` : `--${flag} ${described.value}`,
+	}));
 	const line = [
 		PROGRAM,
 		name,
 		...(command.args === undefined ? [] : [command.args]),
-		...flags.map(([label]) => `[${label}]`),
+		...flags.map((f) => (f.required ? f.label : `[${f.label}]`)),
 	];
 	return [
 		`Usage: ${line.join(' ')}`,
 		...command.about.flatMap((paragraph) => ['', ...wrap(paragraph)]),
 		'',
 		'Options:',
-		...columns([...flags, ['-h, --help', 'show this help']]),
+		...columns([...flags.map((f) => [f.label, f.text] as const), ['-h, --help', 'show this help']]),
 		'',
 		'Exit codes:',
 		...Object.entries(command.exits).map(([code, text]) => `  ${code}  ${text}`),
@@ -254,7 +311,7 @@ export async function runAuthor(
 		argv: readonly string[];
 		env: NodeJS.ProcessEnv;
 		cwd: string;
-		engine: { name: string; version: string };
+		engine: Engine;
 	},
 	ports: AuthorPorts,
 ): Promise<0 | 1 | 2> {
@@ -301,11 +358,16 @@ export async function runAuthor(
 		if (wanted > 0 && !args[0]) usage(`${name} needs ${command.args}. See ${seeHelp}`);
 		// A stray word must not be read past: "publish dry-run" would publish.
 		if (args.length > wanted) usage(`unexpected argument "${args[wanted]}". See ${seeHelp}`);
+		const missing = Object.entries(command.flags).find(
+			([flag, f]) => f.required && !own.values[flag],
+		);
+		if (missing) usage(`${name} needs --${missing[0]}. See ${seeHelp}`);
 		return await command.run({
 			args,
 			flags: own.values,
 			env: input.env,
 			cwd: input.cwd,
+			engine: input.engine,
 			ports,
 		});
 	} catch (error) {

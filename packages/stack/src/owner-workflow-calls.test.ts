@@ -7,138 +7,26 @@ import { parse as parseYaml } from 'yaml';
 import { readCanonSource } from '../../engine/src/canon.ts';
 import { syncWorkflow } from '../../engine/src/names.ts';
 import { dispatchRequest } from '../../engine/src/rollout.ts';
+import { ROOT } from '../../engine/src/testkit.ts';
 import { canonFile, declaresWorkflowCall, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
+import {
+	ACTION_USES,
+	ACTIONS,
+	type Call,
+	callProblems,
+	callsOf,
+	type Contract,
+	contractOf,
+	type Workflow,
+	workflowCallOf,
+	WORKFLOWS,
+} from './testkit-owner-calls.ts';
 
 // Вызов reusable workflow стека должен укладываться в on.workflow_call цели: иначе у потребителя
 // workflow падает при запуске. Таблицу вызовов строит обход файлов (корень + канон-файлы), а не список
 // в тесте: новый `uses:` попадает под проверку сам. Таблица держит и вызовы своего action из шагов:
 // actionlint сверяет входы локального `./.github/actions/…`, но молчит на `alxwlw/stack/.github/actions/…@v1`,
 // а именно такой вызов исполняет потребитель.
-const ROOT = join(import.meta.dir, '..', '..', '..');
-const WORKFLOWS = '.github/workflows/';
-const ACTIONS = '.github/actions/';
-
-type Call = {
-	/** Корневой файл — путь от корня репо; канон-файл — `canon:<src из манифеста>` (dest у двух stack-check общий). */
-	from: string;
-	job: string;
-	/** Индекс шага в `jobs.<job>.steps`; `null` у вызова reusable workflow. */
-	step: number | null;
-	/** Путь от корня репо к файлу контракта: `.github/workflows/<файл>.yml` или `.github/actions/<имя>/action.yml`. */
-	target: string;
-	/** `v1` у вызова по имени репо стека; `null` у локального `./`. */
-	ref: string | null;
-	with: string[];
-	secrets: string[] | 'inherit';
-	/** `jobs.<job>.env` job, в котором стоит вызов, или `{}`. */
-	env: Record<string, unknown>;
-};
-
-type Contract = {
-	inputs: Record<string, { required?: boolean; default?: unknown }>;
-	secrets: Record<string, { required?: boolean }>;
-};
-
-type ActionManifest = { inputs?: Contract['inputs'] };
-
-type Workflow = {
-	on?: string | string[] | { workflow_call?: Partial<Contract> | null } | null;
-	jobs?: Record<
-		string,
-		{
-			uses?: string;
-			with?: Record<string, unknown>;
-			env?: Record<string, unknown>;
-			secrets?: Record<string, unknown> | string;
-			steps?: { uses?: string; with?: Record<string, unknown> }[];
-		}
-	>;
-};
-
-const USES = /^(?:alxwlw\/stack\/|\.\/)\.github\/workflows\/([\w.-]+\.yml)(?:@(.+))?$/;
-// `.canon-engine/` — чекаут движка в общих workflow канона (owner-canon-workflows.test.ts держит их шаги).
-const ACTION_USES =
-	/^(?:alxwlw\/stack\/|\.\/(?:\.canon-engine\/)?)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
-
-function callsOf(from: string, text: string): Call[] {
-	const wf = parseYaml(text) as Workflow;
-	return Object.entries(wf.jobs ?? {}).flatMap(([job, j]) => {
-		const calls: Call[] = [];
-		const m = j.uses == null ? null : USES.exec(j.uses);
-		if (m?.[1] != null) {
-			calls.push({
-				from,
-				job,
-				step: null,
-				target: `${WORKFLOWS}${m[1]}`,
-				ref: m[2] ?? null,
-				with: Object.keys(j.with ?? {}),
-				secrets: typeof j.secrets === 'string' ? 'inherit' : Object.keys(j.secrets ?? {}),
-				env: j.env ?? {},
-			});
-		}
-		for (const [step, s] of (j.steps ?? []).entries()) {
-			const am = s.uses == null ? null : ACTION_USES.exec(s.uses);
-			if (am?.[1] == null) continue;
-			calls.push({
-				from,
-				job,
-				step,
-				target: `${ACTIONS}${am[1]}/action.yml`,
-				ref: am[2] ?? null,
-				with: Object.keys(s.with ?? {}),
-				secrets: [],
-				env: j.env ?? {},
-			});
-		}
-		return calls;
-	});
-}
-
-function workflowCallOf(on: Workflow['on']): Partial<Contract> | null {
-	return on != null && typeof on === 'object' && !Array.isArray(on)
-		? (on.workflow_call ?? null)
-		: null;
-}
-
-function contractOf(target: string): Contract {
-	const text = readFileSync(join(ROOT, target), 'utf8');
-	if (target.endsWith('/action.yml')) {
-		return { inputs: (parseYaml(text) as ActionManifest).inputs ?? {}, secrets: {} };
-	}
-	const on = (parseYaml(text) as Workflow).on;
-	// Цель без workflow_call нельзя звать вовсе: падаем, а не считаем контракт пустым.
-	if (!declaresWorkflowCall(on)) throw new Error(`${target}: нет on.workflow_call`);
-	const wc = workflowCallOf(on);
-	return { inputs: wc?.inputs ?? {}, secrets: wc?.secrets ?? {} };
-}
-
-function callProblems(call: Call, contract: Contract): string[] {
-	const problems: string[] = [];
-	for (const k of call.with) {
-		if (!(k in contract.inputs)) problems.push(`with.${k}: у ${call.target} нет такого input`);
-	}
-	for (const [k, spec] of Object.entries(contract.inputs)) {
-		// Обязательный input с default GitHub подставит сам.
-		if (spec.required === true && spec.default === undefined && !call.with.includes(k)) {
-			problems.push(`with.${k}: обязательный input не передан`);
-		}
-	}
-	// `secrets: inherit` отдаёт все секреты вызывающего — сверять нечего.
-	if (call.secrets !== 'inherit') {
-		for (const k of call.secrets) {
-			if (!(k in contract.secrets))
-				problems.push(`secrets.${k}: у ${call.target} нет такого секрета`);
-		}
-		for (const [k, spec] of Object.entries(contract.secrets)) {
-			if (spec.required === true && !call.secrets.includes(k)) {
-				problems.push(`secrets.${k}: обязательный секрет не передан`);
-			}
-		}
-	}
-	return problems;
-}
-
 const rootFiles = [...new Bun.Glob(`${WORKFLOWS}*.yml`).scanSync({ cwd: ROOT })].toSorted();
 const rootCalls = rootFiles.flatMap((f) => callsOf(f, readFileSync(join(ROOT, f), 'utf8')));
 const canonEntries = readCanonSource(OWNER_CANON).entries.filter((e) =>

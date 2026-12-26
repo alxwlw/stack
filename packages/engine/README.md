@@ -22,9 +22,16 @@ The command runs on [Bun](https://bun.sh). The package has two entry points: `@a
 Bun from node (or says that Bun is missing) and calls the command, and `@alxwlw/stack-engine` exports `main`, the
 command itself, for code that already runs under Bun. The package shares its version with `@alxwlw/stack`.
 
-## `stack-engine`: releasing a canon
+## `stack-engine`: a canon of your own
 
-The command of a canon author, run from the root of the canon repository (packages under `packages/*`):
+`create` writes the repository of a new canon: a small canon package, its CI, release and rollout, and a README with the
+steps that are left. With `--registry <host>` the canon is private and lives in that npm registry.
+
+```bash
+bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme --repo acme/canon
+```
+
+The other commands of a canon author run from the root of that repository (packages under `packages/*`):
 `version <X.Y.Z>`, `sync-version`, `check-tag <tag>`, `publish`, `rollout` and `schema`. A package goes to npm with
 provenance, or to its `publishConfig.registry` with the token of the npmrc. `rollout` dispatches
 `<command>-sync.yml`, named after the command of the canon, in every repository of the App installations that has it
