@@ -23,7 +23,8 @@ export function allowedLine(f: Held): string {
 	return `allowed (${f.suppressedBy.reason}): ${f.target} — ${f.message}`;
 }
 
-// The hint under the findings: `<command> sync` closes only a Drift; other findings (such as from deps.ts) are reports without action.
+// The hint under the findings: `<command> sync` closes only a Drift; other findings (such as from deps.ts) are
+// reports without action.
 export function fixHint(blocking: Finding[], command: string): string {
 	const total = blocking.length;
 	const bySync = blocking.filter(isDrift).length;
