@@ -10,8 +10,9 @@
  * auto-correct fails the suite before it can reach the registry.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { dirname, join, normalize } from 'node:path';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, normalize, relative } from 'node:path';
 
 import { expect, test } from 'bun:test';
 import { parseAllDocuments } from 'yaml';
@@ -142,6 +143,30 @@ function closureMisses(
 	}
 	return misses.sort();
 }
+
+/** Пакет из одного package.json во временном каталоге; packedPaths берёт имя от packages/. */
+function withPackage(manifest: object, run: (dir: string, pkg: string) => void): void {
+	const dir = mkdtempSync(join(tmpdir(), 'packed-paths-'));
+	try {
+		writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest));
+		run(dir, relative(join(ROOT, 'packages'), dir));
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}
+
+test('packedPaths называет состав и не пакует: архива в каталоге пакета не остаётся', () => {
+	withPackage({ name: 'probe', version: '1.0.0' }, (dir, pkg) => {
+		expect(packedPaths(pkg)).toStrictEqual(['package.json']);
+		expect(readdirSync(dir)).toStrictEqual(['package.json']);
+	});
+}, 30_000);
+
+test('packedPaths: отказ npm pack — ошибка, а не пустой список', () => {
+	withPackage({}, (_dir, pkg) => {
+		expect(() => packedPaths(pkg)).toThrow();
+	});
+}, 30_000);
 
 test('в тарболл stack не попадают помощники тестов и сами тесты', () => {
 	const paths = packedPaths('stack');
