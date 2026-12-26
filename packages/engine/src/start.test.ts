@@ -2,13 +2,21 @@
 // PROBE_MODE, а под node зовёт start. Процессы ждём только по событию: строке stdout или выходу.
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	realpathSync,
+	symlinkSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, delimiter, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 import { expect, test } from 'bun:test';
 
+import { bunEnv } from './start.mjs';
 import { fakeBin, ROOT, testEnv } from './testkit.ts';
 import { ACME_ENTRY, runAcme } from './testkit-acme.ts';
 
@@ -131,6 +139,80 @@ test(
 	'ребёнок убит сигналом, который вход не убивает: код 128 + номер сигнала',
 	() => {
 		expect(run([], fakeBin({ bun: 'kill -PIPE $$' }).env).code).toBe(141);
+	},
+	TIMEOUT,
+);
+
+// Раскладка инструментов proto: <home>/tools/node/<версия>/bin и общий globals/bin рядом с версиями.
+const TOOL = 'node';
+const PROTO_HOME = realpathSync(mkdtempSync(join(tmpdir(), 'stack-proto-')));
+const BIN = join(PROTO_HOME, 'tools', TOOL, '20.0.0', 'bin');
+const GLOBALS = join(PROTO_HOME, 'tools', TOOL, 'globals', 'bin');
+const PROTO_LINK = join(mkdtempSync(join(tmpdir(), 'stack-proto-link-')), 'proto');
+mkdirSync(BIN, { recursive: true });
+mkdirSync(GLOBALS, { recursive: true });
+symlinkSync(PROTO_HOME, PROTO_LINK);
+
+const paths = (...entries: string[]): string => entries.join(delimiter);
+const shimmed = (PATH: string, version = '20.0.0') => ({
+	PROTO_SHIM_NAME: TOOL,
+	PROTO_NODE_VERSION: version,
+	PATH,
+	KEEP: '1',
+});
+const restored = (PATH: string) => ({ PROTO_SHIM_NAME: TOOL, PATH, KEEP: '1' });
+
+test.each([
+	[
+		'каталог node и globals шима сняты, дальше стоявший остаётся',
+		[BIN, GLOBALS, '/x', BIN],
+		['/x', BIN],
+	],
+	['globals не следом за node — свой, остаётся', [BIN, '/x', GLOBALS], ['/x', GLOBALS]],
+	['перед шимом встали другие каталоги', ['/x', BIN, GLOBALS, '/y'], ['/x', '/y']],
+	[
+		'PATH называет каталог через символическую ссылку',
+		[
+			join(PROTO_LINK, 'tools', TOOL, '20.0.0', 'bin'),
+			join(PROTO_LINK, 'tools', TOOL, 'globals', 'bin'),
+			'/x',
+		],
+		['/x'],
+	],
+])('окружение шима node: %s', (_name, before, after) => {
+	const env = shimmed(paths(...before));
+	expect(bunEnv(env, join(BIN, TOOL))).toStrictEqual(restored(paths(...after)));
+	expect(env).toStrictEqual(shimmed(paths(...before)));
+});
+
+test('окружение шима node, а запущен не он: переменная снята, PATH прежний', () => {
+	const path = paths(BIN, GLOBALS, '/x');
+	expect(bunEnv(shimmed(path, '24.0.0'), join(BIN, TOOL))).toStrictEqual(restored(path));
+});
+
+test.each<[string, Record<string, string>]>([
+	['шима нет', { PROTO_NODE_VERSION: '20.0.0', PATH: BIN }],
+	['шим другого инструмента', { PROTO_SHIM_NAME: 'pnpm', PROTO_NODE_VERSION: '20.0.0', PATH: BIN }],
+	['шим node без своей версии', { PROTO_SHIM_NAME: TOOL, PATH: BIN }],
+])('%s: окружение то же самое', (_name, env) => {
+	const before = { ...env };
+	const after = bunEnv(env, join(BIN, TOOL));
+	expect(after).toBe(env);
+	expect(after).toStrictEqual(before);
+});
+
+test(
+	'bun получает окружение без того, что добавил шим node',
+	() => {
+		const bun = fakeBin({ bun: 'echo "${PROTO_NODE_VERSION-unset}"\necho "$PATH"' });
+		const r = run([], {
+			PROTO_SHIM_NAME: TOOL,
+			// Каталог версии настоящего node — тот, что над его bin.
+			PROTO_NODE_VERSION: basename(dirname(dirname(NODE))),
+			PATH: paths(dirname(NODE), bun.env.PATH),
+		});
+		expect(r.out).toBe(`unset\n${bun.env.PATH}\n`);
+		expect(r.code).toBe(0);
 	},
 	TIMEOUT,
 );

@@ -158,8 +158,9 @@ const PINS_TOOL_FRAGMENTS = [
 	"'node-version': 'node'",
 	"image[1] === 'node' ? 'node' : 'bun'",
 ];
-// Места, где `node` — пин инструмента из .prototools, а не профиль: таблица RULE_PINS и два чтения пина.
+// Места, где `node` — инструмент, а не профиль: таблица RULE_PINS, два чтения пина и имя шима proto.
 const TOOL_FRAGMENTS: Record<string, string[]> = {
+	'start.mjs': ["env['PROTO_SHIM_NAME'] !== 'node'"],
 	'toolchain-pins.ts': PINS_TOOL_FRAGMENTS,
 	'rule-settings.ts': ["['node']"],
 	'deps.ts': ["pinOf(canon.pins, 'node')", "pinOf(canon.pins, 'node')"],
@@ -264,7 +265,7 @@ const ENGINE_TOOL_FRAGMENTS: Readonly<Record<string, readonly string[]>> = {
 		"{}, 'node'",
 	],
 	// Бинарник node запускает вход канона.
-	'start.test.ts': ["spawnSync('node'", "join(dir, 'node')"],
+	'start.test.ts': ["spawnSync('node'", "join(dir, 'node')", "const TOOL = 'node'"],
 	'deps.test.ts': ['"node": "^24"', '"node": "^25"', '"node": 20'],
 	'testkit.ts': ['"node": ">=26.8.1"'],
 	// Бинарник node запускает repo-rules как отдельную программу для сравнения с проводником.

@@ -1,10 +1,51 @@
 // The node side of a canon command: Node cannot run the engine's TypeScript from node_modules, so under node
 // this hands the same entry over to Bun, and under Bun it runs the command. Only `node:` modules here.
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { constants } from 'node:os';
+import { basename, delimiter, dirname, join } from 'node:path';
 
 const FORWARDED = /** @type {const} */ (['SIGINT', 'SIGTERM', 'SIGHUP']);
+
+/**
+ * A proto node shim pins its version into everything it starts: PROTO_NODE_VERSION, and that node's directories
+ * in front of PATH. Both outrank `.prototools`, so a command that raises the pin would keep installing and running
+ * the old node. A PROTO_NODE_VERSION set by hand looks the same and is dropped too.
+ *
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string} execPath the running node, symlinks resolved
+ * @returns {NodeJS.ProcessEnv} `env` without what the shim added; `env` itself when there was no such shim
+ */
+export function bunEnv(env, execPath) {
+	const { PROTO_NODE_VERSION: version, ...rest } = env;
+	if (env['PROTO_SHIM_NAME'] !== 'node' || version === undefined) return env;
+
+	const bin = dirname(execPath);
+	const path = env['PATH']?.split(delimiter) ?? [];
+	// The shim can leave PROTO_SHIM_NAME to a process that then runs another node: its directory is not the shim's.
+	const at =
+		basename(dirname(bin)) === version ? path.findIndex((entry) => isSameDir(entry, bin)) : -1;
+	const added = path[at];
+	if (added !== undefined) {
+		// proto puts the shared globals right behind the version, unless PATH already has them.
+		const globals = join(dirname(dirname(added)), 'globals', 'bin');
+		path.splice(at, path[at + 1] === globals ? 2 : 1);
+		rest['PATH'] = path.join(delimiter);
+	}
+	return rest;
+}
+
+/**
+ * @param {string} entry a PATH entry, possibly missing or behind a symlink
+ * @param {string} dir a resolved directory
+ */
+function isSameDir(entry, dir) {
+	try {
+		return realpathSync(entry) === dir;
+	} catch {
+		return false;
+	}
+}
 
 /**
  * @param {URL} packageRoot the root of the canon package: the directory with `canon/` and `package.json`
@@ -25,7 +66,8 @@ export async function start(packageRoot) {
 	try {
 		/** @type {{ code: number | null, signal: NodeJS.Signals | null }} */
 		const end = await new Promise((resolve, reject) => {
-			child = spawn('bun', process.argv.slice(1), { stdio: 'inherit' });
+			const env = bunEnv(process.env, process.execPath);
+			child = spawn('bun', process.argv.slice(1), { stdio: 'inherit', env });
 			child.on('error', reject);
 			child.on('exit', (code, signal) => resolve({ code, signal }));
 		});
