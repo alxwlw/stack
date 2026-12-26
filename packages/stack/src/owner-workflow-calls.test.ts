@@ -149,6 +149,8 @@ test('обход находит вызовы reusable workflow и своего a
 	const pairs = calls.map((c) => [c.from, c.target]);
 	for (const pair of [
 		['canon:files/workflow-renovate.yml', '.github/workflows/renovate.yml'],
+		['canon:files/workflow-renovate-post-sync.yml', '.github/workflows/renovate-post-sync.yml'],
+		['.github/workflows/renovate-post-sync.yml', '.github/actions/setup/action.yml'],
 		['canon:files/workflow-stack-sync.yml', '.github/workflows/sync.yml'],
 		['canon:files/workflow-stack-check.yml', '.github/workflows/check.yml'],
 		['canon:files/workflow-stack-check-infra.yml', '.github/workflows/check.yml'],
@@ -162,8 +164,8 @@ test('обход находит вызовы reusable workflow и своего a
 	]) {
 		expect(pairs).toContainEqual(pair);
 	}
-	// Пол: вызовы setup, что уже стояли в корне (check 1, ci 6, gates 1, publish 2, rollout 1, sync 1); новые его только поднимают.
-	expect(calls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(12);
+	// Пол: вызовы setup, что уже стояли в корне (check 1, ci 6, gates 1, publish 2, renovate-post-sync 1, rollout 1, sync 1); новые его только поднимают.
+	expect(calls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(13);
 });
 
 describe('вызовы в рамках контракта цели', () => {
@@ -255,6 +257,7 @@ test('свой setup с registry без registry-token-var: job несёт пе�
 	expect(froms).toContain(`${WORKFLOWS}check.yml`);
 	expect(froms).toContain(`${WORKFLOWS}sync.yml`);
 	expect(froms).toContain(`${WORKFLOWS}gates.yml`);
+	expect(froms).toContain(`${WORKFLOWS}renovate-post-sync.yml`);
 	for (const c of rows) {
 		expect({ from: c.from, has: Object.hasOwn(c.env, DEFAULT) }).toStrictEqual({
 			from: c.from,
@@ -263,7 +266,9 @@ test('свой setup с registry без registry-token-var: job несёт пе�
 	}
 	// Умолчание получает секрет, который объявляет сам workflow.
 	for (const c of rows.filter((r) =>
-		['check.yml', 'sync.yml', 'gates.yml'].some((f) => r.from === `${WORKFLOWS}${f}`),
+		['check.yml', 'sync.yml', 'gates.yml', 'renovate-post-sync.yml'].some(
+			(f) => r.from === `${WORKFLOWS}${f}`,
+		),
 	)) {
 		expect({ from: c.from, value: c.env[DEFAULT] }).toStrictEqual({
 			from: c.from,
@@ -272,8 +277,8 @@ test('свой setup с registry без registry-token-var: job несёт пе�
 	}
 });
 
-test('проводка registry: свой setup в check.yml, sync.yml и gates.yml получает input registry самого workflow', () => {
-	for (const f of ['check.yml', 'sync.yml', 'gates.yml']) {
+test('проводка registry: свой setup в check.yml, sync.yml, gates.yml и renovate-post-sync.yml получает input registry самого workflow', () => {
+	for (const f of ['check.yml', 'sync.yml', 'gates.yml', 'renovate-post-sync.yml']) {
 		const wf = parseYaml(readFileSync(join(ROOT, WORKFLOWS, f), 'utf8')) as Workflow;
 		const withs = Object.values(wf.jobs ?? {}).flatMap((j) =>
 			(j.steps ?? []).flatMap((s) =>
@@ -486,6 +491,7 @@ describe('contractOf', () => {
 	test('action: inputs из action.yml, секретов нет', () => {
 		const c = contractOf('.github/actions/setup/action.yml');
 		expect(Object.keys(c.inputs).toSorted()).toStrictEqual([
+			'git-identity',
 			'install',
 			'registry',
 			'registry-token-var',

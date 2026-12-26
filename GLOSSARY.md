@@ -151,12 +151,16 @@ The single version number shared by the five packages (`@alxwlw/stack`, `@alxwlw
 _Avoid_: unified version, monorepo version
 
 **Floating major tag**:
-The git tag `v1`, moved to the latest `v1.x.y` release so consumers can pin the reusable workflows, the setup action, the sidecar action and the Renovate presets to a major. Referenced as `@v1` by the canon workflow files (which call `check.yml`, `sync.yml` and `renovate.yml`), by the workflow of a consumer that calls `gates.yml` or the sidecar action, and by `check.yml`, `gates.yml` and `sync.yml` themselves (which call the setup action), and as `#v1` in the paths of the Renovate presets.
+The git tag `v1`, moved to the latest `v1.x.y` release so consumers can pin the reusable workflows, the setup action, the sidecar action and the Renovate presets to a major. Referenced as `@v1` by the canon workflow files (which call `check.yml`, `sync.yml`, `renovate.yml` and `renovate-post-sync.yml`), by the workflow of a consumer that calls `gates.yml` or the sidecar action, and by `check.yml`, `gates.yml`, `sync.yml` and `renovate-post-sync.yml` themselves (which call the setup action), and as `#v1` in the paths of the Renovate presets.
 _Avoid_: latest tag, alias tag
 
 **Rollout**:
 The push of a release out to consumers: after publish, the sync workflow is dispatched in each consumer (a repository of an App installation with an active sync workflow), which runs `stack sync` and opens a PR. The consumer half ships in the package as `stack sync-pr` and closes the sync-PRs of older versions (`packages/engine/src/sync-pr.ts`); the sync workflow only calls that version of the package. `scripts/rollout.ts`, `.github/workflows/rollout.yml`.
 _Avoid_: deploy, propagation
+
+**Post-sync hook**:
+The `stack:post-sync` script in a consumer's root `package.json`: the repository's own finishing step over what a version bump changed. `stack sync-pr` runs it for a sync PR (`packages/engine/src/sync-pr.ts`, with `VERSION` set); on `renovate/**` branches the reusable `renovate-post-sync.yml` runs it for a consumer with the group `renovate-post-sync`, without `VERSION`.
+_Avoid_: postinstall, post-upgrade task
 
 ### Tests of the canon
 

@@ -37,15 +37,26 @@ jobs:
       TEST_TOKEN: not-a-real-token
       STACK_REGISTRY_TOKEN: not-a-real-token
     steps:
+      # submodules — только до setup с git-identity: после него такой checkout оставляет токен в файле джобы.
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - name: снимок общего ~/.npmrc до setup
         run: |
           if [ -f "$HOME/.npmrc" ]; then sha256sum < "$HOME/.npmrc"; else echo absent; fi > "$RUNNER_TEMP/home-npmrc.before"
+      - name: снимок общего ~/.gitconfig до setup
+        run: |
+          if [ -f "$HOME/.gitconfig" ]; then sha256sum < "$HOME/.gitconfig"; else echo absent; fi > "$RUNNER_TEMP/home-gitconfig.before"
+      - name: прежний глобальный конфиг джобы — свой файл, ~/.gitconfig раннера не трогается
+        run: |
+          git config --file "$RUNNER_TEMP/previous.gitconfig" stack.probe previous
+          echo "GIT_CONFIG_GLOBAL=$RUNNER_TEMP/previous.gitconfig" >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup
         with:
           install: false
           registry: npm.pkg.github.com
           registry-token-var: TEST_TOKEN
+          git-identity: 'true'
       - name: в npmrc джоба ссылка на переменную, а не её значение
         run: |
           # Файл джоба лежит в RUNNER_TEMP, общий ~/.npmrc раннера не пишется.
@@ -63,6 +74,21 @@ jobs:
           install: false
           registry: npm.pkg.github.com
           registry-token-var: TEST_TOKEN
+          git-identity: 'true'
+      - name: proto по пину .prototools
+        run: |
+          pin="$(sed -n -E 's/^proto = "([^"]*)"$/\1/p' .prototools)"
+          test -n "$pin"
+          # Вне репозитория: внутри него proto мог бы сам перейти на версию из .prototools.
+          test "$(cd "$RUNNER_TEMP" && "$HOME/.proto/bin/proto" --version)" = "proto $pin"
+      - name: git-identity — коммит проходит, ~/.gitconfig прежний
+        run: |
+          test "$GIT_CONFIG_GLOBAL" = "$RUNNER_TEMP/stack-setup.gitconfig"
+          repo="$(mktemp -d "$RUNNER_TEMP/identity.XXXXXX")"
+          git -C "$repo" init -q
+          git -C "$repo" commit -q --allow-empty -m x
+          test "$(git -C "$repo" log -1 --format='%D %an %ae')" = 'HEAD -> main ci ci@example.invalid'
+          if [ -f "$HOME/.gitconfig" ]; then sha256sum < "$HOME/.gitconfig"; else echo absent; fi | cmp - "$RUNNER_TEMP/home-gitconfig.before"
       - name: строка не задублировалась
         run: |
           # shellcheck disable=SC2016
@@ -109,6 +135,13 @@ jobs:
           test "$BAD_VAR" = failure
           test "$VAR_ONLY" = failure
           test ! -e /tmp/pwned
+      # safe.directory и токен checkout пишет при действующем GIT_CONFIG_GLOBAL.
+      - uses: actions/checkout@v7
+      - name: после git-identity второй checkout прошёл, прежняя настройка и токен на месте, fetch проходит
+        run: |
+          test "$(git config --get stack.probe)" = previous
+          test -n "$(git config --get http.https://github.com/.extraheader)"
+          git fetch --depth=1 origin "$GITHUB_REF"
 
   setup-action-bare:
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}

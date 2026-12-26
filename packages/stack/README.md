@@ -18,7 +18,8 @@ npx stack check                 # run this one in CI
 The CLI needs [Bun](https://bun.sh) on `PATH`.
 
 A profile says what kind of repository it is: `node`, `contracts` or `infra`. Opt-in groups add more through
-`with` in `.stack.jsonc`, such as `moon-tasks`, `peers`, `repo-rules`, `guardrails`, `deploy` or `healthcheck`. A file or a version a
+`with` in `.stack.jsonc`, such as `moon-tasks`, `peers`, `repo-rules`, `guardrails`, `deploy`, `healthcheck` or
+`renovate-post-sync`. A file or a version a
 repository has to keep different is held by an exception with its reason.
 
 ## Documentation

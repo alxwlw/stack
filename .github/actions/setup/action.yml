@@ -18,11 +18,44 @@ inputs:
       STACK_REGISTRY_TOKEN; без registry — ошибка. В npmrc джоба пишется ссылка ${ИМЯ}, не значение:
       pnpm >= 11.15 игнорирует env-креды в закоммиченном проектном .npmrc.
     default: ''
+  git-identity:
+    description: >-
+      'true' — тестам, которые делают коммиты: имя ci, почта ci@example.invalid и ветка main по умолчанию, только на эту
+      джобу (GIT_CONFIG_GLOBAL, нужен git 2.32 или новее). ~/.gitconfig не пишется.
+    default: 'false'
 runs:
   using: composite
   steps:
+    - name: версия proto из .prototools
+      id: proto
+      shell: bash
+      run: |
+        # setup-toolchain .prototools не читает: без proto-version берёт proto.version из конфига moon, а без него —
+        # последний proto. Читается только корень файла, до первой таблицы.
+        [ -f .prototools ] || exit 0
+        exact='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+        double='^"([^"]*)"[[:space:]]*(#.*)?$'
+        single="^'([^']*)'[[:space:]]*(#.*)?\$"
+        while IFS= read -r line || [ -n "$line" ]; do
+          line="${line%$'\r'}"
+          if [[ "$line" =~ ^[[:space:]]*\[ ]]; then break; fi
+          [[ "$line" =~ ^[[:space:]]*proto[[:space:]]*=[[:space:]]*(.*)$ ]] || continue
+          value="${BASH_REMATCH[1]}"
+          version=''
+          if [[ "$value" =~ $double ]] || [[ "$value" =~ $single ]]; then
+            value="${BASH_REMATCH[1]}"
+            version="$value"
+          fi
+          if [[ "$version" =~ $exact ]]; then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::proto в .prototools — «${value}», не точная версия x.y.z: берётся та же, что без этой строки"
+          fi
+          break
+        done < .prototools
     - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0
       with:
+        proto-version: ${{ steps.proto.outputs.version }}
         auto-install: true
         # На self-hosted раннере ~/.proto живёт между джобами, и proto install без кэша идёт за секунды. Кэш
         # Actions там только перекачивает то же из Azure Blob: 30.11.2026 — 0,45 МБ/с, шаг 10–18 мин на джоб.
@@ -62,6 +95,39 @@ runs:
         echo "$line" >> "$tmp"
         mv -f "$tmp" "$own"
         echo "NPM_CONFIG_USERCONFIG=$own" >> "$GITHUB_ENV"
+    - name: имя git на джобу
+      if: inputs.git-identity == 'true'
+      shell: bash
+      run: |
+        # ~/.gitconfig не пишется: на self-hosted раннере он общий для всех репозиториев. Свой файл на джобу —
+        # той же силы, настройки репозитория его перебивают.
+        own="${RUNNER_TEMP:?RUNNER_TEMP не задан}/stack-setup.gitconfig"
+        # Повторный вызов: файл уже действует и мог быть дополнен, а включить сам себя ему нельзя.
+        if [ "${GIT_CONFIG_GLOBAL:-}" = "$own" ]; then exit 0; fi
+        # Прежний глобальный конфиг — копией, в том порядке, в каком его читает git. Не include.path: checkout с
+        # submodules пишет свой include.path и на двух значениях падает, а одно затирает.
+        if [ -n "${GIT_CONFIG_GLOBAL:-}" ]; then
+          previous=("$GIT_CONFIG_GLOBAL")
+        else
+          previous=("${XDG_CONFIG_HOME:-$HOME/.config}/git/config" "$HOME/.gitconfig")
+        fi
+        # Права 600: в прежнем конфиге бывают учётные данные.
+        rm -f "$own"
+        (umask 077 && : > "$own")
+        for file in "${previous[@]}"; do
+          [ -f "$file" ] || continue
+          cat "$file" >> "$own"
+          # Файл без перевода строки в конце склеился бы со следующим.
+          echo >> "$own"
+        done
+        # Прежние значения снимаются: у ключа остаётся одно, и `git config --global` потребителя работает.
+        # Код 5 — ключа нет.
+        for key in user.name user.email init.defaultBranch; do
+          git config --file "$own" --unset-all "$key" || [ "$?" -eq 5 ]
+        done
+        # Текстом в конец: git config дописал бы в прежнюю секцию, и [include] после неё перебил бы значение.
+        printf '[user]\n\tname = ci\n\temail = ci@example.invalid\n[init]\n\tdefaultBranch = main\n' >> "$own"
+        echo "GIT_CONFIG_GLOBAL=$own" >> "$GITHUB_ENV"
     - name: пути к бинарникам guardrails
       shell: bash
       run: |

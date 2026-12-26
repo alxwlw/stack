@@ -1,6 +1,14 @@
 {
 	"profile": "node",
-	"with": ["libs", "moon-tasks", "knip", "depcruise", "deploy", "healthcheck"],
+	"with": [
+		"libs",
+		"moon-tasks",
+		"knip",
+		"depcruise",
+		"deploy",
+		"healthcheck",
+		"renovate-post-sync",
+	],
 	"exceptions": [
 		{
 			"catalog": "dev",

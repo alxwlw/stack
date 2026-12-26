@@ -401,18 +401,19 @@ opt-in groups layered on top — extra files, one more catalog to take packages 
 | `contracts` | A Hardhat/Solidity repo with a TypeScript test/deploy layer — same JS/TS canon as `node`.                                                                                                                                                                                       |
 | `infra`     | A repo with no pnpm workspace/TS toolchain — canon reduces to what's stack-agnostic (editorconfig, gitleaks, yamllint, markdownlint, `.prototools`, one moon task, its own `stack-check` workflow, Renovate). Catalog checks are skipped when there's no `pnpm-workspace.yaml`. |
 
-| Group         | Adds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Profiles                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `libs`        | Catalog pins for common application libraries (a NestJS/Prisma/React-ish stack) and shared web packages (Vite, viem, Testing Library, …), written when the repo refers to them. A package enters a catalog of the canon when at least four consumers declare it, forks not counted; entries added earlier that fall below that stay                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | any                          |
-| `moon-tasks`  | Syncs `.moon/tasks/{typescript,oxlint,oxfmt,bun-test}.yml` **verbatim** — Bun-run `typecheck` (`tsc --noEmit`), `lint`, `format`, `test` — for `node`/`contracts`; the task files hash the lockfile, `.prototools` and the package manifests, and `lint` also the oxlint config, root and per-project, under any of its names; seeds `stack.yml` (repo-owned) for every profile, the only file `infra` gets. `typecheck` is `--noEmit` and does not build project `references` (refs/nest presets) — override it with `tsc --build`, calling the compiler in the same form as the canon, `"$MOON_WORKSPACE_ROOT/node_modules/typescript/bin/tsc"` — not moon's workspace-root token, or its hash is its own in every checkout; override a task's args in a project's moon config file with `mergeArgs: 'replace'`; skip the group if you hand-roll moon tasks | `node`, `contracts`, `infra` |
-| `knip`        | Syncs `knip.base.json` **verbatim** — the canon's base for unused-code detection; build your own knip config on top of it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `node`                       |
-| `depcruise`   | Syncs the base dependency-cruiser config **verbatim** — import/architecture boundary rules; your own dependency-cruiser config pulls them in with `extends`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `node`, `contracts`          |
-| `deploy`      | Syncs `scripts/ci/deploy-env.sh` **verbatim** — moves an environment to a commit: re-points its floating image tags, then pushes the `env/<name>` branch (see [Environment branch](#environment-branch))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `node`                       |
-| `healthcheck` | Syncs `scripts/healthcheck.mjs` **verbatim** — the container healthcheck that succeeds while the readiness key of a service is in Redis (see [Readiness key](#readiness-key)); the repository installs `ioredis` itself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `node`                       |
-| `peers`       | Adds the `pnpm peers check` gate to `stack check`, against a committed baseline (see [Peer dependencies](#peer-dependencies)); needs `pnpm-lock.yaml`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `node`, `contracts`          |
-| `repo-rules`  | Adds the rules of `@alxwlw/repo-rules` to `stack check`, at the version the engine depends on and against the repo's own repo-rules baseline (see [Repo rules](#repo-rules)); needs a git repository                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | any                          |
-| `guardrails`  | Adds actionlint, shellcheck, gitleaks, hadolint, markdownlint-cli2 and yamllint to `stack check`, over the files git tracks; the versions are the pins in the repo's `.prototools` (four tools), the `@alxwlw/stack-engine` dependency (markdownlint-cli2) and a constant in the engine (yamllint, run through the pinned uv); gitleaks also scans the commits of a pull request, and the group requires `timeout-minutes`, `permissions` and `concurrency` in every workflow file (see [Guardrails](#guardrails)); needs a git repository                                                                                                                                                                                                                                                                                                                    | any                          |
-| `renovate`    | Deprecated, does nothing: Renovate is the canon's dependency bot for every profile. Still accepted so older `.stack.jsonc` files parse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | —                            |
+| Group                | Adds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Profiles                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `libs`               | Catalog pins for common application libraries (a NestJS/Prisma/React-ish stack) and shared web packages (Vite, viem, Testing Library, …), written when the repo refers to them. A package enters a catalog of the canon when at least four consumers declare it, forks not counted; entries added earlier that fall below that stay                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | any                          |
+| `moon-tasks`         | Syncs `.moon/tasks/{typescript,oxlint,oxfmt,bun-test}.yml` **verbatim** — Bun-run `typecheck` (`tsc --noEmit`), `lint`, `format`, `test` — for `node`/`contracts`; the task files hash the lockfile, `.prototools` and the package manifests, and `lint` also the oxlint config, root and per-project, under any of its names; seeds `stack.yml` (repo-owned) for every profile, the only file `infra` gets. `typecheck` is `--noEmit` and does not build project `references` (refs/nest presets) — override it with `tsc --build`, calling the compiler in the same form as the canon, `"$MOON_WORKSPACE_ROOT/node_modules/typescript/bin/tsc"` — not moon's workspace-root token, or its hash is its own in every checkout; override a task's args in a project's moon config file with `mergeArgs: 'replace'`; skip the group if you hand-roll moon tasks | `node`, `contracts`, `infra` |
+| `knip`               | Syncs `knip.base.json` **verbatim** — the canon's base for unused-code detection; build your own knip config on top of it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `node`                       |
+| `depcruise`          | Syncs the base dependency-cruiser config **verbatim** — import/architecture boundary rules; your own dependency-cruiser config pulls them in with `extends`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `node`, `contracts`          |
+| `deploy`             | Syncs `scripts/ci/deploy-env.sh` **verbatim** — moves an environment to a commit: re-points its floating image tags, then pushes the `env/<name>` branch (see [Environment branch](#environment-branch))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `node`                       |
+| `healthcheck`        | Syncs `scripts/healthcheck.mjs` **verbatim** — the container healthcheck that succeeds while the readiness key of a service is in Redis (see [Readiness key](#readiness-key)); the repository installs `ioredis` itself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `node`                       |
+| `renovate-post-sync` | Syncs `.github/workflows/renovate-post-sync.yml` **verbatim** — runs the repo's `stack:post-sync` script on Renovate branches and commits what it changed (see [Post-sync on Renovate branches](#post-sync-on-renovate-branches))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `node`, `contracts`          |
+| `peers`              | Adds the `pnpm peers check` gate to `stack check`, against a committed baseline (see [Peer dependencies](#peer-dependencies)); needs `pnpm-lock.yaml`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `node`, `contracts`          |
+| `repo-rules`         | Adds the rules of `@alxwlw/repo-rules` to `stack check`, at the version the engine depends on and against the repo's own repo-rules baseline (see [Repo rules](#repo-rules)); needs a git repository                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | any                          |
+| `guardrails`         | Adds actionlint, shellcheck, gitleaks, hadolint, markdownlint-cli2 and yamllint to `stack check`, over the files git tracks; the versions are the pins in the repo's `.prototools` (four tools), the `@alxwlw/stack-engine` dependency (markdownlint-cli2) and a constant in the engine (yamllint, run through the pinned uv); gitleaks also scans the commits of a pull request, and the group requires `timeout-minutes`, `permissions` and `concurrency` in every workflow file (see [Guardrails](#guardrails)); needs a git repository                                                                                                                                                                                                                                                                                                                    | any                          |
+| `renovate`           | Deprecated, does nothing: Renovate is the canon's dependency bot for every profile. Still accepted so older `.stack.jsonc` files parse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | —                            |
 
 A group whose files do not apply to the profile is accepted and adds nothing.
 
@@ -595,6 +596,72 @@ The window needs a run inside it. In some accounts GitHub starts the canon's 06:
 (measured 2026-11-30), so a repo there needs its own night dispatch: a host timer running
 `gh workflow run renovate.yml` at 02:00 UTC, for example. Without a run inside the window the preset stops regular
 updates.
+
+### Post-sync on Renovate branches
+
+A repository with generated files that follow a version (a copy of a catalog, a lock file of a sample, a rendered
+template) has its `stack:post-sync` script run by the sync PR (see [Rollout to consumers](#rollout-to-consumers)).
+Renovate bumps versions too and runs no such step, so its branch goes to CI with those files stale. The group
+`renovate-post-sync` closes that:
+
+```jsonc
+// .stack.jsonc
+{ "profile": "node", "with": ["renovate-post-sync"] }
+```
+
+`stack sync` then writes `.github/workflows/renovate-post-sync.yml`; a file of your own at that path is
+overwritten. The workflow runs on every push to a `renovate/**` branch and calls the reusable
+`alxwlw/stack/.github/workflows/renovate-post-sync.yml@v1`. It needs the `stack:post-sync` script in the root
+`package.json` and the GitHub App that [Renovate runs under](#dependency-updates) (`RENOVATE_APP_ID`,
+`RENOVATE_APP_PRIVATE_KEY`; Repository: Contents read and write).
+
+GitHub takes the workflow from the commit of the push, so a Renovate branch opened before the file reached the base
+branch gets no run until Renovate rebases it.
+
+It has two jobs, so that the branch's own code never runs next to a token that can write:
+
+- `compute`, on the `RUNNER_LABEL` runner, checks the branch out without keeping credentials, installs with
+  `pnpm install --frozen-lockfile` (the setup action), runs `pnpm run stack:post-sync` and hands the changes over as
+  a patch. It has no App secrets; it has the registry read token when you set one.
+- `push` runs no code of the branch. It applies the patch, refuses one that touches `.github/`, commits it as
+  `chore(deps): stack:post-sync` and pushes with a token of the App for this repository only, so that CI runs on the
+  commit. The push goes only onto the commit the hook ran on. The job always runs on a GitHub-hosted runner, not on
+  `RUNNER_LABEL`: the write token never appears on a persistent runner where the branch's code has just run. So each
+  change the hook makes costs a short job of GitHub-hosted minutes.
+
+The split protects the token, not the content: whatever runs during the install or the hook, a new version of a
+dependency included, decides what the patch holds outside `.github/`, and it lands in a branch that
+[automerge](#automerge) may merge.
+
+The commit is authored as `Renovate <renovate@whitesourcesoftware.com>`, the address the canon's `renovate.yml`
+lists in `RENOVATE_GIT_IGNORED_AUTHORS`, so Renovate keeps treating the branch as its own.
+
+What the script has to be ready for:
+
+- it runs again on every later push to the branch, so a second run over its own result must change nothing;
+- it may commit its changes itself, with a git name and email of its own (the runner has none): they reach the
+  branch too, folded into the one commit;
+- `VERSION` is not set on Renovate branches (the sync PR sets it);
+- ignored files are not sent; every other change in the working tree is, so whatever the install leaves there
+  unignored goes into the commit too.
+
+| What you see                                                                                       | What is left                       | What to do                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compute` fails: the group is on and there is no `stack:post-sync` script                          | the branch is unchanged            | add the script on the base branch, or remove the group and delete the workflow file (`sync` leaves it in place); then rebase the open Renovate branches |
+| `compute` fails in the setup step: `pnpm install --frozen-lockfile` refuses the lock file          | the branch is unchanged            | get the lock file of the branch right: rebase it from the Renovate PR, or push the fix yourself (Renovate then treats the branch as edited by you)      |
+| `compute` fails there because a version is younger than `minimumReleaseAge`                        | the branch is unchanged            | the lock file is right: re-run later, or list the version in `minimumReleaseAgeExclude`                                                                 |
+| `compute` fails in the hook                                                                        | the branch is unchanged            | fix the script on the base branch and rebase the Renovate branch                                                                                        |
+| `compute` is `cancelled`: a newer push to the branch                                               | nothing of this run is sent        | nothing: the newer push started its own run                                                                                                             |
+| `compute` is `cancelled`: "exceeded the maximum execution time" (`timeout-minutes`, 30)            | the branch is unchanged            | make the script faster or fix it on the base branch and rebase the Renovate branch; after a one-off delay re-run the job                                |
+| `push` fails: the patch touches `.github/`                                                         | the branch is unchanged, all of it | make the script leave `.github/` alone, or make that change by hand                                                                                     |
+| `push` fails: no `app-id` or `app-private-key`                                                     | the branch is unchanged            | set the two secrets and re-run the failed job within a day (the patch is kept one day), later re-run all jobs                                           |
+| `push` fails at the App token step                                                                 | the branch is unchanged            | install the App on the repository with Contents read and write, check the two secrets                                                                   |
+| `push` fails: the branch is no longer at the commit, or the server refused the push                | the hook's commit is not pushed    | branch moved: the newer push has its own run, unless it starts none (a push with `GITHUB_TOKEN`); branch deleted: nothing; refused: the reason is above |
+| any other failure                                                                                  | the hook's commit is not pushed    | the reason is in the log of the failed step                                                                                                             |
+| both jobs are `skipped`                                                                            | nothing to do                      | the head commit is the workflow's own `chore(deps): stack:post-sync`                                                                                    |
+| no run at all on a Renovate branch: it was opened before the workflow file reached the base branch | the branch is as Renovate made it  | tick the rebase box in its pull request or in the Dependency Dashboard; with [automerge](#automerge), Renovate rebases by itself only on a conflict     |
+
+A `compute` run that changes nothing is green, and `push` is then skipped.
 
 ## Exceptions
 
@@ -1088,6 +1155,35 @@ no service name.
 `alxwlw/stack/.github/actions/setup@v1` installs the toolchain pinned in `.prototools` (via
 `moonrepo/setup-toolchain`) and runs `pnpm install --frozen-lockfile` unless `install: false`.
 
+The proto version comes from the `proto = "x.y.z"` line of the repository-root `.prototools`, which
+`setup-toolchain` does not read by itself. Only an exact version counts (`0.65.0`, `1.0.0-rc.1`): any other
+value (`0.65`, `latest`) gets a warning in the log, and the version is then picked as without the line.
+Without the line `setup-toolchain` picks it: the `proto.version` of a moon toolchain config if there is one,
+the latest release otherwise.
+
+`git-identity: 'true'` is for a job that makes commits, in its tests for instance: git gets the user name
+`ci`, the email `ci@example.invalid` and `main` as the default branch. The default is `'false'`.
+
+```yaml
+- uses: alxwlw/stack/.github/actions/setup@v1
+  with:
+    git-identity: 'true'
+```
+
+It lasts for the job. The action writes a file in the runner's temp directory, and the later steps find it
+through `GIT_CONFIG_GLOBAL`, which needs git 2.32 or newer. `~/.gitconfig` is never written: on a
+self-hosted runner all repositories share it. The file starts as a copy of the previous global config, taken
+when the step runs and readable by its owner only; the three settings above replace the ones in it, and a
+repository's own settings still override them. A relative `include.path` of the previous config does not work
+in the copy.
+
+In a later step `git config --global` writes to the job's file, and a test that writes a `.gitconfig` into its
+own temporary `HOME` does not see it until it unsets `GIT_CONFIG_GLOBAL`.
+
+Run a checkout with `submodules` before the action. After it, such a checkout writes its token to the job's file
+and leaves it there. A later `git fetch` in a checkout that keeps its own credentials (the default of
+`actions/checkout`) then fails with `Duplicate header: "Authorization"`.
+
 For a private npm registry, pass its host and, optionally, the **name** of the job's env var that
 holds the token. The action writes a reference (`${NODE_AUTH_TOKEN}`), never the value, to a user-level
 npmrc of the job — pnpm >= 11.15 ignores env-var credentials in a committed project `.npmrc`. That file
@@ -1119,24 +1215,24 @@ var `STACK_REGISTRY_TOKEN` (pnpm reads it), so the job only declares that variab
 The project `.npmrc` must still map the scope to the registry (e.g.
 `@acme:registry=https://npm.pkg.github.com`); the action only adds the auth line.
 
-The reusable workflows `check.yml`, `gates.yml`, `sync.yml` and `renovate.yml` pass this through: each takes an
+The reusable workflows `check.yml`, `gates.yml`, `sync.yml`, `renovate.yml` and `renovate-post-sync.yml` pass this through: each takes an
 optional `registry` input (host without scheme, default empty) and an optional `registry-token`
 secret. With `registry` empty no npmrc is written. The canon files
 synced into a consumer (all but the check workflow of the `infra` profile) wire them to the repository
 variable `STACK_REGISTRY` and the secret `STACK_REGISTRY_TOKEN`, so a repo opts in by setting those two (for `acme/app`: variable
 `STACK_REGISTRY=npm.pkg.github.com`, secret `STACK_REGISTRY_TOKEN`). No canon file calls `gates.yml`: your own caller passes
-`registry` and `registry-token` itself. `check.yml`, `gates.yml` and `sync.yml` call
+`registry` and `registry-token` itself. `check.yml`, `gates.yml`, `sync.yml` and `renovate-post-sync.yml` call
 the action with `registry` only and set `STACK_REGISTRY_TOKEN` in the job env from the
 `registry-token` secret. `renovate.yml` also gives Renovate an npm host rule for that host and token.
 
-The four canon workflow files that `stack sync` writes into a consumer (two check variants, the sync and the
-renovate workflow) declare `permissions: contents: read`; for the sync one that is a ceiling kept in reserve. The permissions of
+The five canon workflow files that `stack sync` writes into a consumer (two check variants, the sync, the
+renovate and, with its group, the post-sync workflow) declare `permissions: contents: read`; for the sync one that is a ceiling kept in reserve. The permissions of
 a caller are the ceiling of the workflow it calls, so the reusable workflows ask for no more: `check.yml`,
-`gates.yml` and `renovate.yml` ask for `contents: read`, `sync.yml` for nothing (its tokens are GitHub App tokens). A workflow of
+`gates.yml`, `renovate.yml` and `renovate-post-sync.yml` ask for `contents: read`, `sync.yml` for nothing (its tokens are GitHub App tokens). A workflow of
 your own that calls them with its own `permissions` must give at least that; otherwise GitHub does not start it
 at all (`Error calling workflow …`). Each canon file also declares a `concurrency` group. The group of your own
-caller must differ from the group of the job it calls, `stack-sync-<version>` in `sync.yml` and
-`renovate-<repository>` in `renovate.yml`: the same group is a deadlock. The canon files put `github.run_id` into
+caller must differ from the group of the job it calls, `stack-sync-<version>` in `sync.yml`,
+`renovate-<repository>` in `renovate.yml` and `renovate-post-sync-<ref>` in `renovate-post-sync.yml`: the same group is a deadlock. The canon files put `github.run_id` into
 the group of a workflow that queues in the called job, which keeps the two apart.
 
 The action also exports `ACTIONLINT_BIN`, `SHELLCHECK_BIN`, `GITLEAKS_BIN` and `HADOLINT_BIN` — the real binaries
@@ -1298,19 +1394,23 @@ forgives is red for any task that ran, dependencies included; `expectFailure` is
 The checkout has one commit. Moon therefore runs the tasks in all projects, not only in the affected ones. A test
 that reads the git history does not get it here.
 
+Nor does the workflow set a git name: it has no `git-identity` input. Tests that make commits and take the name from
+the global git config run in a job of your own, with the setup action and [`git-identity: 'true'`](#ci), and `test`
+goes into `elsewhere`.
+
 ### Variables and secrets
 
 What the canon workflow files and the reusable workflows read from the settings of a consumer, at the repository or the
 organization level. None of the variables is required.
 
-| Name                                          | Kind     | Read for                                                                                                                | Without it                        |
-| --------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `RUNNER_LABEL`                                | variable | the `runs-on` label (one label) of the check, gates, sync and Renovate jobs                                             | `ubuntu-latest`                   |
-| `STACK_REGISTRY`                              | variable | the host of a private npm registry, in the check, sync and Renovate workflows                                           | no registry is set up             |
-| `STACK_SYNC_BASE`                             | variable | the base branch of the sync PR                                                                                          | the default branch                |
-| `STACK_REGISTRY_TOKEN`                        | secret   | the read token of that registry                                                                                         | needed only with `STACK_REGISTRY` |
-| `STACK_BOT_APP_ID`, `STACK_BOT_PRIVATE_KEY`   | secrets  | the ID and the private key of the GitHub App that opens the sync PR (see [Rollout to consumers](#rollout-to-consumers)) | the sync run fails                |
-| `RENOVATE_APP_ID`, `RENOVATE_APP_PRIVATE_KEY` | secrets  | the ID and the private key of the GitHub App Renovate runs under (see [Dependency updates](#dependency-updates))        | the Renovate run fails            |
+| Name                                          | Kind     | Read for                                                                                                                                                 | Without it                                                                |
+| --------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `RUNNER_LABEL`                                | variable | the `runs-on` label (one label) of the check, gates, sync and Renovate jobs and the `compute` job of the post-sync workflow                              | `ubuntu-latest`                                                           |
+| `STACK_REGISTRY`                              | variable | the host of a private npm registry, in the check, sync, Renovate and post-sync workflows                                                                 | no registry is set up                                                     |
+| `STACK_SYNC_BASE`                             | variable | the base branch of the sync PR                                                                                                                           | the default branch                                                        |
+| `STACK_REGISTRY_TOKEN`                        | secret   | the read token of that registry                                                                                                                          | needed only with `STACK_REGISTRY`                                         |
+| `STACK_BOT_APP_ID`, `STACK_BOT_PRIVATE_KEY`   | secrets  | the ID and the private key of the GitHub App that opens the sync PR (see [Rollout to consumers](#rollout-to-consumers))                                  | the sync run fails                                                        |
+| `RENOVATE_APP_ID`, `RENOVATE_APP_PRIVATE_KEY` | secrets  | the ID and the private key of the GitHub App Renovate runs under and the post-sync commit is pushed with (see [Dependency updates](#dependency-updates)) | the Renovate run fails, and so does a post-sync run with a change to push |
 
 `RUNNER_LABEL` is read by the reusable workflows themselves, so a workflow of your own that calls them gets it too; the
 other names are read by the canon files, which pass the values on. The check workflow of the `infra` profile passes no registry.
@@ -1413,7 +1513,8 @@ the variable as the `install` input on its first sync (`false` becomes `--no-ins
 replaces the copy. All the variables and secrets of a consumer: [Variables and secrets](#variables-and-secrets).
 
 A consumer can add a repo-owned finishing step: a `stack:post-sync` script in the root
-`package.json`. A repo with a `package.json` gets, in this order, `proto install` (the pins the sync
+`package.json` (on Renovate branches the group `renovate-post-sync` runs it, see
+[Post-sync on Renovate branches](#post-sync-on-renovate-branches)). A repo with a `package.json` gets, in this order, `proto install` (the pins the sync
 just raised must be installed first), `pnpm install` and `pnpm dedupe` (unless `--no-install`) and then
 `pnpm run stack:post-sync` if the script exists, so regenerated files land in the same sync PR. The lockfile of
 the PR is therefore deduplicated before the hook runs: a hook that only ran `pnpm dedupe` is no longer needed,

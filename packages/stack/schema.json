@@ -24,6 +24,7 @@
 					"moon-tasks",
 					"peers",
 					"renovate",
+					"renovate-post-sync",
 					"repo-rules"
 				]
 			}

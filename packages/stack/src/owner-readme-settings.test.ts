@@ -69,9 +69,11 @@ test('README: таблица «Variables and secrets» называет ровн
 	expect(readmeSettings()).toStrictEqual(read);
 });
 
-test('обход видит четыре reusable workflow', () => {
+test('обход видит пять reusable workflow', () => {
 	expect(REUSABLE).toStrictEqual(
-		['check.yml', 'gates.yml', 'renovate.yml', 'sync.yml'].map((f) => `.github/workflows/${f}`),
+		['check.yml', 'gates.yml', 'renovate-post-sync.yml', 'renovate.yml', 'sync.yml'].map(
+			(f) => `.github/workflows/${f}`,
+		),
 	);
 });
 
