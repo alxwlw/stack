@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { DISPATCH_WORKFLOW, dispatchRequest } from '../../../scripts/rollout.ts';
 import { readCanonSource } from '../../engine/src/canon.ts';
+import { DISPATCH_WORKFLOW, dispatchRequest } from '../../engine/src/rollout.ts';
 import { canonFile, declaresWorkflowCall, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Вызов reusable workflow стека должен укладываться в on.workflow_call цели: иначе у потребителя
@@ -291,7 +291,7 @@ test('проводка registry: свой setup в check.yml, sync.yml, gates.ym
 
 // rollout шлёт workflow_dispatch каждому потребителю, какой бы у него ни был Profile: канон-файл с этим именем
 // есть в каждом Profile, и тело dispatch укладывается в его on.workflow_dispatch.inputs — иначе GitHub отвечает 422.
-describe('dispatch из scripts/rollout.ts в рамках workflow_dispatch канон-файла', () => {
+describe('dispatch из packages/engine/src/rollout.ts в рамках workflow_dispatch канон-файла', () => {
 	test.each([...OWNER_SOURCE.settings.profiles])('%s', (profile) => {
 		const dest = `${WORKFLOWS}${DISPATCH_WORKFLOW}`;
 		const text = canonFile(dest, profile);
@@ -303,7 +303,7 @@ describe('dispatch из scripts/rollout.ts в рамках workflow_dispatch к�
 		if (wd == null) throw new Error(`${dest} (${profile}): нет on.workflow_dispatch`);
 		const contract: Contract = { inputs: wd.inputs ?? {}, secrets: {} };
 		const call: Call = {
-			from: 'scripts/rollout.ts',
+			from: 'packages/engine/src/rollout.ts',
 			job: 'dispatch',
 			step: null,
 			target: dest,
@@ -320,7 +320,9 @@ test('rollout.yml: шаг рассылки передаёт ровно VERSION, 
 	const wf = parseYaml(readFileSync(join(ROOT, '.github/workflows/rollout.yml'), 'utf8')) as {
 		jobs?: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }>;
 	};
-	const step = wf.jobs?.dispatch?.steps?.find((st) => st.run === 'bun scripts/rollout.ts');
+	const step = wf.jobs?.dispatch?.steps?.find(
+		(st) => st.run === 'bun packages/engine/src/rollout.ts',
+	);
 	expect(Object.keys(step?.env ?? {}).sort()).toStrictEqual([
 		'ROLLOUT_WAVE_PAUSE_MINUTES',
 		'ROLLOUT_WAVE_SIZE',

@@ -14,7 +14,7 @@ jobs:
   dispatch:
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
-    # Волны с паузой (scripts/rollout.ts, readWavePlan): по умолчанию 4 потребителя и 15 минут, то есть
+    # Волны с паузой (packages/engine/src/rollout.ts, readWavePlan): по умолчанию 4 потребителя и 15 минут, то есть
     # 15 мин на каждые 4 потребителя сверх первых четырёх. 120 минут — до восьми волн, 32 потребителей.
     timeout-minutes: 120
     steps:
@@ -25,10 +25,10 @@ jobs:
       - env:
           STACK_BOT_APP_ID: ${{ secrets.STACK_BOT_APP_ID }}
           STACK_BOT_PRIVATE_KEY: ${{ secrets.STACK_BOT_PRIVATE_KEY }}
-          # Имя тега (`v1.2.3`), не голая версия: scripts/rollout.ts сам срезает префикс и
+          # Имя тега (`v1.2.3`), не голая версия: packages/engine/src/rollout.ts сам срезает префикс и
           # валидирует semver — см. его stripTagPrefix и docs/release.md, «VERSION arrives with the tag prefix».
           VERSION: ${{ github.event.workflow_run.head_branch }}
           # Пусто (переменная не задана) — значения по умолчанию скрипта.
           ROLLOUT_WAVE_SIZE: ${{ vars.ROLLOUT_WAVE_SIZE }}
           ROLLOUT_WAVE_PAUSE_MINUTES: ${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}
-        run: bun scripts/rollout.ts
+        run: bun packages/engine/src/rollout.ts

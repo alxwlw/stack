@@ -1,7 +1,7 @@
 import { createSign } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 
-import { stripTagPrefix } from '../packages/engine/src/release.ts';
+import { stripTagPrefix } from './release.ts';
 
 export const DISPATCH_WORKFLOW = 'stack-sync.yml';
 
@@ -17,7 +17,7 @@ export interface Repository {
 	disabled: boolean;
 }
 
-/** Потребитель: репозиторий, ветка вызова и токен его установки. Токен нигде не печатается. */
+/** A consumer: the repository, the branch of the dispatch and the token of its installation. The token is never printed. */
 export interface Consumer {
 	repo: string;
 	ref: string;
@@ -38,11 +38,10 @@ export interface RolloutResult {
 }
 
 /**
- * Обходит установки приложения и собирает потребителей: репозиторий не архивный, не выключенный
- * и с активным workflow синхронизации. Приостановленная установка пропускается и не считается: её
- * владелец выключил приложение намеренно. Любой сбой обхода — `failed`, без текста ошибки
- * (правило публичного лога: имя репозитория может быть в сообщении). Ошибка `getInstallations`
- * пробрасывается: без списка установок обходить нечего.
+ * Walks the installations of the App and collects the consumers: a repository that is not archived, not disabled and
+ * has an active sync workflow. A suspended installation is skipped and not counted: its owner switched the App off on
+ * purpose. Any failure of the walk is `failed`, without the text of the error (the rule of a public log: the message
+ * may name a repository). The error of `getInstallations` is thrown: without the list there is nothing to walk.
  */
 export async function discover(github: GitHubApi, jwt: string): Promise<Discovery> {
 	const installations = (await github.getInstallations(jwt)).filter((i) => !i.suspended);
@@ -72,7 +71,7 @@ export async function discover(github: GitHubApi, jwt: string): Promise<Discover
 	return { installations: installations.length, consumers, failed };
 }
 
-/** Код выхода: недоставка и пустой список красят прогон. */
+/** The exit code: a delivery that did not happen and an empty list turn the run red. */
 export function exitCode(result: { consumers: number; failed: number }): 0 | 1 {
 	return result.failed > 0 || result.consumers === 0 ? 1 : 0;
 }
@@ -81,21 +80,21 @@ function base64url(input: Buffer | string): string {
 	return Buffer.from(input).toString('base64url');
 }
 
-/** JWT приложения (RS256, node:crypto) для `GET /app/installations` и обмена на токены установок. */
+/** The JWT of the App (RS256, node:crypto) for `GET /app/installations` and the exchange for installation tokens. */
 export function signAppJwt(
 	appId: string,
 	privateKeyPem: string,
 	now: number = Math.floor(Date.now() / 1000),
 ): string {
 	const header = { alg: 'RS256', typ: 'JWT' };
-	// iat в прошлом на минуту — терпимость к рассинхрону часов раннера с GitHub, как в доке App.
+	// iat a minute in the past: tolerance for the clock of the runner drifting from GitHub's, as the App docs say.
 	const payload = { iat: now - 60, exp: now + 600, iss: appId };
 	const signingInput = `${base64url(JSON.stringify(header))}.${base64url(JSON.stringify(payload))}`;
 	const signature = createSign('RSA-SHA256').update(signingInput).sign(privateKeyPem);
 	return `${signingInput}.${base64url(signature)}`;
 }
 
-/** Срок одного запроса: зависший ответ считается сбоем, а не держит рассылку до конца задачи. */
+/** The time limit of one request: a hung response is a failure, it does not hold the rollout until the job ends. */
 const REQUEST_TIMEOUT_MS = 30_000;
 
 async function githubFetch(
@@ -127,7 +126,7 @@ async function githubRequest(
 	return res;
 }
 
-/** Читает все страницы: следующая запрашивается, пока заголовок `link` несёт `rel="next"`. */
+/** Reads every page: the next one is asked for while the `link` header carries `rel="next"`. */
 async function getPages<T>(
 	path: string,
 	jwtOrToken: string,
@@ -180,7 +179,7 @@ export async function getRepositories(token: string): Promise<Repository[]> {
 	);
 }
 
-/** 200 и `active` — да; 200 с другим состоянием и 404 — нет; любой другой ответ — исключение. */
+/** 200 and `active` — yes; 200 with another state and 404 — no; any other response is thrown. */
 export async function isSyncActive(repo: string, token: string): Promise<boolean> {
 	const path = `/repos/${repo}/actions/workflows/${DISPATCH_WORKFLOW}`;
 	const res = await githubFetch(path, token, 'GET');
@@ -209,15 +208,15 @@ export interface RolloutEnv {
 	VERSION?: string;
 	STACK_BOT_APP_ID?: string;
 	STACK_BOT_PRIVATE_KEY?: string;
-	/** Потребителей в волне; пусто — `DEFAULT_WAVE_SIZE`. */
+	/** Consumers in a wave; empty — `DEFAULT_WAVE_SIZE`. */
 	ROLLOUT_WAVE_SIZE?: string;
-	/** Пауза между волнами в минутах; пусто — `DEFAULT_WAVE_PAUSE_MINUTES`, 0 — без пауз. */
+	/** The pause between waves in minutes; empty — `DEFAULT_WAVE_PAUSE_MINUTES`, 0 — no pauses. */
 	ROLLOUT_WAVE_PAUSE_MINUTES?: string;
-	// Индексная сигнатура: `process.env` (ProcessEnv) иначе не проходит проверку слабого типа.
+	// The index signature: without it `process.env` (ProcessEnv) fails the weak type check.
 	[key: string]: string | undefined;
 }
 
-/** Порт GitHub: тесты подставляют фейк, прод — `githubApi`. */
+/** The GitHub port: tests pass a fake, production passes `githubApi`. */
 export interface GitHubApi {
 	signAppJwt(appId: string, key: string): string;
 	getInstallations(jwt: string): Promise<Installation[]>;
@@ -227,7 +226,7 @@ export interface GitHubApi {
 	dispatchSync(consumer: Consumer, version: string): Promise<void>;
 }
 
-/** Вывод рассылки: `log` — лог раннера, `summary` — Job Summary. */
+/** The output of the rollout: `log` is the log of the runner, `summary` is the Job Summary. */
 export interface RolloutOutput {
 	log(line: string): void;
 	summary(line: string): void;
@@ -251,7 +250,7 @@ export function consoleOutput(summaryPath: string | undefined): RolloutOutput {
 	};
 }
 
-/** Секреты приложения — общее чтение для рассылки и `--list`. */
+/** The secrets of the App, read the same way for the rollout and for `--list`. */
 function readSecrets(env: RolloutEnv): { appId: string; privateKey: string } {
 	const appId = env.STACK_BOT_APP_ID;
 	const privateKey = env.STACK_BOT_PRIVATE_KEY;
@@ -269,8 +268,8 @@ export interface WavePlan {
 	pauseMinutes: number;
 }
 
-// Целое без знака и пробелов: `Number('')` и `Number(' 4 ')` дали бы число, а опечатку в переменной
-// репозитория лучше остановить до первого запроса, чем разослать всё одной волной.
+// An integer without a sign or spaces: `Number('')` and `Number(' 4 ')` would give a number, and a typo in a
+// repository variable had better stop before the first request than send everything in one wave.
 function readWaveNumber(
 	name: string,
 	raw: string | undefined,
@@ -284,7 +283,7 @@ function readWaveNumber(
 	return Number(raw);
 }
 
-/** Волны рассылки из env: пустое значение — значение по умолчанию, неверное — ошибка до запросов. */
+/** The waves from env: an empty value is the default, a wrong one is an error before the first request. */
 export function readWavePlan(env: RolloutEnv): WavePlan {
 	return {
 		size: readWaveNumber('ROLLOUT_WAVE_SIZE', env.ROLLOUT_WAVE_SIZE, DEFAULT_WAVE_SIZE, 1),
@@ -297,7 +296,7 @@ export function readWavePlan(env: RolloutEnv): WavePlan {
 	};
 }
 
-/** Режет потребителей на волны по `size`, порядок обхода сохраняется. */
+/** Cuts the consumers into waves of `size`; the order of the walk is kept. */
 export function splitWaves<T>(items: readonly T[], size: number): T[][] {
 	const waves: T[][] = [];
 	for (let i = 0; i < items.length; i += size) waves.push(items.slice(i, i + size));
@@ -307,12 +306,12 @@ export function splitWaves<T>(items: readonly T[], size: number): T[][] {
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Вход рассылки. Ошибки `getInstallations` и подписи JWT пробрасываются как есть (имени
- * потребителя в них нет); сбои обхода и вызова считаются в `failed`, их текст не печатается.
+ * The rollout. The errors of `getInstallations` and of signing the JWT are thrown as they are (they name no
+ * consumer); failures of the walk and of a dispatch are counted in `failed`, their text is not printed.
  *
- * Потребители получают вызов волнами (`readWavePlan`) с паузой между ними: каждый вызов открывает
- * sync-PR, и его CI идёт на общих раннерах потребителей; все разом перегружают машину раннеров, и
- * тесты с тайм-аутом падают от нагрузки. Одна волна — ни паузы, ни строк о волнах.
+ * Consumers are dispatched to in waves (`readWavePlan`) with a pause between them: each dispatch opens a sync PR whose
+ * CI runs on the shared runners of the consumers; all at once overload that machine, and tests with a time limit fail
+ * from load. One wave — no pause and no lines about waves.
  */
 export async function runRollout(
 	env: RolloutEnv,
@@ -341,7 +340,7 @@ export async function runRollout(
 				await github.dispatchSync(consumer, version);
 				waveDispatched += 1;
 			} catch {
-				// Ошибка (в т.ч. её message) может нести имя репозитория — не логируем её нигде.
+				// The error, its message included, may name the repository: it is logged nowhere.
 				waveFailed += 1;
 			}
 		}
@@ -367,8 +366,8 @@ export async function runRollout(
 }
 
 /**
- * `--list`: печатает имена потребителей (единственный режим, где имена выводятся) и счётчики, ничего
- * не вызывает. В Actions отказывается: журнал публичный. Только `log`, `summary` не трогается.
+ * `--list`: prints the names of the consumers (the only mode that prints names) and the counters, and dispatches
+ * nothing. Refuses in Actions: the log is public. Writes to `log` only, not to `summary`.
  */
 export async function listConsumers(
 	env: RolloutEnv,
@@ -387,7 +386,7 @@ export async function listConsumers(
 	return discovery;
 }
 
-/** Разбор аргументов: без них — рассылка, ровно `--list` — список, остальное — ошибка до запросов. */
+/** The arguments: none — the rollout, exactly `--list` — the list, anything else is an error before the first request. */
 export async function run(
 	argv: string[],
 	env: RolloutEnv,

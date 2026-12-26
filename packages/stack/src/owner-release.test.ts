@@ -403,8 +403,8 @@ describe('связность релиза', () => {
 // Job dispatch воркфлоу rollout идёт с install: false (docs/release.md, «Why the rollout job skips install»).
 test('rollout.ts тянет только node:* и release.ts движка', () => {
 	const imports = new Bun.Transpiler({ loader: 'ts' })
-		.scanImports(readFileSync(join(REPO_ROOT, 'scripts', 'rollout.ts'), 'utf8'))
+		.scanImports(readFileSync(join(REPO_ROOT, 'packages', 'engine', 'src', 'rollout.ts'), 'utf8'))
 		.map((i) => i.path)
 		.filter((p) => !p.startsWith('node:'));
-	expect(imports).toStrictEqual(['../packages/engine/src/release.ts']);
+	expect(imports).toStrictEqual(['./release.ts']);
 });
