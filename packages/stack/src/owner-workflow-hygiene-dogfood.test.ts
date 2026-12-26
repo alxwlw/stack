@@ -141,6 +141,17 @@ describe('excess: уровни прав', () => {
 		expect(excess({ contents: 'read' }, 'write-all')).toContain('contents');
 		expect(excess({ contents: 'read' }, { contents: 'none' })).toEqual([]);
 	});
+
+	test('пустые permissions: у вызывающего нет ничего, в read-all — все четырнадцать прав', () => {
+		expect(excess(null, { contents: 'read' })).toStrictEqual(['contents']);
+		expect(excess({}, 'read-all')).toHaveLength(14);
+	});
+});
+
+test('permissionRequests: верхние permissions workflow; джобы без своих прав в список не входят', () => {
+	expect(permissionRequests('canon-publish.yml')).toStrictEqual([
+		{ contents: 'read', 'id-token': 'write' },
+	]);
 });
 
 test.each(['check.yml', 'sync.yml', 'renovate.yml', 'gates.yml', 'renovate-post-sync.yml'])(

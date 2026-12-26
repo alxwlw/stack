@@ -340,6 +340,12 @@ describe('callsOf', () => {
 		]);
 	});
 
+	test('workflow без jobs — вызовов нет, джоб без env — пустое окружение', () => {
+		expect(callsOf('f', 'name: x\n')).toStrictEqual([]);
+		const text = 'jobs:\n  a:\n    steps:\n      - uses: ./.github/actions/setup\n';
+		expect(callsOf('f', text).map((c) => c.env)).toStrictEqual([{}]);
+	});
+
 	test('находит jobs.*.uses и steps.*.uses своего репо обоих видов, сторонние пропускает', () => {
 		const text = [
 			'jobs:',
@@ -420,6 +426,20 @@ describe('contractOf', () => {
 			'working-directory',
 		]);
 		expect(c.secrets).toStrictEqual({});
+	});
+
+	test('workflow без workflow_call — ошибка с путём, а не пустой контракт', () => {
+		expect(() => contractOf('.github/workflows/ci.yml')).toThrow(
+			'.github/workflows/ci.yml: нет on.workflow_call',
+		);
+	});
+
+	test.each<[string, Workflow['on']]>([
+		['пустой on:', null],
+		['on без workflow_call', {}],
+		['on строкой', 'workflow_call'],
+	])('workflowCallOf: %s — null', (_name, on) => {
+		expect(workflowCallOf(on)).toBeNull();
 	});
 
 	test('action, которого нет, — ошибка с путём, а не пустой контракт', () => {

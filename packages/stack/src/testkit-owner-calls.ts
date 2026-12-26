@@ -177,9 +177,9 @@ export function excess(ceiling: Perms, request: Perms): string[] {
 export function permissionRequests(callee: string): Perms[] {
 	const wf = parseYaml(readFileSync(join(ROOT, WORKFLOWS, callee), 'utf8')) as {
 		permissions?: Perms;
-		jobs?: Record<string, { permissions?: Perms }>;
+		jobs: Record<string, { permissions?: Perms }>;
 	};
-	return [wf.permissions, ...Object.values(wf.jobs ?? {}).map((j) => j.permissions)].filter(
+	return [wf.permissions, ...Object.values(wf.jobs).map((j) => j.permissions)].filter(
 		(p) => p !== undefined,
 	);
 }

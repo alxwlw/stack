@@ -163,7 +163,7 @@ describe('справка и аргументы', () => {
 	test('справка create: обязательные флаги без скобок, реестр — в скобках', async () => {
 		const { out } = await run(['create', '-h']);
 		expect(out).toStartWith(
-			'Usage: stack-engine create <dir> --package <name> --command <name> --repo <owner/name> [--registry <host>]\n\n',
+			'Usage: stack-engine create <dir> --package <name> --command <name> --repo <owner/name> [--registry <host>]\n\nWrites a repository with a small canon in packages/canon,',
 		);
 		expect(out).toContain('\n  --repo <owner/name>  GitHub repository the canon will live in');
 		expect(out).toContain('The directory must be new or empty.');
