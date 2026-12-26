@@ -173,8 +173,9 @@ test('обход находит вызовы reusable workflow и своего a
 	]) {
 		expect(pairs).toContainEqual(pair);
 	}
-	// Пол: вызовы setup, что уже стояли в корне (check 1, ci 6, gates 1, publish 1, renovate-post-sync 1, sync 1, три canon-* 5); новые его только поднимают.
-	expect(calls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(13);
+	// Пол: вызовы своих action из шагов, что уже стоят (ci 13, три canon-* 5, check, gates, publish, renovate-post-sync и
+	// sync по одному); новые его только поднимают.
+	expect(calls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(23);
 });
 
 describe('вызовы в рамках контракта цели', () => {
@@ -199,9 +200,13 @@ test('reusable workflow стека зовёт свой action по alxwlw/stack/
 		declaresWorkflowCall((parseYaml(readFileSync(join(ROOT, f), 'utf8')) as Workflow).on),
 	);
 	expect(reusable.length).toBeGreaterThan(0);
-	// canon-* берут action из чекаута своего же коммита, а не с v1: их шаги — в owner-canon-workflows.test.ts.
+	// Эти три берут action из чекаута своего же коммита, а не с v1; их шаги держит owner-canon-workflows.test.ts. По
+	// именам, а не по приставке canon-: новый файл с `./.github/actions/…` исключением не становится.
+	const ownCheckout = ['canon-publish.yml', 'canon-publish-registry.yml', 'canon-rollout.yml'].map(
+		(f) => `${WORKFLOWS}${f}`,
+	);
 	const stepCalls = rootCalls.filter(
-		(c) => c.step !== null && reusable.includes(c.from) && !c.from.startsWith(`${WORKFLOWS}canon-`),
+		(c) => c.step !== null && reusable.includes(c.from) && !ownCheckout.includes(c.from),
 	);
 	expect(stepCalls.length).toBeGreaterThan(0);
 	for (const c of stepCalls)

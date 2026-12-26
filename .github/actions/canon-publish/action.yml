@@ -33,7 +33,8 @@ runs:
         }
         echo "npm $v ok"
         echo "cli=$NPM" >> "$GITHUB_OUTPUT"
-    # The engine is the one next to this action: the checkout of the commit of the calling workflow.
+    # The engine is the one next to this action: the checkout of the commit of the reusable workflow that runs it
+    # (canon-publish.yml or canon-publish-registry.yml), not of the workflow of the author that calls that one.
     - name: the tag matches the version of every package
       shell: bash
       env:

@@ -353,14 +353,17 @@ describe('action canon-publish', () => {
 });
 
 describe('вызывающие workflow этого репозитория', () => {
-	test('publish.yml: имя и тег прежние, публикацию делает canon-publish.yml после selftest', () => {
+	test('publish.yml: имя и тег прежние, публикацию делает canon-publish.yml после selftest, право OIDC — только у неё', () => {
 		const wf = workflow('publish.yml');
 		expect(wf.name).toBe('publish');
 		expect(wf.on).toStrictEqual({ push: { tags: ['v[0-9]*.[0-9]*.[0-9]*'] } });
-		expect(wf.permissions).toStrictEqual({ contents: 'read', 'id-token': 'write' });
+		// selftest исполняет код node_modules: права на токен npm у него нет.
+		expect(wf.permissions).toStrictEqual({ contents: 'read' });
 		expect(Object.keys(wf.jobs ?? {})).toStrictEqual(['selftest', 'publish']);
+		expect(wf.jobs?.selftest?.permissions).toBeUndefined();
 		expect(wf.jobs?.publish).toStrictEqual({
 			needs: 'selftest',
+			permissions: { contents: 'read', 'id-token': 'write' },
 			uses: './.github/workflows/canon-publish.yml',
 		});
 	});

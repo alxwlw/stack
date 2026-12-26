@@ -151,11 +151,12 @@ served yet, `GET <tarball URL> - 404`. Re-run that consumer with the command at 
 ### Dispatch a release again
 
 ```bash
-gh workflow run rollout.yml -f version=X.Y.Z
+gh workflow run rollout.yml -f version=vX.Y.Z
 ```
 
 Runs the same rollout for a released version, without a publish: every consumer gets the dispatch, and a consumer that
-already has a sync PR of that version gets it updated.
+already has a sync PR of that version gets it updated. Give the name of the tag: with it the run waits for the automatic
+rollout of that release, if one is still going. A bare `X.Y.Z` is accepted too and does not wait.
 
 ### List the consumers
 

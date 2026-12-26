@@ -6,13 +6,14 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: released version to dispatch again, 1.2.3
+        description: released version to dispatch again, the name of its tag (v1.2.3)
         type: string
         required: true
 # The token is taken by actions/checkout only — contents: read; the dispatches go with the tokens of the App.
 permissions:
   contents: read
 # One group per released tag: a single group would cancel the waiting rollout of a second release when three come fast.
+# A manual run joins the group of its release only with the name of the tag: a bare 1.2.3 is a group of its own.
 concurrency:
   group: ${{ github.workflow }}-${{ inputs.version || github.event.workflow_run.head_branch }}
   cancel-in-progress: false

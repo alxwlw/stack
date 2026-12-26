@@ -4,9 +4,9 @@ on:
     # Semver-like tags only (vX.Y.Z[-...]): the floating major `v1` (docs/release.md, «Move the floating v1 tag») would
     # match `v*` too and run this workflow a second time over an already published version.
     tags: ['v[0-9]*.[0-9]*.[0-9]*']
+# id-token is given to the job that publishes: selftest runs the code of node_modules and must not mint an npm token.
 permissions:
   contents: read
-  id-token: write
 # One run per tag; a publish is never cancelled.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -26,4 +26,7 @@ jobs:
   # the called one.
   publish:
     needs: selftest
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/canon-publish.yml
