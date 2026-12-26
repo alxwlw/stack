@@ -19,7 +19,7 @@ runs:
         min=11.5.1
         npm i -g "npm@^$min"
         NPM="$(npm root -g)/npm/bin/npm-cli.js"
-        [ -f "$NPM" ] || { echo "no npm-cli.js at $NPM"; exit 1; }
+        [ -f "$NPM" ] || { echo "no npm CLI at $NPM"; exit 1; }
 
         v=$(node "$NPM" --version)
         # sort -V -C lets «abc» and «v11.6.0» through (letters sort after digits), so the form is checked first.
