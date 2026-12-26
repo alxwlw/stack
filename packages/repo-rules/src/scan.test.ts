@@ -211,8 +211,8 @@ describe('baseline', () => {
 	const bad: [string, string][] = [
 		['{', 'not JSON'],
 		['{"version": 2, "rules": {}}', 'version must be 1'],
-		['{"version": 1, "extra": 1}', 'unknown field «extra»'],
-		['{"version": 1, "rules": {"no-rule": {}}}', 'unknown rule «no-rule»'],
+		['{"version": 1, "extra": 1}', 'unknown field "extra"'],
+		['{"version": 1, "rules": {"no-rule": {}}}', 'unknown rule "no-rule"'],
 		['{"version": 1, "rules": {"max-lines": []}}', 'must map paths to counts'],
 		['{"version": 1, "rules": {"max-lines": {"a.md": 0}}}', 'must be a positive integer'],
 		['{"version": 1, "rules": {"max-lines": {"a.md": "9"}}}', 'must be a positive integer'],
@@ -232,8 +232,8 @@ describe('baseline', () => {
 			['{"version": 1, "rules": "x"}', `${BASELINE_FILE}: rules must be an object`],
 			['{"version": 1, "rules": null}', `${BASELINE_FILE}: rules must be an object`],
 			['{"version": 1, "rules": 0}', `${BASELINE_FILE}: rules must be an object`],
-			['{"version": 1, "extra": 1}', `${BASELINE_FILE}: unknown field «extra»`],
-			['{"version": 1, "rules": {"no-rule": {}}}', `${BASELINE_FILE}: unknown rule «no-rule»`],
+			['{"version": 1, "extra": 1}', `${BASELINE_FILE}: unknown field "extra"`],
+			['{"version": 1, "rules": {"no-rule": {}}}', `${BASELINE_FILE}: unknown rule "no-rule"`],
 			[
 				'{"version": 1, "rules": {"max-lines": null}}',
 				`${BASELINE_FILE}: rules.max-lines must map paths to counts`,

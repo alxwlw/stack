@@ -1,5 +1,5 @@
-// База PR для групп правил: явный --base, иначе окружение GitHub Actions. Пропуск — не ошибка
-// (код выхода не меняется), недоступная база PR-задачи — ошибка, а не «нет дрейфа».
+// The PR base for the rule groups: an explicit --base, otherwise the GitHub Actions environment. A skip is not an
+// error (the exit code does not change), an unavailable base of a PR job is an error, not "no drift".
 export type PrBase = { base: string } | { skipped: string } | { unavailable: string };
 
 export function prBase(base: string | undefined, env: NodeJS.ProcessEnv): PrBase {

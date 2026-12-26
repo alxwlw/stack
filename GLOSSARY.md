@@ -11,11 +11,11 @@ The one shared set of toolchain files and pinned dependency versions, shipped by
 _Avoid_: template, boilerplate, preset
 
 **Engine**:
-The package `@alxwlw/stack-engine` (`packages/engine`, a working name): the rules, the groups, the readers, the command function and the process wrapper (`main`, `packages/engine/src/main.ts`). It knows mechanisms and not one value of a canon: everything about the canon comes from the **Canon package** it is handed. For a canon of someone else, the engine and `@alxwlw/repo-rules` are third-party packages.
+The package `@alxwlw/stack-engine` (`packages/engine`, a working name): the rules, the groups, the readers, the command function, the process wrapper (`main`, `packages/engine/src/main.ts`) and the node entry that starts Bun (`start`, `packages/engine/src/start.mjs`). It knows mechanisms and not one value of a canon: everything about the canon comes from the **Canon package** it is handed. For a canon of someone else, the engine and `@alxwlw/repo-rules` are third-party packages.
 _Avoid_: core, runtime, framework
 
 **Canon package**:
-The package that carries a canon: `canon/` (files, catalogs, bundles, the manifest, the **Canon settings**), `schema.json` and the entry of the command, which calls the engine's `main` with its own directory (`packages/stack/src/cli.ts`). `@alxwlw/stack` is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
+The package that carries a canon: `canon/` (files, catalogs, bundles, the manifest, the **Canon settings**), `schema.json` and the entry of the command, which calls the engine's `start` with its own directory (`packages/stack/src/cli.mjs`). `@alxwlw/stack` is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
 _Avoid_: preset package, config package
 
 **Consumer**:

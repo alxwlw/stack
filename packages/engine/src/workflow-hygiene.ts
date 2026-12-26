@@ -9,7 +9,7 @@ function isObj(v: unknown): v is Obj {
 	return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-// Наличие ключа — значение не null: `permissions:` без значения ключом не считается.
+// A key is present when its value is not null: `permissions:` without a value does not count as a key.
 function has(o: Obj, key: string): boolean {
 	return o[key] !== null && o[key] !== undefined;
 }
@@ -18,7 +18,7 @@ function firstLine(text: string): string {
 	return text.split('\n')[0] ?? '';
 }
 
-// Только `workflow_call` в `on` (строка, список или ключи карты): вызывающий задаёт группу сам.
+// Only `workflow_call` in `on` (a string, a list or map keys): the caller sets the group itself.
 function onlyWorkflowCall(on: unknown): boolean {
 	if (typeof on === 'string') return on === 'workflow_call';
 	if (Array.isArray(on)) return on.length > 0 && on.every((t) => t === 'workflow_call');
@@ -29,7 +29,7 @@ function onlyWorkflowCall(on: unknown): boolean {
 	return false;
 }
 
-// Ключ верхнего уровня или у каждого джоба: часть сообщения либо undefined.
+// A top-level key or one in each job: a part of the message or undefined.
 function topOrJobs(name: string, root: Obj, jobs: [string, Obj][]): string | undefined {
 	if (has(root, name)) return undefined;
 	if (jobs.length === 0) return `${name} (top level)`;

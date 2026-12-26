@@ -1,9 +1,9 @@
 import type { PrBase } from './pr-base.ts';
 
-// Запись инструмента группы guardrails: всё, что отличает один инструмент от другого, в одном
-// объекте; обход (проверенный в одном месте) читает записи списка, имён инструментов не знает.
-// Этот файл грузят все modules инструментов: значением он не импортирует ни одного module группы —
-// `guardrails-port.ts` импортирует список значением, и обратный импорт даёт цикл.
+// An entry of a tool of the guardrails group: everything that distinguishes one tool from another, in one
+// object; the walk (verified in one place) reads the entries of the list and knows no tool names.
+// All tool modules load this file: it imports no group module as a value —
+// `guardrails-port.ts` imports the list as a value, and the reverse import gives a cycle.
 
 export interface GuardrailRun {
 	code: number;
@@ -15,7 +15,7 @@ export interface Unavailable {
 	unavailable: string;
 }
 
-// Первая непустая строка stderr (обрезанная), иначе `exited with <code>`.
+// The first non-empty line of stderr (trimmed), otherwise `exited with <code>`.
 export function failureReason(run: GuardrailRun): string {
 	const first = run.err
 		.split('\n')
@@ -32,20 +32,20 @@ export interface ToolViolation<N extends string> {
 	message: string;
 }
 
-// Первая строка вывода — ровно `x.y.z`: проба версии у инструментов, что печатают голую версию.
+// The first output line is exactly `x.y.z`: the version probe of the tools that print a bare version.
 export function bareVersion(out: string): string | undefined {
 	const first = out.split('\n')[0]?.trim() ?? '';
 	return /^\d+\.\d+\.\d+$/.test(first) ? first : undefined;
 }
 
 export interface ProtoBinary {
-	proto: string; // имя пина в .prototools и <NAME>_BIN
+	proto: string; // the pin name in .prototools and <NAME>_BIN
 	versionArgv: readonly string[];
 	version(out: string): string | undefined;
-	reportedVersion?: string; // версия в пометке, если не версия бинарника
+	reportedVersion?: string; // the version in the note, if not the binary's version
 }
 
-// Бинарник раннера: без поиска и пробы.
+// The runner's binary: no lookup and no probe.
 export interface RunnerBinary {
 	command(): string;
 }
@@ -58,14 +58,14 @@ export type FollowPart<N extends string> =
 	| { heading: string; violations: ToolViolation<N>[] };
 
 export interface FollowStep<N extends string> {
-	label: string; // цель находки недоступности и начало строки пометки
+	label: string; // target of the unavailability finding and the start of the note line
 	run(input: {
 		root: string;
 		files: readonly string[];
 		prBase: PrBase;
 		bin: string;
-		launch: FollowLaunch; // cwd инструмента (копия), окружение группы
-		launchAtRoot: FollowLaunch; // cwd — корень строкой
+		launch: FollowLaunch; // the tool's cwd (the copy), the group's environment
+		launchAtRoot: FollowLaunch; // cwd is the root as a string
 	}): FollowPart<N>;
 }
 

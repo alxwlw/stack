@@ -123,12 +123,16 @@ test('reusable renovate.yml: только токен GitHub App, без запа
 		const r = runStep(steps[guard], {
 			env: { PATH: process.env.PATH ?? '', APP_ID: appId, APP_KEY: appKey },
 		});
-		return { rc: r.status, error: r.stdout.includes('::error::') };
+		return { rc: r.status, out: r.stdout };
 	};
-	expect(run('x', 'k')).toEqual({ rc: 0, error: false });
-	expect(run('x', '')).toEqual({ rc: 1, error: true });
-	expect(run('', 'k')).toEqual({ rc: 1, error: true });
-	expect(run('', '')).toEqual({ rc: 1, error: true });
+	const refused = {
+		rc: 1,
+		out: '::error::no app-id or app-private-key (RENOVATE_APP_ID, RENOVATE_APP_PRIVATE_KEY): Renovate runs only as the GitHub App\n',
+	};
+	expect(run('x', 'k')).toStrictEqual({ rc: 0, out: '' });
+	expect(run('x', '')).toStrictEqual(refused);
+	expect(run('', 'k')).toStrictEqual(refused);
+	expect(run('', '')).toStrictEqual(refused);
 	// Прежние PR и Dependency Dashboard открыты под PAT: они остаются под управлением бота App.
 	expect(action?.env?.RENOVATE_IGNORE_PR_AUTHOR).toBe('true');
 	// Коммиты веток, сделанные под прежним PAT, несут автора по умолчанию; бот App без этого считает их чужой правкой.

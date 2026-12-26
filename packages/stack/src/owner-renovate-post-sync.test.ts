@@ -58,10 +58,10 @@ const named = (job: Job, name: string): Step => {
 	if (step === undefined) throw new Error(`в джобе нет шага «${name}»`);
 	return step;
 };
-const hookStep = named(compute, 'хук stack:post-sync');
-const diffStep = named(compute, 'что изменил хук');
-const guardStep = named(push, 'Нужна GitHub App');
-const pushStep = named(push, 'коммит и push');
+const hookStep = named(compute, 'run the stack:post-sync hook');
+const diffStep = named(compute, 'collect what the hook changed');
+const guardStep = named(push, 'require the GitHub App');
+const pushStep = named(push, 'commit and push');
 
 // Все `${{ … }}` в значениях узла YAML, по порядку.
 function expressions(node: unknown): string[] {
@@ -75,8 +75,8 @@ const COMMIT = 'chore(deps): stack:post-sync';
 const BOT = 'renovate@whitesourcesoftware.com';
 const BRANCH = 'renovate/dep-1.x';
 const NO_SCRIPT =
-	'::error::группа renovate-post-sync включена, а скрипта stack:post-sync в корневом package.json нет: добавьте скрипт либо уберите группу и удалите этот файл workflow';
-const REFUSED = '::error::патч хука трогает .github/: отказ';
+	'::error::the renovate-post-sync group is on, but the root package.json has no stack:post-sync script: add the script, or drop the group and delete this workflow file';
+const REFUSED = '::error::the patch of the hook touches .github/: refused';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -160,7 +160,7 @@ function repo(
 
 const head = (r: Repo): string => git(r.env, r.origin, 'rev-parse', BRANCH);
 
-/** Шаг «что изменил хук» в клоне compute: что он вывел и где лежит патч. */
+/** Шаг «collect what the hook changed» в клоне compute: что он вывел и где лежит патч. */
 function collect(r: Repo) {
 	const out = join(r.base, 'github_output');
 	writeFileSync(out, '');
@@ -177,7 +177,7 @@ function collect(r: Repo) {
 	};
 }
 
-/** Шаг «коммит и push» в клоне push: значения env берутся из YAML по выражениям. */
+/** Шаг «commit and push» в клоне push: значения env берутся из YAML по выражениям. */
 function apply(r: Repo, patch: string) {
 	const values: Record<string, string> = {
 		'${{ github.ref_name }}': BRANCH,
@@ -275,8 +275,8 @@ describe('джобы reusable workflow', () => {
 		expect(compute.steps.map((s) => s.uses ?? s.name)).toStrictEqual([
 			'actions/checkout@v7',
 			'alxwlw/stack/.github/actions/setup@v1',
-			'хук stack:post-sync',
-			'что изменил хук',
+			'run the stack:post-sync hook',
+			'collect what the hook changed',
 			'actions/upload-artifact@v7',
 		]);
 		expect(compute.steps[1]?.with).toStrictEqual({ registry: '${{ inputs.registry }}' });
@@ -298,11 +298,11 @@ describe('джобы reusable workflow', () => {
 		expect(push.needs).toBe('compute');
 		expect(push.if).toBe("needs.compute.outputs.changed == '1'");
 		expect(push.steps.map((s) => s.uses ?? s.name)).toStrictEqual([
-			'Нужна GitHub App',
+			'require the GitHub App',
 			'actions/create-github-app-token@v3',
 			'actions/checkout@v7',
 			'actions/download-artifact@v8',
-			'коммит и push',
+			'commit and push',
 		]);
 		expect(push.steps[1]?.with).toStrictEqual({
 			'app-id': '${{ secrets.app-id }}',
@@ -358,15 +358,19 @@ describe('джобы reusable workflow', () => {
 		});
 		const run = (APP_ID: string, APP_KEY: string) => {
 			const r = runStep(guardStep, { env: { PATH: process.env.PATH ?? '', APP_ID, APP_KEY } });
-			return { status: r.status, error: r.stdout.startsWith('::error::нет app-id') };
+			return { status: r.status, out: r.stdout };
 		};
-		expect(run('1', 'key')).toStrictEqual({ status: 0, error: false });
-		expect(run('1', '')).toStrictEqual({ status: 1, error: true });
-		expect(run('', 'key')).toStrictEqual({ status: 1, error: true });
+		const refused = {
+			status: 1,
+			out: '::error::no app-id or app-private-key (RENOVATE_APP_ID, RENOVATE_APP_PRIVATE_KEY): the commit of the hook is pushed only as the GitHub App\n',
+		};
+		expect(run('1', 'key')).toStrictEqual({ status: 0, out: '' });
+		expect(run('1', '')).toStrictEqual(refused);
+		expect(run('', 'key')).toStrictEqual(refused);
 	});
 });
 
-describe('шаг «хук stack:post-sync»', () => {
+describe('шаг «run the stack:post-sync hook»', () => {
 	// pnpm подставной: пишет свои аргументы в calls и выходит с кодом PNPM_CODE.
 	function run(packageJson: string, code = 0) {
 		const dir = temp();
@@ -415,7 +419,7 @@ describe('от хука до коммита в ветке', () => {
 		const diff = collect(r);
 		expect({ status: diff.status, stdout: diff.stdout, output: diff.output }).toStrictEqual({
 			status: 0,
-			stdout: 'хук ничего не изменил\n',
+			stdout: 'the hook changed nothing\n',
 			output: '',
 		});
 		expect(existsSync(diff.patch)).toBe(false);
@@ -486,7 +490,7 @@ describe('от хука до коммита в ветке', () => {
 		writeFileSync(join(r.origin, 'hooks/pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
 		const result = deliver(r, (dir) => write(dir, 'changed.txt', 'regenerated\n'));
 		expect(result.status).toBe(1);
-		expect(result.stdout).toContain('::error::коммит хука не отправлен');
+		expect(result.stdout).toContain('::error::the commit of the hook was not pushed');
 		expect(head(r)).toBe(r.sha);
 	});
 
@@ -608,7 +612,7 @@ describe('от хука до коммита в ветке', () => {
 		const result = deliver(r, (dir) => write(dir, 'changed.txt', 'regenerated\n'));
 		expect(result.status).toBe(1);
 		expect(result.stdout).toContain(
-			`::error::коммит хука не отправлен: ветка ${BRANCH} уже не на ${r.sha} или push отклонён сервером, причина выше`,
+			`::error::the commit of the hook was not pushed: the branch ${BRANCH} is no longer at ${r.sha}, or the server rejected the push; the reason is above`,
 		);
 		const branch = git(
 			r.env,

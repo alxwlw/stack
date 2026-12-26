@@ -1,5 +1,5 @@
-// markdownlint-cli2 не поставляет типов: объявлена только та часть API, которую зовёт раннер группы
-// guardrails (markdownlint-run.ts); поля параметров — из JSDoc пакета.
+// markdownlint-cli2 ships no types: only the part of the API that the runner of the guardrails group
+// (markdownlint-run.ts) calls is declared; the parameter fields are taken from the package's JSDoc.
 declare module 'markdownlint-cli2' {
 	export interface LintResult {
 		fileName: string;

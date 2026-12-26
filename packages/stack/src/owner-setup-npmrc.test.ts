@@ -49,7 +49,7 @@ function job(homeNpmrc?: string): Job {
 function runTokenStep(
 	j: Job,
 	env: Record<string, string>,
-): { status: number | null; stderr: string; exported: Record<string, string> } {
+): { status: number | null; stdout: string; stderr: string; exported: Record<string, string> } {
 	const res = runStep(tokenStep, {
 		env: {
 			PATH: process.env.PATH ?? '',
@@ -68,7 +68,7 @@ function runTokenStep(
 			.filter(Boolean)
 			.map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]),
 	);
-	return { status: res.status, stderr: res.stderr, exported };
+	return { status: res.status, stdout: res.stdout, stderr: res.stderr, exported };
 }
 
 const lines = (path: string): string[] => readFileSync(path, 'utf8').split('\n').filter(Boolean);
@@ -135,20 +135,36 @@ test('второй вызов в том же джобе берёт за осно
 	]);
 });
 
-test('registry-token-var без registry и неверное имя переменной — ошибка, ничего не экспортировано', () => {
-	const cases: Record<string, string>[] = [
+test.each<[string, Record<string, string>, string]>([
+	[
+		'registry-token-var без registry',
 		{ TOKEN_VAR: 'GT_READ' },
+		'registry-token-var needs registry',
+	],
+	[
+		'неверное имя переменной',
 		{ REGISTRY: 'npm.pkg.github.com', TOKEN_VAR: 'GT-READ' },
-	];
-	for (const env of cases) {
-		const j = job();
-		const r = runTokenStep(j, env);
-		expect({ env, status: r.status, exported: r.exported }).toStrictEqual({
-			env,
-			status: 1,
-			exported: {},
-		});
-	}
+		'registry-token-var must be the name of an environment variable, got: GT-READ',
+	],
+	[
+		'registry со схемой',
+		{ REGISTRY: 'https://npm.pkg.github.com' },
+		'registry must be a host without a scheme and a trailing /, got: https://npm.pkg.github.com',
+	],
+])('%s — ошибка, ничего не экспортировано', (_name, env, error) => {
+	const r = runTokenStep(job(), env);
+	expect({ status: r.status, stdout: r.stdout, exported: r.exported }).toStrictEqual({
+		status: 1,
+		stdout: `::error::${error}\n`,
+		exported: {},
+	});
+});
+
+test('без RUNNER_TEMP шаг падает и называет переменную, ничего не экспортировано', () => {
+	const r = runTokenStep(job(), { REGISTRY: 'npm.pkg.github.com', RUNNER_TEMP: '' });
+	expect(r.status).not.toBe(0);
+	expect(r.stderr).toContain('RUNNER_TEMP: RUNNER_TEMP is not set\n');
+	expect(r.exported).toStrictEqual({});
 });
 
 // Сквозной тест держит главное — pnpm читает файл джоба, а не ~/.npmrc. Фильтр чужих строк он не

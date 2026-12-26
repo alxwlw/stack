@@ -28,7 +28,7 @@ describe('check с группой repo-rules на настоящем repo-rules'
 		'// eslint-disable-next-line\nexport const a = 1;\n// eslint-disable-next-line\nexport const b = 2;\n';
 	const BASELINE = '.repo-rules-baseline.json';
 	const NO_DRIFT = 'canon: no drift\n';
-	const REMOVED_LINE = 'repo-rules-violation: a.test.ts — removed-assertions: −1 / +0 assertions';
+	const REMOVED_LINE = 'repo-rules-violation: a.test.ts — removed-assertions: -1 / +0 assertions';
 
 	let restore: () => void;
 	beforeAll(() => {

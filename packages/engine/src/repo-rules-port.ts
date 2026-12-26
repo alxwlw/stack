@@ -2,7 +2,7 @@ import { main as repoRulesMain } from '@alxwlw/repo-rules';
 
 import type { RepoRulesReader } from './repo-rules.ts';
 
-// Боевой adapter порта repo-rules: main не бросает, вывод собирается в строки без записи в поток.
+// The production adapter of the repo-rules port: main does not throw, output is collected into lines, not streamed.
 export const inProcessRepoRules: RepoRulesReader = (argv, env) => {
 	const out: string[] = [];
 	const err: string[] = [];

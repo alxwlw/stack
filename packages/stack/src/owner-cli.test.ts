@@ -30,7 +30,7 @@ test('вход: argv доходит до функции команды, код �
 	const usage = await runCli(['sync', '--bogus'], dir);
 	expect({ code: usage.code, out: usage.out }).toStrictEqual({ code: 2, out: '' });
 	expect(usage.err).toStartWith("Unknown option '--bogus'");
-	expect(usage.err).not.toContain('cli.ts');
+	expect(usage.err).not.toContain('cli.mjs');
 	expect(await runCli(['sync-pr'], dir, { GH_TOKEN: '', STACK_APP_SLUG: '' })).toStrictEqual({
 		code: 2,
 		out: '',

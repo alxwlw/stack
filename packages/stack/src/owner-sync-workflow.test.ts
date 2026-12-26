@@ -24,7 +24,7 @@ const syncJob = (
 	}
 ).jobs?.sync;
 const syncSteps = syncJob?.steps;
-const callIdx = syncSteps?.findIndex((s) => s.name === 'открыть sync-PR') ?? -1;
+const callIdx = syncSteps?.findIndex((s) => s.name === 'open the sync-PR') ?? -1;
 const callStep = syncSteps?.[callIdx];
 
 /** Шаг вызова с заглушкой bunx: аргументы пишутся в файл по строке, код выхода — `exit`. */
@@ -60,7 +60,7 @@ test('sync.yml: токен приложения, checkout, setup, вызов syn
 		'actions/create-github-app-token',
 		'actions/checkout',
 		'alxwlw/stack/.github/actions/setup',
-		'открыть sync-PR',
+		'open the sync-PR',
 	]);
 });
 

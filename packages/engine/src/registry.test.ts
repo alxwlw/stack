@@ -93,7 +93,7 @@ describe('waitVisible', () => {
 				},
 			),
 		).rejects.toThrow(
-			'за 3 попыток в реестре не появились версии: @acme/b@2.0.0 (нет в packument), @acme/c@2.0.0 (нет в packument)',
+			'not in the registry after 3 attempts: @acme/b@2.0.0 (not in the packument), @acme/c@2.0.0 (not in the packument)',
 		);
 		expect(slept).toBe(2);
 	});
@@ -162,7 +162,7 @@ describe('waitVisible: сбои реестра', () => {
 		};
 		await expect(
 			waitVisible(wanted('@x/a'), registry, { attempts: 3, intervalMs: 1, sleep: noSleep }),
-		).rejects.toThrow('за 3 попыток в реестре не появились версии: @x/a@1.0.0 (500)');
+		).rejects.toThrow('not in the registry after 3 attempts: @x/a@1.0.0 (500)');
 		expect(n).toBe(3);
 	});
 });
@@ -181,7 +181,7 @@ describe('waitVisible: причина провала', () => {
 				sleep: () => Promise.resolve(),
 			}),
 		).rejects.toThrow(
-			'за 2 попыток в реестре не появились версии: @x/a@1.0.0 (в packument есть, tarball не отдаётся)',
+			'not in the registry after 2 attempts: @x/a@1.0.0 (in the packument, but the tarball is not served)',
 		);
 	});
 
@@ -197,7 +197,7 @@ describe('waitVisible: причина провала', () => {
 				intervalMs: 1,
 				sleep: () => Promise.resolve(),
 			}),
-		).rejects.toThrow('не появились версии');
+		).rejects.toThrow('not in the registry after');
 		expect(n).toBe(2);
 	});
 });
@@ -231,7 +231,9 @@ describe('npmRegistryReader.has', () => {
 		stub(new Response('{}', { status: 404 }));
 		expect(await reg.has('@test/stack', '1.2.3')).toBe(false);
 		stub(new Response('boom', { status: 500 }));
-		await expect(reg.has('@test/stack', '1.2.3')).rejects.toThrow('@test/stack');
+		await expect(reg.has('@test/stack', '1.2.3')).rejects.toThrow(
+			'@test/stack: the registry answered 500',
+		);
 	});
 
 	test('зависший запрос обрывается по таймауту — throw с именем пакета', async () => {
@@ -255,13 +257,13 @@ describe('npmRegistryReader.has', () => {
 	test('200 не-JSON — throw с именем пакета, а не голый JSON Parse error', async () => {
 		stub(new Response('<html>', { status: 200 }));
 		await expect(reg.has('@test/stack', '1.2.3')).rejects.toThrow(
-			/^@test\/stack: нечитаемый ответ реестра: JSON/,
+			/^@test\/stack: unreadable answer of the registry: JSON/,
 		);
 	});
 
 	test('200 с телом не объект (null, [], 7, "x") — has и served бросают с именем пакета, HEAD не уходит', async () => {
 		for (const body of ['null', '[]', '7', '"x"']) {
-			const msg = '@test/stack: нечитаемый ответ реестра: не объект';
+			const msg = '@test/stack: unreadable answer of the registry: not an object';
 			stub(new Response(body, { status: 200 }));
 			await expect(reg.has('@test/stack', '1.2.3')).rejects.toThrow(msg);
 			const log: string[] = [];
@@ -276,7 +278,9 @@ describe('npmRegistryReader.has', () => {
 
 	test('сбой сети — throw с именем пакета', async () => {
 		stub(new Error('ECONNRESET'));
-		await expect(reg.has('@test/stack', '1.2.3')).rejects.toThrow('@test/stack');
+		await expect(reg.has('@test/stack', '1.2.3')).rejects.toThrow(
+			'@test/stack: the registry is unreachable: ECONNRESET',
+		);
 	});
 });
 
@@ -347,14 +351,14 @@ describe('npmRegistryReader.served', () => {
 	test('tarball 500 — throw с @test/stack@1.2.3', async () => {
 		stub({ tarball: new Response(null, { status: 500 }) });
 		await expect(reg.served('@test/stack', '1.2.3')).rejects.toThrow(
-			'@test/stack@1.2.3: tarball ответил 500',
+			'@test/stack@1.2.3: the tarball URL answered 500',
 		);
 	});
 
 	test('сбой сети на HEAD — throw с @test/stack@1.2.3', async () => {
 		stub({ tarball: new Error('ECONNRESET') });
 		await expect(reg.served('@test/stack', '1.2.3')).rejects.toThrow(
-			'@test/stack@1.2.3: tarball недоступен: ECONNRESET',
+			'@test/stack@1.2.3: the tarball is unreachable: ECONNRESET',
 		);
 	});
 
@@ -376,6 +380,6 @@ describe('npmRegistryReader.served', () => {
 				() => undefined,
 				(x: unknown) => x,
 			);
-		expect(String(e)).toContain('@test/stack@1.2.3: tarball недоступен: aborted');
+		expect(String(e)).toContain('@test/stack@1.2.3: the tarball is unreachable: aborted');
 	});
 });

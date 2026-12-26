@@ -1,37 +1,37 @@
 name: setup
 description: >-
-  proto-тулчейн по .prototools; по желанию — токен приватного npm-реестра в npmrc джоба (NPM_CONFIG_USERCONFIG) и
-  pnpm install
+  proto toolchain per .prototools; optionally the token of a private npm registry in the npmrc of the job
+  (NPM_CONFIG_USERCONFIG), a git identity and pnpm install; paths of the guardrails binaries
 inputs:
   install:
-    description: запускать ли pnpm install --frozen-lockfile
+    description: whether to run pnpm install --frozen-lockfile
     default: 'true'
   working-directory:
-    description: рабочий каталог
+    description: directory in which pnpm install runs
     default: '.'
   registry:
-    description: хост приватного npm-реестра без схемы (npm.pkg.github.com); пусто — не настраивать
+    description: host of a private npm registry without a scheme (npm.pkg.github.com); empty means none is set up
     default: ''
   registry-token-var:
     description: >-
-      ИМЯ env-переменной джобы с токеном реестра. Пусто при непустом registry — берётся
-      STACK_REGISTRY_TOKEN; без registry — ошибка. В npmrc джоба пишется ссылка ${ИМЯ}, не значение:
-      pnpm >= 11.15 игнорирует env-креды в закоммиченном проектном .npmrc.
+      NAME of the env variable of the job that holds the registry token. Empty with a non-empty registry means
+      STACK_REGISTRY_TOKEN; a value without registry is an error. The npmrc of the job gets the reference ${NAME}, not the
+      value: pnpm >= 11.15 ignores env credentials in a committed project .npmrc.
     default: ''
   git-identity:
     description: >-
-      'true' — тестам, которые делают коммиты: имя ci, почта ci@example.invalid и ветка main по умолчанию, только на эту
-      джобу (GIT_CONFIG_GLOBAL, нужен git 2.32 или новее). ~/.gitconfig не пишется.
+      'true' is for tests that make commits: name ci, email ci@example.invalid and default branch main, for this job
+      only (GIT_CONFIG_GLOBAL, needs git 2.32 or newer). ~/.gitconfig is not written.
     default: 'false'
 runs:
   using: composite
   steps:
-    - name: версия proto из .prototools
+    - name: proto version from .prototools
       id: proto
       shell: bash
       run: |
-        # setup-toolchain .prototools не читает: без proto-version берёт proto.version из конфига moon, а без него —
-        # последний proto. Читается только корень файла, до первой таблицы.
+        # setup-toolchain does not read .prototools: without proto-version it takes proto.version from the moon config,
+        # and without that the latest proto. Only the root of the file is read, up to the first table.
         [ -f .prototools ] || exit 0
         exact='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
         double='^"([^"]*)"[[:space:]]*(#.*)?$'
@@ -49,7 +49,7 @@ runs:
           if [[ "$version" =~ $exact ]]; then
             echo "version=$version" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::proto в .prototools — «${value}», не точная версия x.y.z: берётся та же, что без этой строки"
+            echo "::warning::proto in .prototools is \"${value}\", not an exact x.y.z version: the one used without this line is taken"
           fi
           break
         done < .prototools
@@ -57,10 +57,11 @@ runs:
       with:
         proto-version: ${{ steps.proto.outputs.version }}
         auto-install: true
-        # На self-hosted раннере ~/.proto живёт между джобами, и proto install без кэша идёт за секунды. Кэш
-        # Actions там только перекачивает то же из Azure Blob: 30.11.2026 — 0,45 МБ/с, шаг 10–18 мин на джоб.
+        # On a self-hosted runner ~/.proto lives between jobs, and proto install without a cache takes seconds. The
+        # Actions cache there only downloads the same again from Azure Blob: 2026-11-30 — 0.45 MB/s, a step of 10–18 min
+        # per job.
         cache: ${{ runner.environment == 'github-hosted' }}
-    - name: токен реестра в npmrc джоба
+    - name: registry token in the npmrc of the job
       if: inputs.registry != '' || inputs.registry-token-var != ''
       shell: bash
       env:
@@ -69,25 +70,25 @@ runs:
         DEFAULT_TOKEN_VAR: STACK_REGISTRY_TOKEN
       run: |
         if [ -z "$REGISTRY" ]; then
-          echo "::error::registry-token-var задаётся только вместе с registry"
+          echo "::error::registry-token-var needs registry"
           exit 1
         fi
         TOKEN_VAR="${TOKEN_VAR:-$DEFAULT_TOKEN_VAR}"
         if ! [[ "$TOKEN_VAR" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
-          echo "::error::registry-token-var — имя переменной окружения, получено: $TOKEN_VAR"
+          echo "::error::registry-token-var must be the name of an environment variable, got: $TOKEN_VAR"
           exit 1
         fi
         if ! [[ "$REGISTRY" =~ ^[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~-]+)*$ ]]; then
-          echo "::error::registry — хост без схемы и завершающего /, получено: $REGISTRY"
+          echo "::error::registry must be a host without a scheme and a trailing /, got: $REGISTRY"
           exit 1
         fi
         key="//${REGISTRY}/:_authToken="
         line="${key}\${${TOKEN_VAR}}"
-        # Общий ~/.npmrc не трогаем: на self-hosted раннере он живёт между джобами всех репозиториев, и
-        # строка того же ключа от другого джоба перебивала бы эту — pnpm берёт последнюю.
-        # Свой файл на джоб: прежний user-level конфиг без строк этого ключа плюс своя строка.
+        # The shared ~/.npmrc is left alone: on a self-hosted runner it lives between the jobs of all repositories, and
+        # a line with the same key from another job would override this one — pnpm takes the last. Each job has its own
+        # file: the previous user-level config without the lines of this key, plus its own line.
         base="${NPM_CONFIG_USERCONFIG:-$HOME/.npmrc}"
-        own="${RUNNER_TEMP:?RUNNER_TEMP не задан}/stack-setup.npmrc"
+        own="${RUNNER_TEMP:?RUNNER_TEMP is not set}/stack-setup.npmrc"
         tmp="$(mktemp "$own.XXXXXX")"
         if [ -f "$base" ]; then
           awk -v key="$key" '{ l = $0; gsub(/[ \t]/, "", l); if (index(l, key) != 1) print }' "$base" > "$tmp"
@@ -95,45 +96,46 @@ runs:
         echo "$line" >> "$tmp"
         mv -f "$tmp" "$own"
         echo "NPM_CONFIG_USERCONFIG=$own" >> "$GITHUB_ENV"
-    - name: имя git на джобу
+    - name: git identity of the job
       if: inputs.git-identity == 'true'
       shell: bash
       run: |
-        # ~/.gitconfig не пишется: на self-hosted раннере он общий для всех репозиториев. Свой файл на джобу —
-        # той же силы, настройки репозитория его перебивают.
-        own="${RUNNER_TEMP:?RUNNER_TEMP не задан}/stack-setup.gitconfig"
-        # Повторный вызов: файл уже действует и мог быть дополнен, а включить сам себя ему нельзя.
+        # ~/.gitconfig is not written: on a self-hosted runner all repositories share it. The job gets its own file of
+        # the same level, and repository settings override it.
+        own="${RUNNER_TEMP:?RUNNER_TEMP is not set}/stack-setup.gitconfig"
+        # A second call: the file is already in effect and may have been added to, and it cannot be its own source.
         if [ "${GIT_CONFIG_GLOBAL:-}" = "$own" ]; then exit 0; fi
-        # Прежний глобальный конфиг — копией, в том порядке, в каком его читает git. Не include.path: checkout с
-        # submodules пишет свой include.path и на двух значениях падает, а одно затирает.
+        # The previous global config is copied, in the order git reads it. Not include.path: checkout with submodules
+        # writes its own include.path, fails on two values and overwrites a single one.
         if [ -n "${GIT_CONFIG_GLOBAL:-}" ]; then
           previous=("$GIT_CONFIG_GLOBAL")
         else
           previous=("${XDG_CONFIG_HOME:-$HOME/.config}/git/config" "$HOME/.gitconfig")
         fi
-        # Права 600: в прежнем конфиге бывают учётные данные.
+        # Mode 600: the previous config may hold credentials.
         rm -f "$own"
         (umask 077 && : > "$own")
         for file in "${previous[@]}"; do
           [ -f "$file" ] || continue
           cat "$file" >> "$own"
-          # Файл без перевода строки в конце склеился бы со следующим.
+          # A file without a final newline would merge with the next one.
           echo >> "$own"
         done
-        # Прежние значения снимаются: у ключа остаётся одно, и `git config --global` потребителя работает.
-        # Код 5 — ключа нет.
+        # The previous values are removed: each key keeps one, and `git config --global` of the consumer works. Code 5
+        # means there is no such key.
         for key in user.name user.email init.defaultBranch; do
           git config --file "$own" --unset-all "$key" || [ "$?" -eq 5 ]
         done
-        # Текстом в конец: git config дописал бы в прежнюю секцию, и [include] после неё перебил бы значение.
+        # Text appended at the end: git config would add to an earlier section, and an [include] after it would override
+        # the value.
         printf '[user]\n\tname = ci\n\temail = ci@example.invalid\n[init]\n\tdefaultBranch = main\n' >> "$own"
         echo "GIT_CONFIG_GLOBAL=$own" >> "$GITHUB_ENV"
-    - name: пути к бинарникам guardrails
+    - name: paths of the guardrails binaries
       shell: bash
       run: |
-        # proto-шимы гоняются при параллельном запуске за общий временный файл плагина — CI зовёт реальные
-        # бинарники по путям. Список равен инструментам группы guardrails, которые ставит proto (тест). Инструмента нет в
-        # .prototools — переменной нет.
+        # proto shims run in parallel race for one temporary plugin file, so CI calls the real binaries by path. The
+        # list equals the tools of the guardrails group that proto installs (a test checks it). A tool that .prototools
+        # does not name gets no variable.
         for tool in actionlint shellcheck gitleaks hadolint; do
           if grep -qE "^${tool}[[:space:]]*=" .prototools 2>/dev/null && bin="$(proto bin "$tool" 2>/dev/null)"; then
             echo "${tool^^}_BIN=$bin" >> "$GITHUB_ENV"
