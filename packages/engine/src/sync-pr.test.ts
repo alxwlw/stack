@@ -489,7 +489,7 @@ describe('syncPr', () => {
 		const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "app" }', 'package.json': NODE_PKG });
 		const r = await runSyncPr(dir, {}, { served: 'unlisted' });
 		expect(r.code).toBe(1);
-		expect(r.err.at(-1)).toStartWith('sync-pr: за 2 попыток в реестре не появились версии:');
+		expect(r.err.at(-1)).toStartWith('sync-pr: not in the registry after 2 attempts:');
 		expect(r.journal.every((l) => l.startsWith('served '))).toBe(true);
 		expect(r.journal.length).toBeGreaterThan(0);
 	});

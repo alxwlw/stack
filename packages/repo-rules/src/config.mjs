@@ -109,7 +109,7 @@ export function loadConfig(root) {
 	}
 	for (const key of Object.keys(raw)) {
 		if (!['maxLines', 'exclude', 'testGlobs'].includes(key)) {
-			throw new RepoRulesError(`${CONFIG_FILE}: unknown field «${key}»`);
+			throw new RepoRulesError(`${CONFIG_FILE}: unknown field "${key}"`);
 		}
 	}
 	if ('maxLines' in raw) {
@@ -121,11 +121,11 @@ export function loadConfig(root) {
 	if ('exclude' in raw) {
 		const ex = raw.exclude;
 		if (ex === null || typeof ex !== 'object' || Array.isArray(ex)) {
-			throw new RepoRulesError(`${CONFIG_FILE}: exclude must map «*» or a rule name to globs`);
+			throw new RepoRulesError(`${CONFIG_FILE}: exclude must map "*" or a rule name to globs`);
 		}
 		for (const [k, v] of Object.entries(ex)) {
 			if (!EXCLUDE_KEYS.includes(k)) {
-				throw new RepoRulesError(`${CONFIG_FILE}: exclude: unknown rule «${k}»`);
+				throw new RepoRulesError(`${CONFIG_FILE}: exclude: unknown rule "${k}"`);
 			}
 			if (!isStringArray(v))
 				throw new RepoRulesError(`${CONFIG_FILE}: exclude.${k} must be a list of globs`);

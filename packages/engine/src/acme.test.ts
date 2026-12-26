@@ -3,9 +3,22 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
+import { readCanonSource } from './canon.ts';
+import { COMMANDS, type ExitCode } from './command.ts';
 import type { PeersReader } from './peers.ts';
 import { peersBaseline } from './peers-baseline.ts';
-import { git, gitRepo, isolateGitConfig, PR_URL, repoDir, runStack, testCanon } from './testkit.ts';
+import {
+	git,
+	gitRepo,
+	isolateGitConfig,
+	nonLatin,
+	PR_URL,
+	repoDir,
+	runStack,
+	runSyncPr,
+	served,
+	testCanon,
+} from './testkit.ts';
 import { ACME_CANON, ACME_ROOT, ENGINE_VERSION, runAcme } from './testkit-acme.ts';
 import { ACME_FILES, ACME_SETTINGS } from './testkit-sources.ts';
 
@@ -93,6 +106,7 @@ test('канон acme: init → sync → check через свой вход, с 
 
 	const texts = [...outputs, ...filesOf(dir).map((f) => readFileSync(join(dir, f), 'utf8'))];
 	expect(ownerNames(texts.join('\n'), [dir])).toStrictEqual([]);
+	expect(nonLatin(texts.join('\n'))).toStrictEqual([]);
 });
 
 test('канон acme: --version через вход — версия канона и версия package.json движка', () => {
@@ -115,11 +129,65 @@ test('канон acme: sync-pr на подставных портах — тек
 	const pr = r.github.created[0];
 	expect(pr?.title).toBe('chore: acme canon 3.0.0');
 	expect(pr?.body.startsWith('Canon 3.0.0 applied.\n')).toBe(true);
-	const served = r.journal.filter((l) => l.startsWith('served '));
-	expect(served).toStrictEqual(['served @acme/utils@3.0.0', 'served acme-engine@3.0.0']);
-	expect(served).toHaveLength(2);
+	const polled = r.journal.filter((l) => l.startsWith('served '));
+	expect(polled).toStrictEqual(['served @acme/utils@3.0.0', 'served acme-engine@3.0.0']);
+	expect(polled).toHaveLength(2);
 	expect(ownerNames([r.out, r.err, pr?.title, pr?.body].join('\n'), [dir])).toStrictEqual([]);
 	expect(r.out).toContain(PR_URL);
+	const files = filesOf(dir).map((f) => readFileSync(join(dir, f), 'utf8'));
+	expect(nonLatin([r.out, r.err, pr?.title, pr?.body, ...files].join('\n'))).toStrictEqual([]);
+});
+
+test('канон acme: sync-pr, реестр не видит версию, потом сбой сети — код 1, текст английский', async () => {
+	const { dir } = gitRepo({
+		'.acme.jsonc': '{ "profile": "web" }\n',
+		'package.json': '{ "name": "app" }\n',
+	});
+	const source = readCanonSource(ACME_CANON);
+	// Первая попытка опрашивает все свои пакеты и не видит ни одного, на второй сеть падает.
+	const firstAttempt = served(source).length;
+	let calls = 0;
+	const r = await runSyncPr(
+		dir,
+		{ source },
+		{
+			served: () => {
+				if (++calls > firstAttempt) throw new Error('getaddrinfo ENOTFOUND registry.npmjs.org');
+				return 'unlisted';
+			},
+		},
+	);
+	expect(r.code).toBe(1);
+	expect(calls).toBe(firstAttempt * 2);
+	const err = r.err.join('\n');
+	expect(err).toContain('not in the registry after 2 attempts:');
+	expect(nonLatin([...r.out, ...r.err].join('\n'))).toStrictEqual([]);
+});
+
+test('канон acme: справка и ошибки использования и конфига — английские', async () => {
+	const empty = repoDir({});
+	const broken = repoDir({ '.acme.jsonc': '{ "profile": \n' });
+	const runs: [args: string[], dir: string, code: number][] = [
+		[['--help'], empty, 0],
+		...Object.keys(COMMANDS).map((c): [string[], string, number] => [[c, '--help'], empty, 0]),
+		[['nope'], empty, 2],
+		[['check', '--nope'], empty, 2],
+		[['init', '--profile', 'nope'], empty, 2],
+		[['check'], empty, 2],
+		[['check'], broken, 2],
+	];
+	for (const [args, dir, code] of runs) {
+		const r = await runStack(args, dir, { canon: ACME_CANON });
+		const text = r.out + r.err;
+		expect(r.code, `${args.join(' ')}: ${text}`).toBe(code as ExitCode);
+		expect(text, args.join(' ')).not.toBe('');
+		expect(nonLatin(text), args.join(' ')).toStrictEqual([]);
+	}
+});
+
+test('nonLatin: буквы вне латиницы, знаки и латиница с диакритикой — не они', () => {
+	expect(nonLatin('abc — → é')).toStrictEqual([]);
+	expect(nonLatin('aж')).toStrictEqual(['ж']);
 });
 
 test('канон acme без группы peers: peers-baseline говорит о каноне, drop-fixed молчит', async () => {

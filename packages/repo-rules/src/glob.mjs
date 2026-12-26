@@ -51,7 +51,7 @@ export function globToRegExp(glob) {
 		}
 		i += 1;
 	}
-	if (braces > 0) throw new RepoRulesError(`glob «${glob}»: unclosed {`);
+	if (braces > 0) throw new RepoRulesError(`glob "${glob}": unclosed {`);
 	return new RegExp(`^${re}$`);
 }
 

@@ -655,6 +655,11 @@ export async function runStack(
 	return { code, ...channels(lines), lines, journal, github };
 }
 
+// Все буквы вне латиницы: команда печатает по-английски. Знаки (`—`, `→`, `…`) — не буквы.
+export function nonLatin(text: string): string[] {
+	return text.match(/(?!\p{Script=Latin})\p{L}/gu) ?? [];
+}
+
 // Строки одного канала подряд, каждая с переводом строки, как их увидел бы процесс.
 export function channels(lines: readonly Line[]): { out: string; err: string } {
 	const channel = (stream: Line['stream']) =>

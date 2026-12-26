@@ -78,7 +78,7 @@ describe('repo-rules CLI', () => {
 		r.commit('weaken');
 		const red = cli(['-C', r.root, 'diff', '--base', 'main']);
 		expect(red.code).toBe(1);
-		expect(red.stdout).toContain('a.test.ts  removed-assertions  −1 / +0 assertions');
+		expect(red.stdout).toContain('a.test.ts  removed-assertions  -1 / +0 assertions');
 		r.commit('note', 'Tests-Removed: the second check duplicated the first');
 		const ok = cli(['-C', r.root, 'diff', '--base', 'main']);
 		expect(ok.code).toBe(0);
@@ -95,7 +95,7 @@ describe('repo-rules CLI', () => {
 		const r = repo({ '.repo-rules.json': '{"colour": 1}' });
 		const badCfg = cli(['-C', r.root, 'check']);
 		expect(badCfg.code).toBe(2);
-		expect(badCfg.stderr).toBe('repo-rules: .repo-rules.json: unknown field «colour»\n');
+		expect(badCfg.stderr).toBe('repo-rules: .repo-rules.json: unknown field "colour"\n');
 		const flag = cli(['-C', repo().root, 'check', '--bogus']);
 		expect(flag.code).toBe(2);
 		expect(flag.stderr).toContain("Unknown option '--bogus'");
@@ -151,7 +151,7 @@ describe('repo-rules CLI', () => {
 		expect(cli(['-C', r.root, 'baseline', '--init']).code).toBe(0);
 		r.write({ 'src/a.ts': 'console.log(1);\n' });
 		expect(cli(['-C', r.root, 'check']).stdout).toBe(
-			'src/a.ts  suppression-reason  baseline 1, now 0 — исключения устарели: repo-rules baseline\n' +
+			'src/a.ts  suppression-reason  baseline 1, now 0 — stale baseline: run repo-rules baseline\n' +
 				'repo-rules: 0 violation(s), 1 stale, 4 rule(s) checked\n',
 		);
 	});
@@ -174,14 +174,14 @@ describe('repo-rules CLI', () => {
 		expect(red.code).toBe(1);
 		expect(JSON.parse(red.stdout)).toEqual({
 			violations: [
-				{ rule: 'removed-assertions', path: 'a.test.ts', line: 0, message: '−1 / +0 assertions' },
+				{ rule: 'removed-assertions', path: 'a.test.ts', line: 0, message: '-1 / +0 assertions' },
 			],
 			stale: [],
 			notes: [],
 		});
 		expect(cli(['-C', r.root, 'diff', '--base', 'main']).stdout).toBe(
-			'a.test.ts  removed-assertions  −1 / +0 assertions\n' +
-				'hint  intended? add a commit trailer «Tests-Removed: <reason>» in the range\n' +
+			'a.test.ts  removed-assertions  -1 / +0 assertions\n' +
+				'hint  intended? add a commit trailer "Tests-Removed: <reason>" in the range\n' +
 				'repo-rules diff: 1 violation(s)\n',
 		);
 	});
@@ -244,7 +244,7 @@ describe('repo-rules CLI', () => {
 		weaken(custom, 'a.check.ts');
 		const res = cli(['-C', custom.root, 'diff', '--base', 'main']);
 		expect(res.code).toBe(1);
-		expect(res.stdout).toContain('a.check.ts  removed-assertions  −1 / +0 assertions');
+		expect(res.stdout).toContain('a.check.ts  removed-assertions  -1 / +0 assertions');
 		const dropped = repo({ ...files, 'a.test.ts': 'expect(1);\nexpect(2);\n' });
 		weaken(dropped, 'a.test.ts');
 		expect(cli(['-C', dropped.root, 'diff', '--base', 'main']).code).toBe(0);
@@ -262,8 +262,8 @@ describe('repo-rules CLI', () => {
 		r.commit('weaken');
 		const red = cli(['-C', r.root, 'diff', '--base', 'main']);
 		expect(red.stdout).toBe(
-			'a.test.ts  removed-assertions  −1 / +0 assertions\n' +
-				'hint  intended? add a commit trailer «Tests-Removed: <reason>» in the range\n' +
+			'a.test.ts  removed-assertions  -1 / +0 assertions\n' +
+				'hint  intended? add a commit trailer "Tests-Removed: <reason>" in the range\n' +
 				'repo-rules diff: 1 violation(s)\n',
 		);
 		expect(cli(['-C', r.root, 'diff', '--base', 'main', '--json']).stdout).not.toContain('hint');

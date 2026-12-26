@@ -444,7 +444,7 @@ test('baseline: битый файл — problem, по случаю на текс
 		['null', 'version must be 1'],
 		['{"version":1}', '"peers" must be an array'],
 		['{"version":1,"peers":{}}', '"peers" must be an array'],
-		['{"version":1,"peers":[],"x":1}', 'unknown field «x»'],
+		['{"version":1,"peers":[],"x":1}', 'unknown field "x"'],
 		[file([{ ...conflictEthers, found: '6' }]), 'peers[0] is not a valid entry'],
 		[
 			file([{ importer: '.', peer: 'zod', kind: 'unmet', by: 'abitype' }]),

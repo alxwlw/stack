@@ -212,7 +212,7 @@ export function parsePeersBaseline(text: string): { entries: PeerEntry[] } | { p
 	}
 	if (!isObject(raw) || raw.version !== 1) return { problem: 'version must be 1' };
 	const unknownKey = Object.keys(raw).find((k) => k !== 'version' && k !== 'peers');
-	if (unknownKey !== undefined) return { problem: `unknown field «${unknownKey}»` };
+	if (unknownKey !== undefined) return { problem: `unknown field "${unknownKey}"` };
 	if (!Array.isArray(raw.peers)) return { problem: '"peers" must be an array' };
 	const entries: PeerEntry[] = [];
 	const keys = new Set<string>();

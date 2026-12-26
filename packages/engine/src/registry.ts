@@ -50,23 +50,25 @@ async function readPackument(name: string, timeoutMs: number): Promise<Packument
 			signal: AbortSignal.timeout(timeoutMs),
 		});
 	} catch (e) {
-		throw new Error(`${name}: реестр недоступен: ${e instanceof Error ? e.message : String(e)}`);
+		throw new Error(
+			`${name}: the registry is unreachable: ${e instanceof Error ? e.message : String(e)}`,
+		);
 	}
 	if (res.status === 404) return undefined;
-	if (!res.ok) throw new Error(`${name}: реестр ответил ${res.status}`);
+	if (!res.ok) throw new Error(`${name}: the registry answered ${res.status}`);
 	let body: unknown;
 	try {
 		body = await res.json();
 	} catch (e) {
 		// Не-JSON 200 или тело, оборванное abort'ом: без имени пакета лог не скажет, что чинить.
 		throw new Error(
-			`${name}: нечитаемый ответ реестра: ${e instanceof Error ? e.message : String(e)}`,
+			`${name}: unreadable answer of the registry: ${e instanceof Error ? e.message : String(e)}`,
 		);
 	}
 	// 200 с `null` или массивом — не packument: молча читать его как «версий нет» значило бы принять
 	// сломанный ответ за «ещё не опубликовано». Проверка вне `try` выше, чтобы префикс не удвоился.
 	if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-		throw new Error(`${name}: нечитаемый ответ реестра: не объект`);
+		throw new Error(`${name}: unreadable answer of the registry: not an object`);
 	}
 	return body;
 }
@@ -90,11 +92,11 @@ export function npmRegistryReader(timeoutMs = 30_000): Registry {
 				res = await fetch(tarball, { method: 'HEAD', signal: AbortSignal.timeout(timeoutMs) });
 			} catch (e) {
 				throw new Error(
-					`${name}@${version}: tarball недоступен: ${e instanceof Error ? e.message : String(e)}`,
+					`${name}@${version}: the tarball is unreachable: ${e instanceof Error ? e.message : String(e)}`,
 				);
 			}
 			if (res.status === 404) return 'no-tarball';
-			if (!res.ok) throw new Error(`${name}@${version}: tarball ответил ${res.status}`);
+			if (!res.ok) throw new Error(`${name}@${version}: the tarball URL answered ${res.status}`);
 			return 'served';
 		},
 	};
@@ -122,10 +124,13 @@ export async function waitVisible(
 			try {
 				const state = await registry.served(w.name, w.version);
 				if (state === 'served') {
-					console.log(`${w.name}@${w.version} есть в реестре`);
+					console.log(`${w.name}@${w.version} is in the registry`);
 					continue;
 				}
-				why = state === 'unlisted' ? 'нет в packument' : 'в packument есть, tarball не отдаётся';
+				why =
+					state === 'unlisted'
+						? 'not in the packument'
+						: 'in the packument, but the tarball is not served';
 			} catch (e) {
 				why = (e as Error).message;
 			}
@@ -136,6 +141,6 @@ export async function waitVisible(
 		if (i < opts.attempts) await sleep(opts.intervalMs);
 	}
 	throw new Error(
-		`за ${opts.attempts} попыток в реестре не появились версии: ${pending.map((p) => `${p.name}@${p.version} (${p.why})`).join(', ')}`,
+		`not in the registry after ${opts.attempts} attempts: ${pending.map((p) => `${p.name}@${p.version} (${p.why})`).join(', ')}`,
 	);
 }

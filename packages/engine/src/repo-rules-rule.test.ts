@@ -19,7 +19,7 @@ test('checkRepoRules: нарушения и устаревшие записи ch
 		},
 		diff: {
 			violations: [
-				{ rule: 'removed-assertions', path: 'a.test.ts', line: 0, message: '−2 / +0 assertions' },
+				{ rule: 'removed-assertions', path: 'a.test.ts', line: 0, message: '-2 / +0 assertions' },
 			],
 			stale: [],
 			notes: [],
@@ -35,7 +35,7 @@ test('checkRepoRules: нарушения и устаревшие записи ch
 		{
 			code: 'repo-rules-violation',
 			target: 'a.test.ts',
-			message: 'removed-assertions: −2 / +0 assertions',
+			message: 'removed-assertions: -2 / +0 assertions',
 		},
 	]);
 });
@@ -101,7 +101,7 @@ const RR_LONG = repoRulesRun(1, {
 });
 const RR_REMOVED = repoRulesRun(1, {
 	violations: [
-		{ rule: 'removed-assertions', path: 'a.test.ts', line: 0, message: '−1 / +0 assertions' },
+		{ rule: 'removed-assertions', path: 'a.test.ts', line: 0, message: '-1 / +0 assertions' },
 	],
 	stale: [],
 	notes: [],
@@ -114,7 +114,7 @@ const LONG: Finding = {
 const REMOVED: Finding = {
 	code: 'repo-rules-violation',
 	target: 'a.test.ts',
-	message: 'removed-assertions: −1 / +0 assertions',
+	message: 'removed-assertions: -1 / +0 assertions',
 };
 
 test('repoRulesGroup: база есть — check и diff через порт с окружением контекста', () => {

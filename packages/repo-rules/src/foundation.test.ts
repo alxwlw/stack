@@ -143,19 +143,19 @@ describe('loadConfig', () => {
 		});
 		expect(loadConfig(r.root).exclude).toEqual({ 'removed-assertions': ['vendor/**'] });
 		r.write({ '.repo-rules.json': '{"exclude": {"removed-assertion": []}}' });
-		expect(() => loadConfig(r.root)).toThrow('exclude: unknown rule «removed-assertion»');
+		expect(() => loadConfig(r.root)).toThrow('exclude: unknown rule "removed-assertion"');
 	});
 	const bad: [string, string][] = [
 		['{', 'not JSON'],
 		['[]', 'top level is not an object'],
-		['{"colour": 1}', 'unknown field «colour»'],
+		['{"colour": 1}', 'unknown field "colour"'],
 		['{"maxLines": 0}', 'maxLines must be a positive integer'],
 		['{"maxLines": 1.5}', 'maxLines must be a positive integer'],
-		['{"exclude": {"no-such-rule": []}}', 'exclude: unknown rule «no-such-rule»'],
+		['{"exclude": {"no-such-rule": []}}', 'exclude: unknown rule "no-such-rule"'],
 		['{"exclude": {"*": "x"}}', 'exclude.* must be a list of globs'],
 		['{"testGlobs": [1]}', 'testGlobs must be a list of globs'],
-		['{"testGlobs": ["a{b"]}', 'testGlobs: glob «a{b»: unclosed {'],
-		['{"exclude": {"max-lines": ["x{"]}}', 'exclude.max-lines: glob «x{»: unclosed {'],
+		['{"testGlobs": ["a{b"]}', 'testGlobs: glob "a{b": unclosed {'],
+		['{"exclude": {"max-lines": ["x{"]}}', 'exclude.max-lines: glob "x{": unclosed {'],
 	];
 	for (const [text, message] of bad) {
 		test(`rejects ${text}`, () => {

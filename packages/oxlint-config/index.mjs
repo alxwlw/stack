@@ -44,7 +44,7 @@ export const reactLayer = {
 
 const outOfProgram = baseFile.overrides.find((override) => override.files.includes('**/*.test.ts'));
 if (!outOfProgram) {
-	throw new Error('@alxwlw/oxlint-config: в base.jsonc нет override с **/*.test.ts');
+	throw new Error('@alxwlw/oxlint-config: base.jsonc has no override with **/*.test.ts');
 }
 
 export const outOfProgramLayer = { files: outOfProgram.files, rules: outOfProgram.rules };

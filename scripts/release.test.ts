@@ -132,7 +132,8 @@ function fakeRegistry(
 	const registry: Publisher = {
 		has(name, version) {
 			calls.push(`has ${name}@${version}`);
-			if (name === opts.hasFails) return Promise.reject(new Error(`${name}: реестр ответил 500`));
+			if (name === opts.hasFails)
+				return Promise.reject(new Error(`${name}: the registry answered 500`));
 			return Promise.resolve(present.has(`${name}@${version}`));
 		},
 		served(name, version) {
@@ -548,7 +549,7 @@ globalThis.fetch = async (url, init) => {
 			['a', 'b', 'd'].map((d) => `https://registry.npmjs.org/@x/${d}/-/${d}-1.0.0.tgz`),
 		);
 		expect(out).toContain('@x/b@1.0.0 is already in the registry');
-		expect(out).toContain('@x/a@1.0.0 есть в реестре');
+		expect(out).toContain('@x/a@1.0.0 is in the registry');
 		expect(calls.map((c) => c.argv)).toEqual([
 			['publish', '--provenance', '--access', 'public'],
 			['publish', '--provenance', '--access', 'public'],
@@ -566,8 +567,8 @@ globalThis.fetch = async (url, init) => {
 	test('publish: tarball так и не отдаётся — код 1, пакет и причина названы', () => {
 		const { code, err } = publishRun(0, 404);
 		expect(code).toBe(1);
-		expect(err).toContain('за 60 попыток');
-		expect(err).toContain('@x/a@1.0.0 (в packument есть, tarball не отдаётся)');
+		expect(err).toContain('after 60 attempts');
+		expect(err).toContain('@x/a@1.0.0 (in the packument, but the tarball is not served)');
 	});
 
 	test('check-tag с текущей версией — код 0', () => {

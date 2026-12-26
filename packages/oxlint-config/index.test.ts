@@ -155,7 +155,7 @@ test('без override для файлов вне программ модуль �
 	// Только сообщение: трассировка bun цитирует исходник вместе с текстом самой ошибки.
 	const script = `await import('./index.mjs').catch((e) => process.stdout.write(e.message));`;
 	const res = await exec([process.execPath, '-e', script], dir);
-	expect(res.out).toBe('@alxwlw/oxlint-config: в base.jsonc нет override с **/*.test.ts');
+	expect(res.out).toBe('@alxwlw/oxlint-config: base.jsonc has no override with **/*.test.ts');
 });
 
 test.concurrent('слой react действует только в своих путях', async () => {
