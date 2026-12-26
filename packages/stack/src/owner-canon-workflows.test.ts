@@ -341,8 +341,14 @@ describe('action canon-publish', () => {
 		expect(r.bun).toStrictEqual([`${ENGINE} check-tag v1.2.3 NPM=`]);
 	});
 
-	test('путь движка от action_path ведёт в файл репозитория', () => {
-		expect(existsSync(ENGINE)).toBe(true);
+	test('оба вызова движка берут один файл репозитория, найденный от action_path', () => {
+		const paths = steps.flatMap((step) =>
+			step.env?.ENGINE === undefined
+				? []
+				: [step.env.ENGINE.replace('${{ github.action_path }}', ACTION_DIR)],
+		);
+		expect(paths).toStrictEqual([ENGINE, ENGINE]);
+		expect(paths.map((path) => existsSync(path))).toStrictEqual([true, true]);
 	});
 });
 
