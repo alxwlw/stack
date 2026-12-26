@@ -7,11 +7,11 @@ interface FindingBase {
 	suppressedBy?: Exception;
 }
 
-// Предмет находки — данные для сопоставления с исключением из файла настроек потребителя: файл — его dest,
-// запись каталога — catalog+name, inline-version — name; у catalog-source — по виду находки: чужой
-// каталог (catalog+name) или файл с записью overrides (file). Адрес из них строит exceptions.ts.
-// Находка без предмета подавляется, только если таблица ADDRESS там даёт её коду постоянный файл
-// (package-manager, moon-toolchain-version); остальные не гасит никакое исключение.
+// The subject of a finding is data for matching with an exception from the consumer's settings file: a file is its dest,
+// a catalog entry is catalog+name, inline-version is name; for catalog-source it depends on the kind of finding: a
+// foreign catalog (catalog+name) or a file with an `overrides` entry (file). exceptions.ts builds the address from them.
+// A finding without a subject is suppressed only if the ADDRESS table there gives its code a fixed file
+// (package-manager, moon-toolchain-version); no exception suppresses the rest.
 export type Finding = FindingBase &
 	(
 		| {
@@ -56,11 +56,11 @@ export type Finding = FindingBase &
 export type FindingCode = Finding['code'];
 export type FindingOf<C extends FindingCode> = Finding & { code: C };
 
-// Правка одного файла как данные: применитель собирает правки по файлу и пишет его один раз.
-// yaml-append называет намерение («в последовательности по пути есть ещё один элемент»), позицию и
-// создание последовательности решает применитель, поэтому вставки разных правил не зависят друг от друга. Правки одной
-// переведённой пары catalog-source (ссылки, удаление прежней записи, запись канона) верны только вместе: порознь их не
-// удерживают (комментарий plan в check.ts).
+// An edit of one file as data: the applier collects the edits per file and writes it once.
+// yaml-append states an intent ("the sequence at the path has one more element"), the position and the creation of the
+// sequence are the applier's decision, so insertions of different rules do not depend on each other. The edits of one
+// moved catalog-source pair (references, removal of the old entry, the canon entry) are correct only together: they are
+// not held separately (see the comment on plan in check.ts).
 export type Change =
 	| { file: string; kind: 'write'; content: string }
 	| { file: string; kind: 'splice'; edits: readonly TextEdit[] }
@@ -69,11 +69,11 @@ export type Change =
 	| { file: string; kind: 'yaml-delete'; path: string[] }
 	| { file: string; kind: 'json-set'; path: string[]; value: string };
 
-// Расхождение, которое sync умеет закрыть: находка плюс правка. check печатает message,
-// sync — fix после applyChanges. Правила из deps.ts дают Finding без правки — только отчёт.
+// A difference that sync can close: a finding plus an edit. check prints message,
+// sync prints fix after applyChanges. The rules of deps.ts give a Finding without an edit — report only.
 export type Drift = Finding & { fix: string; change: Change };
 
-// Drift — находка, которую закрывает `stack sync` (у неё есть change); остальное правят руками.
+// Drift is a finding that `stack sync` closes (it has a change); the rest is fixed by hand.
 export function isDrift(f: Finding): f is Drift {
 	return 'change' in f;
 }

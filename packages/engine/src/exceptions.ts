@@ -2,30 +2,30 @@ import type { CatalogState } from './catalogs.ts';
 import type { Finding, FindingCode, FindingOf } from './findings.ts';
 import { MOON_TOOLCHAINS } from './repo.ts';
 
-// Исключение из файла настроек потребителя: держит одну находку, задаётся адресом и обязательной причиной.
+// An exception from the consumer's settings file: holds one finding, given by an address and a mandatory reason.
 export interface Exception {
 	file?: string;
 	catalog?: string;
 	name?: string;
-	/** Код находки, до которого исключение сужено; нет поля — все находки по адресу. */
+	/** Finding code the exception is narrowed to; without the field — all findings at the address. */
 	rule?: FindingCode;
 	reason: string;
 }
 
-// Допустимые адреса исключения. Схема строится из этих форм функцией exceptionSchema.
+// Allowed exception addresses. exceptionSchema builds the schema from these shapes.
 export const EXCEPTION_SHAPES = [['file'], ['catalog', 'name']] as const;
 
 const ADDRESS_KEYS: string[] = [...new Set(EXCEPTION_SHAPES.flat())];
 
-// Допустимые ключи записи: адресные, rule и reason; другой ключ — опечатка.
+// Allowed keys of an entry: the address keys, rule and reason; any other key is a typo.
 export const EXCEPTION_KEYS: readonly (keyof Exception)[] = [
 	...new Set(EXCEPTION_SHAPES.flat()),
 	'rule',
 	'reason',
 ];
 
-// Фрагмент JSON Schema одной записи исключения: по ветке oneOf на форму, `not` запрещает адресные ключи
-// чужих форм. Собирается из EXCEPTION_KEYS и EXCEPTION_SHAPES, чтобы схема не пересказывала их руками.
+// JSON Schema fragment of one exception entry: a oneOf branch per shape, `not` forbids the address keys of other shapes.
+// Assembled from EXCEPTION_KEYS and EXCEPTION_SHAPES so that the schema does not restate them by hand.
 export function exceptionSchema(): Record<string, unknown> {
 	const oneOf = EXCEPTION_SHAPES.map((shape) => {
 		const own: readonly string[] = shape;
@@ -48,11 +48,11 @@ export function exceptionSchema(): Record<string, unknown> {
 	};
 }
 
-// Текст проблемы одной записи файла настроек потребителя или undefined, если запись верна. Порядок: запись — объект,
-// ключи известны, причина есть и непустая строка, rule — код из SUPPRESSIBLE, форма адреса. Форма допустима, если все
-// ключи одной формы — непустые строки, а остальные адресные ключи отсутствуют.
+// Text of the problem of one entry of the consumer's settings file, or undefined if the entry is valid. Order: the entry is
+// an object, keys are known, a reason is there and is a non-empty string, rule is a code of SUPPRESSIBLE, address shape.
+// A shape is allowed if all keys of one shape are non-empty strings and the other address keys are absent.
 export function exceptionProblem(raw: unknown): string | undefined {
-	// Запись пришла из JSON: строка, массив или null — не Exception, что бы ни обещал тип.
+	// The entry came from JSON: a string, an array or null is not an Exception, whatever the type promises.
 	if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
 		return `exception must be an object: ${JSON.stringify(raw)}`;
 	}
@@ -79,14 +79,14 @@ export function exceptionProblem(raw: unknown): string | undefined {
 	return undefined;
 }
 
-// Что в находке может адресовать исключение: файл, запись каталога или имя пакета.
+// What in a finding an exception can address: a file, a catalog entry or a package name.
 export type Address = { file: string } | { catalog: string; name: string } | { name: string };
 
-// Находка, удержанная исключением.
+// A finding held by an exception.
 export type Held<F extends Finding = Finding> = F & { suppressedBy: Exception };
 
-// Единственное место, где код находки встречается с адресом. Запись для нового кода обязательна:
-// без неё tsc красный. 'unsuppressible' — находку не гасит никакое исключение.
+// The only place where a finding code meets an address. An entry for a new code is mandatory:
+// without it tsc is red. 'unsuppressible' — no exception suppresses the finding.
 const ADDRESS: { [C in FindingCode]: ((f: FindingOf<C>) => Address) | 'unsuppressible' } = {
 	'file-drift': (f) => ({ file: f.file }),
 	'file-missing': (f) => ({ file: f.file }),
@@ -94,50 +94,50 @@ const ADDRESS: { [C in FindingCode]: ((f: FindingOf<C>) => Address) | 'unsuppres
 	'catalog-missing': (f) => ({ catalog: f.catalog, name: f.name }),
 	'catalog-unused': (f) => ({ catalog: f.catalog, name: f.name }),
 	'inline-version': (f) => ({ name: f.name }),
-	// Адрес — чужой каталог (`default` для `catalog:`), а не запись канона: исключение держит и ссылку, и запись
-	// там, но не дрейф записи канона того же пакета. У записи `overrides` адрес — файл: она меняет версию у всего
-	// графа, и исключение чужого каталога (ссылка на него или запись в нём) не должно её прятать.
+	// The address is the foreign catalog (`default` for `catalog:`), not the canon entry: the exception holds both the
+	// reference and the entry there, but not the drift of the canon entry of the same package. For an `overrides` entry the
+	// address is the file: it changes the version for the whole graph, and a foreign catalog's exception (a reference to it or an entry in it) must not hide it.
 	'catalog-source': (f) => ('file' in f ? { file: f.file } : { catalog: f.catalog, name: f.name }),
-	// Ключ minimumReleaseAge в pnpm-workspace.yaml; исключение по файлу держит и запись ключа, и отчёт «меньше».
+	// The minimumReleaseAge key in pnpm-workspace.yaml; an exception by file holds both writing the key and the "less than" report.
 	'release-age': (f) => ({ file: f.file }),
-	// Держим пакет на своей версии — не гоним ни запись каталога, ни её исключение из release-age.
+	// If a package is held at its version, neither its catalog entry nor its release-age exclusion is pushed.
 	'release-age-exclude': (f) => ({ catalog: 'dev', name: f.name }),
-	// packageManager в package.json — следствие решения про .prototools: одно исключение на
-	// .prototools держит оба симптома.
+	// packageManager in package.json follows from the decision about .prototools: one exception on
+	// .prototools holds both symptoms.
 	'package-manager': () => ({ file: '.prototools' }),
 	'engines-node': 'unsuppressible',
 	'renovate-preset': 'unsuppressible',
 	'dependabot-config': 'unsuppressible',
-	// Версия в moon toolchains — второй пин поверх .prototools; исключение держит её по файлу.
+	// A version in moon toolchains is a second pin over .prototools; an exception holds it by file.
 	'moon-toolchain-version': () => ({ file: MOON_TOOLCHAINS }),
-	// moon 2 файл под именем moon 1 не читает; исключение держит находку по файлу.
+	// moon 2 does not read a file under the moon 1 name; an exception holds the finding by file.
 	'moon-v1-toolchain': (f) => ({ file: f.file }),
-	// Ветка по умолчанию в moon workspace; исключение по найденному пути держит и drift, и отчёт.
+	// The default branch in the moon workspace; an exception on the found path holds both the drift and the report.
 	'moon-default-branch': (f) => ({ file: f.file }),
-	// Копии пинов тулчейна — адрес сам Dockerfile или workflow.
+	// Copies of toolchain pins — the address is the Dockerfile or workflow itself.
 	'toolchain-pin': (f) => ({ file: f.file }),
-	// Вход action в workflow — адрес сам workflow.
+	// An action input in a workflow — the address is the workflow itself.
 	'action-input-pin': (f) => ({ file: f.file }),
-	// Засев принадлежит репозиторию: исключение по файлу держит находку «канон не подключён».
+	// The seed belongs to the repository: an exception by file holds the "canon is not extended" finding.
 	'canon-not-extended': (f) => ({ file: f.file }),
 	'unreadable-file': 'unsuppressible',
 	'stale-exception': 'unsuppressible',
-	// Исключение для находок peers — сам baseline; отказ от гейта — убрать группу из with.
+	// The exception for peers findings is the baseline itself; to opt out of the gate, remove the group from with.
 	'peer-dependency': 'unsuppressible',
 	'stale-peer-baseline': 'unsuppressible',
 	'peers-unavailable': 'unsuppressible',
-	// Исключение для находок repo-rules — сам baseline; отказ от гейта — убрать группу из with.
+	// The exception for repo-rules findings is the baseline itself; to opt out of the gate, remove the group from with.
 	'repo-rules-violation': 'unsuppressible',
 	'stale-repo-rules-baseline': 'unsuppressible',
 	'repo-rules-unavailable': 'unsuppressible',
-	// Находки guardrails — вывод инструментов над репозиторием; отказ от гейта — убрать группу из with.
+	// guardrails findings are tool output over the repository; to opt out of the gate, remove the group from with.
 	'guardrails-violation': 'unsuppressible',
 	'guardrails-unavailable': 'unsuppressible',
-	// Гигиена workflow — наличие ключей в файле; отказ от гейта — убрать группу из with.
+	// Workflow hygiene is the presence of keys in a file; to opt out of the gate, remove the group from with.
 	'workflow-hygiene': 'unsuppressible',
 };
 
-/** Коды находок, которые исключение может удержать, в порядке ADDRESS: ими ограничено поле `rule`. */
+/** Finding codes an exception can hold, in ADDRESS order: they bound the `rule` field. */
 export const SUPPRESSIBLE: readonly FindingCode[] = (
 	Object.entries(ADDRESS) as [FindingCode, unknown][]
 )
@@ -147,8 +147,8 @@ export const SUPPRESSIBLE: readonly FindingCode[] = (
 export function addressOf(f: Finding): Address | undefined {
 	const entry = ADDRESS[f.code];
 	if (entry === 'unsuppressible') return undefined;
-	// TS не связывает код находки с записью таблицы (коррелированный union): тип таблицы уже
-	// гарантирует, что запись каждого кода принимает находку этого кода.
+	// TS does not link a finding code to a table entry (a correlated union): the table type already
+	// guarantees that the entry of each code accepts a finding of that code.
 	return (entry as (f: Finding) => Address)(f);
 }
 
@@ -157,15 +157,15 @@ export function covers(e: Exception, f: Finding): boolean {
 	if (!a) return false;
 	if (e.rule !== undefined && e.rule !== f.code) return false;
 	if (e.file != null) return 'file' in a && a.file === e.file;
-	// Исключение catalog+name гасит не только свою запись каталога, но и inline-version того же
-	// пакета в любом package.json: пакет, который держат на своей версии, объявляют напрямую, а не
-	// через catalog:, и одно оправдание покрывает оба симптома одной причины (fixtures/node: knip).
+	// A catalog+name exception suppresses not only its catalog entry but also the inline-version of the same package in any
+	// package.json: a package held at its version is declared directly, not through catalog:, and one justification
+	// covers both symptoms of one cause (fixtures/node: knip).
 	return 'name' in a && a.name === e.name && (!('catalog' in a) || a.catalog === e.catalog);
 }
 
-// Коды, которыми суженное исключение держит запись каталога, а с ней и тег образа, в этом состоянии. Находки с
-// таким кодом может и не быть (записи нет и она не нужна; ненужная запись под якорем). Где ответ неизвестен
-// (`pnpm-workspace.yaml` или package.json есть, но не разбирается), подходит код каждого возможного ответа.
+// Codes by which a narrowed exception holds a catalog entry, and with it the image tag, in this state. A finding with
+// that code may not exist (no entry and it is not needed; an unneeded entry under an anchor). Where the answer is unknown
+// (`pnpm-workspace.yaml` or package.json exists but does not parse), the code of every possible answer fits.
 function entryCodes({ present, needed }: CatalogState): FindingCode[] {
 	const codes: FindingCode[] = [];
 	if (present !== true) codes.push('catalog-missing');
@@ -175,9 +175,9 @@ function entryCodes({ present, needed }: CatalogState): FindingCode[] {
 }
 
 /**
- * Держит ли набор сам файл или саму запись каталога: суженное исключение держит их только кодом, который
- * подходит их состоянию в репозитории: файла нет — `file-missing`, есть — `file-drift`; у записи каталога —
- * одним из entryCodes. Исключение без `rule` держит в любом состоянии.
+ * Whether the set holds the file itself or the catalog entry itself: a narrowed exception holds them only with a code
+ * that fits their state in the repository: no file — `file-missing`, there is one — `file-drift`; for a catalog entry —
+ * one of entryCodes. An exception without `rule` holds in any state.
  */
 export function holdsItem(
 	exceptions: readonly Exception[],
@@ -196,17 +196,17 @@ export function isHeld<F extends Finding>(f: F): f is Held<F> {
 	return f.suppressedBy !== undefined;
 }
 
-// Единственное место, где исключение сопоставляется с находкой, — для check и для sync. Здесь же
-// исключение без находки становится stale-exception: канон уже изменился, а оправдание осталось.
-// sync берёт только findings: удержанное не применяется, иначе исключению после sync нечего
-// покрывать, и следующий check краснеет на stale-exception.
+// The only place where an exception is matched to a finding — for check and for sync. Here too an
+// exception without a finding becomes stale-exception: the canon has changed but the justification remained.
+// sync takes only findings: what is held is not applied, otherwise the exception has nothing to cover
+// after sync, and the next check turns red on stale-exception.
 export function resolve<F extends Finding>(
 	findings: F[],
 	exceptions: readonly Exception[],
 ): { findings: (F | Held<F>)[]; stale: Finding[] } {
-	// Единственный вызов covers: матрица «находка × исключение». resolve зовут для всего плана (check, sync), а
-	// правило release-age-exclude над планом planReleaseAge и refsAfterMoves над планом planCatalogMoves — чтобы
-	// узнать, удержана ли находка.
+	// The only call of covers: the "finding × exception" matrix. resolve is called for the whole plan (check, sync), and by
+	// the release-age-exclude rule over the planReleaseAge plan and by refsAfterMoves over the planCatalogMoves plan — to
+	// find out whether a finding is held.
 	const hits = findings.map((f) => exceptions.map((e) => covers(e, f)));
 	const resolved = findings.map((f, i): F | Held<F> => {
 		const at = hits[i]?.indexOf(true) ?? -1;

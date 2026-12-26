@@ -5,40 +5,40 @@ import type { TextEdit } from './text-edits.ts';
 import { lineOf, scalarSpan } from './text-edits.ts';
 
 export interface ActionInputPin {
-	/** Имя для текста находки. */
+	/** Name used in the finding text. */
 	readonly tool: string;
 	readonly action: string;
 	readonly input: string;
-	/** Текст перед версией; после проверки всегда строка, '' по умолчанию. */
+	/** Text before the version; always a string after validation, '' by default. */
 	readonly prefix: string;
 	readonly version: string;
 }
 export interface ActionInputPinParams {
 	readonly pins: readonly ActionInputPin[];
 }
-/** Шаг, у которого вход не равен `<prefix><version>`. */
+/** A step whose input does not equal `<prefix><version>`. */
 export interface InputMismatch {
 	readonly pin: ActionInputPin;
-	/** Запись значения; undefined — входа нет, он пуст (`version:`) или значение не простое (`blocked: 'unplain'`). */
+	/** The value as written; undefined — there is no input, it is empty (`version:`) or the value is not plain (`blocked: 'unplain'`). */
 	readonly found: string | undefined;
-	/** Строка значения, а без входа — строка `uses` шага; с 1. */
+	/** Line of the value, and without an input the line of the step's `uses`; 1-based. */
 	readonly line: number;
-	/** undefined — заменить однозначно нельзя, правят руками. */
+	/** undefined — no unambiguous replacement is possible, it is fixed by hand. */
 	readonly edit: TextEdit | undefined;
 	/**
-	 * Почему вставки нет, когда вход есть: `anchor` — простое значение под якорем (`found` — его запись),
-	 * `unplain` — выражение, блок, карта, список, значение на нескольких строках или в кавычках с экранированием.
-	 * У шага без входа поля нет.
+	 * Why there is no insertion although the input is there: `anchor` — a plain value under an anchor (`found` is it as written),
+	 * `unplain` — an expression, a block, a map, a list, a value on several lines or in quotes with escapes.
+	 * A step without the input does not have the field.
 	 */
 	readonly blocked?: 'anchor' | 'unplain';
 }
 
-// Ссылка на якорь читается по месту определения.
+// A reference to an anchor is read at the place of the definition.
 function target(node: unknown, doc: Document.Parsed): unknown {
 	return isAlias(node) ? node.resolve(doc) : node;
 }
 
-/** Значение входа, которое канон ждёт: `<prefix><version>`. */
+/** The input value the canon expects: `<prefix><version>`. */
 export function wantedValue(pin: Pick<ActionInputPin, 'prefix' | 'version'>): string {
 	return `${pin.prefix}${pin.version}`;
 }
@@ -52,12 +52,12 @@ function rangeStart(node: unknown): number | undefined {
 	return range?.[0];
 }
 
-/** Расхождения в тексте workflow или composite action, в порядке строк. */
+/** Mismatches in the text of a workflow or composite action, in line order. */
 export function inputMismatches(text: string, pins: readonly ActionInputPin[]): InputMismatch[] {
 	const doc = parseDocument(text);
 	if (doc.errors.length > 0 || pins.length === 0) return [];
 	const found: InputMismatch[] = [];
-	// Одно значение, на которое ссылаются несколько шагов одного pin, — одно расхождение.
+	// One value referenced by several steps of one pin is one mismatch.
 	const seen = new Map<ActionInputPin, Set<unknown>>(pins.map((pin) => [pin, new Set()]));
 	visit(doc, {
 		Map: (_key, step, path) => {
@@ -66,7 +66,7 @@ export function inputMismatches(text: string, pins: readonly ActionInputPin[]): 
 			const uses = target(rawUses, doc);
 			if (!isScalar(uses) || typeof uses.value !== 'string') return;
 			const action = uses.value.split('@')[0];
-			// Строка — ключа `uses` самого шага, и когда значение взято по ссылке.
+			// The line is that of the step's own `uses` key, even when the value is taken by reference.
 			const usesLine = lineOf(
 				text,
 				rangeStart(step.items.find((p) => p.value === rawUses)?.key) ?? 0,
@@ -80,7 +80,7 @@ export function inputMismatches(text: string, pins: readonly ActionInputPin[]): 
 					found.push({ pin, found: undefined, line: usesLine, edit: undefined });
 					continue;
 				}
-				// Литерал под якорем (за ссылкой стоит якорь же) могут читать другой шаг, другой ключ или другое правило.
+				// A literal under an anchor (behind a reference there is an anchor too) may be read by another step, key or rule.
 				const shared = hasAnchor(withMap) || hasAnchor(value);
 				const done = seen.get(pin);
 				if (done?.has(value)) continue;

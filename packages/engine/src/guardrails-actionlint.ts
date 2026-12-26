@@ -9,8 +9,8 @@ import {
 	type Unavailable,
 } from './guardrails-tool.ts';
 
-// Флаги до файлов. shellcheck — путь пиненного бинарника или пусто (явно выключен: иначе actionlint
-// берёт тот, что лежит в PATH); pyflakes не пинуется и выключен всегда.
+// Flags before files. shellcheck is the path of the pinned binary or empty (explicitly off: otherwise actionlint
+// takes the one found in PATH); pyflakes is not pinned and is always off.
 export function actionlintArgv(shellcheck: string | undefined, files: readonly string[]): string[] {
 	return ['-format', '{{json .}}', `-shellcheck=${shellcheck ?? ''}`, '-pyflakes=', ...files];
 }
@@ -20,8 +20,8 @@ const SHAPE = 'output has an unexpected shape: errors';
 const SHELLCHECK_MESSAGE =
 	/^shellcheck reported issue in this script: SC(\d+):([a-z]+):\d+:\d+: (.*)$/s;
 
-// Разбор `-format '{{json .}}'`: код 0 и 1 — вывод, прочее — недоступность. stderr при разобранном
-// выводе не читается. Находка shellcheck внутри actionlint проходит тот же порог, что и shellcheck сам.
+// Parsing `-format '{{json .}}'`: codes 0 and 1 are output, anything else is unavailability. With parsed output
+// stderr is not read. A shellcheck finding inside actionlint passes the same threshold as shellcheck itself.
 export function parseActionlint(run: GuardrailRun): ToolViolation<'actionlint'>[] | Unavailable {
 	if (run.code !== 0 && run.code !== 1) return { unavailable: failureReason(run) };
 	if (run.code === 0 && run.out.trim() === '') return [];
@@ -67,7 +67,7 @@ export function parseActionlint(run: GuardrailRun): ToolViolation<'actionlint'>[
 	return found;
 }
 
-// actionlint берёт пиненный shellcheck спутником: запись `shellcheck` списка (companion) даёт его путь.
+// actionlint takes the pinned shellcheck as a companion: the `shellcheck` entry of the list (companion) gives its path.
 export const actionlintTool = {
 	name: 'actionlint',
 	files: ({ files }) => workflowFiles(files),

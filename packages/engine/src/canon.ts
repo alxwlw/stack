@@ -16,13 +16,13 @@ export interface CanonFile {
 	dest: string;
 	appliesTo: Profile[];
 	strategy?: SyncStrategy;
-	/** Группа, включаемая через `with` в файле настроек потребителя. Без группы файл обязателен всем. */
+	/** Group enabled through `with` in the consumer's settings file. A file without a group is mandatory for everyone. */
 	group?: string;
-	/** Для create-if-absent: другие пути, любой из которых тоже закрывает засев (у конфига несколько законных имён). */
+	/** For create-if-absent: other paths, any of which also satisfies the seed (a config has several legitimate names). */
 	satisfiedBy?: string[];
 }
 
-// Ключи записи manifest: Record<keyof CanonFile, true> не даёт полю без ключа и ключу без поля пройти tsc.
+// Keys of a manifest entry: Record<keyof CanonFile, true> keeps a field without a key and a key without a field from passing tsc.
 const ENTRY_KEYS: Record<keyof CanonFile, true> = {
 	src: true,
 	dest: true,
@@ -39,7 +39,7 @@ const isNonEmptyString = (v: unknown): v is string => typeof v === 'string' && v
 
 const isStrategy = (v: unknown): v is SyncStrategy => SYNC_STRATEGIES.some((known) => known === v);
 
-// Нарушение manifest — дефект пакета, а не потребителя: обычная Error, не StackConfigError.
+// A violation in the manifest is a defect of the package, not of the consumer: a plain Error, not StackConfigError.
 function checkEntry(raw: unknown, index: number, known: readonly string[]): CanonFile {
 	if (!isRecord(raw)) throw new Error(`canon manifest: entry ${index}: must be an object`);
 	const at = isNonEmptyString(raw.dest) ? `entry ${index} (${raw.dest})` : `entry ${index}`;
@@ -94,14 +94,14 @@ function checkEntry(raw: unknown, index: number, known: readonly string[]): Cano
 	return file;
 }
 
-// Manifest целиком, до чтения первого src. Среди записей одного Profile dest не повторяется
-// (group не учитывается: группы выбирает потребитель, любые две рано или поздно включат вместе).
+// The manifest as a whole, before the first src is read. Among the entries of one Profile a dest does not repeat
+// (group is not considered: the consumer picks the groups, and any two will be enabled together sooner or later).
 function checkManifest(raw: unknown, known: readonly string[]): CanonFile[] {
 	const files = isRecord(raw) ? raw.files : undefined;
 	if (!Array.isArray(files)) throw new Error('canon manifest: "files" must be an array');
 	const entries = (files as unknown[]).map((entry, index) => checkEntry(entry, index, known));
-	// Ruling 33: план напишет оба файла, применитель оставит последний, и следующий план вечно
-	// видит дрейф по проигравшей записи.
+	// The plan would write both files, the applier would keep the last one, and every next plan would
+	// see drift for the entry that lost.
 	for (const profile of known) {
 		const seen = new Set<string>();
 		for (const e of entries) {
@@ -117,49 +117,49 @@ function checkManifest(raw: unknown, known: readonly string[]): CanonFile[] {
 
 export type CanonCatalogs = Record<string, Record<string, string>>;
 
-// Канон одного прогона как значение: уже отфильтрован под профиль и группы, содержимое файлов
-// прочитано, пины — из .prototools канона, если он его пишет. Правила и план принимают его и не знают, где лежит каталог.
+// The canon of one run as a value: already filtered by profile and groups, file contents are read, the pins come
+// from the canon's .prototools if it writes one. Rules and the plan accept it and do not know where the directory is.
 export interface Canon {
-	/** Имена и тексты канона: профили, файл настроек, команда, образцы своих пакетов, тексты sync-PR, группы правил (`groups`, `deprecatedGroups`) и включённые правила с параметрами (`rules`). */
+	/** Names and texts of the canon: profiles, settings file, command, own-package patterns, sync PR texts, rule groups (`groups`, `deprecatedGroups`) and the enabled rules with parameters (`rules`). */
 	settings: CanonSettings;
 	files: { dest: string; content: string; strategy?: SyncStrategy; satisfiedBy?: string[] }[];
 	catalogs: CanonCatalogs;
 	pins: Pins;
-	/** Группы правил, которые канон предлагает (`settings.groups`) и потребитель включил через with, в порядке RULE_GROUPS. */
+	/** Rule groups the canon offers (`settings.groups`) and the consumer enabled through with, in RULE_GROUPS order. */
 	rules: RuleGroup[];
-	/** Свои пакеты: приходят потребителю с каноном, прямо или зависимостью пакета канона. */
+	/** Own packages: they reach the consumer with the canon, directly or as a dependency of the canon package. */
 	ownPackages: readonly Wanted[];
 }
 
-// Пины инструментов из .prototools канона; канон без этой записи пинов не имеет.
+// Tool pins from the canon's .prototools; a canon without that entry has no pins.
 export type Pins = Readonly<Record<string, string>>;
 
-// Пин, который правило обязано иметь: после проверки в readCanonSource его отсутствие недостижимо,
-// но читатель не должен молча сравнивать с undefined.
+// A pin a rule must have: after the check in readCanonSource its absence is unreachable,
+// but the reader must not silently compare with undefined.
 export function pinOf(pins: Pins, tool: string): string {
 	const pin = pins[tool];
 	if (pin === undefined) throw new Error(`canon has no ${tool} pin`);
 	return pin;
 }
 
-// Файловые и каталожные группы канона; устаревшие и предлагаемые группы правил — в его настройках.
+// File and catalog groups of the canon; the deprecated and offered rule groups are in its settings.
 export interface CanonGroups {
 	files: string[];
 	catalogs: string[];
 }
 
-// canon/ как значение: все записи манифеста с содержимым, каталоги и имена групп. Читается один раз;
-// выбор под профиль и with — чистый шаг canonFor.
+// canon/ as a value: all manifest entries with contents, catalogs and group names. Read once;
+// selection by profile and with is the pure step canonFor.
 export interface CanonSource {
 	settings: CanonSettings;
 	entries: readonly (CanonFile & { content: string })[];
 	catalogs: CanonCatalogs;
 	groups: CanonGroups;
-	/** package.json пакета канона: его зависимости — свои пакеты, пришедшие транзитивно. */
+	/** The canon package's package.json: its dependencies are own packages that arrive transitively. */
 	manifest: StackManifest;
 }
 
-// settings.json читается и проверяется первым: ошибка разбора называет файл, а не голый SyntaxError.
+// settings.json is read and checked first: a parse error names the file, not a bare SyntaxError.
 function readSettings(dir: string): CanonSettings {
 	let raw: unknown;
 	try {
@@ -173,9 +173,9 @@ function readSettings(dir: string): CanonSettings {
 	return checkSettings(raw);
 }
 
-// Правило и группа с пинами требуют, чтобы в каждом профиле канон писал .prototools вне группы (иначе пины
-// зависели бы от with) и чтобы в нём были названные пины. Порядок: RULE_NAMES, затем RULE_GROUPS, профили —
-// по настройкам; первое нарушение — ошибка.
+// A rule and a group with pins require that in every profile the canon writes .prototools outside a group (otherwise
+// the pins would depend on with) and that it holds the named pins. Order: RULE_NAMES, then RULE_GROUPS, profiles
+// as in the settings; the first violation is an error.
 function checkPins(settings: CanonSettings, entries: CanonSource['entries']): void {
 	const needs: [string, readonly string[]][] = [];
 	for (const name of RULE_NAMES) {
@@ -212,8 +212,8 @@ function checkPins(settings: CanonSettings, entries: CanonSource['entries']): vo
 	}
 }
 
-// Образ следует записи каталога: группа и запись должны лежать в catalogs.json, иначе опечатка молча
-// выключила бы проверку образа.
+// An image follows a catalog entry: the group and the entry must be in catalogs.json, otherwise a typo would silently
+// switch off the image check.
 function checkImages(settings: CanonSettings, catalogs: CanonCatalogs): void {
 	const images = settings.rules['toolchain-pin']?.images ?? [];
 	images.forEach((img, i) => {
@@ -226,10 +226,10 @@ function checkImages(settings: CanonSettings, catalogs: CanonCatalogs): void {
 	});
 }
 
-// Единственное место, где canon/ читается с диска: manifest.json, settings.json и catalogs.json по разу,
-// каждый src по разу; package.json пакета канона приходит разобранным в pkg.manifest и проверяется последним.
-// Имена групп: файловые — поле group манифеста, каталожные — ключи catalogs.json кроме dev; устаревшие и
-// предлагаемые группы правил — `deprecatedGroups` и `groups` настроек.
+// The only place where canon/ is read from disk: manifest.json, settings.json and catalogs.json once each, every src
+// once; the canon package's package.json arrives parsed in pkg.manifest and is checked last.
+// Group names: file groups are the manifest's group field, catalog groups are the keys of catalogs.json except dev;
+// deprecated and offered rule groups are `deprecatedGroups` and `groups` of the settings.
 export function readCanonSource(pkg: CanonPackage): CanonSource {
 	const dir = pkg.dir;
 	const settings = readSettings(dir);
@@ -272,8 +272,8 @@ export function readCanonSource(pkg: CanonPackage): CanonSource {
 	};
 }
 
-// Все имена, допустимые в `with`: файловые, каталожные, устаревшие и группы правил — без повторов,
-// по алфавиту.
+// All names allowed in `with`: file, catalog, deprecated and rule groups — without duplicates,
+// alphabetically.
 export function knownGroups(source: Pick<CanonSource, 'groups' | 'settings'>): string[] {
 	const { files, catalogs } = source.groups;
 	const { deprecatedGroups, groups } = source.settings;
@@ -291,16 +291,16 @@ export function assertKnownGroups(groups: readonly string[], source: CanonSource
 	}
 }
 
-// Единственный предикат выбора: запись приходит в канон профиля, если профиль в appliesTo, а группа
-// (если есть) включена через with. Им же пользуются гварды тестов, у которых нет права на свою копию.
+// The only selection predicate: an entry gets into a profile's canon if the profile is in appliesTo and the group
+// (if any) is enabled through with. Test guards use it too: they have no right to a copy of their own.
 export function selectEntries(source: CanonSource, cfg: StackConfig): CanonSource['entries'] {
 	return source.entries.filter(
 		(f) => f.appliesTo.includes(cfg.profile) && (f.group == null || cfg.with.includes(f.group)),
 	);
 }
 
-// Чистый шаг от источника к Canon: проверка групп, выбор записей, каталоги, пины, группы правил.
-// Диск не трогает.
+// The pure step from the source to Canon: group check, entry selection, catalogs, pins, rule groups.
+// Does not touch the disk.
 export function canonFor(source: CanonSource, cfg: StackConfig): Canon {
 	assertKnownGroups(cfg.with, source);
 	const files = selectEntries(source, cfg).map((f) => ({
@@ -314,11 +314,11 @@ export function canonFor(source: CanonSource, cfg: StackConfig): Canon {
 	const catalogs = Object.fromEntries(
 		groups.filter((g) => g in all).map((g) => [g, all[g] as Record<string, string>]),
 	);
-	// Пины — из записи .prototools, выбранной под профиль; что они есть там, где их требуют правила
-	// (RULE_PINS, GROUP_PINS), проверил readCanonSource. Канон без .prototools пинов не имеет.
+	// The pins come from the .prototools entry selected for the profile; readCanonSource has checked that they are there
+	// where rules require them (RULE_PINS, GROUP_PINS). A canon without .prototools has no pins.
 	const prototools = files.find((f) => f.dest === '.prototools');
 	const pins = prototools ? parsePins(prototools.content) : {};
-	// Группа правил включена, если канон её предлагает и потребитель назвал в with.
+	// A rule group is enabled if the canon offers it and the consumer named it in with.
 	const rules = RULE_GROUPS.filter(
 		(g) => source.settings.groups.includes(g) && cfg.with.includes(g),
 	);
@@ -332,7 +332,7 @@ export function canonFor(source: CanonSource, cfg: StackConfig): Canon {
 	};
 }
 
-// Строковые значения верхнего уровня .prototools; таблица [plugins] и нестроковые значения — не пины.
+// Top-level string values of .prototools; the [plugins] table and non-string values are not pins.
 export function parsePins(prototools: string): Record<string, string> {
 	const parsed = Bun.TOML.parse(prototools) as Record<string, unknown>;
 	return Object.fromEntries(

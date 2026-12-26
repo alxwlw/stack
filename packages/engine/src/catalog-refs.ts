@@ -1,12 +1,12 @@
-// Чтение каталогов репозитория: ссылки `catalog:<имя>` в разделах зависимостей package.json и в `overrides`, записи
-// каталогов pnpm-workspace.yaml. По ним решается, нужна ли запись каталога канона (catalogs.ts), откуда взят пакет
-// канона (catalog-source.ts) и переводится ли он в каталог канона (catalog-moves.ts).
+// Reading the repository's catalogs: `catalog:<name>` references in the dependency sections of package.json and in
+// `overrides`, the catalog entries of pnpm-workspace.yaml. They decide whether a canon catalog entry is needed
+// (catalogs.ts), where a canon package is taken from (catalog-source.ts) and whether it moves to the canon catalog (catalog-moves.ts).
 import { isAlias, isMap, isNode, isScalar, type YAMLMap } from 'yaml';
 
 import type { Canon } from './canon.ts';
 import { type Repo, WORKSPACE_FILE } from './repo.ts';
 
-/** Разделы package.json, в которых ссылка `catalog:<имя>` берёт запись каталога. */
+/** package.json sections in which a `catalog:<name>` reference takes a catalog entry. */
 export const DEP_SECTIONS = [
 	'dependencies',
 	'devDependencies',
@@ -18,17 +18,17 @@ export interface CatalogRef {
 	catalog: string;
 	name: string;
 	file: string;
-	/** Раздел package.json или `overrides` (pnpm-workspace.yaml либо `pnpm.overrides` корневого package.json). */
+	/** A package.json section or `overrides` (pnpm-workspace.yaml or `pnpm.overrides` of the root package.json). */
 	section: (typeof DEP_SECTIONS)[number] | 'overrides';
 }
 
-/** Имя каталога в ссылке `catalog:<имя>` (пустое — `default`, пробелы сняты); undefined — не ссылка на каталог. */
+/** Catalog name in a `catalog:<name>` reference (empty is `default`, spaces trimmed); undefined — not a catalog reference. */
 export function catalogRef(spec: string): string | undefined {
 	if (!spec.startsWith('catalog:')) return undefined;
 	return spec.slice('catalog:'.length).trim() || 'default';
 }
 
-/** Имя пакета → группы канона, в чьих каталогах он лежит, в порядке canon.catalogs. */
+/** Package name → the canon groups whose catalogs hold it, in canon.catalogs order. */
 export function canonGroups(canon: Canon): ReadonlyMap<string, readonly string[]> {
 	const groups = new Map<string, string[]>();
 	for (const [group, entries] of Object.entries(canon.catalogs)) {
@@ -43,9 +43,9 @@ export function canonGroups(canon: Canon): ReadonlyMap<string, readonly string[]
 
 export const orList = (items: readonly string[]): string => items.map((s) => `"${s}"`).join(' or ');
 
-// doc.getIn() возвращает unknown: скаляр (обычный случай) или узел yaml-коллекции,
-// если запись каталога сломана (не скаляр). String() на объекте даёт "[object Object]" —
-// JSON.stringify честно показывает, что там на самом деле.
+// doc.getIn() returns unknown: a scalar (the usual case) or a yaml collection node,
+// if the catalog entry is broken (not a scalar). String() on an object gives "[object Object]" —
+// JSON.stringify honestly shows what is really there.
 function displayValue(v: unknown): string {
 	if (v == null) return String(v);
 	if (typeof v === 'string') return v;
@@ -53,7 +53,7 @@ function displayValue(v: unknown): string {
 	return JSON.stringify(v);
 }
 
-// Словарь под ссылкой YAML; ссылка на несуществующий якорь и не словарь — undefined.
+// A map behind a YAML alias; a reference to a missing anchor and a non-map give undefined.
 export function mapOf(node: unknown, repo: Repo): YAMLMap | undefined {
 	const doc = repo.workspace;
 	if (doc === undefined) return undefined;
@@ -61,7 +61,7 @@ export function mapOf(node: unknown, repo: Repo): YAMLMap | undefined {
 	return isMap(at) ? at : undefined;
 }
 
-// Текст значения узла для сообщения; пусто (null) — undefined, как у записи без значения.
+// Text of a node's value for a message; empty (null) is undefined, as for an entry without a value.
 export function textOf(node: unknown, repo: Repo): string | undefined {
 	const doc = repo.workspace;
 	const at = isAlias(node) && doc !== undefined ? node.resolve(doc) : node;
@@ -76,9 +76,9 @@ export function textOf(node: unknown, repo: Repo): string | undefined {
 }
 
 /**
- * Запись каталога в pnpm-workspace.yaml, ссылки YAML сняты: version undefined — записи, файла или разобранного файла
- * нет (пустое значение записи — тоже «нет»); shared — каталог (или весь `catalogs`) стоит ссылкой YAML, и записать в
- * него нельзя: словарь лежит в другом месте файла.
+ * A catalog entry in pnpm-workspace.yaml, YAML aliases resolved: version undefined — there is no entry, file or parsed
+ * file (an empty entry value is also "none"); shared — the catalog (or the whole `catalogs`) is a YAML alias, and it
+ * cannot be written into: the map is elsewhere in the file.
  */
 export function catalogEntry(
 	repo: Repo,
@@ -91,7 +91,7 @@ export function catalogEntry(
 	return { version, shared: isAlias(catalogs) || isAlias(catalog) };
 }
 
-/** Запись `overrides`: ключ как написан и текст значения; записи без значения в списке нет. */
+/** An `overrides` entry: the key as written and the value text; entries without a value are not listed. */
 interface OverrideEntry {
 	file: string;
 	path: 'overrides' | 'pnpm.overrides';
@@ -99,7 +99,7 @@ interface OverrideEntry {
 	value: string;
 }
 
-/** Записи `overrides` в pnpm-workspace.yaml, затем `pnpm.overrides` корневого package.json. */
+/** The `overrides` entries of pnpm-workspace.yaml, then `pnpm.overrides` of the root package.json. */
 export function overrideEntries(repo: Repo): OverrideEntry[] {
 	const out: OverrideEntry[] = [];
 	const doc = repo.workspace;
@@ -123,10 +123,10 @@ export function overrideEntries(repo: Repo): OverrideEntry[] {
 	return out;
 }
 
-/** Версия пакета в корневом package.json, которую pnpm подставит вместо `$имя`; undefined — не объявлен строкой. */
+/** Package version in the root package.json that pnpm substitutes for `$name`; undefined — not declared as a string. */
 export function rootSpec(repo: Repo, name: string): string | undefined {
 	const root = repo.packages.get('package.json');
-	// Порядок pnpm: optionalDependencies, dependencies, devDependencies.
+	// pnpm order: optionalDependencies, dependencies, devDependencies.
 	for (const deps of [root?.optionalDependencies, root?.dependencies, root?.devDependencies]) {
 		const spec: unknown =
 			typeof deps === 'object' && deps !== null ? Reflect.get(deps, name) : undefined;
@@ -135,17 +135,17 @@ export function rootSpec(repo: Repo, name: string): string | undefined {
 	return undefined;
 }
 
-// Имя пакета, версию которого меняет ключ `overrides`: `родитель>пакет`, `пакет@диапазон`. Разделитель — `>`,
-// перед которым нет пробела, `|` или `@` (там он — часть диапазона): так делит ключ pnpm.
+// Name of the package whose version an `overrides` key changes: `parent>package`, `package@range`. The separator is a `>`
+// not preceded by a space, `|` or `@` (there it is part of a range): this is how pnpm splits the key.
 export function overrideName(key: string): string {
 	const at = key.search(/[^ |@]>/);
 	const target = at < 0 ? key : key.slice(at + 2);
-	// С единицы: `@` в начале — область имени, а не версия.
+	// From one: a leading `@` is the scope of the name, not a version.
 	const version = target.indexOf('@', 1);
 	return version < 0 ? target : target.slice(0, version);
 }
 
-/** Ссылки всех разобранных package.json в порядке repo.packages, затем overrides. */
+/** References of all parsed package.json files in repo.packages order, then overrides. */
 export function catalogRefs(repo: Repo): CatalogRef[] {
 	const refs: CatalogRef[] = [];
 	for (const [file, pkg] of repo.packages) {
@@ -164,7 +164,7 @@ export function catalogRefs(repo: Repo): CatalogRef[] {
 	return refs;
 }
 
-/** Все package.json разобрались: только тогда известно, что ссылки нет. */
+/** All package.json files parsed: only then is it known that a reference does not exist. */
 export function refsKnown(repo: Repo): boolean {
 	return !repo.unreadable.some((f) => /(^|\/)package\.json$/.test(f.target));
 }

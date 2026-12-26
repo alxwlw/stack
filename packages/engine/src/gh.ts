@@ -8,15 +8,15 @@ export type Exec = (
 	opts: { cwd: string; input?: string },
 ) => { status: number | null; stdout: string; stderr: string; signal?: string | null };
 
-// spawnSync с encoding utf8, cwd и input; бинаря нет (error) — status null, stderr = error.message.
-// На ENOENT spawnSync оставляет stdout/stderr undefined — эта ветка возвращает строки.
+// spawnSync with encoding utf8, cwd and input; no binary (error) — status null, stderr = error.message.
+// On ENOENT spawnSync leaves stdout/stderr undefined — this branch returns strings.
 export const spawnExec: Exec = (cmd, args, { cwd, input }) => {
 	const r = spawnSync(cmd, [...args], { cwd, encoding: 'utf8', input });
 	if (r.error) return { status: null, stdout: '', stderr: r.error.message };
 	return { status: r.status, signal: r.signal, stdout: r.stdout, stderr: r.stderr };
 };
 
-// Форма элемента `gh pr list --json number,url,headRefName,baseRefName,author`.
+// Shape of an element of `gh pr list --json number,url,headRefName,baseRefName,author`.
 interface RawPr {
 	number: number;
 	url: string;
@@ -25,8 +25,8 @@ interface RawPr {
 	author: { login: string } | null;
 }
 
-// Боевой adapter порта GitHub: gh берёт GH_TOKEN из окружения сам и запускается в cwd репозитория —
-// git работает там же, и репозиторий для gh должен быть тем же.
+// The production adapter of the GitHub port: gh takes GH_TOKEN from the environment itself and runs in the repository's
+// cwd — git works there too, and gh must see the same repository.
 export function ghGitHub(cwd: string, exec: Exec = spawnExec): GitHub {
 	function gh(args: readonly string[], input?: string): string {
 		const r = exec('gh', args, { cwd, input });
@@ -35,7 +35,7 @@ export function ghGitHub(cwd: string, exec: Exec = spawnExec): GitHub {
 		if (r.status !== 0) throw new Error(`${name} exited with ${r.status}: ${r.stderr.trim()}`);
 		return r.stdout;
 	}
-	// Синхронный spawn внутри Promise: throw становится отказом, а не исключением вызова.
+	// A synchronous spawn inside a Promise: a throw becomes a rejection, not an exception of the call.
 	const settle = <T>(f: () => T): Promise<T> => new Promise((resolve) => resolve(f()));
 	return {
 		botUserId: (slug) =>
@@ -80,7 +80,7 @@ export function ghGitHub(cwd: string, exec: Exec = spawnExec): GitHub {
 				if (name === '') throw new Error('gh repo view returned no default branch');
 				return name;
 			}),
-		// gh печатает логин GitHub App как `app/<slug>`; `[bot]` — форма из `user.name` бота в `publishChanges`.
+		// gh prints the login of a GitHub App as `app/<slug>`; `[bot]` is the form of the bot's `user.name` in `publishChanges`.
 		openPrs: () =>
 			settle(() => {
 				const stdout = gh([

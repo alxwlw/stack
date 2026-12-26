@@ -5,11 +5,11 @@ import type { CanonSettings } from './canon-settings.ts';
 import { isOwnPackage, type ownPackages, type StackManifest } from './own-packages.ts';
 import { PACKAGE_NAME } from './rule-settings.ts';
 
-// Пакет канона: каталог canon/ и package.json пакета, ещё не проверенный. Раскладку знает только
-// readCanonPackage; всё прочее получает пакет параметром.
+// The canon package: the canon/ directory and the package's package.json, not validated yet. Only readCanonPackage
+// knows the layout; everything else receives the package as a parameter.
 export type CanonPackage = { readonly dir: string; readonly manifest: unknown };
 
-// Нарушение package.json пакета канона — дефект пакета: обычная Error с префиксом `canon package: `.
+// A violation in the canon package's package.json is a defect of the package: a plain Error with the `canon package: ` prefix.
 function bad(message: string): never {
 	throw new Error(`canon package: ${message}`);
 }
@@ -35,9 +35,9 @@ export function readCanonPackage(root: string): CanonPackage {
 	}
 }
 
-// package.json пакета канона: имя, версия, зависимости и команда из настроек в bin; каждый образец
-// ownPackages находит имя пакета, запись каталога dev или зависимость (опечатка в образце иначе
-// читается как «своих пакетов нет»). Возвращает только name, version и dependencies.
+// The canon package's package.json: name, version, dependencies and the command from the settings in bin; every
+// ownPackages pattern finds a package name, a dev catalog entry or a dependency (otherwise a typo in a pattern reads
+// as "there are no own packages"). Returns only name, version and dependencies.
 export function checkCanonManifest(
 	raw: unknown,
 	settings: CanonSettings,

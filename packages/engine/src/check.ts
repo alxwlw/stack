@@ -28,7 +28,7 @@ import type { RuleGroup } from './rule-settings.ts';
 import { checkSeedExtends } from './seed-extends.ts';
 import { planToolchainPins } from './toolchain-pins-rule.ts';
 
-/** Таблица правил вне групп: имя из RULE_NAMES → модуль; имя без записи не компилируется. */
+/** Table of the rules outside groups: a name from RULE_NAMES → module; a name without an entry does not compile. */
 export const RULE_MODULES = {
 	'release-age': {
 		plan: (repo, _canon, params) => planReleaseAge(repo, params.minutes),
@@ -66,18 +66,18 @@ export const RULE_MODULES = {
 	},
 } satisfies RuleTable;
 
-// План дрейфа: всё, что sync умеет закрыть, — файлы, каталоги, затем правки включённых правил в порядке RULE_NAMES
-// (release-age, release-age-exclude, packageManager, перевод ссылок в каталог канона, ветка по умолчанию moon, копии
-// пинов тулчейна, входы action). На итог порядок не влияет: нужные записи каталогов planCatalogs считает по ссылкам
-// после перевода, поэтому второй sync ничего не меняет. Вставки разных правил в один файл друг от друга не зависят:
-// sync сливает их в один список по смещениям, и они не пересекаются — правила не правят одно значение (названия
-// входов в настройках канона не совпадают, а литерал под якорем или за ссылкой правило входа action не заменяет).
-// Файлы, которые пишет канон целиком, правила вставок не читают, так что запись канона с вставками не сталкивается.
-// sync применяет те правки, что оставили исключения; правки одной пары catalog-source держит один адрес исключения, порознь
-// они не удерживаются. Исключения нужны тем, чей план зависит от удержанного: каталогам (ссылки удержанной пары
-// остаются на прежнем каталоге), переводу ссылок (под удержанную запись канона пара не переводится), копиям пинов
-// (удержанный .prototools меняет, с какими пинами они сверяются) и записям release-age-exclude (удержанный ключ
-// minimumReleaseAge не будет записан, и записи ему не нужны); сами находки гасит resolve.
+// The drift plan: everything sync can close — files, catalogs, then the edits of the enabled rules in RULE_NAMES order
+// (release-age, release-age-exclude, packageManager, moving references to the canon catalog, the moon default branch,
+// copies of toolchain pins, action inputs). Order does not affect the result: planCatalogs counts needed entries by the
+// references after the move, so a second sync changes nothing. Insertions of different rules into one file do not depend
+// on each other: sync merges them into one list by offsets and they do not overlap — the rules do not edit the same value
+// (input names in the canon settings do not coincide, and the action input rule does not replace a literal under an
+// anchor or behind a reference). The insertion rules do not read the files the canon writes whole, so a canon write never
+// collides with insertions. sync applies the edits the exceptions left; the edits of one catalog-source pair share one
+// exception address and are not held separately. Exceptions are needed by those whose plan depends on what is held:
+// catalogs (references of a held pair stay on the old catalog), moving references (a pair is not moved onto a held canon
+// entry), pin copies (a held .prototools changes which pins they are compared with) and release-age-exclude entries (a
+// held minimumReleaseAge key will not be written, so it needs no entries); resolve suppresses the findings themselves.
 export function plan(repo: Repo, canon: Canon, exceptions: readonly Exception[] = []): Drift[] {
 	return [
 		...planFiles(repo, canon),
@@ -86,9 +86,9 @@ export function plan(repo: Repo, canon: Canon, exceptions: readonly Exception[] 
 	];
 }
 
-// Находки над снимком репозитория в порядке: план, нечитаемые файлы загрузчика, записи каталогов без правки,
-// находки «только отчёт» включённых правил в порядке RULE_NAMES. Находки групп правил добавляет checkRepo; все
-// вместе проходят через исключения, после них идут протухшие исключения.
+// Findings over the repository snapshot in this order: the plan, the loader's unreadable files, catalog entries without
+// an edit, the report-only findings of the enabled rules in RULE_NAMES order. checkRepo adds the findings of the rule
+// groups; all of them together pass through the exceptions, then come the stale exceptions.
 export function check(repo: Repo, canon: Canon, exceptions: Exception[]): Finding[] {
 	return resolveWith(repo, canon, exceptions, []);
 }
@@ -112,28 +112,28 @@ function resolveWith(
 	return [...r.findings, ...r.stale];
 }
 
-/** Таблица групп правил: имя из RULE_GROUPS → функция группы; имя без записи не компилируется. */
+/** Table of the rule groups: a name from RULE_GROUPS → the group function; a name without an entry does not compile. */
 export const RULE_GROUP_MODULES = {
 	peers: peersGroup,
 	'repo-rules': repoRulesGroup,
 	guardrails: guardrailsGroup,
 } satisfies Record<RuleGroup, RuleGroupModule<never>>;
-/** Порты `checkRepo`: порт группы выводится из её функции, нужен только включённой группе. */
+/** Ports of `checkRepo`: a group's port is derived from its function, only an enabled group needs it. */
 export type CheckPorts = GroupPorts<typeof RULE_GROUP_MODULES>;
-/** Входы прогона для групп правил: порты, окружение и значение --base. */
+/** Run inputs for the rule groups: ports, environment and the value of --base. */
 export interface CheckInputs {
 	ports: CheckPorts;
 	env: NodeJS.ProcessEnv;
 	base?: string;
 }
-/** Итог check: находки (блокируют, если не удержаны) и пометки (выход не меняют). */
+/** Result of check: findings (they block unless held) and notes (they do not change the exit code). */
 export interface CheckReport {
 	findings: Finding[];
 	notes: string[];
 }
 
-// Группы обходит runGroups в порядке canon.rules: каждая читает свой порт и отдаёт находки и пометки;
-// включённая группа без порта — ошибка. Находки групп проходят тот же resolve, что и правила над снимком.
+// runGroups walks the groups in canon.rules order: each reads its port and returns findings and notes;
+// an enabled group without a port is an error. Group findings pass the same resolve as the snapshot rules.
 export function checkRepo(
 	repoRoot: string,
 	canon: Canon,
@@ -141,7 +141,7 @@ export function checkRepo(
 	inputs: CheckInputs = { ports: {}, env: {} },
 ): CheckReport {
 	const repo = loadRepo(repoRoot, canon);
-	// База PR — одно значение на прогон: группы читают её готовой.
+	// The PR base is one value per run: the groups read it ready-made.
 	const ctx = { repoRoot, repo, env: inputs.env, prBase: prBase(inputs.base, inputs.env), canon };
 	const groups = runGroups(RULE_GROUP_MODULES, canon.rules, ctx, inputs.ports);
 	return {
@@ -155,9 +155,9 @@ export interface SyncResult {
 	held: Held<Drift>[];
 }
 
-// sync — тот же план, но удержанное исключением не применяется (почему — см. resolve):
-// исключение держит и check, и sync, сопоставление у них одно. Диск читается один раз, загрузчиком:
-// применитель берёт текущее содержимое из того же снимка.
+// sync is the same plan, but what an exception holds is not applied (why — see resolve):
+// an exception holds both check and sync, they match the same way. The disk is read once, by the loader:
+// the applier takes the current content from the same snapshot.
 export function syncRepo(repoRoot: string, canon: Canon, exceptions: Exception[]): SyncResult {
 	const repo = loadRepo(repoRoot, canon);
 	const result: SyncResult = { applied: [], held: [] };
@@ -165,7 +165,7 @@ export function syncRepo(repoRoot: string, canon: Canon, exceptions: Exception[]
 		if (isHeld(d)) result.held.push(d);
 		else result.applied.push(d);
 	}
-	// Правки собираются по файлу: применитель пишет файл не больше одного раза.
+	// Edits are collected per file: the applier writes a file at most once.
 	applyChanges(
 		repoRoot,
 		result.applied.map((d) => d.change),

@@ -7,27 +7,27 @@ import {
 	type Unavailable,
 } from './guardrails-tool.ts';
 
-// Окружение запуска shellcheck без SHELLCHECK_OPTS: переменная подменяет порог и флаги, и чужая
-// настройка из окружения сделала бы прогон другим, чем у соседа. Вход не меняется.
+// Environment of a shellcheck run without SHELLCHECK_OPTS: the variable replaces the threshold and flags, and a
+// foreign setting from the environment would make the run differ from the neighbour's. The input is not modified.
 export function shellcheckEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 	const out = { ...env };
 	delete out.SHELLCHECK_OPTS;
 	return out;
 }
 
-// Уровни ниже порога: `info` и `style` не находка. Общий порог группы: им же пользуется actionlint
-// для shellcheck внутри себя. Любой другой уровень (и незнакомый) — находка.
+// Levels below the threshold: `info` and `style` are not findings. The common threshold of the group: actionlint uses it
+// too for the shellcheck inside it. Any other level (an unknown one too) is a finding.
 export const QUIET_LEVELS: ReadonlySet<string> = new Set(['info', 'style']);
 
-// Без -x, -S и --norc: решения репозитория (.shellcheckrc, директивы) действуют, порог — в разборе.
-// `--` перед путями: файл с именем `-x` или `--norc` в корне не должен читаться как флаг.
+// Without -x, -S and --norc: the repository's decisions (.shellcheckrc, directives) apply, the threshold is in parsing.
+// `--` before the paths: a file named `-x` or `--norc` in the root must not be read as a flag.
 export function shellcheckArgv(files: readonly string[]): string[] {
 	return ['-f', 'json1', '--', ...files];
 }
 
 const SHAPE = 'output has an unexpected shape: comments';
 
-// Разбор json1: код 0 и 1 — вывод, прочее — недоступность. stderr при разобранном выводе не читается.
+// Parsing json1: codes 0 and 1 are output, anything else is unavailability. With parsed output stderr is not read.
 export function parseShellcheck(run: GuardrailRun): ToolViolation<'shellcheck'>[] | Unavailable {
 	if (run.code !== 0 && run.code !== 1) return { unavailable: failureReason(run) };
 	let data: unknown;

@@ -8,9 +8,9 @@ import type { Change } from './findings.ts';
 import { spliceText } from './text-edits.ts';
 import { deleteEntry, within, YAML_OUTPUT } from './yaml-delete.ts';
 
-// Удаления идут по исходному тексту, записи — после них и через yaml: он переносит комментарий из
-// строки ключа на свою строку, и удаление следом приняло бы его за комментарий записи. Итог тот же,
-// что у порядка «записи, потом удаления»: запись под удаляемым путём не выполняется.
+// Deletions work on the source text, writes come after them and go through yaml: it moves a comment from the line
+// of a key to a line of its own, and a deletion that followed would take it for the entry's comment. The result is the
+// same as with the order "writes, then deletions": a write under a deleted path is not performed.
 function renderYaml(file: string, current: string, changes: Change[]): string {
 	const deletes = changes.flatMap((c) => (c.kind === 'yaml-delete' ? [c.path] : []));
 	const writes = changes.flatMap((c) =>
@@ -27,33 +27,33 @@ function renderYaml(file: string, current: string, changes: Change[]): string {
 	if (writes.length === 0) return text;
 
 	const doc: Document = parseDocument(text);
-	// Документ с `---`, опустевший от удалений, держит null-скаляр: setIn в такой не пишет.
+	// A document with `---` emptied by the deletions holds a null scalar: setIn does not write into one.
 	const top = doc.contents;
 	if (isScalar(top) && top.value === null) {
 		const map = doc.createNode({});
-		// yaml держит комментарии опустевшего документа на этом скаляре.
+		// yaml keeps the comments of an emptied document on this scalar.
 		map.commentBefore = [top.commentBefore, top.comment].filter(Boolean).join('\n') || null;
 		doc.contents = map;
 	}
 	for (const c of writes) {
-		// Ключ без значения на пути записи (был таким или опустел от удаления): setIn в такой не пишет.
+		// A key without a value on the write path (it was so or was emptied by a deletion): setIn does not write into one.
 		for (let depth = 1; depth < c.path.length; depth++) {
 			const at = c.path.slice(0, depth);
 			const node = doc.getIn(at, true);
 			if (!isScalar(node) || node.value !== null) continue;
 			const map = doc.createNode({});
-			// Комментарий из строки ключа встаёт над записью, а не под ней.
+			// The comment from the key's line goes above the entry, not below it.
 			map.commentBefore = [node.commentBefore, node.comment].filter(Boolean).join('\n') || null;
 			map.anchor = node.anchor;
 			doc.setIn(at, map);
 		}
-		// setIn создаёт недостающие узлы и не трогает соседей и их комментарии.
+		// setIn creates the missing nodes and does not touch the neighbours or their comments.
 		if (c.kind === 'yaml-set') doc.setIn(c.path, c.value);
 		else {
 			const node = doc.getIn(c.path, true);
 			if (isSeq(node)) node.add(doc.createNode(c.value));
 			else if (node === undefined || (isScalar(node) && node.value === null)) {
-				// yaml держит комментарии пустого ключа на null-скаляре: переносим на новую последовательность.
+				// yaml keeps the comments of an empty key on the null scalar: move them to the new sequence.
 				const seq = doc.createNode([c.value]);
 				if (node?.comment) seq.comment = node.comment;
 				if (node?.commentBefore) seq.commentBefore = node.commentBefore;
@@ -65,23 +65,23 @@ function renderYaml(file: string, current: string, changes: Change[]): string {
 }
 
 function renderFile(file: string, current: string | undefined, changes: Change[]): string {
-	// Список по файлу не бывает пустым: правки группирует renderChanges.
+	// A file's list is never empty: renderChanges groups the changes.
 	const first = changes[0] as Change;
-	// Совместимость по формату файла: yaml-set, yaml-append и yaml-delete — один формат.
+	// Compatibility by file format: yaml-set, yaml-append and yaml-delete are one format.
 	const format = (c: Change) =>
 		c.kind === 'yaml-append' || c.kind === 'yaml-delete' ? 'yaml-set' : c.kind;
 	if (changes.some((c) => format(c) !== format(first))) {
 		throw new Error(`conflicting changes for ${file}`);
 	}
 	if (first.kind === 'write') {
-		// Несколько write в один файл: побеждает последний (дубликат dest ловит canon.test.ts).
+		// Several writes to one file: the last one wins (canon.test.ts catches a duplicate dest).
 		let content = '';
 		for (const c of changes) if (c.kind === 'write') content = c.content;
 		return content;
 	}
 	if (first.kind === 'splice') {
 		if (current === undefined) throw new Error(`${file}: splice needs the file`);
-		// Правки splice разных находок одного файла — один список смещений в исходном тексте.
+		// The splice edits of different findings of one file are one list of offsets into the source text.
 		const edits = changes.flatMap((c) => (c.kind === 'splice' ? c.edits : []));
 		try {
 			return spliceText(current, edits);
@@ -92,13 +92,13 @@ function renderFile(file: string, current: string | undefined, changes: Change[]
 	if (format(first) === 'yaml-set') return renderYaml(file, current ?? '', changes);
 	let text = current ?? '';
 	for (const c of changes) {
-		// modify+applyEdits меняет только значение поля: отступы и порядок ключей остаются.
+		// modify+applyEdits changes only the value of the field: indentation and key order stay.
 		if (c.kind === 'json-set') text = applyEdits(text, modify(text, c.path, c.value, {}));
 	}
 	return text;
 }
 
-// Чистая часть: текущее содержимое (undefined — файла нет) + правки → итог по одному на файл.
+// The pure part: current content (undefined — no file) + changes → one result per file.
 export function renderChanges(
 	current: ReadonlyMap<string, string | undefined>,
 	changes: readonly Change[],
@@ -110,8 +110,8 @@ export function renderChanges(
 	return out;
 }
 
-// Текущее содержимое берётся из снимка репозитория (нет ключа — нет файла), диск не читается;
-// не больше одной записи на файл.
+// The current content comes from the repository snapshot (no key — no file), the disk is not read;
+// at most one write per file.
 export function applyChanges(
 	root: string,
 	changes: readonly Change[],

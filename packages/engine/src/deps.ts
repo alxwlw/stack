@@ -3,7 +3,7 @@ import { canonGroups, orList } from './catalog-refs.ts';
 import type { Finding } from './findings.ts';
 import { DEPENDABOT_CONFIGS, type Repo, WORKSPACE_FILE } from './repo.ts';
 
-// Только при pnpm-workspace.yaml: без него каталогов нет, и inline-версия — единственный способ.
+// Only with pnpm-workspace.yaml: without it there are no catalogs, and an inline version is the only way.
 export function checkInlineVersions(repo: Repo, canon: Canon): Finding[] {
 	if (!repo.paths.has(WORKSPACE_FILE)) return [];
 	const groups = canonGroups(canon);
@@ -45,8 +45,8 @@ export function checkEnginesNode(repo: Repo, canon: Canon): Finding[] {
 	];
 }
 
-// Пресет канона выключает Renovate для всего, что двигает sync — без него бот и rollout перетягивают одни
-// версии. Строку подключения называет канон параметром правила. Профиль не важен.
+// The canon preset disables Renovate for everything sync moves — without it the bot and rollout pull the same
+// versions in opposite directions. The canon names the line to include in the rule parameter. The profile does not matter.
 export function checkRenovatePreset(repo: Repo, canon: Canon, preset: string): Finding[] {
 	const { renovate } = repo;
 	const { command } = canon.settings;
@@ -59,7 +59,7 @@ export function checkRenovatePreset(repo: Repo, canon: Canon, preset: string): F
 			},
 		];
 	}
-	// Конфиг не разобрался: находка unreadable-file уже в repo.unreadable.
+	// The config did not parse: the unreadable-file finding is already in repo.unreadable.
 	if (renovate.config === undefined) return [];
 	const { config } = renovate;
 	const ext =
@@ -77,8 +77,8 @@ export function checkRenovatePreset(repo: Repo, canon: Canon, preset: string): F
 			];
 }
 
-// Renovate — единственный бот канона: второй бот открывал бы те же PR, а dependabot не умеет
-// выключить каталоги канона или .prototools.
+// Renovate is the only bot of the canon: a second bot would open the same PRs, and dependabot cannot
+// switch off the canon's catalogs or .prototools.
 export function checkDependabot(repo: Repo): Finding[] {
 	return DEPENDABOT_CONFIGS.filter((p) => repo.paths.has(p)).map((p) => ({
 		code: 'dependabot-config',

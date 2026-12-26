@@ -2,15 +2,15 @@ import type { Canon } from './canon.ts';
 import type { Drift } from './findings.ts';
 import type { Repo } from './repo.ts';
 
-// Один проход и один предикат дрейфа для check и sync: check печатает план, sync его применяет,
-// поэтому «после sync — check зелёный» для файлов выполняется по построению.
+// One pass and one drift predicate for check and sync: check prints the plan, sync applies it,
+// so "after sync, check is green" holds for files by construction.
 export function planFiles(repo: Repo, canon: Canon): Drift[] {
 	const plan: Drift[] = [];
 	for (const f of canon.files) {
-		// create-if-absent принадлежит репозиторию после первого засева: расхождением считается
-		// только отсутствие (как у existsSync: каталог и нечитаемый файл на месте — не отсутствие),
-		// содержимое не трогаем. Засев с альтернативами: репо уже держит тот же конфиг под другим
-		// законным именем.
+		// create-if-absent belongs to the repository after the first seeding: only absence counts as a difference
+		// (as with existsSync: a directory and an unreadable file in place are not absence),
+		// the content is not touched. Seeding with alternatives: the repo already keeps the same config under another
+		// legitimate name.
 		if (
 			f.strategy === 'create-if-absent' &&
 			[f.dest, ...(f.satisfiedBy ?? [])].some((p) => repo.paths.has(p))

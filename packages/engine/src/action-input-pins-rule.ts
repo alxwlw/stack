@@ -10,10 +10,10 @@ import type { Repo } from './repo.ts';
 import type { TextEdit } from './text-edits.ts';
 import { pinFiles } from './toolchain-pins-rule.ts';
 
-// Пустая запись печатается как "", чтобы находка не оканчивалась пробелом.
+// An empty value is printed as "" so that the finding does not end with a space.
 const shown = (found: string): string => (found === '' ? '""' : found);
 
-// Расхождения workflow-файлов по порядку путей: у каждого файла — те, что заменяются, и те, что правят руками.
+// Mismatches of the workflow files in path order: each file has those that get replaced and those fixed by hand.
 function mismatchesByFile(repo: Repo, canon: Canon, params: ActionInputPinParams) {
 	return pinFiles(repo, canon)
 		.filter((f) => f.kind === 'workflow')
@@ -21,7 +21,7 @@ function mismatchesByFile(repo: Repo, canon: Canon, params: ActionInputPinParams
 		.filter((f) => f.found.length > 0);
 }
 
-/** Находки со вставками: вход шага расходится с версией канона и значение можно заменить; не больше одной на файл. */
+/** Findings with insertions: a step input differs from the canon version and the value can be replaced; at most one per file. */
 export function planActionInputPins(
 	repo: Repo,
 	canon: Canon,
@@ -55,8 +55,8 @@ export function planActionInputPins(
 	return drifts;
 }
 
-// Текст находки без правки: нет входа, простое значение под якорем (его могут читать другие места)
-// или не простое значение.
+// Text of a finding without an edit: there is no input, a plain value sits under an anchor (other places may read it)
+// or the value is not plain.
 function manualMessage(m: InputMismatch): string {
 	const wanted = wantedValue(m.pin);
 	const at = `the "${m.pin.input}" input of ${m.pin.action} (line ${m.line})`;
@@ -69,7 +69,7 @@ function manualMessage(m: InputMismatch): string {
 	return `${at} is not a plain value, the canon sets ${wanted}: set it by hand`;
 }
 
-/** Находки без правки: у шага нет входа или значение не заменить вставкой; не больше одной на файл. */
+/** Findings without an edit: a step has no input or the value cannot be replaced by an insertion; at most one per file. */
 export function checkActionInputPins(
 	repo: Repo,
 	canon: Canon,

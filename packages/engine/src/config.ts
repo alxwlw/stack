@@ -6,9 +6,9 @@ import { type Node, type ParseError, parseTree } from 'jsonc-parser';
 import type { CanonSettings } from './canon-settings.ts';
 import { type Exception, exceptionProblem, exceptionSchema } from './exceptions.ts';
 
-// Допустимые ключи верхнего уровня файла настроек потребителя; schema.json описывает тот же набор.
+// Allowed top-level keys of the consumer's settings file; schema.json describes the same set.
 export const CONFIG_KEYS = ['$schema', 'profile', 'with', 'exceptions'] as const;
-// Имя профиля из настроек канона; список проверяют читатели, не tsc.
+// A profile name from the canon settings; the list is checked by readers, not by tsc.
 export type Profile = string;
 
 export interface StackConfig {
@@ -19,8 +19,8 @@ export interface StackConfig {
 
 export class StackConfigError extends Error {}
 
-// Значение узла дерева разбора. parse из jsonc-parser пишет obj[key] = value: ключ __proto__ подменял бы
-// прототип, а скаляр терялся; здесь объект собирается собственными свойствами, и __proto__ — обычный ключ.
+// The value of a parse tree node. parse from jsonc-parser writes obj[key] = value: a __proto__ key would replace the
+// prototype, and a scalar would be lost; here the object is built from own properties, and __proto__ is an ordinary key.
 function nodeValue(node: Node): unknown {
 	if (node.type === 'object') {
 		return Object.fromEntries(
@@ -50,8 +50,8 @@ export function readStackConfig(repoRoot: string, settings: CanonSettings): Stac
 		throw new StackConfigError(`${configFile}: top level must be an object`);
 	}
 	const top = raw as Record<string, unknown>;
-	// Форму файла заявляют CONFIG_KEYS, профили настроек канона и EXCEPTION_SHAPES, schema.json строится из них: лишний
-	// ключ — опечатка, а не расширение.
+	// The shape of the file is declared by CONFIG_KEYS, the profiles of the canon settings and EXCEPTION_SHAPES, schema.json
+	// is built from them: an extra key is a typo, not an extension.
 	const unknownKey = Object.keys(top).find((k) => !(CONFIG_KEYS as readonly string[]).includes(k));
 	if (unknownKey !== undefined) {
 		throw new StackConfigError(
@@ -67,7 +67,7 @@ export function readStackConfig(repoRoot: string, settings: CanonSettings): Stac
 			`${configFile}: profile="${String(profile)}", expected one of: ${profiles.join(', ')}`,
 		);
 	}
-	// Умолчание — только для отсутствующего ключа: null схема запрещает так же, как не-массив.
+	// The default is only for an absent key: the schema forbids null just like a non-array.
 	const groups = top.with === undefined ? [] : top.with;
 	if (!Array.isArray(groups) || groups.some((g) => typeof g !== 'string')) {
 		throw new StackConfigError(`${configFile}: "with" must be an array of strings`);
@@ -86,8 +86,8 @@ export function readStackConfig(repoRoot: string, settings: CanonSettings): Stac
 	};
 }
 
-// JSON Schema файла для редактора: строится из тех же констант, что читатель. `schema.json` пакета канона владельца
-// равен её результату (тест — на стороне канона). Свойство без ключа в CONFIG_KEYS и ключ без свойства не проходят tsc.
+// The JSON Schema of the file for editors: built from the same constants as the reader. `schema.json` of the owner's
+// canon package equals its result (the test is on the canon side). A property without a key in CONFIG_KEYS and a key without a property do not pass tsc.
 export function stackConfigSchema(
 	settings: CanonSettings,
 	groups: readonly string[],

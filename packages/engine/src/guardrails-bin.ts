@@ -1,6 +1,6 @@
-// Бинарник инструмента группы ровно версии пина `.prototools`: путь из переменной или из
-// `proto bin`, затем всегда проба версии. Только она ловит недоверенный `.prototools` (proto молча
-// игнорирует пины) и устаревшую переменную. Что искать и как читать версию — в записи (`ProtoBinary`).
+// The binary of a group tool at exactly the version of the `.prototools` pin: the path from a variable or from
+// `proto bin`, then always a version probe. Only the probe catches an untrusted `.prototools` (proto silently
+// ignores the pins) and a stale variable. What to look for and how to read the version is in the entry (`ProtoBinary`).
 
 import { parsePins } from './canon.ts';
 import type { GuardrailLaunch } from './guardrails-port.ts';
@@ -47,8 +47,8 @@ function ndjsonMessage(line: string): { type?: unknown; message?: unknown } | un
 	}
 }
 
-// `proto bin` печатает голый путь или NDJSON (в окружении агента): путь — message последней строки,
-// ошибка — message первой строки с type "error".
+// `proto bin` prints a bare path or NDJSON (in an agent's environment): the path is the message of the last line,
+// the error is the message of the first line with type "error".
 export function protoBinPath(run: GuardrailRun): string | Unavailable {
 	const lines = run.out.split('\n').filter((l) => l.trim() !== '');
 	if (run.code !== 0) {

@@ -4,7 +4,7 @@ import { basename, extname, join } from 'node:path';
 import { failureReason, type GuardrailRun, type Unavailable } from './guardrails-tool.ts';
 import { pinSiteKind, WORKFLOW_FILE } from './toolchain-pins.ts';
 
-// Отслеживаемые файлы: `git ls-files -z` в корне репозитория, зовётся как run('git', TRACKED_FILES_ARGV).
+// Tracked files: `git ls-files -z` in the repository root, called as run('git', TRACKED_FILES_ARGV).
 export const TRACKED_FILES_ARGV: readonly string[] = ['ls-files', '-z'];
 
 const SHELLS = new Set(['sh', 'bash', 'dash', 'ksh']);
@@ -15,7 +15,7 @@ export function trackedFiles(run: GuardrailRun): string[] | Unavailable {
 	return run.out.split('\0').filter((p) => p !== '');
 }
 
-// Обычные файлы на диске: удалённые из рабочего дерева, симлинки и gitlink выпадают.
+// Regular files on disk: those deleted from the working tree, symlinks and gitlinks drop out.
 export function regularFiles(root: string, paths: readonly string[]): string[] {
 	return paths.filter((p) => {
 		try {
@@ -30,20 +30,20 @@ export function workflowFiles(paths: readonly string[]): string[] {
 	return paths.filter((p) => WORKFLOW_FILE.test(p));
 }
 
-// Dockerfile любого вида (имя целиком, с суффиксом или с префиксом, как у pinSiteKind) в порядке
-// входа; без SKIP: отслеживаемый Dockerfile в любом каталоге — вход.
+// A Dockerfile of any kind (the whole name, with a suffix or with a prefix, as in pinSiteKind) in input
+// order; without SKIP: a tracked Dockerfile in any directory is input.
 export function dockerfiles(paths: readonly string[]): string[] {
 	return paths.filter((p) => pinSiteKind(p) === 'dockerfile');
 }
 
-// YAML-файлы по `yaml-files` канона yamllint: basename оканчивается на .yaml или .yml (регистр
-// важен), порядок входа.
+// YAML files by the `yaml-files` of the canon yamllint config: the basename ends with .yaml or .yml (case
+// matters), input order.
 export function yamlFiles(paths: readonly string[]): string[] {
 	return paths.filter((p) => /\.ya?ml$/.test(basename(p)));
 }
 
-// Markdown-файлы по `globs` канона markdownlint-cli2: basename оканчивается на .md или .mdx (регистр
-// важен), порядок входа.
+// Markdown files by the `globs` of the canon markdownlint-cli2 config: the basename ends with .md or .mdx (case
+// matters), input order.
 export function markdownFiles(paths: readonly string[]): string[] {
 	return paths.filter((p) => /\.mdx?$/.test(basename(p)));
 }

@@ -3,11 +3,11 @@ import { spawnSync } from 'node:child_process';
 import { GUARDRAIL_TOOLS, type GuardrailTool } from './guardrails-list.ts';
 import type { GuardrailRun, GuardrailToolModule } from './guardrails-tool.ts';
 
-// Общие типы группы guardrails. Внешние вызовы идут через один порт: боевой адаптер — spawnRunner
-// ниже, окружение каждого вызова передаёт обход, тесты подставляют значения.
+// Common types of the guardrails group. External calls go through one port: the production adapter is spawnRunner
+// below, the walk passes the environment of every call, tests substitute values.
 
-// cwd — каталог процесса; без него корень репозитория (spawnRunner). env — полное окружение
-// запуска: порт его не правит.
+// cwd is the working directory of the run; without it the repository root (spawnRunner). env is the full environment
+// of the launch: the port does not edit it.
 export type GuardrailRunner = (
 	cmd: string,
 	argv: string[],
@@ -15,7 +15,7 @@ export type GuardrailRunner = (
 	env: NodeJS.ProcessEnv,
 ) => GuardrailRun;
 
-// Запуск с окружением группы (его собирает обход); extra идёт поверх.
+// Launch with the group's environment (the walk builds it); extra goes on top.
 export type GuardrailLaunch = (
 	cmd: string,
 	argv: string[],
@@ -25,20 +25,20 @@ export type GuardrailLaunch = (
 
 export interface GuardrailsPort {
 	run: GuardrailRunner;
-	// Окружение прогона без поправок инструментов.
+	// Run environment without the tools' corrections.
 	env: NodeJS.ProcessEnv;
 }
 
-// То, что ставит proto и что экспортирует setup action (пути *_BIN): записи списка, чей бинарник —
-// пин proto под своим именем. Порядок списка.
+// What proto installs and what the setup action exports (the *_BIN paths): list entries whose binary is
+// a proto pin under their own name. List order.
 export const PROTO_GUARDRAIL_TOOLS: readonly GuardrailTool[] = (
 	GUARDRAIL_TOOLS as readonly GuardrailToolModule[]
 )
 	.filter((t) => 'proto' in t.binary && t.binary.proto === t.name)
 	.map((t) => t.name as GuardrailTool);
 
-// Адаптер порта: процесс в корне репозитория (или в cwd вызова) с данным окружением как есть.
-// Не запустился — код -1 и причина в stderr.
+// The port adapter: the command runs in the repository root (or in the call's cwd) with the given environment as is.
+// It did not start — code -1 and the reason in stderr.
 export function spawnRunner(root: string): GuardrailRunner {
 	return (cmd, argv, cwd, env) => {
 		const r = spawnSync(cmd, argv, {

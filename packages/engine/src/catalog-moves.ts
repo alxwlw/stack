@@ -1,6 +1,6 @@
-// Пары «чужой каталог + пакет канона»: ссылки package.json на пакет из каталога, в котором канон его не держит, и запись
-// пакета там. sync переводит пару в каталог канона целиком (все ссылки и запись) или не трогает её: у всех находок
-// пары один адрес исключения, поэтому resolve либо удерживает их все, либо ни одной.
+// Pairs "foreign catalog + canon package": package.json references to a package from a catalog in which the canon does
+// not keep it, and the entry of the package there. sync moves a pair to the canon catalog as a whole (all references
+// and the entry) or leaves it alone: all findings of a pair share one exception address, so resolve holds all or none.
 import { type Document, isScalar, type YAMLMap } from 'yaml';
 
 import type { Canon } from './canon.ts';
@@ -23,24 +23,24 @@ import { type Drift, type Finding, isDrift } from './findings.ts';
 import { type Repo, WORKSPACE_FILE } from './repo.ts';
 import { deletable } from './yaml-delete.ts';
 
-// Версия целиком или её начало (`8`, `8.3`), перед ней — `^` или `~`.
+// A whole version or its beginning (`8`, `8.3`), optionally preceded by `^` or `~`.
 const VERSION = /^[\^~]?(\d+)(?:\.(\d+)(?:\.\d+(?:[-+][\w.+-]+)?)?)?$/;
 
-// Линия версии: мажор, у нулевого — вместе с минором; undefined — не версия, другой диапазон или `0` без минора.
+// Version line: the major, and for a zero major together with the minor; undefined — not a version, another range or `0` without a minor.
 function lineOf(version: string): string | undefined {
 	const [, major, minor] = VERSION.exec(version) ?? [];
 	if (major !== '0') return major;
 	return minor === undefined ? undefined : `0.${minor}`;
 }
 
-/** Тот же мажор; для 0.x — ещё и тот же минор. Не версия и не простой диапазон (`^`, `~`) — false. */
+/** Same major; for 0.x also the same minor. Not a version and not a simple range (`^`, `~`) — false. */
 export function sameLine(a: string, b: string): boolean {
 	const line = lineOf(a);
 	return line !== undefined && line === lineOf(b);
 }
 
-// Каталоги pnpm-workspace.yaml с путём к каждому: `catalog` (его имя — `default`), затем `catalogs.<имя>` в порядке
-// файла. Документ, верх которого не словарь, каталогов не даёт.
+// The catalogs of pnpm-workspace.yaml with the path to each: `catalog` (its name is `default`), then `catalogs.<name>`
+// in file order. A document whose top is not a map yields no catalogs.
 function catalogsOf(repo: Repo): { catalog: string; at: string[]; map: YAMLMap }[] {
 	const top = mapOf(repo.workspace?.contents, repo);
 	const single = mapOf(top?.get('catalog', true), repo);
@@ -56,8 +56,8 @@ function catalogsOf(repo: Repo): { catalog: string; at: string[]; map: YAMLMap }
 	];
 }
 
-// Запись пакета канона в каталоге, в котором канон его не держит. path — её место в pnpm-workspace.yaml, own —
-// группы канона с этим пакетом.
+// An entry of a canon package in a catalog where the canon does not keep it. path is its place in pnpm-workspace.yaml,
+// own the canon groups that have this package.
 interface ForeignEntry {
 	catalog: string;
 	name: string;
@@ -82,8 +82,8 @@ function foreignEntries(
 	);
 }
 
-// Зависит ли от пары `overrides`: он меняет версию у всего графа, и такую пару переводят руками. `$имя` берёт ссылку
-// корневого package.json: вместе с ней перевод сменил бы и версию в overrides.
+// Whether `overrides` depends on the pair: it changes the version for the whole graph, and such a pair is moved by hand.
+// `$name` takes the reference of the root package.json: moving it would also change the version in overrides.
 function inOverrides(repo: Repo, { catalog, name }: ForeignEntry): boolean {
 	return overrideEntries(repo).some(({ key, value }) => {
 		const from = value.startsWith('$') ? value.slice(1) : undefined;
@@ -93,9 +93,9 @@ function inOverrides(repo: Repo, { catalog, name }: ForeignEntry): boolean {
 	});
 }
 
-// Возьмёт ли переведённая ссылка запись канона. Нет, если каталог канона стоит ссылкой YAML (записать в него нельзя)
-// или запись держит исключение: она не появится или останется на своей версии. Исключение, суженное до catalog-drift,
-// держит и запись, которой ещё нет: иначе ненужная запись под ним ушла бы как лишняя, и пару перевёл бы второй sync.
+// Whether the moved reference will get the canon's entry. No, if the canon catalog is a YAML alias (it cannot be written
+// into) or an exception holds the entry: it will not appear or will stay at its version. An exception narrowed to
+// catalog-drift holds a missing entry too: else the unneeded one under it would go as extra and a second sync would move the pair.
 function writable(
 	repo: Repo,
 	catalog: string,
@@ -107,7 +107,7 @@ function writable(
 	return !shared && !holdsItem(exceptions, { catalog, name, present, needed: true });
 }
 
-// Каталог канона, в который sync переводит пару этой записи; undefined — пара остаётся отчётом без правки.
+// The canon catalog to which sync moves this entry's pair; undefined — the pair stays a report without an edit.
 function targetOf(
 	repo: Repo,
 	canon: Canon,
@@ -117,10 +117,10 @@ function targetOf(
 ): string | undefined {
 	const { catalog, name, version, path, own } = entry;
 	const to = own[0] as string;
-	// Запись прочитана — значит, файл есть и разобран.
+	// The entry has been read, so the file exists and is parsed.
 	const doc = repo.workspace as Document;
 	const text = repo.files.get(WORKSPACE_FILE) as string;
-	// Каталог `default` пишут двумя ключами: `catalog` и `catalogs.default`.
+	// The `default` catalog is written with two keys: `catalog` and `catalogs.default`.
 	const alone = entries.every((e) => e === entry || e.catalog !== catalog || e.name !== name);
 	const moves =
 		alone &&
@@ -134,8 +134,8 @@ function targetOf(
 }
 
 /**
- * Находки всех пар: сначала ссылки, затем записи чужих каталогов. У пары, которую sync переведёт, они с правкой
- * (Drift), у остальных — без.
+ * Findings of all pairs: references first, then the entries of foreign catalogs. For a pair that sync will move they
+ * carry an edit (Drift), for the others they do not.
  */
 export function pairFindings(
 	repo: Repo,
@@ -149,7 +149,7 @@ export function pairFindings(
 	for (const { catalog, name, file, section } of catalogRefs(repo)) {
 		const own = groups.get(name);
 		if (section === 'overrides' || own === undefined || own.includes(catalog)) continue;
-		// Ссылка как написана: `catalog:`, пробелы вокруг имени.
+		// The reference as written: `catalog:`, spaces around the name.
 		const spec = String(Reflect.get(repo.packages.get(file)?.[section] as object, name));
 		const finding: Finding = {
 			code: 'catalog-source',
@@ -187,7 +187,7 @@ export function pairFindings(
 	return out;
 }
 
-/** Правки всех переводимых пар: ссылки в package.json и удаление записи чужого каталога, код catalog-source. */
+/** Edits of all movable pairs: references in package.json and removal of the foreign catalog entry, code catalog-source. */
 export function planCatalogMoves(
 	repo: Repo,
 	canon: Canon,
@@ -196,7 +196,7 @@ export function planCatalogMoves(
 	return pairFindings(repo, canon, exceptions).filter(isDrift);
 }
 
-/** catalogRefs(repo) после правок planCatalogMoves, которые исключения не удержали; остальные ссылки прежние. */
+/** catalogRefs(repo) after the edits of planCatalogMoves that exceptions did not hold; the other references are unchanged. */
 export function refsAfterMoves(
 	repo: Repo,
 	canon: Canon,

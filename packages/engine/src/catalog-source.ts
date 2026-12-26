@@ -5,8 +5,8 @@ import type { Exception } from './exceptions.ts';
 import { type Finding, isDrift } from './findings.ts';
 import { type Repo, WORKSPACE_FILE } from './repo.ts';
 
-// Годится ли значение записи `overrides` для пакета канона из групп `own`: ссылка на его группу, версия канона
-// или `workspace:…`.
+// Whether the value of an `overrides` entry is fine for a canon package of the `own` groups: a reference to its group,
+// the canon version or `workspace:…`.
 function fits(value: string, name: string, own: readonly string[], canon: Canon): boolean {
 	if (value.startsWith('workspace:')) return true;
 	const catalog = catalogRef(value);
@@ -14,8 +14,8 @@ function fits(value: string, name: string, own: readonly string[], canon: Canon)
 	return own.some((group) => String(canon.catalogs[group]?.[name]) === value);
 }
 
-// Запись `overrides` с ключом — именем пакета канона. Годится то, что принимает fits, и `$<то же имя>`,
-// когда значение из корневого package.json само проходит fits (pnpm читает `$имя` через него).
+// An `overrides` entry whose key is a canon package name. Fine is what fits accepts, and `$<the same name>`
+// when the value from the root package.json passes fits itself (pnpm reads `$name` through it).
 function overrideFinding(
 	file: string,
 	path: string,
@@ -43,8 +43,8 @@ function overrideFinding(
 	};
 }
 
-// Записи `overrides`. Ключи не из имён пакетов канона (`родитель>пакет`, `пакет@версия`) не читаются: по ним
-// в таблице групп нет записи.
+// The `overrides` entries. Keys that are not canon package names (`parent>package`, `package@version`) are not read:
+// the group table has no record for them.
 function checkOverrides(
 	repo: Repo,
 	canon: Canon,
@@ -57,8 +57,8 @@ function checkOverrides(
 }
 
 /**
- * Пакеты канона, взятые не из каталога канона, которые правят руками: пары, которые sync не переводит (ссылки в
- * package.json и записи чужих каталогов), затем `overrides`. Переводимые пары отдаёт planCatalogMoves.
+ * Canon packages not taken from the canon catalog that are fixed by hand: pairs sync does not move (references in
+ * package.json and entries of foreign catalogs), then `overrides`. The movable pairs come from planCatalogMoves.
  */
 export function checkCatalogSource(
 	repo: Repo,

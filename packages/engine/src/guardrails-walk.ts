@@ -1,6 +1,6 @@
-// Общий обход группы guardrails: один проход по записям списка вместо ветки на инструмент.
-// Записи (`GuardrailToolModule`) говорят, что искать и как читать; обход — как искать, когда копировать
-// и в каком порядке запускать. Имён инструментов здесь нет. Всё внешнее — через порт.
+// The common walk of the guardrails group: one pass over the list entries instead of a branch per tool.
+// The entries (`GuardrailToolModule`) say what to look for and how to read it; the walk — how to search, when to copy
+// and in what order to run. There are no tool names here. Everything external goes through the port.
 
 import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -37,8 +37,8 @@ export interface GuardrailsInput {
 	prBase: PrBase;
 }
 
-// Окружение запуска группы: окружение прогона с поправками записей списка в его порядке.
-// Вход не меняется.
+// The environment of the group's launches: the run environment with the corrections of the list entries in list order.
+// The input is not modified.
 export function launchEnvironment(
 	tools: readonly GuardrailToolModule[],
 	env: NodeJS.ProcessEnv,
@@ -46,10 +46,10 @@ export function launchEnvironment(
 	return tools.reduce((acc, tool) => tool.environment?.(acc) ?? acc, env);
 }
 
-// Копия файлов в новый каталог по тем же относительным путям: инструмент, которому нужен один каталог
-// как вход, получает его целиком, а cwd решает, где он ищет свои файлы настроек. Сбой — каталог удалён и `unavailable`;
-// каталог удаляет вызывающий. Пути присоединяются к каталогу копии без проверки, что они остаются внутри
-// него: вход — только вывод regularFiles.
+// A copy of the files into a new directory at the same relative paths: a tool that needs one directory as input gets it
+// whole, and cwd decides where it looks for its settings files. On failure the directory is removed and `unavailable` is returned;
+// the caller removes the directory. Paths are joined to the copy directory without a check that they stay inside
+// it: the input is only the output of regularFiles.
 export function copyTracked(
 	root: string,
 	files: readonly string[],
@@ -59,7 +59,7 @@ export function copyTracked(
 	try {
 		dir = mkdtempSync(join(tmpRoot(env), 'stack-gitleaks-'));
 	} catch (e) {
-		// Каталога нет, удалять нечего: нет или недоступен TMPDIR — недоступность, а не исключение.
+		// There is no directory, nothing to remove: TMPDIR is missing or inaccessible — unavailability, not an exception.
 		return { unavailable: `copy: ${e instanceof Error ? e.message : String(e)}` };
 	}
 	for (const path of files) {
@@ -75,15 +75,15 @@ export function copyTracked(
 	return { dir };
 }
 
-// Пометка недоступности по копии называет пути репозитория: `<copy>/` и `<realpath(copy)>/` убраны,
-// оставшееся имя каталога — `.`. Длинная форма первой: на macOS копия `/tmp/X` — часть пути
-// `/private/tmp/X`, и короткая первой исказила бы длинную.
+// The unavailability note about the copy names repository paths: `<copy>/` and `<realpath(copy)>/` are removed, a
+// remaining directory name is `.`. The long form first: on macOS the copy `/tmp/X` is part of the path
+// `/private/tmp/X`, and the short one first would distort the long one.
 export function inRepoTerms(reason: string, copy: string): string {
 	let real = copy;
 	try {
 		real = realpathSync(copy);
 	} catch {
-		// каталога нет — остаётся форма `dir`
+		// the directory is gone — the form `dir` remains
 	}
 	const forms = [...new Set([real, copy])].sort((a, b) => b.length - a.length);
 	let out = reason;
@@ -96,7 +96,7 @@ function isUnavailable(v: object): v is Unavailable {
 	return 'unavailable' in v;
 }
 
-// Найденный бинарник записи; версия у раннера — только из разбора.
+// The entry's binary as found; a runner's version comes only from parsing.
 interface Found {
 	bin: string;
 	version: string | undefined;
@@ -115,7 +115,7 @@ export function walkGuardrails<N extends string>(
 		}
 	}
 
-	// Скан коммитов идёт с cwd = копия и зовёт `git -C <корень>`: относительный корень там не найти.
+	// The commit scan runs with cwd = the copy and calls `git -C <root>`: a relative root cannot be found from there.
 	const root = resolve(input.repoRoot);
 	const env = launchEnvironment(tools, input.port.env);
 	const launch: GuardrailLaunch = (cmd, argv, cwd, extra) =>
@@ -136,7 +136,7 @@ export function walkGuardrails<N extends string>(
 	}
 
 	const sets = tools.map((t) => t.files({ root, files }));
-	// Запись нужна, если непуст её набор или набор записи, назвавшей её спутником.
+	// An entry is needed if its set is non-empty or the set of an entry that named it as companion is.
 	const needed = tools.map(
 		(t, i) =>
 			(sets[i]?.length ?? 0) > 0 ||
@@ -164,13 +164,13 @@ export function walkGuardrails<N extends string>(
 		return (sets[i]?.length ?? 0) > 0 && found !== undefined && !isUnavailable(found);
 	};
 
-	// Одна копия на прогон, и только когда её нужна готовой записи с place copy.
+	// One copy per run, and only when a ready entry with place copy needs it.
 	const copy = tools.some((t, i) => t.place === 'copy' && isReady(t, i))
 		? copyTracked(root, files, input.port.env)
 		: undefined;
 	const copyDir = copy !== undefined && !isUnavailable(copy) ? copy.dir : undefined;
 	try {
-		// Недоступность частей и шагов по копии — пути репозитория, а не копии (она удаляется).
+		// Unavailability of parts and steps on the copy names repository paths, not those of the copy (it is removed).
 		const inRepoPaths = <T extends object>(t: GuardrailToolModule<N>, part: T): T | Unavailable =>
 			copyDir !== undefined && t.place === 'copy' && isUnavailable(part)
 				? { unavailable: inRepoTerms(part.unavailable, copyDir) }
@@ -180,8 +180,8 @@ export function walkGuardrails<N extends string>(
 			const set = sets[i] ?? [];
 			let home: string | undefined;
 			if (t.emptyHome === true) {
-				// Инструмент ищет конфиг в cwd, затем в XDG_CONFIG_HOME и HOME: оба указывают на новый пустой
-				// каталог. Как в copyTracked: нет или недоступен TMPDIR — недоступность, а не исключение.
+				// The tool looks for a config in cwd, then in XDG_CONFIG_HOME and HOME: both point to a new empty
+				// directory. As in copyTracked: TMPDIR missing or inaccessible — unavailability, not an exception.
 				try {
 					home = mkdtempSync(join(tmpRoot(input.port.env), 'stack-home-'));
 				} catch (e) {
