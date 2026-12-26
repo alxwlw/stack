@@ -1,5 +1,5 @@
-// Настройки канона: имена и тексты, которые канон объявляет данными (canon/settings.json).
-// Нарушение — дефект пакета канона, а не потребителя: обычная Error, не StackConfigError.
+// Canon settings: the names and texts the canon declares as data (canon/settings.json).
+// A violation is a defect of the canon package, not of the consumer: a plain Error, not StackConfigError.
 import {
 	checkDeprecatedGroups,
 	checkGroups,
@@ -22,15 +22,15 @@ export interface CanonSettings {
 	command: string;
 	ownPackages: readonly string[];
 	syncPr: SyncPrTexts;
-	/** Предлагаемые группы правил: из них `with` включает правила. */
+	/** Offered rule groups: `with` enables rules from them. */
 	groups: readonly RuleGroup[];
-	/** Устаревшие группы: имя → причина; принимаются, ничего не включают. */
+	/** Deprecated groups: name → reason; accepted, they enable nothing. */
 	deprecatedGroups: Readonly<Record<string, string>>;
-	/** Включённые правила вне групп: имя → параметры; чего нет, то выключено. */
+	/** Enabled rules outside groups: name → parameters; what is absent is off. */
 	rules: RuleSettings;
 }
 
-// Подстановки шаблонов: у каждого шаблона свой список.
+// Template placeholders: each template has its own list.
 export const SYNC_PR_PLACEHOLDERS = {
 	title: ['version'],
 	body: ['version', 'files'],
@@ -43,7 +43,7 @@ export type SyncPrValues<K extends keyof SyncPrTexts> = Record<
 	string
 >;
 
-// Ключи верхнего уровня: Record не даёт полю без ключа и ключу без поля пройти tsc.
+// Top-level keys: the Record keeps a field without a key and a key without a field from passing tsc.
 const SETTINGS_KEYS: Record<keyof CanonSettings, true> = {
 	profiles: true,
 	configFile: true,
@@ -147,7 +147,7 @@ export function checkSettings(raw: unknown): CanonSettings {
 	};
 }
 
-// Один проход: вставленное значение не просматривается повторно, `$&` в нём — обычный текст.
+// A single pass: an inserted value is not scanned again, `$&` in it is ordinary text.
 export function syncPrText<K extends keyof SyncPrTexts>(
 	texts: SyncPrTexts,
 	key: K,

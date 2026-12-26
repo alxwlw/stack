@@ -6,7 +6,7 @@ import { shellcheckTool } from './guardrails-shellcheck.ts';
 import type { ToolViolation } from './guardrails-tool.ts';
 import { yamllintTool } from './guardrails-yamllint.ts';
 
-// Порядок находок и пометок. Инструмент группы — запись здесь и module рядом.
+// Order of findings and notes. A tool of the group is an entry here and a module next to it.
 export const GUARDRAIL_TOOLS = [
 	actionlintTool,
 	shellcheckTool,

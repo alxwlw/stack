@@ -3,27 +3,27 @@ on:
   workflow_call:
     inputs:
       log-level:
-        description: уровень лога Renovate — info или debug
+        description: Renovate log level — info or debug
         type: string
         default: info
       registry:
-        description: хост приватного npm-реестра без схемы (пусто — реестр не подключается)
+        description: host of a private npm registry without a scheme (empty means no registry is set up)
         type: string
         default: ''
     secrets:
       app-id:
-        description: ID GitHub App, от имени которого Renovate клонирует репо и открывает PR; без него прогон падает
+        description: ID of the GitHub App in whose name Renovate clones the repo and opens PRs; without it the run fails
         required: false
       app-private-key:
-        description: приватный ключ той же GitHub App
+        description: private key of the same GitHub App
         required: false
       registry-token:
-        description: токен чтения приватного реестра; нужен вместе с входом registry
+        description: read token of the private registry; needed together with the registry input
         required: false
-      # Не используется с 1.19.0: Renovate идёт только под GitHub App. Объявлен, пока вызывающие файлы прежних версий
-      # канона передают token: необъявленный секрет делает workflow вызывающего недействительным.
+      # Not used since 1.19.0: Renovate runs only as the GitHub App. Declared while the caller files of earlier versions
+      # of the canon pass token: an undeclared secret makes the caller's workflow invalid.
       token:
-        description: не используется (прежний запасной PAT); Renovate идёт только под GitHub App
+        description: not used (the former fallback PAT); Renovate runs only as the GitHub App
         required: false
 permissions:
   contents: read
@@ -32,20 +32,20 @@ jobs:
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 60
     env:
-      # Секреты в if: недоступны, поэтому проверка смотрит на эти переменные.
+      # The check below reads the secrets from these variables: secrets are not available in `if:`.
       APP_ID: ${{ secrets.app-id }}
       APP_KEY: ${{ secrets.app-private-key }}
-    # cron и ручной запуск на один репо гонялись бы за одни ветки.
+    # Cron and a manual run on one repo would race for the same branches.
     concurrency:
       group: renovate-${{ github.repository }}
       cancel-in-progress: false
     steps:
-      # Запасного PAT нет: у fine-grained PAT нет права Checks, под ним auto-merge не работает, а сам PAT — учётная
-      # запись владельца в секретах, которые видят чужие workflow.
-      - name: Нужна GitHub App
+      # There is no fallback PAT: a fine-grained PAT has no Checks permission, auto-merge does not work under it, and
+      # the PAT itself is the owner's account in secrets that other workflows see.
+      - name: require the GitHub App
         run: |
           if [ -z "$APP_ID" ] || [ -z "$APP_KEY" ]; then
-            echo '::error::нет app-id или app-private-key (RENOVATE_APP_ID, RENOVATE_APP_PRIVATE_KEY): Renovate идёт только под GitHub App'
+            echo '::error::no app-id or app-private-key (RENOVATE_APP_ID, RENOVATE_APP_PRIVATE_KEY): Renovate runs only as the GitHub App'
             exit 1
           fi
       - uses: actions/create-github-app-token@v3
@@ -55,22 +55,22 @@ jobs:
           private-key: ${{ secrets.app-private-key }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
-      # Без checkout: action запускает образ ghcr.io/renovatebot/renovate, тот сам клонирует репо по токену
-      # и читает его конфиг. Полная версия action: плавающего мажорного тега у него нет.
+      # No checkout: the action runs the image ghcr.io/renovatebot/renovate, which clones the repo itself with the token
+      # and reads its config. The full version of the action: it has no floating major tag.
       - uses: renovatebot/github-action@v48.0.4
         with:
           token: ${{ steps.app-token.outputs.token }}
-          # Мажор Renovate, тег образа. Явно, а не умолчанием action: этой же версией ci.yml проверяет конфиги.
-          # Двигает его сам Renovate (правило про этот образ в корневом renovate.json5).
+          # Major of Renovate, the image tag. Explicit, not the action default: ci.yml validates the configs with this
+          # version. Renovate moves it itself (the rule about this image in the root renovate.json5).
           renovate-version: '45'
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           LOG_LEVEL: ${{ inputs.log-level }}
-          # Прежние PR и Dependency Dashboard открыты под PAT владельца: без этого Renovate видит PR и issues только своего
-          # автора и теряет их.
+          # The earlier PRs and the Dependency Dashboard were opened under the owner's PAT: without this Renovate sees
+          # only the PRs and issues of its own author and loses them.
           RENOVATE_IGNORE_PR_AUTHOR: 'true'
-          # Под прежним PAT Renovate коммитил автором по умолчанию: без этого бот App считает ветки тех PR чужой правкой
-          # («Edited/Blocked») и не пересобирает и не вливает их.
+          # Under the former PAT Renovate committed with the default author: without this the App bot takes the branches
+          # of those PRs for someone else's edit ("Edited/Blocked") and neither rebuilds nor merges them.
           RENOVATE_GIT_IGNORED_AUTHORS: 'renovate@whitesourcesoftware.com'
-          # Host rule приватного реестра только при непустом registry; иначе пустой список.
+          # Host rule of the private registry only with a non-empty registry; otherwise an empty list.
           RENOVATE_HOST_RULES: ${{ inputs.registry != '' && format('[{{"matchHost":"{0}","hostType":"npm","token":"{1}"}}]', inputs.registry, secrets.registry-token) || '[]' }}

@@ -649,10 +649,15 @@ export async function runStack(
 }> {
 	const { ports, lines, journal, github } = fakeCommandPorts(opts.ports);
 	const code = await runCommand(
-		{ argv: args, env: opts.env ?? {}, cwd: dir, canon: opts.canon },
+		{ argv: args, env: opts.env ?? {}, cwd: dir, canon: opts.canon, engineVersion: '9.9.9' },
 		ports,
 	);
 	return { code, ...channels(lines), lines, journal, github };
+}
+
+// Все буквы вне латиницы: команда печатает по-английски. Знаки (`—`, `→`, `…`) — не буквы.
+export function nonLatin(text: string): string[] {
+	return text.match(/(?!\p{Script=Latin})\p{L}/gu) ?? [];
 }
 
 // Строки одного канала подряд, каждая с переводом строки, как их увидел бы процесс.

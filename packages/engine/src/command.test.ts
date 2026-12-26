@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { type CommandContext, COMMANDS, PASS_THROUGH } from './command.ts';
+import { commandHelp, generalHelp } from './help.ts';
 import {
 	BARE,
 	fakeCommandPorts,
@@ -36,7 +37,7 @@ describe('runCommand', () => {
 
 	test('таблица: флаги заданы по командам', () => {
 		expect(
-			Object.fromEntries(Object.entries(COMMANDS).map(([name, c]) => [name, c.flags])),
+			Object.fromEntries(Object.entries(COMMANDS).map(([name, c]) => [name, Object.keys(c.flags)])),
 		).toStrictEqual({
 			init: ['profile', 'with'],
 			sync: [],
@@ -68,20 +69,76 @@ describe('runCommand', () => {
 		},
 	);
 
+	const general = `${generalHelp(acmeSource(), COMMANDS).join('\n')}\n`;
+	const of = (name: keyof typeof COMMANDS) =>
+		`${commandHelp(name, COMMANDS[name], acmeSource()).join('\n')}\n`;
+
 	test.each([[[] as string[]], [['--repo', '/nowhere']]])(
-		'argv без команды (%j) — неизвестная команда с пустым именем, код 2',
+		'argv без команды (%j) — общая справка в err, код 2',
 		async (argv) => {
 			const r = await runStack(argv, repoDir(BARE), { canon: ACME_CANON });
-			expect(r).toMatchObject({
-				code: 2,
-				out: '',
-				err: `unknown command "". Available: ${AVAILABLE}\n`,
-			});
+			expect(r).toMatchObject({ code: 2, out: '', err: general });
 		},
 	);
 
-	test('repo-rules среди позиционных — отказ с подсказкой, не «неизвестная команда»', async () => {
-		const r = await runStack(['check', 'repo-rules'], repoDir(BARE), { canon: ACME_CANON });
+	test.each([[['--help']], [['-h']]])('%j — общая справка в out, код 0', async (argv) => {
+		const r = await runStack(argv, repoDir(BARE), { canon: ACME_CANON });
+		expect(r).toMatchObject({ code: 0, out: general, err: '' });
+		expect(r.out).toStartWith('Usage: acme <command> [options]\n');
+	});
+
+	test.each([
+		[['check', '--help']],
+		[['check', '-h']],
+		[['--help', 'check']],
+		[['check', '--profile', 'x', '--help']],
+	])('%j — справка check в out, код 0', async (argv) => {
+		const r = await runStack(argv, repoDir(BARE), { canon: ACME_CANON });
+		expect(r).toMatchObject({ code: 0, out: of('check'), err: '' });
+		expect(r.out).toStartWith('Usage: acme check ');
+	});
+
+	test.each<[string[], string]>([
+		[['nope', '--help'], `unknown command "nope". Available: ${AVAILABLE}`],
+		[[''], `unknown command "". Available: ${AVAILABLE}`],
+		[['check', '--bogus'], "Unknown option '--bogus'. See acme check --help"],
+		[['--bogus'], "Unknown option '--bogus'. See acme --help"],
+		[['--bogus', 'check'], "Unknown option '--bogus'. See acme --help"],
+		[['check', '--repo'], "Option '--repo <value>' argument missing. See acme check --help"],
+		[
+			['check', '--repo', '--base'],
+			"Option '--repo' argument is ambiguous.\nDid you forget to specify the option argument for '--repo'?\nTo specify an option argument starting with a dash use '--repo=-XYZ'. See acme check --help",
+		],
+		[['sync', '--base', 'main'], "Unknown option '--base'. See acme sync --help"],
+	])('%j — ошибка использования с подсказкой, код 2', async (argv, err) => {
+		const r = await runStack(argv, repoDir(BARE), { canon: ACME_CANON });
+		expect(r).toMatchObject({ code: 2, out: '', err: `${err}\n` });
+	});
+
+	test.each([[['--version']], [['check', '--version']], [['--version', '--help']]])(
+		'%j — версии канона и движка, код 0',
+		async (argv) => {
+			const r = await runStack(argv, repoDir(BARE), { canon: ACME_CANON });
+			expect(r).toMatchObject({ code: 0, out: '@acme/canon 3.0.0 (engine 9.9.9)\n', err: '' });
+		},
+	);
+
+	test('справка не читает репозиторий: битый конфиг и --repo в никуда', async () => {
+		const broken = repoDir({ '.acme.jsonc': '{ не json' });
+		const init = await runStack(['init', '--help'], broken, { canon: ACME_CANON });
+		expect(init).toMatchObject({ code: 0, out: of('init'), err: '', journal: [] });
+		const check = await runStack(['check', '--help', '--repo', '/nowhere'], broken, {
+			canon: ACME_CANON,
+		});
+		expect(check).toMatchObject({ code: 0, out: of('check'), err: '', journal: [] });
+	});
+
+	test.each([
+		[['check', 'repo-rules']],
+		[['check', 'repo-rules', '--help']],
+		[['--version', 'repo-rules']],
+	])('repo-rules среди позиционных — отказ с подсказкой: %j', async (argv) => {
+		const r = await runStack(argv, repoDir(BARE), { canon: ACME_CANON });
 		expect(r).toMatchObject({
 			code: 2,
 			out: '',

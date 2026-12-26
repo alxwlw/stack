@@ -124,7 +124,7 @@ export function historyStep(cwd: string, baseRef = 'main'): { code: number | nul
 	return { code: r.status, err: r.stderr };
 }
 
-export const CLI = join(import.meta.dir, 'cli.ts');
+export const CLI = join(import.meta.dir, 'cli.mjs');
 
 export async function runCli(args: string[], cwd: string, env: Record<string, string> = {}) {
 	const proc = Bun.spawn(['bun', CLI, ...args, '--repo', cwd], {

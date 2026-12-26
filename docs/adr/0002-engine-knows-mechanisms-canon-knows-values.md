@@ -4,11 +4,11 @@ Status: accepted
 
 ## Context
 
-The engine is meant to serve many canons, not only the owner's (the engine-split design spec, section «Зачем»). Before the split the owner's canon lived in the code: profile names, the scope, the Renovate preset, the seeds, the pins. A second canon would have meant a fork of the code.
+The engine is meant to serve many canons, not only the owner's (the engine-split design spec, the section on why). Before the split the owner's canon lived in the code: profile names, the scope, the Renovate preset, the seeds, the pins. A second canon would have meant a fork of the code.
 
 ## Decision
 
-The engine (`@alxwlw/stack-engine`, `packages/engine`) knows mechanisms: the tables of rules and rule groups under tsc, the readers, the command function and the process wrapper (`main`), kept so by the guards in `packages/stack/src/owner-guards.test.ts`. It holds no value of a canon.
+The engine (`@alxwlw/stack-engine`, `packages/engine`) knows mechanisms: the tables of rules and rule groups under tsc, the readers, the command function, the process wrapper (`main`) and the node entry (`start`), kept so by the guards in `packages/stack/src/owner-guards.test.ts`. It holds no value of a canon.
 
 The canon knows values: the names of profiles, of the settings file and of the command, the patterns of its own packages, the enabled rules and the groups it offers, the deprecated group names, the address of the Renovate preset, the checks of the seeds, the texts of the sync-PR, the pins, the files, the catalogs and the bundles.
 

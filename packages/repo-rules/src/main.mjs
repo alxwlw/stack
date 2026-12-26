@@ -83,7 +83,7 @@ export function run(argv, env, out, err) {
 			for (const v of cmp.violations) out(`${v.path}:${v.line}  ${v.rule}  ${v.message}`);
 			for (const s of cmp.stale) {
 				out(
-					`${s.path}  ${s.rule}  baseline ${s.baseline}, now ${s.actual} — исключения устарели: repo-rules baseline`,
+					`${s.path}  ${s.rule}  baseline ${s.baseline}, now ${s.actual} — stale baseline: run repo-rules baseline`,
 				);
 			}
 			out(
@@ -103,14 +103,14 @@ export function run(argv, env, out, err) {
 			rule: 'removed-assertions',
 			path: v.path,
 			line: 0,
-			message: `−${v.removed} / +${v.added} assertions`,
+			message: `-${v.removed} / +${v.added} assertions`,
 		}));
 		if (values.json) out(JSON.stringify({ violations, stale: [], notes }, null, 2));
 		else {
 			for (const v of violations) out(`${v.path}  removed-assertions  ${v.message}`);
 			for (const n of notes) out(`note  ${n}`);
 			if (violations.length) {
-				out('hint  intended? add a commit trailer «Tests-Removed: <reason>» in the range');
+				out('hint  intended? add a commit trailer "Tests-Removed: <reason>" in the range');
 			}
 			out(
 				res.skipped

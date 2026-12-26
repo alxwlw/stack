@@ -1,6 +1,6 @@
-// Группа peers над Repo: правило — исход `pnpm peers check` против baseline (checkPeers); чтение
-// readPeers и сама группа peersGroup — через порт pnpm. Отдельный модуль, потому что repo.ts берёт
-// разбор baseline из peers.ts, и правило в peers.ts замкнуло бы цикл импортов.
+// The peers group over Repo: the rule is the outcome of `pnpm peers check` against the baseline (checkPeers); the
+// reading (readPeers) and the group itself (peersGroup) go through the pnpm port. A separate module, because
+// repo.ts takes baseline parsing from peers.ts, and a rule in peers.ts would close an import cycle.
 
 import type { Finding } from './findings.ts';
 import {
@@ -18,7 +18,7 @@ const TARGET = 'pnpm peers check';
 
 const where = (e: PeerEntry): string => `${e.peer} in ${e.importer}`;
 
-// Запись baseline словами: вид, объявивший пакет и линия найденной версии, если они есть у вида.
+// A baseline record in words: the kind, the declaring package and the found version line, where the kind has them.
 function recorded(e: PeerEntry): string {
 	switch (e.kind) {
 		case 'unmet':
@@ -30,14 +30,14 @@ function recorded(e: PeerEntry): string {
 	}
 }
 
-// Чтение группы peers: без pnpm-lock.yaml порт не зовётся, исход — unavailable с причиной «no pnpm-lock.yaml».
-// Без лока pnpm ответил бы `{}` с кодом 0, то есть «чисто», поэтому порт тогда не зовётся вовсе.
+// Reading for the peers group: without pnpm-lock.yaml the port is not called, the outcome is unavailable with the
+// reason "no pnpm-lock.yaml". Without a lock pnpm would answer `{}` with code 0, that is, "clean", so it is not called.
 export function readPeers(repo: Repo, repoRoot: string, read: PeersReader): PeersOutcome {
 	if (!repo.paths.has(LOCKFILE)) return { unavailable: `no ${LOCKFILE}` };
 	return peersOutcome(read(repoRoot));
 }
 
-// Неразобранный baseline даёт находку в загрузчике, и пустым baseline он не считается.
+// An unparsed baseline yields a finding in the loader and is not treated as an empty baseline.
 export function checkPeers(repo: Repo, outcome: PeersOutcome, command: string): Finding[] {
 	if ('unavailable' in outcome) {
 		return [{ code: 'peers-unavailable', target: TARGET, message: outcome.unavailable }];
@@ -59,7 +59,7 @@ export function checkPeers(repo: Repo, outcome: PeersOutcome, command: string): 
 	];
 }
 
-// Группа peers: исход читается через порт pnpm, пометок у группы нет.
+// The peers group: the outcome is read through the pnpm port, the group has no notes.
 export const peersGroup: RuleGroupModule<PeersReader> = (ctx, read) => ({
 	findings: checkPeers(
 		ctx.repo,

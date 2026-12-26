@@ -183,13 +183,13 @@ export const ACME_MANIFEST: StackManifest = {
 export const TEST_PACKAGE_JSON = {
 	name: '@test/stack',
 	version: '0.0.0',
-	bin: { stack: 'src/cli.ts' },
+	bin: { stack: 'src/cli.mjs' },
 };
 
 export const ACME_PACKAGE_JSON = {
 	name: '@acme/canon',
 	version: '3.0.0',
-	bin: { acme: 'src/cli.ts' },
+	bin: { acme: 'src/cli.mjs' },
 	dependencies: { ...ACME_MANIFEST.dependencies, 'acme-engine': '3.0.0' },
 };
 

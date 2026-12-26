@@ -38,7 +38,7 @@ export function loadBaseline(root) {
 	}
 	for (const key of Object.keys(raw)) {
 		if (key !== 'version' && key !== 'rules')
-			throw new RepoRulesError(`${BASELINE_FILE}: unknown field «${key}»`);
+			throw new RepoRulesError(`${BASELINE_FILE}: unknown field "${key}"`);
 	}
 	const rules = 'rules' in raw ? raw.rules : {};
 	if (rules === null || typeof rules !== 'object' || Array.isArray(rules))
@@ -46,7 +46,7 @@ export function loadBaseline(root) {
 	const counts = emptyCounts();
 	for (const [rule, files] of Object.entries(rules)) {
 		if (!REPO_RULES.includes(/** @type {RepoRule} */ (rule))) {
-			throw new RepoRulesError(`${BASELINE_FILE}: unknown rule «${rule}»`);
+			throw new RepoRulesError(`${BASELINE_FILE}: unknown rule "${rule}"`);
 		}
 		if (files === null || typeof files !== 'object' || Array.isArray(files)) {
 			throw new RepoRulesError(`${BASELINE_FILE}: rules.${rule} must map paths to counts`);

@@ -1,7 +1,7 @@
-// Правило группы guardrails: находки и пометки из исхода обхода (чистые функции над значениями) и
-// сама группа guardrailsGroup: она зовёт walkGuardrails над списком записей — через порт run идут
-// `git ls-files`, инструменты и шаги записей, копию файлов во временный каталог обход делает сам — и
-// добавляет к находкам гигиену workflow.
+// The rule of the guardrails group: findings and notes from the outcome of the walk (pure functions over values) and
+// the group itself, guardrailsGroup: it calls walkGuardrails over the list of entries — `git ls-files`, the tools
+// and the entries' steps go through the run port, the walk itself copies the files into a temporary directory — and
+// adds workflow hygiene to the findings.
 
 import type { Finding } from './findings.ts';
 import { GUARDRAIL_TOOLS } from './guardrails-list.ts';
@@ -24,8 +24,8 @@ function violationFindings(violations: readonly ToolViolation<string>[]): Findin
 	}));
 }
 
-// Порядок: инструменты списка, внутри — путь, строка; находки шагов записей идут после всех инструментов.
-// Строка <= 0 — цель без номера.
+// Order: the tools of the list, inside them path, line; findings of the entries' steps go after all tools.
+// Line <= 0 is a target without a number.
 export function checkGuardrails<N extends string>(outcome: GuardrailsOutcome<N>): Finding[] {
 	if ('unavailable' in outcome) {
 		return [
@@ -49,7 +49,7 @@ export function checkGuardrails<N extends string>(outcome: GuardrailsOutcome<N>)
 	return findings;
 }
 
-// Строка на инструмент в порядке списка, затем строка на шаг; выход пометки не меняют.
+// A line per tool in list order, then a line per step; notes do not change the exit code.
 export function guardrailsNotes<N extends string>(outcome: GuardrailsOutcome<N>): string[] {
 	if ('unavailable' in outcome) return [];
 	const lines = outcome.tools.map(({ name, part }) => {
@@ -67,7 +67,7 @@ export function guardrailsNotes<N extends string>(outcome: GuardrailsOutcome<N>)
 	return lines;
 }
 
-/** Находки: инструменты, шаги записей, затем гигиена workflow по ctx.repo.files. */
+/** Findings: tools, the entries' steps, then workflow hygiene over ctx.repo.files. */
 export const guardrailsGroup: RuleGroupModule<GuardrailRunner> = (ctx, run) => {
 	const outcome = walkGuardrails(GUARDRAIL_TOOLS, {
 		repoRoot: ctx.repoRoot,

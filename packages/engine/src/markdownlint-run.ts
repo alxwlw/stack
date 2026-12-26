@@ -1,9 +1,9 @@
-// Раннер markdownlint-cli2 для группы guardrails: запускается bun-процессом в каталоге копии
-// отслеживаемых файлов (cwd), печатает на stdout одну строку JSON MarkdownlintReport. `fix: false`
-// закрывает и `"fix": true` конфига репозитория (иначе файлы были бы переписаны, а код был бы 0).
-// Опция отключения импорта модулей не ставится: с ней строковые customRules молча выпадают, то есть
-// «чисто»; без неё правило-пакет, которого нет в копии, — исключение main, то есть недоступность.
-// Исключение main: его сообщение в stderr, код процесса 2, stdout пуст.
+// The markdownlint-cli2 runner for the guardrails group: started as a bun process in the directory of the copy of
+// the tracked files (cwd), prints one line of MarkdownlintReport JSON to stdout. `fix: false` also overrides a
+// `"fix": true` in the repository's config (otherwise the files would be rewritten and the code would be 0).
+// The option that disables module imports is not set: with it string customRules silently drop out, that is,
+// "clean"; without it a rule package missing from the copy makes main throw, that is, unavailability.
+// When main throws: its message goes to stderr, the process code is 2, stdout is empty.
 
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

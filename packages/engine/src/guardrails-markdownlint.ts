@@ -9,7 +9,7 @@ import {
 	type Unavailable,
 } from './guardrails-tool.ts';
 
-// Поля результата markdownlint-cli2, которые раннер печатает (errorContext и fixInfo — нет).
+// The fields of a markdownlint-cli2 result that the runner prints (errorContext and fixInfo are not).
 export interface MarkdownlintResult {
 	fileName: string;
 	lineNumber: number;
@@ -19,8 +19,8 @@ export interface MarkdownlintResult {
 	severity: string;
 }
 
-// Отчёт раннера: код возврата main, признак, что formatter вызван (без него «нет результатов» — не
-// «чисто»), результаты в порядке markdownlint-cli2.
+// The runner's report: the return code of main, a flag that the formatter was called (without it "no results" is not
+// "clean"), results in markdownlint-cli2 order.
 export interface MarkdownlintReport {
 	version: string;
 	code: number;
@@ -28,18 +28,18 @@ export interface MarkdownlintReport {
 	results: MarkdownlintResult[];
 }
 
-// Раннер — скрипт движка: markdownlint-cli2 вызывается как библиотека, чтобы отключить `fix` и получить
-// результаты структурой. Запускается под тем же bun, что и сама команда.
+// The runner is an engine script: markdownlint-cli2 is called as a library, to disable `fix` and get the
+// results as a structure. It runs under the same bun as the command itself.
 export const MARKDOWNLINT_RUNNER = fileURLToPath(new URL('./markdownlint-run.ts', import.meta.url));
 
-// Пустой конфиг bun для раннера: `--config=` заменяет bunfig копии, и его `preload` не исполняется
-// (форма только с `=` и абсолютным путём к существующему файлу: `-c`, `--config <файл>` не действуют).
+// An empty bun config for the runner: `--config=` replaces the bunfig of the copy, and its `preload` is not executed
+// (only the form with `=` and an absolute path to an existing file works: `-c` and `--config <file>` have no effect).
 export const MARKDOWNLINT_BUNFIG = fileURLToPath(
 	new URL('./markdownlint-run.bunfig.toml', import.meta.url),
 );
 
-// `--no-install`: в копии нет node_modules, и автоустановка bun скачала бы из npm пакет из customRules
-// вместо исключения, которое даёт недоступность.
+// `--no-install`: the copy has no node_modules, and bun's auto-install would download a customRules package from npm
+// instead of the exception that yields unavailability.
 export function markdownlintCommand(): { cmd: string; argv: string[] } {
 	return {
 		cmd: process.execPath,
@@ -76,8 +76,8 @@ function isReport(v: unknown): v is MarkdownlintReport {
 	);
 }
 
-// Разбор отчёта раннера. Находка — каждый результат, и `warning` тоже: правило со степенью warning
-// даёт код 0, но результат есть. Всё, что не «код 0 или 1 с отчётом о результатах», — недоступность.
+// Parsing the runner's report. A finding is every result, `warning` too: a rule of severity warning
+// gives code 0, but there is a result. Anything but "code 0 or 1 with a report of results" is unavailability.
 export function parseMarkdownlint(
 	run: GuardrailRun,
 ): { version: string; violations: ToolViolation<'markdownlint-cli2'>[] } | Unavailable {
@@ -115,8 +115,8 @@ export function parseMarkdownlint(
 	};
 }
 
-// Раннер движка под bun: бинарник — сам bun, версия в пометке — из отчёта раннера; число файлов в пометке —
-// число кандидатов (*.md, *.mdx), а не файлов после игноров.
+// The engine's runner under bun: the binary is bun itself, the version in the note comes from the runner's report; the
+// file count in the note is the number of candidates (*.md, *.mdx), not of files left after ignores.
 export const markdownlintTool = {
 	name: 'markdownlint-cli2',
 	files: ({ files }) => markdownFiles(files),

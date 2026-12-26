@@ -7,17 +7,20 @@ The engine behind [`@alxwlw/stack`](https://www.npmjs.com/package/@alxwlw/stack)
 Installing the engine alone gives you no command and no canon.
 
 The engine knows mechanisms and holds no value of a canon. Files, versions, profiles and the enabled rules come
-from a canon package, whose command is one call:
+from a canon package, whose command is one `.mjs` file of three lines:
 
-```ts
-#!/usr/bin/env bun
-import { main } from '@alxwlw/stack-engine';
+```js
+#!/usr/bin/env node
+import { start } from '@alxwlw/stack-engine/start';
 
-// The root of the canon package: the directory with `canon/` and `package.json`.
-await main(new URL('..', import.meta.url));
+await start(new URL('..', import.meta.url));
 ```
 
-It runs on [Bun](https://bun.sh). `main` is the only export. The package shares its version with `@alxwlw/stack`.
+The argument of `start` is the root of the canon package: the directory with `canon/` and `package.json`.
+
+The command runs on [Bun](https://bun.sh). The package has two entry points: `@alxwlw/stack-engine/start` starts
+Bun from node (or says that Bun is missing) and calls the command, and `@alxwlw/stack-engine` exports `main`, the
+command itself, for code that already runs under Bun. The package shares its version with `@alxwlw/stack`.
 
 More: the [repository guide](https://github.com/alxwlw/stack#readme) and the
 [decision on the split](https://github.com/alxwlw/stack/blob/main/docs/adr/0002-engine-knows-mechanisms-canon-knows-values.md).

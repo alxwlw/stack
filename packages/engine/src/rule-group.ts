@@ -3,7 +3,7 @@ import type { Finding } from './findings.ts';
 import type { PrBase } from './pr-base.ts';
 import type { Repo } from './repo.ts';
 
-/** Что прогон знает и отдаёт каждой группе правил. */
+/** What the run knows and hands to each rule group. */
 export interface GroupContext {
 	repoRoot: string;
 	repo: Repo;
@@ -12,24 +12,24 @@ export interface GroupContext {
 	canon: Canon;
 }
 
-/** Что группа отдаёт: находки в своём порядке и пометки. */
+/** What a group returns: findings in its own order, and notes. */
 export interface GroupReport {
 	findings: Finding[];
 	notes: string[];
 }
 
-/** Группа правил: читает исход через свой порт и отдаёт находки и пометки. */
+/** A rule group: reads the outcome through its port and returns findings and notes. */
 export type RuleGroupModule<Port> = (ctx: GroupContext, port: Port) => GroupReport;
 
 export type GroupTable = Record<string, RuleGroupModule<never>>;
 
-/** Порты таблицы: по ключу группы — порт её функции, все необязательны. */
+/** Ports of the table: by group key, the port of its function, all optional. */
 export type GroupPorts<T extends GroupTable> = {
 	[K in keyof T]?: T[K] extends RuleGroupModule<infer P> ? P : never;
 };
 
-// Обход не знает имён групп: порядок задаёт `enabled`, порт берётся по ключу. Включённая группа
-// без порта — ошибка, а не «находок нет»; исключение группы летит наружу как есть.
+// The walk does not know group names: `enabled` sets the order, the port is taken by key. An enabled group
+// without a port is an error, not "no findings"; what a group throws propagates as is.
 export function runGroups<T extends GroupTable>(
 	table: T,
 	enabled: readonly (keyof T & string)[],
@@ -41,8 +41,8 @@ export function runGroups<T extends GroupTable>(
 	for (const name of enabled) {
 		const port = ports[name];
 		if (port === undefined) throw new Error(`rule group "${name}" is enabled but has no port`);
-		// TS не связывает ключ таблицы с типом порта его функции (коррелированный union): порт взят
-		// из ports по тому же ключу, поэтому он принадлежит именно этой группе.
+		// TS does not tie the table key to the port type of its function (a correlated union): the port is taken
+		// from ports by the same key, so it belongs to exactly this group.
 		const report = (table[name] as RuleGroupModule<typeof port>)(ctx, port);
 		findings.push(...report.findings);
 		notes.push(...report.notes);
