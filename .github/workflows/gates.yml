@@ -56,10 +56,10 @@ jobs:
       # not a command noop without script and deps (that is how an inherited task is switched off); a noop limited to
       # another system by options.os still counts. CI runs the task here only with runInCI neither false nor skip and an
       # os of this system: a task of another system exists (another job may run it) but does not run here. The runnable
-      # project:task pairs go to the output expected: the report step counts only them, or passed of a noop in another
-      # project would pass for a run. The JSON goes into a variable first: a failed moon then fails the step with its
-      # own message, not with a parse of nothing. bun --config=/dev/null in this step and in report: otherwise a preload
-      # from the caller's bunfig.toml would run.
+      # project:task pairs go to the output expected: the report step counts only them; otherwise a passed noop task of
+      # another project would count as a run. The JSON goes into a variable first: a failed moon then fails the step
+      # with its own message, not with a parse of nothing. bun --config=/dev/null in this step and in report: otherwise
+      # a preload from the caller's bunfig.toml would run.
       - id: tasks
         name: check the set of tasks
         shell: bash

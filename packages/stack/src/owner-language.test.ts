@@ -21,19 +21,21 @@ const filesUnder = (dir: string): string[] =>
 		.map((e) => relative(ROOT, join(e.parentPath, e.name)));
 
 // Reusable — тот, у кого в `on` есть workflow_call: ключом, строкой или элементом списка.
-const isReusable = (file: string): boolean => {
-	const on = (parseYaml(read(file)) as { on?: unknown }).on;
+const callsWorkflow = (on: unknown): boolean => {
 	if (typeof on === 'string') return on === 'workflow_call';
 	if (Array.isArray(on)) return on.includes('workflow_call');
 	return typeof on === 'object' && on !== null && 'workflow_call' in on;
 };
+const isReusable = (file: string): boolean =>
+	callsWorkflow((parseYaml(read(file)) as { on?: unknown }).on);
 
 function guardedFiles(): string[] {
 	const packed = ['engine', 'repo-rules', 'oxlint-config', 'tsconfig'].flatMap((pkg) =>
 		packedPaths(pkg).map((p) => `packages/${pkg}/${p}`),
 	);
 	const workflows = filesUnder('.github/workflows').filter((f) => /\.ya?ml$/.test(f));
-	return [
+	// README пакета приходит и из `npm pack`: без повторов.
+	const all = [
 		...packed,
 		'packages/stack/src/cli.mjs',
 		...filesUnder('.github/actions'),
@@ -43,6 +45,7 @@ function guardedFiles(): string[] {
 		...filesUnder('docs').filter((f) => f.endsWith('.md')),
 		...readdirSync(join(ROOT, 'packages')).map((pkg) => `packages/${pkg}/README.md`),
 	];
+	return [...new Set(all)];
 }
 
 // Четыре `npm pack` — по одному на пакет, раз на файл тестов.
@@ -71,18 +74,31 @@ test('сторож видит пакеты, вход канона, actions, reus
 		'README.md',
 		'GLOSSARY.md',
 		'docs/adr/0002-engine-knows-mechanisms-canon-knows-values.md',
-		'packages/engine/README.md',
+		// Его приносит только источник packages/*/README.md: stack не в четырёх `npm pack`.
+		'packages/stack/README.md',
 	]) {
 		expect(files).toContain(want);
 	}
 	// Свои workflow репозитория без workflow_call остаются по-русски и под сторожа не попадают.
 	expect(files).not.toContain('.github/workflows/ci.yml');
+	expect(files.filter((f, i) => files.indexOf(f) !== i)).toStrictEqual([]);
+});
+
+test.each<[string, unknown]>([
+	['ключом', { workflow_call: null, push: null }],
+	['строкой', 'workflow_call'],
+	['элементом списка', ['push', 'workflow_call']],
+])('reusable workflow узнаётся по `on`: workflow_call %s', (_name, on) => {
+	expect(callsWorkflow(on)).toBe(true);
 });
 
 test('сторож находит кириллицу в дописанной строке копии файла и называет её номер', () => {
-	const copy = 'name: gates\n# clean\n';
-	expect(findings('copy.yml', copy)).toStrictEqual([]);
-	expect(findings('copy.yml', `${copy}# строка`)).toStrictEqual(['copy.yml:3']);
+	const file = '.github/workflows/gates.yml';
+	const text = read(file);
+	expect(findings(file, text)).toStrictEqual([]);
+	// Файл кончается переводом строки: дописанное встаёт последней строкой копии.
+	const last = text.split('\n').length;
+	expect(findings(file, `${text}# строка`)).toStrictEqual([`${file}:${last}`]);
 });
 
 test('в пакетах, workflow, actions и документах нет кириллицы', () => {
