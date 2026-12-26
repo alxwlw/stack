@@ -32,7 +32,7 @@ const GITHUB_PACKAGES = 'npm.pkg.github.com';
 
 const scopeOf = (name: string): string | undefined => /^(@[^/]+)\//.exec(name)?.[1];
 const ownerOf = (repo: string): string => repo.slice(0, repo.indexOf('/'));
-/** `my-canon` → `MY_CANON`: the names of the secrets start with it. */
+/** The names of the secrets start with it: the command in upper case, a hyphen as an underscore. */
 const secretPrefix = (command: string): string => command.toUpperCase().replaceAll('-', '_');
 
 /** The values go into JSON, YAML, URLs and shell lines as they are, so each one is held to a safe set of characters. */
