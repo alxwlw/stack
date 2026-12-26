@@ -149,6 +149,7 @@ describe('loadConfig', () => {
 		['{', 'not JSON'],
 		['[]', 'top level is not an object'],
 		['{"colour": 1}', 'unknown field "colour"'],
+		['{"exclude": []}', 'exclude must map "*" or a rule name to globs'],
 		['{"maxLines": 0}', 'maxLines must be a positive integer'],
 		['{"maxLines": 1.5}', 'maxLines must be a positive integer'],
 		['{"exclude": {"no-such-rule": []}}', 'exclude: unknown rule "no-such-rule"'],
