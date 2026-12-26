@@ -125,7 +125,7 @@ export function readInputs(env) {
 	const options = splitWords('options', raw('options'));
 	// These flags would lose the name that cleanup goes by, the network of the runner or the log of a crashed container.
 	const own = options.map((w) => /^--(?:name|network|net|rm)(?==|$)/.exec(w)?.[0]).find(Boolean);
-	if (own !== undefined) throw new Error(`options: ${own} is set by the action itself, remove it`);
+	if (own !== undefined) throw new Error(`options: ${own} is managed by the action, remove it`);
 	const args = splitWords('args', raw('args'));
 	return { image, port, env: vars, options, args, healthCmd, healthUrl, timeout };
 }
@@ -147,7 +147,7 @@ export function containerId(mountinfo) {
 }
 
 /**
- * What to ask docker about the runner itself by: the id from mountinfo, or without one the host name.
+ * What to pass to docker to inspect the runner itself: the id from mountinfo, or else the host name.
  *
  * @param {string} mountinfo
  * @param {string} hostname
@@ -157,7 +157,7 @@ export function selfId(mountinfo, hostname) {
 }
 
 /**
- * The network where the runner sees the sidecar by name; undefined: the runner is on the machine or on `host` network.
+ * The network where the runner sees the sidecar by name; undefined: the runner is on the `host` network.
  *
  * @param {Record<string, unknown>} networks
  * @returns {string | undefined}
@@ -198,7 +198,7 @@ export function docker(args, opts = {}) {
 }
 
 /**
- * How the call ended: the exit code and the tail of the output, or else the launch error code or the signal.
+ * How the call ended: the exit code and the output tail, or else the error code (ENOENT, ETIMEDOUT) or the signal.
  *
  * @param {ReturnType<typeof docker>} run
  */

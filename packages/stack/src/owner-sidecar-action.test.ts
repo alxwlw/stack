@@ -576,7 +576,7 @@ describe('sidecar: уборка', () => {
 		expect(res.out).toBe(`sidecar: container ${name} removed\n`);
 	});
 
-	test('post после отказа main, который сам всё убрал: уже нет, одним вызовом', async () => {
+	test('post после отказа main, который сам всё убрал: «is already gone», одним вызовом', async () => {
 		const r = runner({ FAKE_RUN_CODE: '125' });
 		const main = await step('main', r.env);
 		expect(main.out).toContain(`sidecar: container ${r.name()} removed\n`);
@@ -585,7 +585,7 @@ describe('sidecar: уборка', () => {
 		expect(r.called('rm')).toHaveLength(2);
 	});
 
-	test('docker run не создал контейнер: main пишет «уже нет», а не «удалён»', async () => {
+	test('docker run не создал контейнер: main пишет «is already gone», а не «removed»', async () => {
 		const r = runner({ FAKE_RUN_CODE: '125', FAKE_RM_GONE: '1' });
 		const res = await step('main', r.env);
 		expect(res.out).toContain(`sidecar: container ${r.name()} is already gone\n`);
@@ -635,7 +635,7 @@ describe('sidecar: уборка', () => {
 
 const BOTH = 'exactly one of health-cmd and health-url is needed';
 const UNBALANCED = 'unclosed quote or a trailing \\';
-const own = (flag: string) => `options: ${flag} is set by the action itself, remove it`;
+const own = (flag: string) => `options: ${flag} is managed by the action, remove it`;
 
 describe('sidecar: отказы до docker run', () => {
 	test.each<[Record<string, string>, string]>([

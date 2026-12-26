@@ -12,7 +12,7 @@ inputs:
     required: false
     default: ''
   options:
-    description: flags of docker run; --name, --network, --net and --rm are refused, the action needs these to itself
+    description: flags of docker run; --name, --network, --net and --rm are refused, the action manages name, network and removal
     required: false
     default: ''
   args:

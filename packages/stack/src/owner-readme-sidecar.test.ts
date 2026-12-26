@@ -8,7 +8,7 @@ import { readInputs } from '../../../.github/actions/sidecar/lib.mjs';
 import { ROOT } from '../../engine/src/testkit.ts';
 
 // Раздел «Service containers» README — то, по чему потребитель пишет свой вызов action sidecar: таблица входов и
-// пример сверяются с самим action.yml.
+// пример сверяются с самим action.yml, цитаты таблицы «What you see» — с текстами lib.mjs и main.mjs.
 
 type Action = {
 	inputs: Record<string, { required: boolean; default?: string }>;

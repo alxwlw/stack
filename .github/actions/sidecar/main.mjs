@@ -42,7 +42,7 @@ function findNetwork() {
 	);
 	const error = /** @type {NodeJS.ErrnoException | undefined} */ (run.error);
 	if (error?.code === 'ENOENT') throw new Error('there is no docker on the runner');
-	// With no answer the runner cannot be placed: taking it for the machine would publish a port it will not see.
+	// With no answer the runner cannot be placed: assuming it is on the machine would publish a port it cannot see.
 	if (run.status === null) throw new Error(`docker did not answer: ${error?.code ?? run.signal}`);
 	// A nonzero exit is read as "no such container": the runner is on the machine. An unreachable daemon ends here too.
 	return run.status === 0 ? runnerNetwork(JSON.parse(run.stdout)) : undefined;
@@ -89,8 +89,8 @@ async function waitReady(name, network, inputs) {
 	};
 	for (;;) {
 		const limit = Math.max(1, Math.min(PROBE_MS, deadline - Date.now()));
-		// The port on the machine is asked for here too: for a container that has already crashed `docker port` fails,
-		// and the state check below names the cause.
+		// The port on the machine is asked for inside the loop: for a container that has already crashed `docker port`
+		// fails, and the state check below names the cause.
 		if (address === undefined) {
 			const at = Date.now();
 			const run = docker(['port', name, `${inputs.port}/tcp`], { timeout: limit });
@@ -181,7 +181,7 @@ async function main() {
 	const network = findNetwork();
 	const name = `stack-sidecar-${randomBytes(6).toString('hex')}`;
 	const { GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_JOB, GITHUB_STATE, GITHUB_OUTPUT } = process.env;
-	// The name comes before `docker run`: post cleans up a cancelled job and a failed start by it.
+	// The name comes before `docker run`: post removes the container by it, also after a cancel during the start.
 	appendFileSync(String(GITHUB_STATE), `name=${name}\n`);
 	const failed = await dockerRun([
 		'run',
