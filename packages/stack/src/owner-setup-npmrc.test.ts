@@ -302,6 +302,8 @@ test('bunx в каталоге без .npmrc ставит пакет облас�
 		hostname: '127.0.0.1',
 		fetch(req: Request): Response {
 			const { pathname } = new URL(req.url);
+			// Только пути теста: посторонний `GET /` на новый порт получает 404 и в журнал не идёт.
+			if (!/^[/](?:@acme|t[/])/.test(pathname)) return new Response(null, { status: 404 });
 			seen.push(`${pathname} ${req.headers.get('authorization') ?? '-'}`);
 			if (pathname.endsWith('.tgz')) return new Response(bytes);
 			const tarball = new URL('/t/canon-1.0.0.tgz', req.url).href;

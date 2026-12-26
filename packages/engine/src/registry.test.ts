@@ -401,6 +401,9 @@ describe('npmRegistryReader: закрытый реестр', () => {
 	});
 
 	type Answer = (req: Request) => Response;
+	// Пути самих тестов. Посторонний локальный процесс может прислать `GET /` на новый порт: такой запрос получает
+	// 404 и в журнал не идёт.
+	const OWN_PATH = /^[/](?:@acme|t[.]tgz$|blob$)/;
 	const listen = (answer: Answer) => {
 		const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: answer });
 		servers.push(server);
@@ -419,11 +422,14 @@ describe('npmRegistryReader: закрытый реестр', () => {
 			seen.push(
 				`${who} ${req.method} ${new URL(req.url).pathname} ${req.headers.get('authorization') ?? '-'}`,
 			);
+		const stray = (req: Request) => !OWN_PATH.test(new URL(req.url).pathname);
 		const other = listen((req) => {
+			if (stray(req)) return new Response(null, { status: 404 });
 			note('other', req);
 			return opts.other?.(req) ?? new Response(null);
 		});
 		const own: string = listen((req) => {
+			if (stray(req)) return new Response(null, { status: 404 });
 			note('own', req);
 			if (new URL(req.url).pathname.startsWith('/@acme%2f')) {
 				if (!opts.open && req.headers.get('authorization') !== 'Bearer s') {

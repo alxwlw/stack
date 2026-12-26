@@ -158,8 +158,9 @@ consumer would fail; and a stray ref such as `main` would be fanned out to every
 `rollout.yml` calls the setup action with `install: false`. The job holds the App private key, so it must
 not run third-party code from `node_modules`; it also starts faster. That is why `scripts/rollout.ts`
 imports only `node:*` modules and `scripts/release.ts`; `release.ts` imports only `node:*` and
-`packages/engine/src/registry.ts` (the registry wait, shared with the package), which imports only `node:*`;
-a test in `scripts/release.test.ts` keeps that graph closed.
+`packages/engine/src/registry.ts` (the registry wait) and `packages/engine/src/npmrc.ts` (the registry and the
+token of a package), both shared with the package and both importing only `node:*` (`registry.ts` takes from
+`npmrc.ts` a type alone); a test in `scripts/release.test.ts` keeps that graph closed.
 
 ## Move the floating v1 tag
 

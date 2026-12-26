@@ -17,9 +17,10 @@ export interface Registry {
 }
 
 /**
- * What is seen for a version. `'served'` — HEAD on the version's `dist.tarball` answered 2xx. `'unlisted'` — the
- * packument has no string `dist.tarball` for the version: no package (404), no version, or it has no `dist.tarball`.
- * `'no-tarball'` — the tarball URL is known, HEAD answered 404.
+ * What is seen for a version. `'served'` — the version's `dist.tarball` answered 2xx. `'unlisted'` — the packument
+ * has no string `dist.tarball` for the version: no package (404), no version, or it has no `dist.tarball`.
+ * `'no-tarball'` — the tarball URL is known and answered 404. The answer is that of HEAD; when a registry with a
+ * token answers HEAD 403 or 405, it is that of the GET that follows.
  */
 export type Served = 'served' | 'unlisted' | 'no-tarball';
 
