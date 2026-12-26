@@ -77,3 +77,45 @@ test('README: пример джобы с sidecar — рабочий', () => {
 	);
 	expect(used.filter((ref) => !known.has(ref))).toStrictEqual([]);
 });
+
+// Комментарии съедаются тем же проходом, что и строки: иначе цитата нашлась бы в комментарии, а обратная кавычка или
+// апостроф в нём открыли бы ложную строку.
+const TOKEN =
+	/\/\/.*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|\$\{(?:[^{}`]|\{[^{}]*\})*\}|[^`\\])*`|\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n])+\//g;
+// Знак на месте подстановки `${…}`.
+const SLOT = '\uE000';
+
+test('README: цитаты таблицы «What you see» — тексты action', () => {
+	const messages = ['lib.mjs', 'main.mjs'].flatMap((file) =>
+		[...readFileSync(join(ROOT, '.github/actions/sidecar', file), 'utf8').matchAll(TOKEN)]
+			.map(([token]) => token)
+			.filter((token) => /^['"`]/.test(token))
+			.map((token) => token.slice(1, -1).replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, SLOT)),
+	);
+	const table = /^\| What you see .*\n(?:\|.*\n)+/m.exec(section())?.[0] ?? '';
+	// Имена входа, шага, программы и код выхода — не тексты action.
+	const names = new Set(['Post', 'health-cmd', 'docker', '1']);
+	const quotes = table
+		.split('\n')
+		.slice(2)
+		.flatMap((row) => [...(row.split('|')[1] ?? '').matchAll(/`([^`]+)`/g)])
+		.map(([, quote]) => quote ?? '')
+		.filter((quote) => !names.has(quote));
+	// Сломанный разбор таблицы не нашёл бы ни одной цитаты и прошёл молча.
+	expect(quotes.length).toBeGreaterThanOrEqual(9);
+	// `<…>` в цитате стоит на месте подстановки, `…` — на месте обрезанного хвоста; буквы по краям цитаты значат, что
+	// слово в тексте action длиннее.
+	const found = (quote: string) => {
+		const body = quote
+			.split(/(<[^>]+>|…)/)
+			.map((part) => {
+				if (part === '…') return '.+';
+				if (part.startsWith('<')) return SLOT;
+				return part.replace(/[$()*+.?[\\\]^{|}]/g, '\\$&');
+			})
+			.join('');
+		const pattern = new RegExp(`(?<!\\p{L})${body}(?!\\p{L})`, 'u');
+		return messages.some((message) => pattern.test(message));
+	};
+	expect(quotes.filter((quote) => !found(quote))).toStrictEqual([]);
+});

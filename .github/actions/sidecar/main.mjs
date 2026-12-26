@@ -1,6 +1,6 @@
 // @ts-check
-// JavaScript-action, а не composite: только у него есть `post`, который GitHub запускает в конце джобы и после её
-// падения. И не `services:`: там порт публикуется на машине, а раннер, который сам работает в контейнере, его не видит.
+// A JavaScript action, not a composite one: only it has `post`, which GitHub runs at the end of the job, also after the
+// job has failed. Nor `services:`: there the port is published on the machine, and a runner in a container misses it.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -28,7 +28,7 @@ function findNetwork() {
 	try {
 		mountinfo = readFileSync('/proc/self/mountinfo', 'utf8');
 	} catch {
-		// Раннер не на Linux: остаётся имя машины.
+		// The runner is not on Linux: the host name is what is left.
 	}
 	const run = docker(
 		[
@@ -41,27 +41,27 @@ function findNetwork() {
 		{ timeout: 30_000 },
 	);
 	const error = /** @type {NodeJS.ErrnoException | undefined} */ (run.error);
-	if (error?.code === 'ENOENT') throw new Error('на раннере нет docker');
-	// Без ответа нельзя решить, где раннер: принять его за машину значит опубликовать порт, которого он не увидит.
-	if (run.status === null) throw new Error(`docker не ответил: ${error?.code ?? run.signal}`);
-	// Такого контейнера нет — раннер на машине.
+	if (error?.code === 'ENOENT') throw new Error('there is no docker on the runner');
+	// With no answer the runner cannot be placed: taking it for the machine would publish a port it will not see.
+	if (run.status === null) throw new Error(`docker did not answer: ${error?.code ?? run.signal}`);
+	// A nonzero exit is read as "no such container": the runner is on the machine. An unreachable daemon ends here too.
 	return run.status === 0 ? runnerNetwork(JSON.parse(run.stdout)) : undefined;
 }
 
 /**
  * @param {string} url
  * @param {number} limit
- * @returns {Promise<string | undefined>} undefined — готов, иначе что ответила проба
+ * @returns {Promise<string | undefined>} undefined: ready, otherwise what the probe got
  */
 async function probeUrl(url, limit) {
 	try {
 		const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(limit) });
 		await response.body?.cancel();
-		return response.ok ? undefined : `статус HTTP ${response.status}`;
+		return response.ok ? undefined : `HTTP status ${response.status}`;
 	} catch (e) {
 		const error = /** @type {Error & { cause?: NodeJS.ErrnoException }} */ (e);
-		// У части отказов fetch (`bad port`) кода нет, а причина есть только в тексте.
-		return `код ошибки ${error.cause?.code ?? error.cause?.message ?? error.name}`;
+		// Some fetch failures (`bad port`) have no code, and the cause is only in the text.
+		return `error code ${error.cause?.code ?? error.cause?.message ?? error.name}`;
 	}
 }
 
@@ -76,21 +76,21 @@ async function waitReady(name, network, inputs) {
 	let address = network === undefined ? undefined : { host: name, port: inputs.port };
 	let last = '';
 	/**
-	 * Проба, которую оборвал остаток timeout, ничего не говорит о контейнере и ответ прежней не заменяет.
+	 * A probe cut off by what was left of timeout says nothing about the container and keeps the earlier answer in place.
 	 *
 	 * @param {string} failed
 	 * @param {number} at
 	 * @param {number} limit
 	 */
 	const note = (failed, at, limit) => {
-		// Таймер обрыва может сработать на миллисекунды раньше предела.
+		// The abort timer may fire milliseconds before the limit.
 		const cut = limit < PROBE_MS && Date.now() - at >= limit - 5;
 		if (last === '' || !cut) last = failed;
 	};
 	for (;;) {
 		const limit = Math.max(1, Math.min(PROBE_MS, deadline - Date.now()));
-		// Порт на машине спрашивается здесь же: у контейнера, который уже упал, `docker port` отвечает отказом,
-		// и причину назовёт проверка состояния ниже.
+		// The port on the machine is asked for here too: for a container that has already crashed `docker port` fails,
+		// and the state check below names the cause.
 		if (address === undefined) {
 			const at = Date.now();
 			const run = docker(['port', name, `${inputs.port}/tcp`], { timeout: limit });
@@ -116,24 +116,24 @@ async function waitReady(name, network, inputs) {
 		);
 		const [running, code] = (state.stdout ?? '').trim().split(' ');
 		if (state.status === 0 && running === 'false') {
-			throw new Error(`контейнер остановился до готовности, код выхода ${code}`);
+			throw new Error(`the container stopped before it was ready, exit code ${code}`);
 		}
 		const rest = deadline - Date.now();
 		await sleep(Math.max(0, Math.min(PAUSE_MS, rest)));
-		// Решение по остатку до паузы: таймер может сработать раньше на миллисекунду, и за последней паузой пошла бы
-		// лишняя проба.
+		// Decided by the time left before the pause: the timer may fire a millisecond early, and then one probe too many
+		// would follow the last pause.
 		if (rest <= PAUSE_MS) {
-			throw new Error(`контейнер не готов за ${inputs.timeout} с; последняя проба: ${last}`);
+			throw new Error(`the container is not ready after ${inputs.timeout} s; last probe: ${last}`);
 		}
 	}
 }
 
 /**
- * Асинхронно, в отличие от остальных вызовов: отмена джобы приходит сигналом одному node, и осиротевший
- * `docker run` докачал бы образ и создал контейнер уже после уборки.
+ * Asynchronous, unlike the other calls: a job cancellation reaches node alone as a signal, and an orphaned
+ * `docker run` would finish pulling the image and create the container after the cleanup.
  *
  * @param {string[]} args
- * @returns {Promise<string | number | undefined>} undefined — запущен, иначе код, сигнал или код ошибки
+ * @returns {Promise<string | number | undefined>} undefined: started, otherwise exit code, signal or error code
  */
 function dockerRun(args) {
 	return new Promise((resolve) => {
@@ -142,14 +142,14 @@ function dockerRun(args) {
 		/** @param {NodeJS.Signals} signal */
 		const cancel = (signal) => {
 			cancelled = signal === 'SIGINT' ? 130 : 143;
-			// Принятый демоном create смерть CLI не отменяет: по этой пометке post дождётся контейнера и уберёт его.
+			// A create the daemon accepted survives the CLI: by this mark post waits for the container and removes it.
 			appendFileSync(String(process.env.GITHUB_STATE), 'cancelled=1\n');
-			// SIGKILL: раннер даёт секунды.
+			// SIGKILL: the runner gives only seconds.
 			child.kill('SIGKILL');
 		};
 		/** @param {string | number | undefined} failed */
 		const finish = (failed) => {
-			// Дальше нужна смерть по сигналу по умолчанию: обработчик ждал бы конца синхронной пробы.
+			// From here a signal must kill by default: a handler would wait for the synchronous probe to end.
 			process.off('SIGINT', cancel);
 			process.off('SIGTERM', cancel);
 			if (cancelled !== undefined) process.exit(cancelled);
@@ -157,7 +157,7 @@ function dockerRun(args) {
 		};
 		process.on('SIGINT', cancel);
 		process.on('SIGTERM', cancel);
-		// stdout — только id контейнера; stderr в лог шага: там скачивание образа и причина отказа.
+		// stdout is only the container id; stderr goes to the step log: the image pull and the failure cause are there.
 		const child = spawn('docker', args, { stdio: ['ignore', 'ignore', 'inherit'] });
 		child.on('error', (e) => finish(/** @type {NodeJS.ErrnoException} */ (e).code));
 		child.on('exit', (status, signal) =>
@@ -168,10 +168,10 @@ function dockerRun(args) {
 
 /** @param {string} name */
 function printLogs(name) {
-	// Строка лога вида `::error::` не должна стать командой раннера.
+	// A log line such as `::error::` must not become a runner command.
 	const token = randomBytes(16).toString('hex');
 	process.stdout.write(`::stop-commands::${token}\n`);
-	// Оба потока контейнера — в stdout: иначе stderr вышел бы мимо блока.
+	// Both streams of the container go to stdout: otherwise stderr would come out outside the block.
 	docker(['logs', '--tail', '200', name], { timeout: 30_000, stdio: ['ignore', 1, 1] });
 	process.stdout.write(`\n::${token}::\n`);
 }
@@ -181,7 +181,7 @@ async function main() {
 	const network = findNetwork();
 	const name = `stack-sidecar-${randomBytes(6).toString('hex')}`;
 	const { GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_JOB, GITHUB_STATE, GITHUB_OUTPUT } = process.env;
-	// Имя — до `docker run`: отменённую джобу и упавший запуск post убирает по нему.
+	// The name comes before `docker run`: post cleans up a cancelled job and a failed start by it.
 	appendFileSync(String(GITHUB_STATE), `name=${name}\n`);
 	const failed = await dockerRun([
 		'run',
@@ -199,11 +199,11 @@ async function main() {
 		...inputs.args,
 	]);
 	try {
-		if (failed !== undefined) throw new Error(`docker run завершился с кодом ${failed}`);
+		if (failed !== undefined) throw new Error(`docker run failed with code ${failed}`);
 		const { host, port, seconds } = await waitReady(name, network, inputs);
 		appendFileSync(String(GITHUB_OUTPUT), `host=${host}\nport=${port}\n`);
 		console.log(
-			`sidecar: ${name} (${inputs.image}) готов за ${seconds.toFixed(1)} с: ${host}:${port}`,
+			`sidecar: ${name} (${inputs.image}) ready in ${seconds.toFixed(1)} s: ${host}:${port}`,
 		);
 	} catch (e) {
 		printLogs(name);
@@ -215,7 +215,7 @@ async function main() {
 try {
 	await main();
 } catch (e) {
-	// Только message: у ошибок запуска процесса в остальных полях лежат аргументы вместе со значениями env.
+	// Only message: in process launch errors the other fields hold the arguments, env values included.
 	console.log(annotation('error', e instanceof Error ? e.message : String(e)));
 	process.exitCode = 1;
 }

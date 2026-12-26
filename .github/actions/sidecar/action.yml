@@ -1,41 +1,41 @@
 name: sidecar
-description: контейнер рядом с джобой (Postgres, Redis, MinIO), который action сам удаляет в конце джобы
+description: a container next to the job (Postgres, Redis, MinIO) that the action removes at the end of the job
 inputs:
   image:
-    description: образ контейнера
+    description: the image of the container
     required: true
   port:
-    description: порт внутри контейнера
+    description: the port inside the container
     required: true
   env:
-    description: переменные контейнера, по одной ИМЯ=значение в строке; значение берётся дословно
+    description: the variables of the container, one NAME=value per line; the value is taken verbatim
     required: false
     default: ''
   options:
-    description: флаги docker run; --name, --network, --net и --rm задаёт сам action
+    description: flags of docker run; --name, --network, --net and --rm are refused, the action needs these to itself
     required: false
     default: ''
   args:
-    description: команда контейнера
+    description: the command of the container
     required: false
     default: ''
   health-cmd:
-    description: команда проверки готовности внутри контейнера (нужен sh); ровно один из health-cmd и health-url
+    description: a readiness command run inside the container (needs sh); exactly one of health-cmd and health-url
     required: false
     default: ''
   health-url:
-    description: путь HTTP на порту контейнера, готовность — ответ 2xx; ровно один из health-cmd и health-url
+    description: an HTTP path on the container port, ready on a 2xx answer; exactly one of health-cmd and health-url
     required: false
     default: ''
   timeout:
-    description: секунд на готовность
+    description: seconds to become ready
     required: false
     default: '60'
 outputs:
   host:
-    description: имя контейнера, когда раннер сам в контейнере, иначе 127.0.0.1
+    description: the container name when the runner is in a container on a network of its own, otherwise 127.0.0.1
   port:
-    description: порт, на котором контейнер отвечает по адресу host
+    description: the port on which the container answers at host
 runs:
   using: node24
   main: main.mjs

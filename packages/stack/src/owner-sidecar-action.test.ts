@@ -191,7 +191,7 @@ describe('sidecar: сеть и адрес', () => {
 		expect(r.called('exec')).toEqual([`[exec][${r.name()}][sh][-c][pg_isready]`]);
 		expect(r.called('port')).toEqual([]);
 		expect(r.output()).toBe(`host=${r.name()}\nport=5432\n`);
-		expect(res.out).toContain(`sidecar: ${r.name()} (postgres:18-alpine) готов за `);
+		expect(res.out).toContain(`sidecar: ${r.name()} (postgres:18-alpine) ready in `);
 		expect(res.out).toContain(`${r.name()}:5432`);
 		expect(r.called('rm')).toEqual([]);
 	});
@@ -220,7 +220,7 @@ describe('sidecar: сеть и адрес', () => {
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
 		expect(errors(res.out)).toEqual([
-			'::error::sidecar: раннер стоит в сети bridge, имена контейнеров в ней не работают: дайте ему свою сеть',
+			'::error::sidecar: the runner is on the bridge network, where container names do not resolve: give it a network of its own',
 		]);
 		expect(r.called('run')).toEqual([]);
 	});
@@ -228,7 +228,7 @@ describe('sidecar: сеть и адрес', () => {
 	test('runnerNetwork: host — раннер на машине, без пригодной сети — отказ', () => {
 		expect(runnerNetwork({ host: {} })).toBeUndefined();
 		expect(runnerNetwork({ bridge: {}, a: {}, b: {} })).toBe('a');
-		expect(() => runnerNetwork({})).toThrow('раннер стоит в сети bridge');
+		expect(() => runnerNetwork({})).toThrow('the runner is on the bridge network');
 	});
 });
 
@@ -281,7 +281,7 @@ describe('sidecar: готовность', () => {
 		expect(r.called('exec')).toHaveLength(3);
 		// Две паузы по 500 мс между тремя пробами.
 		expect(res.ms).toBeGreaterThan(950);
-		expect(Number(/ готов за (\d+\.\d) с: /.exec(res.out)?.[1])).toBeGreaterThanOrEqual(1);
+		expect(Number(/ ready in (\d+\.\d) s: /.exec(res.out)?.[1])).toBeGreaterThanOrEqual(1);
 		expect(r.output()).toBe(`host=${r.name()}\nport=5432\n`);
 	});
 
@@ -325,7 +325,7 @@ describe('sidecar: готовность', () => {
 		});
 		const res = await step('main', r.env);
 		expect(errors(res.out)).toEqual([
-			'::error::sidecar: контейнер не готов за 1 с; последняя проба: код ошибки bad port',
+			'::error::sidecar: the container is not ready after 1 s; last probe: error code bad port',
 		]);
 	});
 
@@ -364,18 +364,18 @@ describe('sidecar: готовность', () => {
 				.map((line) => [`STATE_${line.split('=')[0]}`, line.split('=')[1] as string]),
 		);
 		const res = await step('post', { ...r.env, ...state });
-		expect(res.out).toBe(`sidecar: контейнер ${r.name()} удалён\n`);
+		expect(res.out).toBe(`sidecar: container ${r.name()} removed\n`);
 		expect(existsSync(r.env.FAKE_CREATED as string)).toBe(false);
 		expect(r.called('rm').length).toBeGreaterThan(1);
 	});
 
 	// Функция напрямую: post ждёт 10 с, и через него эти два случая удлинили бы файл.
 	test.concurrent.each<[string, Record<string, string>, string]>([
-		['не появился', { FAKE_RM_GONE: '1' }, 'sidecar: контейнер stack-sidecar-abc не появился'],
+		['не появился', { FAKE_RM_GONE: '1' }, 'sidecar: container stack-sidecar-abc has not shown up'],
 		[
 			'rm падает весь срок',
 			{ FAKE_RM_CODE: '1' },
-			'::warning::sidecar: контейнер stack-sidecar-abc не удалён: код 1, вывод: daemon busy; найти: docker ps --all --filter label=stack.sidecar',
+			'::warning::sidecar: container stack-sidecar-abc not removed: exit code 1, output: daemon busy; find it: docker ps --all --filter label=stack.sidecar',
 		],
 	])('уборка с ожиданием, контейнер %s: повторы до предела', async (_, over, line) => {
 		const r = runner(over);
@@ -413,7 +413,7 @@ describe('sidecar: готовность', () => {
 		expect(res.code).toBe(1);
 		expect(res.ms).toBeLessThan(4000);
 		expect(errors(res.out)).toEqual([
-			'::error::sidecar: контейнер не готов за 1 с; последняя проба: код ошибки TimeoutError',
+			'::error::sidecar: the container is not ready after 1 s; last probe: error code TimeoutError',
 		]);
 		expect(r.calls()).toContain(removal(r));
 	});
@@ -434,7 +434,7 @@ describe('sidecar: готовность', () => {
 		expect(r.called('logs')).toEqual([`[logs][--tail][200][${r.name()}]`]);
 		expect(r.calls()).toContain(removal(r));
 		expect(errors(res.out)).toEqual([
-			'::error::sidecar: контейнер не готов за 1 с; последняя проба: код 2, вывод: no response%0A100%25',
+			'::error::sidecar: the container is not ready after 1 s; last probe: exit code 2, output: no response%0A100%25',
 		]);
 		expect(res.out + res.err).not.toContain('s3cr3t-value');
 		expect(r.output()).toBe('');
@@ -446,7 +446,7 @@ describe('sidecar: готовность', () => {
 		expect(res.code).toBe(1);
 		expect(res.ms).toBeLessThan(4000);
 		expect(errors(res.out)).toEqual([
-			'::error::sidecar: контейнер не готов за 1 с; последняя проба: код ошибки ETIMEDOUT',
+			'::error::sidecar: the container is not ready after 1 s; last probe: error code ETIMEDOUT',
 		]);
 	});
 
@@ -454,7 +454,7 @@ describe('sidecar: готовность', () => {
 		const r = runner({ INPUT_TIMEOUT: '7', FAKE_EXEC_OK_FROM: '1000', FAKE_EXEC_HANG_FROM: '2' });
 		const res = await step('main', r.env);
 		expect(errors(res.out)).toEqual([
-			'::error::sidecar: контейнер не готов за 7 с; последняя проба: код ошибки ETIMEDOUT',
+			'::error::sidecar: the container is not ready after 7 s; last probe: error code ETIMEDOUT',
 		]);
 	}, 15_000);
 
@@ -472,7 +472,7 @@ describe('sidecar: готовность', () => {
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
 		expect(errors(res.out)).toEqual([
-			'::error::sidecar: контейнер не готов за 1 с; последняя проба: docker port: код 1, вывод: no public port',
+			'::error::sidecar: the container is not ready after 1 s; last probe: docker port: exit code 1, output: no public port',
 		]);
 		expect(r.called('exec')).toEqual([]);
 	});
@@ -491,7 +491,7 @@ describe('sidecar: готовность', () => {
 			});
 			const res = await step('main', r.env);
 			expect(errors(res.out)).toEqual([
-				`::error::sidecar: контейнер не готов за ${timeout} с; последняя проба: код 2, вывод: no response`,
+				`::error::sidecar: the container is not ready after ${timeout} s; last probe: exit code 2, output: no response`,
 			]);
 		},
 		15_000,
@@ -530,7 +530,7 @@ describe('sidecar: готовность', () => {
 		expect(res.code).toBe(1);
 		expect(res.ms).toBeLessThan(3000);
 		expect(errors(res.out)).toEqual([
-			'::error::sidecar: контейнер остановился до готовности, код выхода 1',
+			'::error::sidecar: the container stopped before it was ready, exit code 1',
 		]);
 		expect(r.calls()).toContain(
 			`[container][inspect][--format][{{.State.Running}} {{.State.ExitCode}}][${r.name()}]`,
@@ -543,7 +543,7 @@ describe('sidecar: готовность', () => {
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
 		expect(errors(res.out)).toEqual([
-			'::error::sidecar: контейнер остановился до готовности, код выхода 3',
+			'::error::sidecar: the container stopped before it was ready, exit code 3',
 		]);
 		expect(r.called('exec')).toEqual([]);
 		expect(r.calls()).toContain(removal(r));
@@ -553,7 +553,7 @@ describe('sidecar: готовность', () => {
 		const r = runner({ FAKE_RUN_CODE: '125' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
-		expect(errors(res.out)).toEqual(['::error::sidecar: docker run завершился с кодом 125']);
+		expect(errors(res.out)).toEqual(['::error::sidecar: docker run failed with code 125']);
 		expect(r.calls()).toContain(removal(r));
 		expect(r.called('exec')).toEqual([]);
 	});
@@ -573,22 +573,22 @@ describe('sidecar: уборка', () => {
 		const res = await step('post', { ...r.env, STATE_name: name });
 		expect(res.code).toBe(0);
 		expect(r.called('rm')).toEqual([`[rm][--force][--volumes][${name}]`]);
-		expect(res.out).toBe(`sidecar: контейнер ${name} удалён\n`);
+		expect(res.out).toBe(`sidecar: container ${name} removed\n`);
 	});
 
 	test('post после отказа main, который сам всё убрал: уже нет, одним вызовом', async () => {
 		const r = runner({ FAKE_RUN_CODE: '125' });
 		const main = await step('main', r.env);
-		expect(main.out).toContain(`sidecar: контейнер ${r.name()} удалён\n`);
+		expect(main.out).toContain(`sidecar: container ${r.name()} removed\n`);
 		const res = await step('post', { ...r.env, STATE_name: r.name(), FAKE_RM_GONE: '1' });
-		expect(res.out).toBe(`sidecar: контейнера ${r.name()} уже нет\n`);
+		expect(res.out).toBe(`sidecar: container ${r.name()} is already gone\n`);
 		expect(r.called('rm')).toHaveLength(2);
 	});
 
 	test('docker run не создал контейнер: main пишет «уже нет», а не «удалён»', async () => {
 		const r = runner({ FAKE_RUN_CODE: '125', FAKE_RM_GONE: '1' });
 		const res = await step('main', r.env);
-		expect(res.out).toContain(`sidecar: контейнера ${r.name()} уже нет\n`);
+		expect(res.out).toContain(`sidecar: container ${r.name()} is already gone\n`);
 		expect(r.called('rm')).toHaveLength(1);
 	});
 
@@ -611,7 +611,7 @@ describe('sidecar: уборка', () => {
 	test('post: от длинного вывода docker в предупреждении остаются последние 500 знаков', async () => {
 		const r = runner({ FAKE_RM_CODE: '1', FAKE_RM_ERR: `x${'a'.repeat(500)}` });
 		const res = await step('post', { ...r.env, STATE_name: 'stack-sidecar-abc' });
-		expect(res.out).toContain(`вывод: ${'a'.repeat(500)}; найти: `);
+		expect(res.out).toContain(`output: ${'a'.repeat(500)}; find it: `);
 	});
 
 	test('post: docker убит сигналом — в предупреждении его имя', async () => {
@@ -619,7 +619,7 @@ describe('sidecar: уборка', () => {
 		const res = await step('post', { ...r.env, STATE_name: 'stack-sidecar-abc' });
 		expect(res.code).toBe(0);
 		expect(res.out).toStartWith(
-			'::warning::sidecar: контейнер stack-sidecar-abc не удалён: код ошибки SIGKILL; найти: ',
+			'::warning::sidecar: container stack-sidecar-abc not removed: error code SIGKILL; find it: ',
 		);
 	});
 
@@ -628,30 +628,30 @@ describe('sidecar: уборка', () => {
 		const res = await step('post', { ...r.env, STATE_name: 'stack-sidecar-abc' });
 		expect(res.code).toBe(0);
 		expect(res.out).toBe(
-			'::warning::sidecar: контейнер stack-sidecar-abc не удалён: код 1, вывод: daemon busy; найти: docker ps --all --filter label=stack.sidecar\n',
+			'::warning::sidecar: container stack-sidecar-abc not removed: exit code 1, output: daemon busy; find it: docker ps --all --filter label=stack.sidecar\n',
 		);
 	});
 });
 
-const BOTH = 'нужен ровно один вход из health-cmd и health-url';
-const UNBALANCED = 'незакрытая кавычка или \\ в конце';
-const own = (flag: string) => `options: ${flag} задаёт сам action, уберите его`;
+const BOTH = 'exactly one of health-cmd and health-url is needed';
+const UNBALANCED = 'unclosed quote or a trailing \\';
+const own = (flag: string) => `options: ${flag} is set by the action itself, remove it`;
 
 describe('sidecar: отказы до docker run', () => {
 	test.each<[Record<string, string>, string]>([
-		[{ INPUT_IMAGE: '' }, 'image: нужно имя образа, получено «»'],
-		[{ INPUT_IMAGE: 'a b' }, 'image: нужно имя образа, получено «a b»'],
-		[{ INPUT_IMAGE: '--privileged' }, 'image: нужно имя образа, получено «--privileged»'],
-		[{ INPUT_PORT: '0' }, 'port: нужно целое число от 1 до 65535, получено «0»'],
-		[{ INPUT_PORT: '65536' }, 'port: нужно целое число от 1 до 65535, получено «65536»'],
-		[{ INPUT_PORT: '80.5' }, 'port: нужно целое число от 1 до 65535, получено «80.5»'],
-		[{ INPUT_TIMEOUT: '0' }, 'timeout: нужно целое число секунд от 1, получено «0»'],
-		[{ INPUT_TIMEOUT: '1m' }, 'timeout: нужно целое число секунд от 1, получено «1m»'],
+		[{ INPUT_IMAGE: '' }, 'image: expected an image name, got ""'],
+		[{ INPUT_IMAGE: 'a b' }, 'image: expected an image name, got "a b"'],
+		[{ INPUT_IMAGE: '--privileged' }, 'image: expected an image name, got "--privileged"'],
+		[{ INPUT_PORT: '0' }, 'port: expected an integer from 1 to 65535, got "0"'],
+		[{ INPUT_PORT: '65536' }, 'port: expected an integer from 1 to 65535, got "65536"'],
+		[{ INPUT_PORT: '80.5' }, 'port: expected an integer from 1 to 65535, got "80.5"'],
+		[{ INPUT_TIMEOUT: '0' }, 'timeout: expected an integer number of seconds from 1, got "0"'],
+		[{ INPUT_TIMEOUT: '1m' }, 'timeout: expected an integer number of seconds from 1, got "1m"'],
 		[{ 'INPUT_HEALTH-URL': '/ready' }, BOTH],
 		[{ 'INPUT_HEALTH-CMD': ' ' }, BOTH],
 		[
 			{ 'INPUT_HEALTH-CMD': '', 'INPUT_HEALTH-URL': 'ready' },
-			'health-url: нужен путь, который начинается с /, получено «ready»',
+			'health-url: expected a path that starts with /, got "ready"',
 		],
 		[{ INPUT_OPTIONS: '--name db' }, own('--name')],
 		[{ INPUT_OPTIONS: '--network=host' }, own('--network')],
@@ -660,7 +660,7 @@ describe('sidecar: отказы до docker run', () => {
 		[{ INPUT_OPTIONS: '--rm=false' }, own('--rm')],
 		[{ INPUT_OPTIONS: "--label 'a" }, `options: ${UNBALANCED}`],
 		[{ INPUT_ARGS: '-c x\\' }, `args: ${UNBALANCED}`],
-		[{ INPUT_IMAGE: 'a%\r\nb' }, 'image: нужно имя образа, получено «a%25%0D%0Ab»'],
+		[{ INPUT_IMAGE: 'a%\r\nb' }, 'image: expected an image name, got "a%25%0D%0Ab"'],
 	])('%j', async (over, text) => {
 		const r = runner(over);
 		const res = await step('main', r.env);
@@ -673,7 +673,7 @@ describe('sidecar: отказы до docker run', () => {
 		const r = runner({ INPUT_ENV: 'A=1\ns3cr3t-value' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
-		expect(errors(res.out)).toEqual(['::error::sidecar: env, строка 2: нужно ИМЯ=значение']);
+		expect(errors(res.out)).toEqual(['::error::sidecar: env, line 2: expected NAME=value']);
 		expect(res.out + res.err).not.toContain('s3cr3t-value');
 		expect(r.calls()).toEqual([]);
 	});
@@ -682,7 +682,7 @@ describe('sidecar: отказы до docker run', () => {
 		const r = runner({ FAKE_NETWORKS: 'killed' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
-		expect(errors(res.out)).toEqual(['::error::sidecar: docker не ответил: SIGKILL']);
+		expect(errors(res.out)).toEqual(['::error::sidecar: docker did not answer: SIGKILL']);
 		expect(r.called('run')).toEqual([]);
 	});
 
@@ -691,7 +691,7 @@ describe('sidecar: отказы до docker run', () => {
 		// В PATH только подставной: после его удаления настоящий docker машины найтись не должен.
 		const res = await step('main', { ...r.env, PATH: r.env.PATH?.split(':')[0] as string });
 		expect(res.code).toBe(1);
-		expect(errors(res.out)).toEqual(['::error::sidecar: docker run завершился с кодом ENOENT']);
+		expect(errors(res.out)).toEqual(['::error::sidecar: docker run failed with code ENOENT']);
 		expect(r.called('run')).toEqual([]);
 	});
 
@@ -699,7 +699,7 @@ describe('sidecar: отказы до docker run', () => {
 		const r = runner();
 		const res = await step('main', { ...r.env, PATH: mkdtempSync(join(tmpdir(), 'stack-none-')) });
 		expect(res.code).toBe(1);
-		expect(errors(res.out)).toEqual(['::error::sidecar: на раннере нет docker']);
+		expect(errors(res.out)).toEqual(['::error::sidecar: there is no docker on the runner']);
 	});
 });
 
@@ -723,8 +723,8 @@ describe('sidecar: разбор', () => {
 	});
 
 	test('parseEnv: имя без пробелов и непустое', () => {
-		expect(() => parseEnv('=x')).toThrow('env, строка 1');
-		expect(() => parseEnv('A B=x')).toThrow('env, строка 1');
+		expect(() => parseEnv('=x')).toThrow('env, line 1');
+		expect(() => parseEnv('A B=x')).toThrow('env, line 1');
 		expect(parseEnv('A=\nB= x ')).toStrictEqual(['A=', 'B= x ']);
 	});
 

@@ -1,5 +1,5 @@
 // @ts-check
-// Разбор входов, сеть раннера и вызовы docker. Зависимостей нет: action идёт на раннере без установки.
+// Input parsing, the network of the runner and docker calls. No dependencies: the action runs without an install.
 import { spawnSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -16,18 +16,18 @@ import { setTimeout as sleep } from 'node:timers/promises';
  */
 
 /**
- * Слова как в sh, но без подстановок: `$` остаётся собой.
+ * Words as in sh, but with no expansion: `$` stays itself.
  *
- * @param {string} input имя входа для текста отказа
+ * @param {string} input name of the input for the error text
  * @param {string} text
  * @returns {string[]}
  */
 export function splitWords(input, text) {
-	const unbalanced = () => new Error(`${input}: незакрытая кавычка или \\ в конце`);
+	const unbalanced = () => new Error(`${input}: unclosed quote or a trailing \\`);
 	/** @type {string[]} */
 	const words = [];
 	let word = '';
-	// Пустые кавычки — тоже слово, поэтому начало слова помнится отдельно от его текста.
+	// Empty quotes are a word too, so the start of a word is tracked apart from its text.
 	let started = false;
 	let quote = '';
 	for (let i = 0; i < text.length; i++) {
@@ -40,7 +40,7 @@ export function splitWords(input, text) {
 			if (i === text.length) throw unbalanced();
 			const next = text.charAt(i);
 			if (next === '\n') continue;
-			// В двойных кавычках sh снимает `\` только перед этими знаками.
+			// In double quotes sh removes `\` only before these characters.
 			if (quote === '"' && !'"\\$`'.includes(next)) word += '\\';
 			word += next;
 			started = true;
@@ -65,7 +65,7 @@ export function splitWords(input, text) {
 }
 
 /**
- * Строки `ИМЯ=значение`; значение дословно.
+ * `NAME=value` lines; the value is taken verbatim.
  *
  * @param {string} text
  * @returns {string[]}
@@ -74,8 +74,8 @@ export function parseEnv(text) {
 	return text.split('\n').flatMap((raw, i) => {
 		const line = raw.replace(/\r$/, '').trimStart();
 		if (line === '') return [];
-		// Самой строки в отказе нет: в ней может быть пароль.
-		if (!/^[^=\s]+=/.test(line)) throw new Error(`env, строка ${i + 1}: нужно ИМЯ=значение`);
+		// The line itself is not in the error: it may hold a password.
+		if (!/^[^=\s]+=/.test(line)) throw new Error(`env, line ${i + 1}: expected NAME=value`);
 		return [line];
 	});
 }
@@ -101,36 +101,38 @@ export function readInputs(env) {
 
 	const image = get('image');
 	if (image === '' || /\s/.test(image) || image.startsWith('-')) {
-		throw new Error(`image: нужно имя образа, получено «${image}»`);
+		throw new Error(`image: expected an image name, got "${image}"`);
 	}
 	const port = whole(get('port'), 65_535);
 	if (port === undefined) {
-		throw new Error(`port: нужно целое число от 1 до 65535, получено «${get('port')}»`);
+		throw new Error(`port: expected an integer from 1 to 65535, got "${get('port')}"`);
 	}
 	const timeout = whole(get('timeout'), Number.MAX_SAFE_INTEGER);
 	if (timeout === undefined) {
-		throw new Error(`timeout: нужно целое число секунд от 1, получено «${get('timeout')}»`);
+		throw new Error(
+			`timeout: expected an integer number of seconds from 1, got "${get('timeout')}"`,
+		);
 	}
 	const healthCmd = get('health-cmd');
 	const healthUrl = get('health-url');
 	if ((healthCmd === '') === (healthUrl === '')) {
-		throw new Error('нужен ровно один вход из health-cmd и health-url');
+		throw new Error('exactly one of health-cmd and health-url is needed');
 	}
 	if (healthUrl !== '' && !healthUrl.startsWith('/')) {
-		throw new Error(`health-url: нужен путь, который начинается с /, получено «${healthUrl}»`);
+		throw new Error(`health-url: expected a path that starts with /, got "${healthUrl}"`);
 	}
 	const vars = parseEnv(raw('env'));
 	const options = splitWords('options', raw('options'));
-	// С этими флагами пропали бы имя, по которому идёт уборка, сеть раннера или лог упавшего контейнера.
+	// These flags would lose the name that cleanup goes by, the network of the runner or the log of a crashed container.
 	const own = options.map((w) => /^--(?:name|network|net|rm)(?==|$)/.exec(w)?.[0]).find(Boolean);
-	if (own !== undefined) throw new Error(`options: ${own} задаёт сам action, уберите его`);
+	if (own !== undefined) throw new Error(`options: ${own} is set by the action itself, remove it`);
 	const args = splitWords('args', raw('args'));
 	return { image, port, env: vars, options, args, healthCmd, healthUrl, timeout };
 }
 
 /**
- * Id контейнера, в котором идёт процесс. Смотрится только точка /etc/hostname: на самой машине в mountinfo тоже есть
- * пути containers/<id>, но чужие.
+ * Id of the container the process runs in. Only the /etc/hostname mount point is looked at: on the machine itself
+ * mountinfo has containers/<id> paths too, but those of other containers.
  *
  * @param {string} mountinfo
  * @returns {string | undefined}
@@ -145,7 +147,7 @@ export function containerId(mountinfo) {
 }
 
 /**
- * Что спросить у docker о самом раннере: id из mountinfo, а без него — имя машины.
+ * What to ask docker about the runner itself by: the id from mountinfo, or without one the host name.
  *
  * @param {string} mountinfo
  * @param {string} hostname
@@ -155,7 +157,7 @@ export function selfId(mountinfo, hostname) {
 }
 
 /**
- * Сеть, в которой sidecar виден раннеру по имени; undefined — раннер на машине.
+ * The network where the runner sees the sidecar by name; undefined: the runner is on the machine or on `host` network.
  *
  * @param {Record<string, unknown>} networks
  * @returns {string | undefined}
@@ -165,14 +167,14 @@ export function runnerNetwork(networks) {
 	const own = Object.keys(networks).find((name) => name !== 'bridge');
 	if (own === undefined) {
 		throw new Error(
-			'раннер стоит в сети bridge, имена контейнеров в ней не работают: дайте ему свою сеть',
+			'the runner is on the bridge network, where container names do not resolve: give it a network of its own',
 		);
 	}
 	return own;
 }
 
 /**
- * Команда раннера с сообщением: без экранирования перевод строки обрывает его.
+ * A runner command with a message: without escaping, a newline cuts the message off.
  *
  * @param {'error' | 'warning'} kind
  * @param {string} text
@@ -196,30 +198,30 @@ export function docker(args, opts = {}) {
 }
 
 /**
- * Чем кончился вызов: код и конец вывода либо код ошибки запуска.
+ * How the call ended: the exit code and the tail of the output, or else the launch error code or the signal.
  *
  * @param {ReturnType<typeof docker>} run
  */
 export function outcome(run) {
 	const error = /** @type {NodeJS.ErrnoException | undefined} */ (run.error);
-	if (run.status === null) return `код ошибки ${error?.code ?? run.signal}`;
+	if (run.status === null) return `error code ${error?.code ?? run.signal}`;
 	const output = `${run.stdout}${run.stderr}`.trim().slice(-500);
-	return output === '' ? `код ${run.status}` : `код ${run.status}, вывод: ${output}`;
+	return output === '' ? `exit code ${run.status}` : `exit code ${run.status}, output: ${output}`;
 }
 
 /**
- * `--volumes` — иначе анонимный том образа остаётся. Неудача не роняет джобу: уборка — не повод краснеть зелёной.
+ * `--volumes`, or the anonymous volume of the image stays. A failure does not fail the job: cleanup must not redden it.
  *
  * @param {string} name
- * @param {number} [waitMs] сколько ждать контейнера, которого ещё нет: после отмены демон создаёт его с опозданием
+ * @param {number} [waitMs] how long to wait for a container not there yet: after a cancel the daemon creates it late
  */
 export async function removeContainer(name, waitMs = 0) {
 	const deadline = Date.now() + waitMs;
 	for (;;) {
 		const run = docker(['rm', '--force', '--volumes', name], { timeout: 60_000 });
-		// `rm --force` отсутствующего кончается кодом 0; удалённое имя он называет в stdout.
+		// `rm --force` of a missing container ends with code 0; it names a removed one in stdout.
 		if (run.status === 0 && run.stdout.trim() !== '') {
-			console.log(`sidecar: контейнер ${name} удалён`);
+			console.log(`sidecar: container ${name} removed`);
 			return;
 		}
 		const rest = deadline - Date.now();
@@ -228,11 +230,11 @@ export async function removeContainer(name, waitMs = 0) {
 				console.log(
 					annotation(
 						'warning',
-						`контейнер ${name} не удалён: ${outcome(run)}; найти: docker ps --all --filter label=stack.sidecar`,
+						`container ${name} not removed: ${outcome(run)}; find it: docker ps --all --filter label=stack.sidecar`,
 					),
 				);
-			} else if (waitMs > 0) console.log(`sidecar: контейнер ${name} не появился`);
-			else console.log(`sidecar: контейнера ${name} уже нет`);
+			} else if (waitMs > 0) console.log(`sidecar: container ${name} has not shown up`);
+			else console.log(`sidecar: container ${name} is already gone`);
 			return;
 		}
 		await sleep(Math.min(1000, rest));

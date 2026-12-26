@@ -1,7 +1,7 @@
 // @ts-check
-// Конец джобы, в том числе упавшей и отменённой: контейнер убирается по имени, которое main записал до `docker run`.
+// End of the job, a failed or cancelled one included: removes the container by the name main wrote before `docker run`.
 import { removeContainer } from './lib.mjs';
 
 const name = process.env.STATE_name;
-// После отмены во время `docker run` контейнер может ещё только создаваться.
+// After a cancel during `docker run` the container may still be in the making.
 if (name) await removeContainer(name, process.env.STATE_cancelled ? 10_000 : 0);
