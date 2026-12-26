@@ -25,10 +25,10 @@ jobs:
       - env:
           STACK_BOT_APP_ID: ${{ secrets.STACK_BOT_APP_ID }}
           STACK_BOT_PRIVATE_KEY: ${{ secrets.STACK_BOT_PRIVATE_KEY }}
-          # Имя тега (`v1.2.3`), не голая версия: packages/engine/src/rollout.ts сам срезает префикс и
+          # Имя тега (`v1.2.3`), не голая версия: stack-engine rollout сам срезает префикс и
           # валидирует semver — см. его stripTagPrefix и docs/release.md, «VERSION arrives with the tag prefix».
           VERSION: ${{ github.event.workflow_run.head_branch }}
-          # Пусто (переменная не задана) — значения по умолчанию скрипта.
+          # Пусто (переменная не задана) — значения по умолчанию команды.
           ROLLOUT_WAVE_SIZE: ${{ vars.ROLLOUT_WAVE_SIZE }}
           ROLLOUT_WAVE_PAUSE_MINUTES: ${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}
-        run: bun packages/engine/src/rollout.ts
+        run: bun packages/engine/src/author-bin.mjs rollout

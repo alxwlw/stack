@@ -25,8 +25,11 @@ command itself, for code that already runs under Bun. The package shares its ver
 ## `stack-engine`: releasing a canon
 
 The command of a canon author, run from the root of the canon repository (packages under `packages/*`):
-`version <X.Y.Z>`, `sync-version`, `check-tag <tag>` and `publish`. A package goes to npm with provenance, or to its
-`publishConfig.registry` with the token of the npmrc. `stack-engine --help` describes them.
+`version <X.Y.Z>`, `sync-version`, `check-tag <tag>`, `publish`, `rollout` and `schema`. A package goes to npm with
+provenance, or to its `publishConfig.registry` with the token of the npmrc. `rollout` dispatches
+`<command>-sync.yml`, named after the command of the canon, in every repository of the App installations that has it
+active. `schema` writes the JSON schema of the canon's config file next to `canon/`. `stack-engine --help` describes
+them.
 
 More: the [repository guide](https://github.com/alxwlw/stack#readme) and the
 [decision on the split](https://github.com/alxwlw/stack/blob/main/docs/adr/0002-engine-knows-mechanisms-canon-knows-values.md).

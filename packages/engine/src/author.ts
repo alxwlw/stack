@@ -1,9 +1,13 @@
 // The command of a canon author, `stack-engine`: argv, environment, cwd and ports on input, an exit code on output.
-// Imports only `node:*` and engine files that do the same: publishing runs without installed dependencies.
+// Imports only `node:*` and engine files that do the same: publishing and the rollout run without installed
+// dependencies; what needs them (`schema`) is imported when it runs.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { parseArgs, ParseArgsConfig } from 'node:util';
 
 import { parseFlags, usage, UsageError } from './args.ts';
 import { columns, wrap } from './help.ts';
+import { syncWorkflow } from './names.ts';
 import { jobNpmrc } from './npmrc.ts';
 import type { Print } from './output.ts';
 import {
@@ -19,12 +23,14 @@ import {
 	WAIT_BUDGET,
 	waitPublished,
 } from './release.ts';
+import { consoleOutput, exitCode, type GitHubApi, listConsumers, runRollout } from './rollout.ts';
 
 const PROGRAM = 'stack-engine';
 
 export interface AuthorPorts {
 	print: Print;
 	publisher: (input: PublisherInput) => Publisher;
+	github: GitHubApi;
 }
 
 export interface AuthorContext {
@@ -50,6 +56,15 @@ const WRITE_EXITS = {
 	1: 'the version could not be written',
 	2: USAGE_EXIT,
 };
+
+/** The canon package of the repository, for a command that cannot work without one. */
+function requireCanon(cwd: string): { dir: string; command: string } {
+	const canon = canonPackageDir(cwd);
+	if (canon === undefined) {
+		throw new Error('no canon package: packages/*/canon/settings.json not found');
+	}
+	return canon;
+}
 
 // The argument of a command that declares one: runAuthor refuses to run it without.
 const argument = (args: readonly string[]): string => String(args[0]);
@@ -125,6 +140,57 @@ export const AUTHOR_COMMANDS: Record<string, AuthorCommand> = {
 			const registry = ports.publisher({ npm, root: cwd, env, pkgs });
 			await publishAll(pkgs, registry);
 			await waitPublished(pkgs, version, registry, WAIT_BUDGET);
+			return 0;
+		},
+	},
+	rollout: {
+		flags: {
+			list: { text: 'print the repositories of the next rollout and dispatch nothing' },
+		},
+		summary: 'dispatch the sync workflow to every consumer',
+		about: [
+			'Dispatches "<command>-sync.yml", named after the command of the canon, with the version as input, on the default branch of every repository of the App installations that has this workflow active.',
+			'Needs STACK_BOT_APP_ID and STACK_BOT_PRIVATE_KEY in the environment, and VERSION ("1.2.3" or "v1.2.3") unless --list. ROLLOUT_WAVE_SIZE and ROLLOUT_WAVE_PAUSE_MINUTES size the waves (4 and 15).',
+			'The log carries counters only. --list is the one mode that prints repository names, and it does not run in Actions.',
+		],
+		exits: {
+			0: 'every consumer was reached',
+			1: 'a failure, or there is no consumer',
+			2: USAGE_EXIT,
+		},
+		async run({ cwd, env, flags, ports }) {
+			const workflow = syncWorkflow(requireCanon(cwd).command);
+			const out = consoleOutput(env.GITHUB_STEP_SUMMARY, (line) => ports.print('out', line));
+			if (flags.list === true) {
+				const found = await listConsumers(env, ports.github, out, workflow);
+				return exitCode({ consumers: found.consumers.length, failed: found.failed });
+			}
+			return exitCode(await runRollout(env, ports.github, out, workflow));
+		},
+	},
+	schema: {
+		flags: { check: { text: 'write nothing; fail when the file differs' } },
+		summary: 'write schema.json of the canon package',
+		about: [
+			'Writes the JSON schema of the config file of the canon to packages/<canon>/schema.json, next to its canon/ directory.',
+		],
+		exits: {
+			0: 'the file is written, or with --check is up to date',
+			1: 'the canon could not be read, or with --check the file is stale',
+			2: USAGE_EXIT,
+		},
+		async run({ cwd, flags }) {
+			const { dir } = requireCanon(cwd);
+			const { schemaText } = await import('./schema-file.ts');
+			const text = schemaText(join(cwd, 'packages', dir));
+			const path = join(cwd, 'packages', dir, 'schema.json');
+			if (flags.check !== true) {
+				writeFileSync(path, text);
+				return 0;
+			}
+			if (!existsSync(path) || readFileSync(path, 'utf8') !== text) {
+				throw new Error(`packages/${dir}/schema.json is stale: run ${PROGRAM} schema`);
+			}
 			return 0;
 		},
 	},

@@ -104,20 +104,22 @@ it before the first release tag that carries it). Check with `npm view <name> di
 
 ## Rollout
 
-When `publish` succeeds, which means every tarball is already served, `rollout.yml` runs `bun scripts/rollout.ts`. It signs a JWT for the GitHub App,
-walks its installations with their installation tokens, and dispatches the `stack-sync`
-workflow, with the version as input, on the default branch of every consumer. A consumer is a repository of
-an installation that is not archived, not disabled and has an active sync workflow; there is no list to
-join. An installation the account owner suspended is skipped on purpose and is not counted. The App
+When `publish` succeeds, which means every tarball is already served, `rollout.yml` runs
+`bun packages/engine/src/author-bin.mjs rollout` (`stack-engine rollout`). It reads the command of the canon from
+its canon package and signs a JWT for the GitHub App, walks its installations with their installation tokens, and
+dispatches `<command>-sync.yml`, `stack-sync.yml` here, with the version as input, on the default branch of every
+consumer. A consumer is a repository of an installation that is not archived, not disabled and has this workflow
+active, so each canon reaches its own consumers only; there is no list to join. An installation the account owner suspended is skipped on purpose and is not counted. The App
 credentials are `STACK_BOT_APP_ID` and `STACK_BOT_PRIVATE_KEY`.
-The script takes no arguments except `--list`; any other argument is an error raised before the first request, so a
-mistyped flag never starts a real rollout.
+The command takes no arguments except `--list`; any other argument is a usage error (exit code 2) raised before the
+first request, so a mistyped flag never starts a real rollout. A repository without a canon package, with two of
+them or with an unreadable `canon/settings.json` is refused before the first request too.
 
 The dispatches go out in waves: `ROLLOUT_WAVE_SIZE` consumers at a time (default 4), with a pause of
 `ROLLOUT_WAVE_PAUSE_MINUTES` between waves (default 15, `0` for none). Each dispatch opens a sync PR whose CI
 runs on the consumers' shared runners; all of them at once overloaded that machine, and tests with a time limit
 failed from load, not from the release. `rollout.yml` reads both values from repository variables, and an unset
-variable means the default; a value that is not a whole number (or a size below 1) stops the script before the
+variable means the default; a value that is not a whole number (or a size below 1) stops the command before the
 first request. The job's `timeout-minutes: 120` covers eight waves. With more than one wave the log adds a
 counter line per wave and per pause (`wave 2/4: dispatched 4, failed 0`, `pause 15 min before wave 3/4`); the
 Job Summary keeps the single total line.
@@ -139,7 +141,7 @@ served yet, `GET <tarball URL> - 404`. Re-run that consumer with the command at 
 
 ### List the consumers
 
-`bun scripts/rollout.ts --list`, with `STACK_BOT_APP_ID` and `STACK_BOT_PRIVATE_KEY` in the environment, prints the
+`bun packages/engine/src/author-bin.mjs rollout --list`, run from the repository root with `STACK_BOT_APP_ID` and `STACK_BOT_PRIVATE_KEY` in the environment, prints the
 repositories the next rollout would reach, one per line and sorted, then
 `installations: 2, consumers: 3, failed: 0`. It dispatches nothing and needs no `VERSION`. Run it before tagging
 a release whenever the set of consumers changed. It exits 1 on the same conditions as the rollout (a walk failure
@@ -157,12 +159,12 @@ consumer would fail; and a stray ref such as `main` would be fanned out to every
 ### Why the rollout job skips install
 
 `rollout.yml` calls the setup action with `install: false`. The job holds the App private key, so it must
-not run third-party code from `node_modules`; it also starts faster. That is why `scripts/rollout.ts`
-imports only `node:*` modules and `packages/engine/src/release.ts`. The same holds for everything `stack-engine`
-imports statically from its entry `packages/engine/src/author-bin.mjs`: `node:*` modules and engine files with the
-same property, among them `registry.ts` (the registry wait) and `npmrc.ts` (the registry and the token of a
-package), both shared with the canon command. A test in `packages/engine/src/release.test.ts` keeps that graph
-closed, and one in `packages/stack/src/owner-release.test.ts` keeps `rollout.ts` on it.
+not run third-party code from `node_modules`; it also starts faster. That is why everything `stack-engine`
+imports statically from its entry `packages/engine/src/author-bin.mjs` is `node:*` modules and engine files with the
+same property, among them `rollout.ts`, `registry.ts` (the registry wait) and `npmrc.ts` (the registry and the token
+of a package), the last two shared with the canon command. `schema` needs the installed readers of the canon, so
+`schema-file.ts` is imported only when that command runs. A test in `packages/engine/src/release.test.ts` keeps the
+graph closed, and one in `packages/stack/src/owner-release.test.ts` keeps `rollout.ts` on it.
 
 ## Move the floating v1 tag
 
@@ -206,7 +208,8 @@ in the same release.
 
 - Compare `consumers` in the rollout run with the previous rollout: a drop can mean a repository lost the App
   or its sync workflow, was archived, lost its installation to a suspension, or failed to read. A red run
-  means a delivery that did not happen, and its log names nobody: run `bun scripts/rollout.ts --list` (it
+  means a delivery that did not happen, and its log names nobody: run
+  `bun packages/engine/src/author-bin.mjs rollout --list` (it
   needs the App credentials), then look for the consumer with no `stack-sync` run of this version, and re-run
   it with the command below.
 - Check the `stack-sync` run of each consumer.

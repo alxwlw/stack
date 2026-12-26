@@ -4,7 +4,6 @@ import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { expect, test } from 'bun:test';
 
 import {
-	DISPATCH_WORKFLOW,
 	dispatchRequest,
 	dispatchSync,
 	getInstallations,
@@ -14,6 +13,8 @@ import {
 	isSyncActive,
 	signAppJwt,
 } from './rollout.ts';
+
+const WORKFLOW = 'acme-sync.yml';
 
 interface Seen {
 	url: string;
@@ -105,7 +106,7 @@ test('запрос к GitHub несёт срок 30 секунд: зависши
 	try {
 		await withFetchHanging(async () => {
 			try {
-				await isSyncActive('acme/app', 't');
+				await isSyncActive('acme/app', 't', WORKFLOW);
 			} catch (e) {
 				error = e;
 			}
@@ -139,7 +140,7 @@ test('isSyncActive: active — true; disabled_manually и 404 — false; 403 и 
 			() => new Response(body === undefined ? null : JSON.stringify(body), { status }),
 			async () => {
 				try {
-					answer = await isSyncActive('acme/app', 't');
+					answer = await isSyncActive('acme/app', 't', WORKFLOW);
 				} catch (e) {
 					error = e;
 				}
@@ -149,25 +150,23 @@ test('isSyncActive: active — true; disabled_manually и 404 — false; 403 и 
 	};
 	const active = await ask(200, { state: 'active' });
 	expect(active.answer).toBe(true);
-	expect(active.url).toBe(
-		`https://api.github.com/repos/acme/app/actions/workflows/${DISPATCH_WORKFLOW}`,
-	);
+	expect(active.url).toBe(`https://api.github.com/repos/acme/app/actions/workflows/${WORKFLOW}`);
 	expect((await ask(200, { state: 'disabled_manually' })).answer).toBe(false);
 	expect((await ask(404)).answer).toBe(false);
 	expect(String((await ask(403)).error)).toContain('403');
 	expect(String((await ask(500)).error)).toContain('500');
 });
 
-test('dispatchSync: POST в workflow DISPATCH_WORKFLOW с ref потребителя и токеном его установки', async () => {
+test('dispatchSync: POST в workflow с заданным именем с ref потребителя и токеном его установки', async () => {
 	const seen = await withFetch(
 		() => new Response(null, { status: 204 }),
 		async () => {
-			await dispatchSync({ repo: 'acme/app', ref: 'dev', token: 't' }, '1.2.3');
+			await dispatchSync({ repo: 'acme/app', ref: 'dev', token: 't' }, '1.2.3', WORKFLOW);
 		},
 	);
 	expect(seen).toHaveLength(1);
 	expect(seen[0]?.url).toBe(
-		`https://api.github.com/repos/acme/app/actions/workflows/${DISPATCH_WORKFLOW}/dispatches`,
+		`https://api.github.com/repos/acme/app/actions/workflows/${WORKFLOW}/dispatches`,
 	);
 	expect(seen[0]?.init?.method).toBe('POST');
 	expect(JSON.parse(String(seen[0]?.init?.body))).toStrictEqual({

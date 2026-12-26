@@ -378,6 +378,7 @@ test('от входа stack-engine статически импортируютс
 		'npmrc.ts',
 		'registry.ts',
 		'release.ts',
+		'rollout.ts',
 		'start.mjs',
 	]);
 });

@@ -23,6 +23,7 @@ import {
 	publishTargets,
 	releasePackages,
 } from './release.ts';
+import { githubApi } from './rollout.ts';
 import { ROOT, testEnv } from './testkit.ts';
 
 const BIN = join(ROOT, 'packages', 'engine', 'src', 'author-bin.mjs');
@@ -49,6 +50,7 @@ async function run(argv: string[], cwd = tree({}), env: NodeJS.ProcessEnv = {}) 
 		{
 			print: (stream, line) => void (stream === 'out' ? out : err).push(line),
 			publisher: npmRegistry,
+			github: githubApi,
 		},
 	);
 	return { code, out: out.join('\n'), err: err.join('\n') };
@@ -63,6 +65,8 @@ Commands:
   sync-version  carry the version of the packages into the rest
   check-tag     refuse a tag that disagrees with a package
   publish       publish the packages and wait for the registry
+  rollout       dispatch the sync workflow to every consumer
+  schema        write schema.json of the canon package
 
 Options:
   -h, --help  show this help; "stack-engine <command> --help" describes a command
@@ -74,7 +78,7 @@ const tail = (...exits: string[]) =>
 const WRITTEN = ['the versions are written', 'the version could not be written', 'usage error'];
 
 describe('справка и аргументы', () => {
-	const COMMANDS = ['version', 'sync-version', 'check-tag', 'publish'];
+	const COMMANDS = ['version', 'sync-version', 'check-tag', 'publish', 'rollout', 'schema'];
 
 	test.each([['--help'], ['-h']])('%s — общая справка в stdout, код 0', async (flag) => {
 		const r = await run([flag]);
@@ -119,6 +123,32 @@ describe('справка и аргументы', () => {
 		const { out } = await run([name, '-h']);
 		expect(out).toStartWith(`Usage: stack-engine ${usageLine}\n\n`);
 		expect(out).toEndWith(tail(...exits));
+	});
+
+	test.each<[string, string, string, string[]]>([
+		[
+			'rollout',
+			'rollout [--list]',
+			'--list      print the repositories of the next rollout and dispatch nothing',
+			['every consumer was reached', 'a failure, or there is no consumer', 'usage error'],
+		],
+		[
+			'schema',
+			'schema [--check]',
+			'--check     write nothing; fail when the file differs',
+			[
+				'the file is written, or with --check is up to date',
+				'the canon could not be read, or with --check the file is stale',
+				'usage error',
+			],
+		],
+	])('справка %s: вызов, флаг и коды выхода', async (name, usageLine, flag, exits) => {
+		const { out } = await run([name, '-h']);
+		expect(out).toStartWith(`Usage: stack-engine ${usageLine}\n\n`);
+		expect(out).toContain(`\nOptions:\n  ${flag}\n  -h, --help  show this help\n`);
+		expect(out).toEndWith(
+			`\n\nExit codes:\n${exits.map((e, code) => `  ${code}  ${e}`).join('\n')}`,
+		);
 	});
 
 	test('неизвестная команда — код 2 со списком команд', async () => {

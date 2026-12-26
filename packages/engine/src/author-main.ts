@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import { runAuthor } from './author.ts';
 import { npmRegistry } from './release.ts';
+import { githubApi } from './rollout.ts';
 
 export async function main(): Promise<never> {
 	const engine = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
@@ -16,6 +17,7 @@ export async function main(): Promise<never> {
 			{
 				print: (stream, line) => (stream === 'out' ? console.log(line) : console.error(line)),
 				publisher: npmRegistry,
+				github: githubApi,
 			},
 		),
 	);

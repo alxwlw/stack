@@ -1,5 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -7,103 +6,25 @@ import { expect, test } from 'bun:test';
 
 import {
 	consoleOutput,
-	type Consumer,
 	discover,
 	exitCode,
-	type GitHubApi,
 	listConsumers,
 	readWavePlan,
-	type RolloutOutput,
-	run,
 	runRollout,
 	splitWaves,
 } from './rollout.ts';
-import { ROOT } from './testkit.ts';
-
-interface WorldRepo {
-	fullName: string;
-	defaultBranch?: string;
-	archived?: boolean;
-	disabled?: boolean;
-	/** Состояние workflow: по умолчанию active. */
-	active?: boolean;
-}
-
-interface WorldInstallation {
-	id: number;
-	suspended?: boolean;
-	repos: WorldRepo[];
-}
-
-const WORLD: WorldInstallation[] = [
-	{ id: 1, repos: [{ fullName: 'acme/app', defaultBranch: 'main' }] },
-	{ id: 2, repos: [{ fullName: 'other-org/app', defaultBranch: 'dev' }] },
-];
-
-interface Harness {
-	calls: string[];
-	logs: string[];
-	summaries: string[];
-	github: GitHubApi;
-	out: RolloutOutput;
-	dispatched: { consumer: Consumer; version: string }[];
-	args: string[];
-}
-
-// Фейковый порт: мир описан установками и их репозиториями, каждый вызов пишется в журнал, сеть не
-// трогается. Токен установки — `token-<id>`: видно, что репозиторий вызван токеном своей установки.
-function harness(world: WorldInstallation[] = WORLD, overrides: Partial<GitHubApi> = {}): Harness {
-	const byToken = (token: string) => world.find((i) => `token-${i.id}` === token);
-	const h: Harness = {
-		calls: [],
-		logs: [],
-		summaries: [],
-		dispatched: [],
-		args: [],
-		github: {
-			signAppJwt: (appId, key) => {
-				h.calls.push('signAppJwt');
-				h.args.push(`sign:${appId}:${key}`);
-				return 'jwt';
-			},
-			getInstallations: async () => {
-				h.calls.push('getInstallations');
-				return world.map((i) => ({ id: i.id, suspended: i.suspended === true }));
-			},
-			getInstallationToken: async (id, jwt) => {
-				h.calls.push(`getInstallationToken:${id}`);
-				h.args.push(`token:${id}:${jwt}`);
-				return `token-${id}`;
-			},
-			getRepositories: async (token) => {
-				h.calls.push(`getRepositories:${token}`);
-				return (byToken(token)?.repos ?? []).map((r) => ({
-					fullName: r.fullName,
-					defaultBranch: r.defaultBranch ?? 'main',
-					archived: r.archived === true,
-					disabled: r.disabled === true,
-				}));
-			},
-			isSyncActive: async (repo, token) => {
-				h.calls.push(`isSyncActive:${repo}:${token}`);
-				return byToken(token)?.repos.find((r) => r.fullName === repo)?.active !== false;
-			},
-			dispatchSync: async (consumer, version) => {
-				h.calls.push(`dispatchSync:${consumer.repo}`);
-				h.dispatched.push({ consumer, version });
-			},
-			...overrides,
-		},
-		out: { log: (l) => h.logs.push(l), summary: (l) => h.summaries.push(l) },
-	};
-	return h;
-}
-
-const SECRETS = { STACK_BOT_APP_ID: '1', STACK_BOT_PRIVATE_KEY: 'pem' };
+import {
+	type Harness,
+	harness,
+	SECRETS,
+	WORKFLOW,
+	WORLD,
+	type WorldInstallation,
+} from './testkit-rollout.ts';
 
 test('discover: репозитории всех установок, ref — default-ветка, токен — своей установки', async () => {
 	const h = harness();
-	const found = await discover(h.github, 'jwt');
+	const found = await discover(h.github, 'jwt', WORKFLOW);
 	expect(found.consumers).toStrictEqual([
 		{ repo: 'acme/app', ref: 'main', token: 'token-1' },
 		{ repo: 'other-org/app', ref: 'dev', token: 'token-2' },
@@ -124,7 +45,7 @@ test('discover: архивный и выключенный репозитори�
 			],
 		},
 	]);
-	const found = await discover(h.github, 'jwt');
+	const found = await discover(h.github, 'jwt', WORKFLOW);
 	expect(found.consumers.map((c) => c.repo)).toStrictEqual(['acme/app']);
 	expect(h.calls.filter((c) => c.startsWith('isSyncActive'))).toStrictEqual([
 		'isSyncActive:acme/app:token-1',
@@ -133,7 +54,7 @@ test('discover: архивный и выключенный репозитори�
 
 test('discover: репозиторий без активного workflow — не потребитель и не сбой', async () => {
 	const h = harness([{ id: 1, repos: [{ fullName: 'acme/app', active: false }] }]);
-	const found = await discover(h.github, 'jwt');
+	const found = await discover(h.github, 'jwt', WORKFLOW);
 	expect(found.consumers).toStrictEqual([]);
 	expect(found.failed).toBe(0);
 });
@@ -143,7 +64,7 @@ test('discover: приостановленная установка пропущ
 		{ id: 1, suspended: true, repos: [{ fullName: 'acme/app' }] },
 		{ id: 2, repos: [{ fullName: 'other-org/app', defaultBranch: 'dev' }] },
 	]);
-	const found = await discover(h.github, 'jwt');
+	const found = await discover(h.github, 'jwt', WORKFLOW);
 	expect(found.installations).toBe(1);
 	expect(found.failed).toBe(0);
 	expect(found.consumers.map((c) => c.repo)).toStrictEqual(['other-org/app']);
@@ -157,7 +78,7 @@ test('discover: сбой токена одной установки — failed 1
 			return `token-${id}`;
 		},
 	});
-	const found = await discover(h.github, 'jwt');
+	const found = await discover(h.github, 'jwt', WORKFLOW);
 	expect(found.failed).toBe(1);
 	expect(found.installations).toBe(2);
 	expect(found.consumers.map((c) => c.repo)).toStrictEqual(['other-org/app']);
@@ -170,7 +91,7 @@ test('discover: сбой списка репозиториев одной уст
 		if (token === 'token-1') throw new Error('list failed');
 		return await real(token);
 	};
-	const found = await discover(h.github, 'jwt');
+	const found = await discover(h.github, 'jwt', WORKFLOW);
 	expect(found.failed).toBe(1);
 	expect(found.consumers.map((c) => c.repo)).toStrictEqual(['other-org/app']);
 });
@@ -182,7 +103,7 @@ test('discover: сбой запроса workflow — failed 1, а не «не п
 			return true;
 		},
 	});
-	const found = await discover(h.github, 'jwt');
+	const found = await discover(h.github, 'jwt', WORKFLOW);
 	expect(found.failed).toBe(1);
 	expect(found.consumers.map((c) => c.repo)).toStrictEqual(['acme/app']);
 });
@@ -193,12 +114,12 @@ test('discover: ошибка getInstallations пробрасывается', asy
 			throw new Error('installations failed');
 		},
 	});
-	await expect(discover(h.github, 'jwt')).rejects.toThrow('installations failed');
+	await expect(discover(h.github, 'jwt', WORKFLOW)).rejects.toThrow('installations failed');
 });
 
 test('runRollout: default-ветка dev — dispatch с ref dev', async () => {
 	const h = harness();
-	await runRollout({ VERSION: 'v1.2.3', ...SECRETS }, h.github, h.out);
+	await runRollout({ VERSION: 'v1.2.3', ...SECRETS }, h.github, h.out, WORKFLOW);
 	expect(h.dispatched).toStrictEqual([
 		{ consumer: { repo: 'acme/app', ref: 'main', token: 'token-1' }, version: '1.2.3' },
 		{ consumer: { repo: 'other-org/app', ref: 'dev', token: 'token-2' }, version: '1.2.3' },
@@ -207,7 +128,7 @@ test('runRollout: default-ветка dev — dispatch с ref dev', async () => {
 
 test('runRollout: счётчики в log и summary одной строкой', async () => {
 	const h = harness();
-	const result = await runRollout({ VERSION: '1.2.3', ...SECRETS }, h.github, h.out);
+	const result = await runRollout({ VERSION: '1.2.3', ...SECRETS }, h.github, h.out, WORKFLOW);
 	expect(result).toStrictEqual({ installations: 2, consumers: 2, dispatched: 2, failed: 0 });
 	expect(h.logs).toEqual(['installations: 2, consumers: 2, dispatched: 2, failed: 0']);
 	expect(h.summaries).toEqual(['installations: 2, consumers: 2, dispatched: 2, failed: 0']);
@@ -228,9 +149,9 @@ test('runRollout: сбой dispatch одного потребителя не м�
 	const real = h.github.dispatchSync;
 	h.github.dispatchSync = async (consumer, version) => {
 		if (consumer.repo === 'acme/second') throw new Error('dispatch failed');
-		await real(consumer, version);
+		await real(consumer, version, WORKFLOW);
 	};
-	const result = await runRollout({ VERSION: '1.2.3', ...SECRETS }, h.github, h.out);
+	const result = await runRollout({ VERSION: '1.2.3', ...SECRETS }, h.github, h.out, WORKFLOW);
 	expect(result).toStrictEqual({ installations: 3, consumers: 3, dispatched: 2, failed: 2 });
 	expect(h.dispatched.map((d) => d.consumer.repo)).toStrictEqual(['acme/app', 'other-org/app']);
 });
@@ -267,7 +188,7 @@ test('runRollout: ни имён репозиториев, ни текста ош
 			throw new Error(`dispatch to ${name} failed`);
 		},
 	});
-	const result = await runRollout({ VERSION: '1.2.3', ...SECRETS }, h.github, h.out);
+	const result = await runRollout({ VERSION: '1.2.3', ...SECRETS }, h.github, h.out, WORKFLOW);
 	expect(result).toStrictEqual({ installations: 4, consumers: 2, dispatched: 0, failed: 5 });
 	expect(h.logs).toEqual(['installations: 4, consumers: 2, dispatched: 0, failed: 5']);
 	const printed = [...h.logs, ...h.summaries].join('\n');
@@ -283,7 +204,7 @@ test('exitCode: 1 при failed > 0 и при consumers = 0, иначе 0', () =
 
 test('runRollout: нет секретов — ошибка до вызова GitHub', async () => {
 	const h = harness();
-	await expect(runRollout({ VERSION: '1.2.3' }, h.github, h.out)).rejects.toThrow(
+	await expect(runRollout({ VERSION: '1.2.3' }, h.github, h.out, WORKFLOW)).rejects.toThrow(
 		'STACK_BOT_APP_ID/STACK_BOT_PRIVATE_KEY are not set',
 	);
 	expect(h.calls).toEqual([]);
@@ -291,7 +212,7 @@ test('runRollout: нет секретов — ошибка до вызова Git
 
 test('runRollout: VERSION с префиксом v доходит до dispatch без него', async () => {
 	const h = harness([{ id: 1, repos: [{ fullName: 'acme/app' }] }]);
-	await runRollout({ VERSION: 'v1.2.3', ...SECRETS }, h.github, h.out);
+	await runRollout({ VERSION: 'v1.2.3', ...SECRETS }, h.github, h.out, WORKFLOW);
 	expect(h.dispatched.map((d) => d.version)).toEqual(['1.2.3']);
 	expect(h.calls).toEqual([
 		'signAppJwt',
@@ -322,6 +243,7 @@ test('runRollout: JWT подписывается ключами из env и до
 		{ VERSION: '1.2.3', STACK_BOT_APP_ID: '77', STACK_BOT_PRIVATE_KEY: 'pem-x' },
 		h.github,
 		h.out,
+		WORKFLOW,
 	);
 	expect(h.args).toEqual(['sign:77:pem-x', 'token:1:jwt']);
 });
@@ -329,16 +251,18 @@ test('runRollout: JWT подписывается ключами из env и до
 test('runRollout: не хватает одного из секретов — ошибка до вызова GitHub', async () => {
 	for (const env of [{ STACK_BOT_APP_ID: '1' }, { STACK_BOT_PRIVATE_KEY: 'pem' }]) {
 		const h = harness();
-		await expect(runRollout({ VERSION: '1.2.3', ...env }, h.github, h.out)).rejects.toThrow(
-			'are not set',
-		);
+		await expect(
+			runRollout({ VERSION: '1.2.3', ...env }, h.github, h.out, WORKFLOW),
+		).rejects.toThrow('are not set');
 		expect(h.calls).toEqual([]);
 	}
 });
 
 test('runRollout: VERSION не задан — ошибка о теге, а не TypeError, до вызова GitHub', async () => {
 	const h = harness();
-	await expect(runRollout({ ...SECRETS }, h.github, h.out)).rejects.toThrow('not a version tag');
+	await expect(runRollout({ ...SECRETS }, h.github, h.out, WORKFLOW)).rejects.toThrow(
+		'not a version tag',
+	);
 	expect(h.calls).toEqual([]);
 });
 
@@ -360,101 +284,12 @@ test('consoleOutput: без пути summary ничего не пишет и н�
 	expect(() => consoleOutput(undefined).summary('x')).not.toThrow();
 });
 
-// Блок запуска скрипта исполняется только при запуске файла как скрипта — гоняем его
-// подпроцессом с `--preload`, который подменяет `fetch`. Env собран явно: секреты и
-// GITHUB_STEP_SUMMARY раннера не протекают. Режим фейка — `FAKE_MODE`.
-const FAKE_FETCH = `globalThis.fetch = (async (input: string | URL | Request) => {
-	const url = String(input);
-	const mode = process.env.FAKE_MODE;
-	const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
-	if (url.includes('/app/installations?')) return json([{ id: 7, suspended_at: null }]);
-	if (url.endsWith('/access_tokens')) return json({ token: 't' });
-	if (url.includes('/installation/repositories')) {
-		return json({
-			total_count: 1,
-			repositories: mode === 'none' ? [] : [{ full_name: 'acme/secret-internal-name', default_branch: 'main', archived: false, disabled: false }],
-		});
-	}
-	if (url.endsWith('/actions/workflows/stack-sync.yml')) return json({ state: 'active' });
-	if (url.endsWith('/dispatches')) {
-		if (mode === 'dispatch500') return new Response('boom', { status: 500 });
-		return mode === 'dispatch422' ? new Response('acme/secret-internal-name', { status: 422 }) : new Response(null, { status: 204 });
-	}
-	return new Response('unexpected ' + url, { status: 500 });
-}) as typeof fetch;
-`;
-
-function runScript(env: Record<string, string>, args: string[] = []) {
-	const dir = mkdtempSync(join(tmpdir(), 'stack-rollout-e2e-'));
-	try {
-		const preload = join(dir, 'fake-fetch.ts');
-		writeFileSync(preload, FAKE_FETCH);
-		const summary = join(dir, 'summary.md');
-		const script = join(ROOT, 'packages', 'engine', 'src', 'rollout.ts');
-		const res = Bun.spawnSync([process.execPath, '--preload', preload, script, ...args], {
-			env: { PATH: process.env.PATH ?? '', GITHUB_STEP_SUMMARY: summary, ...env },
-			stdout: 'pipe',
-			stderr: 'pipe',
-		});
-		let written = '';
-		try {
-			written = readFileSync(summary, 'utf8');
-		} catch {
-			// summary не создан — рассылка не дошла до печати счётчиков.
-		}
-		return {
-			stdout: res.stdout.toString(),
-			stderr: res.stderr.toString(),
-			exitCode: res.exitCode,
-			summary: written,
-		};
-	} finally {
-		rmSync(dir, { recursive: true, force: true });
-	}
-}
-
-function keys(): Record<string, string> {
-	const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-	return {
-		VERSION: 'v1.2.3',
-		STACK_BOT_APP_ID: '42',
-		STACK_BOT_PRIVATE_KEY: privateKey.export({ type: 'pkcs1', format: 'pem' }).toString(),
-	};
-}
-
-test('rollout.ts как скрипт: боевая сборка — счётчики в stdout и summary, код 0', () => {
-	const res = runScript({ ...keys(), FAKE_MODE: 'ok' });
-	const line = 'installations: 1, consumers: 1, dispatched: 1, failed: 0';
-	expect(res.stdout).toContain(line);
-	expect(res.summary).toContain(line);
-	expect(res.exitCode).toBe(0);
-});
-
-test('rollout.ts как скрипт: dispatch отвечает 422 — код 1, счётчики напечатаны, имени репозитория нет ни в stdout, ни в stderr', () => {
-	const res = runScript({ ...keys(), FAKE_MODE: 'dispatch422' });
-	expect(res.stdout).toContain('installations: 1, consumers: 1, dispatched: 0, failed: 1');
-	expect(res.exitCode).toBe(1);
-	expect(res.stdout + res.stderr).not.toContain('secret-internal-name');
-});
-
-test('rollout.ts как скрипт: потребителей нет — consumers: 0 и код 1', () => {
-	const res = runScript({ ...keys(), FAKE_MODE: 'none' });
-	expect(res.stdout).toContain('installations: 1, consumers: 0, dispatched: 0, failed: 0');
-	expect(res.exitCode).toBe(1);
-});
-
-test('rollout.ts как скрипт: нет секретов — ненулевой код выхода', () => {
-	const res = runScript({ VERSION: 'v1.2.3', FAKE_MODE: 'ok' });
-	expect(res.stderr).toContain('are not set');
-	expect(res.exitCode).not.toBe(0);
-});
-
 test('listConsumers: имена по алфавиту и счётчики в log, dispatch и summary не вызваны, VERSION не нужна', async () => {
 	const h = harness([
 		{ id: 2, repos: [{ fullName: 'other-org/app' }] },
 		{ id: 1, repos: [{ fullName: 'acme/app' }] },
 	]);
-	const discovery = await listConsumers(SECRETS, h.github, h.out);
+	const discovery = await listConsumers(SECRETS, h.github, h.out, WORKFLOW);
 	expect(h.logs).toEqual([
 		'acme/app',
 		'other-org/app',
@@ -467,7 +302,7 @@ test('listConsumers: имена по алфавиту и счётчики в log
 
 test('listConsumers: токен установки не попадает в log', async () => {
 	const h = harness();
-	await listConsumers(SECRETS, h.github, h.out);
+	await listConsumers(SECRETS, h.github, h.out, WORKFLOW);
 	expect(h.logs.join('\n')).not.toContain('token-');
 });
 
@@ -475,7 +310,7 @@ test('listConsumers: GITHUB_ACTIONS в окружении — отказ до в
 	for (const value of ['true', '']) {
 		const h = harness();
 		await expect(
-			listConsumers({ ...SECRETS, GITHUB_ACTIONS: value }, h.github, h.out),
+			listConsumers({ ...SECRETS, GITHUB_ACTIONS: value }, h.github, h.out, WORKFLOW),
 		).rejects.toThrow('--list prints repository names and does not run in CI');
 		expect(h.calls).toEqual([]);
 		expect(h.logs).toEqual([]);
@@ -485,67 +320,11 @@ test('listConsumers: GITHUB_ACTIONS в окружении — отказ до в
 test('listConsumers: нет одного из секретов — ошибка до вызова GitHub', async () => {
 	for (const env of [{ STACK_BOT_APP_ID: '1' }, { STACK_BOT_PRIVATE_KEY: 'pem' }, {}]) {
 		const h = harness();
-		await expect(listConsumers(env, h.github, h.out)).rejects.toThrow(
+		await expect(listConsumers(env, h.github, h.out, WORKFLOW)).rejects.toThrow(
 			'STACK_BOT_APP_ID/STACK_BOT_PRIVATE_KEY are not set',
 		);
 		expect(h.calls).toEqual([]);
 	}
-});
-
-test('run: --list — список, без аргументов — рассылка', async () => {
-	const list = harness();
-	expect(await run(['--list'], SECRETS, list.github, list.out)).toBe(0);
-	expect(list.logs).toEqual([
-		'acme/app',
-		'other-org/app',
-		'installations: 2, consumers: 2, failed: 0',
-	]);
-	expect(list.dispatched).toEqual([]);
-
-	const rollout = harness();
-	expect(await run([], { VERSION: '1.2.3', ...SECRETS }, rollout.github, rollout.out)).toBe(0);
-	expect(rollout.dispatched.map((d) => d.consumer.repo)).toEqual(['acme/app', 'other-org/app']);
-	expect(rollout.logs).toEqual(['installations: 2, consumers: 2, dispatched: 2, failed: 0']);
-});
-
-test('run: неизвестный аргумент, в том числе --lst и --list с лишним словом, — ошибка до вызова GitHub', async () => {
-	for (const argv of [['--lst'], ['--list', 'extra'], ['list'], ['--list', '--list']]) {
-		const h = harness();
-		await expect(run(argv, { VERSION: '1.2.3', ...SECRETS }, h.github, h.out)).rejects.toThrow(
-			`unknown arguments: ${argv.join(' ')}`,
-		);
-		expect(h.calls).toEqual([]);
-		expect(h.logs).toEqual([]);
-	}
-});
-
-test('run: код 1, когда --list нашёл сбой обхода или ни одного потребителя', async () => {
-	const failing = harness(WORLD, {
-		getInstallationToken: async (id) => {
-			if (id === 2) throw new Error('boom');
-			return `token-${id}`;
-		},
-	});
-	expect(await run(['--list'], SECRETS, failing.github, failing.out)).toBe(1);
-	expect(failing.logs).toEqual(['acme/app', 'installations: 2, consumers: 1, failed: 1']);
-
-	const empty = harness([]);
-	expect(await run(['--list'], SECRETS, empty.github, empty.out)).toBe(1);
-	expect(empty.logs).toEqual(['installations: 0, consumers: 0, failed: 0']);
-});
-
-test('rollout.ts как скрипт: --list печатает имена, /dispatches не запрошен, код 0', () => {
-	// Фейк отвечает на /dispatches 500: вызов покрасил бы код выхода.
-	const res = runScript({ ...keys(), FAKE_MODE: 'dispatch500' }, ['--list']);
-	expect(res.stdout).toBe('acme/secret-internal-name\ninstallations: 1, consumers: 1, failed: 0\n');
-	expect(res.exitCode).toBe(0);
-});
-
-test('rollout.ts как скрипт: --list при GITHUB_ACTIONS=true — ненулевой код, имени нет ни в stdout, ни в stderr', () => {
-	const res = runScript({ ...keys(), FAKE_MODE: 'ok', GITHUB_ACTIONS: 'true' }, ['--list']);
-	expect(res.exitCode).not.toBe(0);
-	expect(res.stderr).toContain('does not run in CI');
-	expect(res.stdout + res.stderr).not.toContain('secret-internal-name');
 });
 
 const FIVE: WorldInstallation[] = [
@@ -599,7 +378,7 @@ test('runRollout: волны по размеру, пауза в мс тольк�
 		ROLLOUT_WAVE_PAUSE_MINUTES: '3',
 		...SECRETS,
 	};
-	const result = await runRollout(env, h.github, h.out, recordingWait(h));
+	const result = await runRollout(env, h.github, h.out, WORKFLOW, recordingWait(h));
 	expect(h.calls.filter((c) => c.startsWith('dispatchSync') || c.startsWith('wait'))).toStrictEqual(
 		[
 			'dispatchSync:acme/a',
@@ -628,7 +407,7 @@ test('runRollout: сбой в волне считается в её строке
 	const real = h.github.dispatchSync;
 	h.github.dispatchSync = async (consumer, version) => {
 		if (consumer.repo === 'acme/b') throw new Error('dispatch failed for acme/b');
-		await real(consumer, version);
+		await real(consumer, version, WORKFLOW);
 	};
 	const env = {
 		VERSION: '1.2.3',
@@ -636,7 +415,7 @@ test('runRollout: сбой в волне считается в её строке
 		ROLLOUT_WAVE_PAUSE_MINUTES: '1',
 		...SECRETS,
 	};
-	const result = await runRollout(env, h.github, h.out, recordingWait(h));
+	const result = await runRollout(env, h.github, h.out, WORKFLOW, recordingWait(h));
 	expect(result).toStrictEqual({ installations: 1, consumers: 5, dispatched: 4, failed: 1 });
 	expect(h.logs[0]).toBe('wave 1/3: dispatched 1, failed 1');
 	expect(h.dispatched.map((d) => d.consumer.repo)).toStrictEqual([
@@ -656,7 +435,7 @@ test('runRollout: пауза 0 — волны без ожидания', async ()
 		ROLLOUT_WAVE_PAUSE_MINUTES: '0',
 		...SECRETS,
 	};
-	await runRollout(env, h.github, h.out, recordingWait(h));
+	await runRollout(env, h.github, h.out, WORKFLOW, recordingWait(h));
 	expect(h.calls.filter((c) => c.startsWith('wait'))).toStrictEqual([]);
 	expect(h.logs.filter((l) => l.startsWith('pause'))).toStrictEqual([]);
 	expect(h.dispatched).toHaveLength(5);
@@ -664,7 +443,7 @@ test('runRollout: пауза 0 — волны без ожидания', async ()
 
 test('runRollout: по умолчанию до четырёх потребителей — одна волна, ни паузы, ни строк о волнах', async () => {
 	const h = harness();
-	await runRollout({ VERSION: '1.2.3', ...SECRETS }, h.github, h.out, recordingWait(h));
+	await runRollout({ VERSION: '1.2.3', ...SECRETS }, h.github, h.out, WORKFLOW, recordingWait(h));
 	expect(h.calls.filter((c) => c.startsWith('wait'))).toStrictEqual([]);
 	expect(h.logs).toStrictEqual(['installations: 2, consumers: 2, dispatched: 2, failed: 0']);
 });
@@ -676,6 +455,7 @@ test('runRollout: неверный размер волны — ошибка до
 			{ VERSION: '1.2.3', ROLLOUT_WAVE_SIZE: 'four', ...SECRETS },
 			h.github,
 			h.out,
+			WORKFLOW,
 			recordingWait(h),
 		),
 	).rejects.toThrow("ROLLOUT_WAVE_SIZE must be an integer >= 1, got 'four'");

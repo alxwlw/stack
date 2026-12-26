@@ -19,6 +19,8 @@ const NO_PROCESS = [
 	'args.ts',
 	'author.ts',
 	'release.ts',
+	'rollout.ts',
+	'schema-file.ts',
 ];
 
 // Любое упоминание процесса: окружение, argv и выход, в том числе через Bun.env и деструктуризацию.

@@ -1545,7 +1545,7 @@ it with the next release. Renovate checks npm and PyPI versions this way, not th
 
 ### Rollout to consumers
 
-A release pushes itself out. When `publish` succeeds, the canon dispatches `stack-sync.yml` in every
+A release pushes itself out. When `publish` succeeds, the canon dispatches `stack-sync.yml` (for another canon `<command>-sync.yml`) in every
 repository where the App is installed and the sync workflow is active; that workflow runs `stack sync-pr` for the new version
 (`bunx @alxwlw/stack@<version> sync-pr`; `sync.yml` takes the package from its `package` input) and, if anything
 changed, opens a PR on branch `<command>/v<version>`, named after the command of the canon: `stack/v<version>` here.

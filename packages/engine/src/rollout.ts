@@ -1,9 +1,10 @@
 import { createSign } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 
+// The rollout of a release: dispatch the sync workflow of the canon to every repository of the App installations
+// that has it active. Imports only `node:*` and engine files that do the same: the job holds the App key and runs
+// without installing dependencies. `workflow` is the file name, syncWorkflow(command) of names.ts.
 import { stripTagPrefix } from './release.ts';
-
-export const DISPATCH_WORKFLOW = 'stack-sync.yml';
 
 export interface Installation {
 	id: number;
@@ -43,7 +44,11 @@ export interface RolloutResult {
  * purpose. Any failure of the walk is `failed`, without the text of the error (the rule of a public log: the message
  * may name a repository). The error of `getInstallations` is thrown: without the list there is nothing to walk.
  */
-export async function discover(github: GitHubApi, jwt: string): Promise<Discovery> {
+export async function discover(
+	github: GitHubApi,
+	jwt: string,
+	workflow: string,
+): Promise<Discovery> {
 	const installations = (await github.getInstallations(jwt)).filter((i) => !i.suspended);
 	const consumers: Consumer[] = [];
 	let failed = 0;
@@ -60,7 +65,7 @@ export async function discover(github: GitHubApi, jwt: string): Promise<Discover
 		for (const repository of repositories) {
 			if (repository.archived || repository.disabled) continue;
 			try {
-				if (await github.isSyncActive(repository.fullName, token)) {
+				if (await github.isSyncActive(repository.fullName, token, workflow)) {
 					consumers.push({ repo: repository.fullName, ref: repository.defaultBranch, token });
 				}
 			} catch {
@@ -180,8 +185,12 @@ export async function getRepositories(token: string): Promise<Repository[]> {
 }
 
 /** 200 and `active` — yes; 200 with another state and 404 — no; any other response is thrown. */
-export async function isSyncActive(repo: string, token: string): Promise<boolean> {
-	const path = `/repos/${repo}/actions/workflows/${DISPATCH_WORKFLOW}`;
+export async function isSyncActive(
+	repo: string,
+	token: string,
+	workflow: string,
+): Promise<boolean> {
+	const path = `/repos/${repo}/actions/workflows/${workflow}`;
 	const res = await githubFetch(path, token, 'GET');
 	if (res.status === 404) return false;
 	if (!res.ok) throw new Error(`GitHub API GET ${path}: ${res.status}`);
@@ -195,9 +204,13 @@ export function dispatchRequest(
 	return { ref, inputs: { version } };
 }
 
-export async function dispatchSync(consumer: Consumer, version: string): Promise<void> {
+export async function dispatchSync(
+	consumer: Consumer,
+	version: string,
+	workflow: string,
+): Promise<void> {
 	await githubRequest(
-		`/repos/${consumer.repo}/actions/workflows/${DISPATCH_WORKFLOW}/dispatches`,
+		`/repos/${consumer.repo}/actions/workflows/${workflow}/dispatches`,
 		consumer.token,
 		'POST',
 		dispatchRequest(version, consumer.ref),
@@ -212,7 +225,7 @@ export interface RolloutEnv {
 	ROLLOUT_WAVE_SIZE?: string;
 	/** The pause between waves in minutes; empty — `DEFAULT_WAVE_PAUSE_MINUTES`, 0 — no pauses. */
 	ROLLOUT_WAVE_PAUSE_MINUTES?: string;
-	// The index signature: without it `process.env` (ProcessEnv) fails the weak type check.
+	// The index signature: without it a ProcessEnv fails the weak type check.
 	[key: string]: string | undefined;
 }
 
@@ -222,8 +235,8 @@ export interface GitHubApi {
 	getInstallations(jwt: string): Promise<Installation[]>;
 	getInstallationToken(id: number, jwt: string): Promise<string>;
 	getRepositories(token: string): Promise<Repository[]>;
-	isSyncActive(repo: string, token: string): Promise<boolean>;
-	dispatchSync(consumer: Consumer, version: string): Promise<void>;
+	isSyncActive(repo: string, token: string, workflow: string): Promise<boolean>;
+	dispatchSync(consumer: Consumer, version: string, workflow: string): Promise<void>;
 }
 
 /** The output of the rollout: `log` is the log of the runner, `summary` is the Job Summary. */
@@ -241,9 +254,12 @@ export const githubApi: GitHubApi = {
 	dispatchSync,
 };
 
-export function consoleOutput(summaryPath: string | undefined): RolloutOutput {
+export function consoleOutput(
+	summaryPath: string | undefined,
+	log: (line: string) => void = (line) => console.log(line),
+): RolloutOutput {
 	return {
-		log: (line) => console.log(line),
+		log,
 		summary: (line) => {
 			if (summaryPath) appendFileSync(summaryPath, `${line}\n`);
 		},
@@ -317,6 +333,7 @@ export async function runRollout(
 	env: RolloutEnv,
 	github: GitHubApi,
 	out: RolloutOutput,
+	workflow: string,
 	wait: (ms: number) => Promise<void> = sleep,
 ): Promise<RolloutResult> {
 	const version = stripTagPrefix(env.VERSION ?? '');
@@ -324,7 +341,7 @@ export async function runRollout(
 	const plan = readWavePlan(env);
 
 	const jwt = github.signAppJwt(appId, privateKey);
-	const discovery = await discover(github, jwt);
+	const discovery = await discover(github, jwt, workflow);
 	const waves = splitWaves(discovery.consumers, plan.size);
 	let dispatched = 0;
 	let failed = discovery.failed;
@@ -337,7 +354,7 @@ export async function runRollout(
 		let waveFailed = 0;
 		for (const consumer of wave) {
 			try {
-				await github.dispatchSync(consumer, version);
+				await github.dispatchSync(consumer, version, workflow);
 				waveDispatched += 1;
 			} catch {
 				// The error, its message included, may name the repository: it is logged nowhere.
@@ -373,39 +390,16 @@ export async function listConsumers(
 	env: RolloutEnv,
 	github: GitHubApi,
 	out: RolloutOutput,
+	workflow: string,
 ): Promise<Discovery> {
 	if (env.GITHUB_ACTIONS !== undefined) {
 		throw new Error('--list prints repository names and does not run in CI');
 	}
 	const { appId, privateKey } = readSecrets(env);
-	const discovery = await discover(github, github.signAppJwt(appId, privateKey));
+	const discovery = await discover(github, github.signAppJwt(appId, privateKey), workflow);
 	for (const name of discovery.consumers.map((c) => c.repo).toSorted()) out.log(name);
 	out.log(
 		`installations: ${discovery.installations}, consumers: ${discovery.consumers.length}, failed: ${discovery.failed}`,
 	);
 	return discovery;
-}
-
-/** The arguments: none — the rollout, exactly `--list` — the list, anything else is an error before the first request. */
-export async function run(
-	argv: string[],
-	env: RolloutEnv,
-	github: GitHubApi,
-	out: RolloutOutput,
-): Promise<0 | 1> {
-	if (argv.length === 0) return exitCode(await runRollout(env, github, out));
-	if (argv.length === 1 && argv[0] === '--list') {
-		const discovery = await listConsumers(env, github, out);
-		return exitCode({ consumers: discovery.consumers.length, failed: discovery.failed });
-	}
-	throw new Error(`unknown arguments: ${argv.join(' ')}`);
-}
-
-if (import.meta.main) {
-	process.exitCode = await run(
-		process.argv.slice(2),
-		process.env,
-		githubApi,
-		consoleOutput(process.env.GITHUB_STEP_SUMMARY),
-	);
 }

@@ -5,7 +5,8 @@ import { describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
 import { readCanonSource } from '../../engine/src/canon.ts';
-import { DISPATCH_WORKFLOW, dispatchRequest } from '../../engine/src/rollout.ts';
+import { syncWorkflow } from '../../engine/src/names.ts';
+import { dispatchRequest } from '../../engine/src/rollout.ts';
 import { canonFile, declaresWorkflowCall, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Вызов reusable workflow стека должен укладываться в on.workflow_call цели: иначе у потребителя
@@ -293,7 +294,7 @@ test('проводка registry: свой setup в check.yml, sync.yml, gates.ym
 // есть в каждом Profile, и тело dispatch укладывается в его on.workflow_dispatch.inputs — иначе GitHub отвечает 422.
 describe('dispatch из packages/engine/src/rollout.ts в рамках workflow_dispatch канон-файла', () => {
 	test.each([...OWNER_SOURCE.settings.profiles])('%s', (profile) => {
-		const dest = `${WORKFLOWS}${DISPATCH_WORKFLOW}`;
+		const dest = `${WORKFLOWS}${syncWorkflow(OWNER_SOURCE.settings.command)}`;
 		const text = canonFile(dest, profile);
 		const wd = (
 			parseYaml(text) as {
@@ -321,7 +322,7 @@ test('rollout.yml: шаг рассылки передаёт ровно VERSION, 
 		jobs?: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }>;
 	};
 	const step = wf.jobs?.dispatch?.steps?.find(
-		(st) => st.run === 'bun packages/engine/src/rollout.ts',
+		(st) => st.run === 'bun packages/engine/src/author-bin.mjs rollout',
 	);
 	expect(Object.keys(step?.env ?? {}).sort()).toStrictEqual([
 		'ROLLOUT_WAVE_PAUSE_MINUTES',
