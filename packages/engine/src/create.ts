@@ -90,7 +90,7 @@ function checkEmpty(dir: string): void {
 	if (entries.length > 0) usage(`${dir} is not empty`);
 }
 
-/** `__NAME__` of the template takes the value of `name`; undefined — this canon has none, and its files do not ask. */
+/** The marks of the template and their values; undefined — this canon has none, and its files do not ask for it. */
 function valuesOf(o: CreateOptions): Record<string, string | undefined> {
 	const scope = scopeOf(o.package);
 	return {
@@ -107,6 +107,7 @@ function valuesOf(o: CreateOptions): Record<string, string | undefined> {
 	};
 }
 
+/** Replaces every mark: a name in upper case between double underscores. An unknown one is an error of the template. */
 export function render(text: string, values: Record<string, string | undefined>): string {
 	return text.replace(/__([A-Z]+)__/g, (token, upper: string) => {
 		const name = upper.toLowerCase();
