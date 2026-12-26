@@ -139,10 +139,7 @@ test('канон acme: sync-pr на подставных портах — тек
 	expect(polled).toHaveLength(2);
 	expect(ownerNames([r.out, r.err, pr?.title, pr?.body].join('\n'), [dir])).toStrictEqual([]);
 	expect(r.out).toContain(PR_URL);
-	// Свой package.json репозитория держит хук под чужим именем — это вход теста, а не вывод движка.
-	const files = filesOf(dir)
-		.filter((f) => f !== 'package.json')
-		.map((f) => readFileSync(join(dir, f), 'utf8'));
+	const files = filesOf(dir).map((f) => readFileSync(join(dir, f), 'utf8'));
 	expect(nonLatin([r.out, r.err, pr?.title, pr?.body, ...files].join('\n'))).toStrictEqual([]);
 });
 
