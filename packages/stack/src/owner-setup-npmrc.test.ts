@@ -222,6 +222,8 @@ test('pnpm шлёт токен этого джоба, хотя последня�
 		port: 0,
 		hostname: '127.0.0.1',
 		fetch(req: Request): Response {
+			// Только пути теста: посторонний `GET /` на новый порт получает 404 и в журнал не идёт.
+			if (!/^[/]@probe/.test(new URL(req.url).pathname)) return new Response(null, { status: 404 });
 			seen.push(req.headers.get('authorization'));
 			const tarball = new URL('/@probe/pkg/-/pkg-1.0.0.tgz', req.url).href;
 			return Response.json({

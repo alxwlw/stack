@@ -84,11 +84,13 @@ it before the first release tag that carries it). Check with `npm view <name> di
 
 2. `publish.yml` runs on tags matching `v[0-9]*.[0-9]*.[0-9]*` only. The floating `v1` tag does not
    match, so moving it never starts a second publish.
-3. Job `selftest` runs the test, lint, format and typecheck gates, then
-   `bun packages/engine/src/author-bin.mjs check-tag "$GITHUB_REF_NAME"`, which fails when the version of any package
-   differs from the tag.
-4. Job `publish` runs `bun packages/engine/src/author-bin.mjs publish`. It publishes every non-private package under
-   `packages/` from its own directory, with `--provenance`, through npm trusted publishing (OIDC, no
+3. Job `selftest` runs the test, lint, format and typecheck gates.
+4. Job `publish` calls the reusable `canon-publish.yml`, the workflow any canon repository publishes to npm with. It
+   runs on a GitHub runner, installs no dependencies, takes the engine from the commit of the workflow itself and runs
+   the `canon-publish` action: an npm that can publish through OIDC (11.5.1 or later), then
+   `stack-engine check-tag "$GITHUB_REF_NAME"`, which fails when the version of any package differs from the tag, then
+   `stack-engine publish`. npm trusted publishing is set up for the name of the calling file, `publish.yml`.
+   `publish` publishes every non-private package under `packages/` from its own directory, with `--provenance`, through npm trusted publishing (OIDC, no
    npm token). A version that is already in the registry is skipped, so a re-run after a partial publish
    finishes the rest. A package with `publishConfig.registry` (none of these five) goes to that registry
    instead, with the token of the npmrc of the job and without `--provenance`. When the registry answers a 5xx or the network fails during that «already
@@ -102,18 +104,24 @@ it before the first release tag that carries it). Check with `npm view <name> di
    error. The canon package comes after the engine and `repo-rules`, so `@alxwlw/stack` never goes out
    without its dependencies (`packages/stack/src/owner-release.test.ts`).
 
+A canon whose packages live in a private registry calls `canon-publish-registry.yml` (inputs `registry` and
+`registry-scope`, secret `registry-token`, the token of the run without it) in place of `canon-publish.yml`: the same
+action, another permission (`packages: write` and no `id-token`).
+
 ## Rollout
 
-When `publish` succeeds, which means every tarball is already served, `rollout.yml` runs
-`bun packages/engine/src/author-bin.mjs rollout` (`stack-engine rollout`). It reads the command of the canon from its
+When `publish` succeeds, which means every tarball is already served, `rollout.yml` calls the reusable
+`canon-rollout.yml` with the version, the App credentials and the wave variables; it runs
+`bun .canon-engine/packages/engine/src/author-bin.mjs rollout` (`stack-engine rollout`). The command reads the command of the canon from its
 canon package and signs a JWT for the GitHub App, walks its installations with their installation tokens, and
 dispatches `<command>-sync.yml`, the `stack-sync` workflow here, with the version as input, on the default branch of
 every consumer. A consumer is a repository of an installation that is not archived, not disabled and has this
 workflow active, so each canon reaches its own consumers only; there is no list to join. An installation the account
 owner suspended is skipped on purpose and is not counted. The App credentials are `STACK_BOT_APP_ID` and
 `STACK_BOT_PRIVATE_KEY`.
-The command takes no arguments except `--list`; any other argument is a usage error (exit code 2) raised before the
-first request, so a mistyped flag never starts a real rollout. A repository without a canon package, with two of
+Besides `--list`, which lists instead of dispatching, and `--help` (`-h`) and `--version`, which answer without a
+rollout, the command takes no arguments: any other argument is a usage error (exit code 2) raised before the first
+request, so a mistyped flag never starts a real rollout. A repository without a canon package, with two of
 them or with an unreadable `canon/settings.json` is refused before the first request too.
 
 The dispatches go out in waves: `ROLLOUT_WAVE_SIZE` consumers at a time (default 4), with a pause of
@@ -140,6 +148,15 @@ sees the registry later than the publisher did, `bunx` exits with code 1 before 
 `@alxwlw/stack` or one of its `@alxwlw/*` dependencies, or, when the version is listed and its tarball is not
 served yet, `GET <tarball URL> - 404`. Re-run that consumer with the command at the end of «After a release».
 
+### Dispatch a release again
+
+```bash
+gh workflow run rollout.yml -f version=X.Y.Z
+```
+
+Runs the same rollout for a released version, without a publish: every consumer gets the dispatch, and a consumer that
+already has a sync PR of that version gets it updated.
+
 ### List the consumers
 
 `bun packages/engine/src/author-bin.mjs rollout --list`, run from the repository root with `STACK_BOT_APP_ID` and `STACK_BOT_PRIVATE_KEY` in the environment, prints the
@@ -152,14 +169,14 @@ and this is the one mode that prints repository names.
 ### VERSION arrives with the tag prefix
 
 For a tag push, `github.event.workflow_run.head_branch` is the tag name (`v1.2.3`), not the bare
-version. `rollout.yml` passes it as `VERSION`, and `stripTagPrefix` in `packages/engine/src/release.ts` removes the
+version. `rollout.yml` passes it (or the `version` of a manual run) to `canon-rollout.yml`, which puts it into `VERSION`, and `stripTagPrefix` in `packages/engine/src/release.ts` removes the
 leading `v` and throws on anything that is not a semver version. Without that, the consumer's `sync.yml`
 would ask `bunx` for `@alxwlw/stack@v1.2.3`, a version that does not exist, so every
 consumer would fail; and a stray ref such as `main` would be fanned out to every consumer.
 
 ### Why the rollout job skips install
 
-`rollout.yml` calls the setup action with `install: false`. The job holds the App private key, so it must
+`canon-rollout.yml` calls the setup action with `install: false`. The job holds the App private key, so it must
 not run third-party code from `node_modules`; it also starts faster. That is why everything `stack-engine`
 imports statically from its entry `packages/engine/src/author-bin.mjs` is `node:*` modules and engine files with the
 same property, among them `rollout.ts`, `registry.ts` (the registry wait) and `npmrc.ts` (the registry and the token
@@ -170,7 +187,9 @@ graph closed, and one in `packages/stack/src/owner-release.test.ts` keeps `rollo
 ## Move the floating v1 tag
 
 Consumers pin `v1`: the reusable workflows `check.yml`, `gates.yml`, `sync.yml`, `renovate.yml` and
-`renovate-post-sync.yml` (`@v1`), the setup
+`renovate-post-sync.yml` (`@v1`), canon repositories call `canon-publish.yml`, `canon-publish-registry.yml` and
+`canon-rollout.yml` the same way (each takes the engine and its actions from its own commit, and this repository calls
+them by local path, so its own release does not wait for the tag), the setup
 action, the sidecar action, and the Renovate presets (`#v1`: `canon.json5`, `automerge.json5` and `night.json5`).
 After a release within major 1 the tag has to move to it.
 

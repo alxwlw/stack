@@ -56,7 +56,9 @@ type Workflow = {
 };
 
 const USES = /^(?:alxwlw\/stack\/|\.\/)\.github\/workflows\/([\w.-]+\.yml)(?:@(.+))?$/;
-const ACTION_USES = /^(?:alxwlw\/stack\/|\.\/)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
+// `.canon-engine/` — чекаут движка в общих workflow канона (owner-canon-workflows.test.ts держит их шаги).
+const ACTION_USES =
+	/^(?:alxwlw\/stack\/|\.\/(?:\.canon-engine\/)?)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
 
 function callsOf(from: string, text: string): Call[] {
 	const wf = parseYaml(text) as Workflow;
@@ -161,11 +163,17 @@ test('обход находит вызовы reusable workflow и своего a
 		['.github/workflows/gates.yml', '.github/actions/setup/action.yml'],
 		['.github/workflows/ci.yml', '.github/actions/setup/action.yml'],
 		['.github/workflows/publish.yml', '.github/actions/setup/action.yml'],
-		['.github/workflows/rollout.yml', '.github/actions/setup/action.yml'],
+		['.github/workflows/publish.yml', '.github/workflows/canon-publish.yml'],
+		['.github/workflows/rollout.yml', '.github/workflows/canon-rollout.yml'],
+		['.github/workflows/canon-publish.yml', '.github/actions/setup/action.yml'],
+		['.github/workflows/canon-publish.yml', '.github/actions/canon-publish/action.yml'],
+		['.github/workflows/canon-publish-registry.yml', '.github/actions/setup/action.yml'],
+		['.github/workflows/canon-publish-registry.yml', '.github/actions/canon-publish/action.yml'],
+		['.github/workflows/canon-rollout.yml', '.github/actions/setup/action.yml'],
 	]) {
 		expect(pairs).toContainEqual(pair);
 	}
-	// Пол: вызовы setup, что уже стояли в корне (check 1, ci 6, gates 1, publish 2, renovate-post-sync 1, rollout 1, sync 1); новые его только поднимают.
+	// Пол: вызовы setup, что уже стояли в корне (check 1, ci 6, gates 1, publish 1, renovate-post-sync 1, sync 1, три canon-* 5); новые его только поднимают.
 	expect(calls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(13);
 });
 
@@ -191,7 +199,10 @@ test('reusable workflow стека зовёт свой action по alxwlw/stack/
 		declaresWorkflowCall((parseYaml(readFileSync(join(ROOT, f), 'utf8')) as Workflow).on),
 	);
 	expect(reusable.length).toBeGreaterThan(0);
-	const stepCalls = rootCalls.filter((c) => c.step !== null && reusable.includes(c.from));
+	// canon-* берут action из чекаута своего же коммита, а не с v1: их шаги — в owner-canon-workflows.test.ts.
+	const stepCalls = rootCalls.filter(
+		(c) => c.step !== null && reusable.includes(c.from) && !c.from.startsWith(`${WORKFLOWS}canon-`),
+	);
 	expect(stepCalls.length).toBeGreaterThan(0);
 	for (const c of stepCalls)
 		expect({ from: c.from, ref: c.ref }).toEqual({ from: c.from, ref: 'v1' });
@@ -317,12 +328,15 @@ describe('dispatch из packages/engine/src/rollout.ts в рамках workflow_
 	});
 });
 
-test('rollout.yml: шаг рассылки передаёт ровно VERSION, ключи приложения и параметры волн', () => {
-	const wf = parseYaml(readFileSync(join(ROOT, '.github/workflows/rollout.yml'), 'utf8')) as {
-		jobs?: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }>;
+test('рассылка: параметры волн идут из переменных репозитория через входы canon-rollout.yml в окружение шага', () => {
+	const caller = parseYaml(readFileSync(join(ROOT, '.github/workflows/rollout.yml'), 'utf8')) as {
+		jobs?: Record<string, { with?: Record<string, string> }>;
 	};
-	const step = wf.jobs?.dispatch?.steps?.find(
-		(st) => st.run === 'bun packages/engine/src/author-bin.mjs rollout',
+	const called = parseYaml(
+		readFileSync(join(ROOT, '.github/workflows/canon-rollout.yml'), 'utf8'),
+	) as { jobs?: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }> };
+	const step = called.jobs?.rollout?.steps?.find((st) =>
+		st.run?.endsWith('packages/engine/src/author-bin.mjs rollout'),
 	);
 	expect(Object.keys(step?.env ?? {}).sort()).toStrictEqual([
 		'ROLLOUT_WAVE_PAUSE_MINUTES',
@@ -332,8 +346,12 @@ test('rollout.yml: шаг рассылки передаёт ровно VERSION, 
 		'VERSION',
 	]);
 	// Параметры волн — переменные репозитория, не секреты: их значение видно в логе и в настройках.
-	expect(step?.env?.ROLLOUT_WAVE_SIZE).toBe('${{ vars.ROLLOUT_WAVE_SIZE }}');
-	expect(step?.env?.ROLLOUT_WAVE_PAUSE_MINUTES).toBe('${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}');
+	expect(step?.env?.ROLLOUT_WAVE_SIZE).toBe('${{ inputs.wave-size }}');
+	expect(step?.env?.ROLLOUT_WAVE_PAUSE_MINUTES).toBe('${{ inputs.wave-pause-minutes }}');
+	expect(caller.jobs?.dispatch?.with?.['wave-size']).toBe('${{ vars.ROLLOUT_WAVE_SIZE }}');
+	expect(caller.jobs?.dispatch?.with?.['wave-pause-minutes']).toBe(
+		'${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}',
+	);
 });
 
 test('sync.yml: вход install объявлен — его передают копии канон-файла до 1.12.0', () => {
@@ -422,6 +440,13 @@ describe('callProblems', () => {
 });
 
 describe('callsOf', () => {
+	test('action из чекаута движка — тот же action репозитория', () => {
+		const text = 'jobs:\n  a:\n    steps:\n      - uses: ./.canon-engine/.github/actions/setup\n';
+		expect(callsOf('f', text).map((c) => [c.target, c.ref])).toStrictEqual([
+			['.github/actions/setup/action.yml', null],
+		]);
+	});
+
 	test('находит jobs.*.uses и steps.*.uses своего репо обоих видов, сторонние пропускает', () => {
 		const text = [
 			'jobs:',

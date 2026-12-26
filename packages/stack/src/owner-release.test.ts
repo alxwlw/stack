@@ -1,15 +1,5 @@
-// Релиз этого репозитория командой движка: настоящие packages/, publish.yml и docs/release.md.
-import {
-	chmodSync,
-	cpSync,
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from 'node:fs';
-import { createRequire } from 'node:module';
+// Релиз этого репозитория командой движка: настоящие packages/, publish.yml, action canon-publish и docs/release.md.
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -22,7 +12,6 @@ import {
 	setVersion,
 	WAIT_BUDGET,
 } from '../../engine/src/release.ts';
-import { runStep } from './testkit-owner-step.ts';
 
 const REPO_ROOT = join(import.meta.dir, '..', '..', '..');
 const BIN = join(REPO_ROOT, 'packages', 'engine', 'src', 'author-bin.mjs');
@@ -303,100 +292,28 @@ describe('связность релиза', () => {
 		]);
 	});
 
-	// yaml — зависимость движка (packages/engine); из пакета канона он не виден.
-	const { parse } = createRequire(join(REPO_ROOT, 'packages/engine/package.json'))('yaml') as {
-		parse(text: string): {
-			jobs: Record<string, { steps?: { run?: string; shell?: string }[] }>;
-		};
-	};
-	const steps = parse(publish).jobs.publish?.steps ?? [];
-	const runs = steps.map((st) => st.run ?? '');
-
-	test('publish.yml публикует через stack-engine publish и не перечисляет пакеты', () => {
-		// NPM в run-блоке — shell-переменная без export: без префикса CLI выйдет с кодом 2.
-		const calls = runs
-			.flatMap((r) => r.split('\n'))
-			.filter((l) =>
-				l.trim().startsWith('NPM="$NPM" bun packages/engine/src/author-bin.mjs publish'),
-			);
-		expect(calls).toHaveLength(1);
-		const job = runs.join('\n');
-		expect(job).not.toContain('for p in');
-		expect(job).not.toContain('npm view');
-		expect(job).not.toContain('"$NPM" view');
+	test('publish.yml публикует action canon-publish и не перечисляет пакеты', () => {
+		const action = readFileSync(
+			join(REPO_ROOT, '.github/actions/canon-publish/action.yml'),
+			'utf8',
+		);
+		expect(publish).toContain('uses: ./.github/workflows/canon-publish.yml');
+		expect(
+			action.split('\n').filter((l) => l.trim() === 'run: bun "$ENGINE" publish'),
+		).toHaveLength(1);
+		for (const text of [publish, action]) {
+			expect(text).not.toContain('for p in');
+			expect(text).not.toContain('npm view');
+			expect(text).not.toContain('"$NPM" view');
+		}
 	});
 
-	/**
-	 * Шаг publish job с заглушками: `npm root -g` печатает каталог с файлом CLI npm, другие вызовы npm
-	 * пишутся в installs; `node` на любой вызов печатает `version`; `bun` пишет аргументы в bun и выходит с 0.
-	 */
-	function runPublishStep(version: string): {
-		status: number | null;
-		out: string;
-		installs: string[];
-		bun: string[];
-	} {
-		const dir = mkdtempSync(join(tmpdir(), 'publish-step-'));
-		const installsFile = join(dir, 'installs.log');
-		const bunFile = join(dir, 'bun.log');
-		mkdirSync(join(dir, 'g/npm/bin'), { recursive: true });
-		writeFileSync(join(dir, 'g/npm/bin/npm-cli.js'), '');
-		const stubs: Record<string, string> = {
-			npm: `if [ "$1" = root ]; then echo '${join(dir, 'g')}'; else echo "$*" >> '${installsFile}'; fi`,
-			node: `echo '${version}'`,
-			bun: `echo "$*" >> '${bunFile}'`,
-		};
-		for (const [name, body] of Object.entries(stubs)) {
-			writeFileSync(join(dir, name), `#!/usr/bin/env bash\n${body}\n`);
-			chmodSync(join(dir, name), 0o755);
-		}
-		const step = steps.find((s) =>
-			s.run?.includes('bun packages/engine/src/author-bin.mjs publish'),
+	test('тег проверяется в action canon-publish через stack-engine check-tag', () => {
+		const action = readFileSync(
+			join(REPO_ROOT, '.github/actions/canon-publish/action.yml'),
+			'utf8',
 		);
-		const res = runStep(step, {
-			env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
-		});
-		const lines = (f: string): string[] =>
-			existsSync(f) ? readFileSync(f, 'utf8').split('\n').slice(0, -1) : [];
-		const installs = lines(installsFile);
-		const bun = lines(bunFile);
-		rmSync(dir, { recursive: true, force: true });
-		return { status: res.status, out: res.stdout + res.stderr, installs, bun };
-	}
-
-	// [вывод npm --version, код шага, фрагмент вывода]
-	const npmVersions: [string, number, string][] = [
-		['10.9.2', 1, 'npm 10.9.2 < 11.5.1'],
-		['11.5.0', 1, 'npm 11.5.0 < 11.5.1'],
-		['11.5.1', 0, 'npm 11.5.1 ok'],
-		['11.10.0', 0, 'npm 11.10.0 ok'],
-		['12.0.0', 0, 'npm 12.0.0 ok'],
-		['abc', 1, 'npm --version вернул «abc» — не версия'],
-		['v11.6.0', 1, 'npm --version вернул «v11.6.0» — не версия'],
-		['', 1, 'npm --version вернул «» — не версия'],
-		['12', 1, 'npm --version вернул «12» — не версия'],
-	];
-
-	test.each(npmVersions)(
-		'шаг publish: npm «%s» — код %d, в выводе «%s»',
-		(version, status, message) => {
-			const r = runPublishStep(version);
-			expect(r.status).toBe(status);
-			expect(r.installs).toStrictEqual(['i -g npm@^11.5.1']);
-			expect(r.out).toContain(message);
-			if (status === 0) {
-				expect(r.bun).toStrictEqual(['packages/engine/src/author-bin.mjs publish']);
-			} else {
-				expect(r.bun).toStrictEqual([]);
-			}
-		},
-	);
-
-	test('job selftest в publish.yml проверяет тег через stack-engine check-tag', () => {
-		const selftest = /\n {2}selftest:\n([\s\S]*?)\n {2}publish:/.exec(publish)?.[1] ?? '';
-		expect(selftest).toContain(
-			'run: bun packages/engine/src/author-bin.mjs check-tag "$GITHUB_REF_NAME"',
-		);
+		expect(action).toContain('run: bun "$ENGINE" check-tag "$GITHUB_REF_NAME"');
 	});
 });
 
