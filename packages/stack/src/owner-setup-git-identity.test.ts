@@ -272,6 +272,14 @@ describe('setup: git-identity', () => {
 		expect(readFileSync(j.githubEnv, 'utf8')).toBe('');
 	});
 
+	test('без RUNNER_TEMP шаг падает, называет переменную и GIT_CONFIG_GLOBAL не ставит', () => {
+		const j = job();
+		const r = runStep(step, { cwd: j.dir, env: env(j, { GITHUB_ENV: j.githubEnv }) });
+		expect(r.status).not.toBe(0);
+		expect(r.stderr).toContain('RUNNER_TEMP: RUNNER_TEMP is not set\n');
+		expect(readFileSync(j.githubEnv, 'utf8')).toBe('');
+	});
+
 	test('по умолчанию выключен, шаг идёт только при true', () => {
 		expect(action.inputs['git-identity']?.default).toBe('false');
 		expect(step?.if).toBe("inputs.git-identity == 'true'");

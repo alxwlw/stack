@@ -3,45 +3,47 @@ on:
   workflow_call:
     inputs:
       absent:
-        description: задачи из lint format typecheck test, которых в репозитории нет в CI; через пробел или с новой строки
+        description: tasks out of lint format typecheck test that the repository does not have in CI; separated by spaces or newlines
         type: string
         default: ''
       elsewhere:
-        description: задачи, которые есть, но идут в другом job вызывающего; через пробел или с новой строки
+        description: tasks that exist but run in another job of the caller; separated by spaces or newlines
         type: string
         default: ''
       install:
-        description: есть ли pnpm-воркспейс — ставить ли зависимости pnpm install
+        description: is there a pnpm workspace — whether to install dependencies with pnpm install
         type: boolean
         default: true
       concurrency:
-        description: сколько задач moon идёт одновременно (MOON_CONCURRENCY); целое число от 1
+        description: how many moon tasks run at the same time (MOON_CONCURRENCY); an integer from 1
         type: string
         default: '1'
       timeout-minutes:
-        description: предел времени job в минутах
+        description: time limit of the job in minutes
         type: number
         default: 30
       registry:
-        description: хост приватного npm-реестра без схемы (пусто — реестр не подключается)
+        description: host of a private npm registry without a scheme (empty means no registry is set up)
         type: string
         default: ''
     secrets:
       registry-token:
-        description: токен чтения приватного реестра; нужен вместе с входом registry
+        description: read token of the private registry; needed together with the registry input
         required: false
-# Токен берёт только actions/checkout — contents: read; больше ничего: реестр читается секретом registry-token,
-# а не GITHUB_TOKEN. Сверху, а не в джобе: потолок вызываемого задаёт вызывающий.
+# The token is taken only by actions/checkout — contents: read; nothing more: the registry is read with the secret
+# registry-token, not with GITHUB_TOKEN. At the top, not in the job: the ceiling of a called workflow is set by the
+# caller.
 permissions:
   contents: read
-# Своего concurrency нет: вызывающий объявляет свою группу, и та же группа внутри вызываемого даёт тупик.
+# No concurrency of its own: the caller declares its group, and the same group inside the called workflow deadlocks.
 jobs:
   gates:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     env:
-      # Значение не печатается и не пишется на диск: setup по умолчанию берёт эту переменную и кладёт в npmrc джоба ссылку ${STACK_REGISTRY_TOKEN}.
+      # The value is neither printed nor written to disk: setup takes this variable by default and puts the reference
+      # ${STACK_REGISTRY_TOKEN} into the npmrc of the job.
       STACK_REGISTRY_TOKEN: ${{ secrets.registry-token }}
     steps:
       - uses: actions/checkout@v7
@@ -49,16 +51,17 @@ jobs:
         with:
           install: ${{ inputs.install }}
           registry: ${{ inputs.registry }}
-      # Состав проверяется до запуска: moon exec молча пропускает задачу, которой нет, и задачу с
-      # runInCI false или skip — прогон остался бы зелёным без проверки. Поэтому «задача есть» значит
-      # «есть у проекта, где CI её запустит», а command noop без script и deps — не задача: ею отключают
-      # унаследованную. Задача с os чужой системы есть (её может запускать другой job), но здесь не идёт.
-      # Исполнимые проект:задача уходят в выход expected: шаг report засчитывает только их, иначе passed у
-      # noop другого проекта сошёл бы за прогон. JSON сначала попадает в переменную: упавший moon роняет
-      # шаг своим сообщением, а не пустым разбором. bun --config=/dev/null в этом шаге и в report: иначе
-      # исполнился бы preload из bunfig.toml вызывающего.
+      # The set of tasks is checked before the run: moon exec silently skips a task that does not exist and a task with
+      # runInCI false or skip, and the run would stay green with nothing checked. So a project has a task only if it is
+      # not a command noop without script and deps (that is how an inherited task is switched off); a noop limited to
+      # another system by options.os still counts. CI runs the task here only with runInCI neither false nor skip and an
+      # os of this system: a task of another system exists (another job may run it) but does not run here. The runnable
+      # project:task pairs go to the output expected: the report step counts only them, or passed of a noop in another
+      # project would pass for a run. The JSON goes into a variable first: a failed moon then fails the step with its
+      # own message, not with a parse of nothing. bun --config=/dev/null in this step and in report: otherwise a preload
+      # from the caller's bunfig.toml would run.
       - id: tasks
-        name: состав проверок
+        name: check the set of tasks
         shell: bash
         env:
           ABSENT: ${{ inputs.absent }}
@@ -78,7 +81,7 @@ jobs:
               const names = new Set((process.env[input.toUpperCase()] ?? "").split(/\s+/).filter(Boolean));
               for (const name of names) {
                 if (!NAMES.includes(name)) {
-                  errors.push(input + ": неизвестная задача «" + name + "»; допустимы " + NAMES.join(", "));
+                  errors.push(input + ": unknown task \"" + name + "\"; expected one of " + NAMES.join(", "));
                 }
               }
               return names;
@@ -89,7 +92,7 @@ jobs:
             const expected = [];
             for (const name of NAMES) {
               if (absent.has(name) && elsewhere.has(name)) {
-                errors.push("«" + name + "» названа и в absent, и в elsewhere");
+                errors.push("\"" + name + "\" is named in both absent and elsewhere");
                 continue;
               }
               const own = projects
@@ -102,25 +105,25 @@ jobs:
                 .map(([project]) => project + ":" + name);
               const inCI = runnable.length > 0;
               if (absent.has(name)) {
-                if (inCI) errors.push("«" + name + "» названа в absent, но задача есть; уберите её из входа");
+                if (inCI) errors.push("\"" + name + "\" is named in absent, but the task exists; remove it from the input");
               } else if (elsewhere.has(name)) {
-                if (!exists) errors.push("«" + name + "» названа в elsewhere, но задачи нет ни у одного проекта");
+                if (!exists) errors.push("\"" + name + "\" is named in elsewhere, but no project has the task");
               } else if (!exists) {
-                errors.push("задачи «" + name + "» нет ни у одного проекта; если так и задумано, назовите её в absent");
+                errors.push("no project has the task \"" + name + "\"; if that is intended, name it in absent");
               } else if (!inCI) {
-                errors.push("задача «" + name + "» есть, но CI её не запустит: у всех проектов runInCI false или skip либо чужая options.os; назовите её в absent или elsewhere");
+                errors.push("the task \"" + name + "\" exists, but CI will not run it: every project has runInCI false or skip, or an options.os of another system; name it in absent or elsewhere");
               } else {
                 targets.push(name);
                 expected.push(...runnable);
               }
             }
             if (targets.length === 0 && errors.length === 0) {
-              errors.push("запускать нечего: все четыре задачи названы в absent или elsewhere");
+              errors.push("nothing to run: all four tasks are named in absent or elsewhere");
             }
             const concurrency = process.env.CONCURRENCY ?? "";
-            // moon с MOON_CONCURRENCY=0 висит без вывода до таймаута job.
+            // moon with MOON_CONCURRENCY=0 hangs with no output until the job timeout.
             if (!/^[1-9][0-9]*$/.test(concurrency)) {
-              errors.push("concurrency: нужно целое число от 1, получено «" + concurrency + "»");
+              errors.push("concurrency: expected an integer from 1, got \"" + concurrency + "\"");
             }
             if (errors.length > 0) {
               for (const error of errors) console.log("::error::gates: " + error);
@@ -128,18 +131,18 @@ jobs:
             }
             appendFileSync(process.env.GITHUB_OUTPUT, "targets=" + targets.map((n) => ":" + n).join(" ") + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "expected=" + expected.join(" ") + "\n");
-            const summary = ["### gates", "", "- запускаются: " + targets.join(", ")];
+            const summary = ["### gates", "", "- run: " + targets.join(", ")];
             const listed = (set) => NAMES.filter((n) => set.has(n)).join(", ");
-            if (absent.size > 0) summary.push("- нет в CI (absent): " + listed(absent));
-            if (elsewhere.size > 0) summary.push("- идут в другом job (elsewhere): " + listed(elsewhere));
+            if (absent.size > 0) summary.push("- not in CI (absent): " + listed(absent));
+            if (elsewhere.size > 0) summary.push("- run in another job (elsewhere): " + listed(elsewhere));
             appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join("\n") + "\n");
           ' <<<"$json"
-      # --base HEAD --head HEAD: checkout берёт один коммит, и базовой ветки, с которой moon сравнивает в PR,
-      # в клоне нет — без флагов moon падает на каждом PR. С ними задачи не отбираются по изменённым
-      # файлам, и история не нужна. Что выполнено на самом деле, сверяет шаг report.
-      # --on-failure continue: упавшая проверка не отменяет остальные, итог всё равно красный.
+      # --base HEAD --head HEAD: checkout takes one commit, and the base branch moon compares with in a PR is not in the
+      # clone — without the flags moon fails on every PR. With them tasks are not selected by changed files, and no
+      # history is needed. What really ran is checked by the report step.
+      # --on-failure continue: a failed check does not cancel the others, the result is still red.
       - id: run
-        name: проверки
+        name: run the tasks
         shell: bash
         env:
           TARGETS: ${{ steps.tasks.outputs.targets }}
@@ -147,11 +150,11 @@ jobs:
         run: |
           read -ra targets <<<"$TARGETS"
           moon exec --on-failure continue --base HEAD --head HEAD "${targets[@]}"
-      # Зелёный код moon не значит, что проверки шли: задачу с checks он пропускает, а падение задачи с
-      # allowFailure прощает. Сверяется отчёт самого прогона: цель засчитана, только если выполнена задача из
-      # списка expected. expectFailure разрешён: moon краснеет, если такая команда не упала.
+      # A green moon exit code does not mean that the checks ran: moon can skip a task by its checks, and it forgives
+      # the failure of a task with allowFailure. The report of this very run is compared: a target counts only if a task
+      # from the list expected ran. expectFailure is allowed: moon goes red if such a command did not fail.
       - id: report
-        name: отчёт moon
+        name: check the moon report
         shell: bash
         env:
           TARGETS: ${{ steps.tasks.outputs.targets }}
@@ -169,18 +172,18 @@ jobs:
               ran = JSON.parse(readFileSync(REPORT, "utf8"))
                 .actions.filter((a) => a.node.action === "run-task");
             } catch {
-              fail(["нет отчёта moon (" + REPORT + "): что выполнено, не видно"]);
+              fail(["no moon report (" + REPORT + "): what ran is unknown"]);
             }
             const errors = [];
             const expected = new Set(process.env.EXPECTED.split(/\s+/));
             const done = ran.filter((a) => expected.has(a.node.params.target) && a.status !== "skipped");
             for (const target of process.env.TARGETS.split(/\s+/).filter(Boolean)) {
               if (!done.some((a) => a.node.params.target.endsWith(target))) {
-                errors.push("задача «" + target.slice(1) + "» не выполнена ни у одного проекта: moon её пропустил (checks); уберите условие или назовите её в elsewhere, если её запускает другой job");
+                errors.push("the task \"" + target.slice(1) + "\" ran in no project: moon skipped it (checks); remove the condition, or name it in elsewhere if another job runs it");
               }
             }
             for (const a of ran) {
-              if (a.status === "failed") errors.push("«" + a.node.params.target + "» упала, а allowFailure это скрыл; уберите опцию");
+              if (a.status === "failed") errors.push("\"" + a.node.params.target + "\" failed, and allowFailure hid it; remove the option");
             }
             if (errors.length > 0) fail(errors);
           '

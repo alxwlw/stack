@@ -135,9 +135,9 @@ test('gates.yml: checkout → setup → состав → запуск → отч
 	}
 	// Имена видны в интерфейсе: без name шаг подписан командой из run.
 	expect([tasks?.name, run?.name, report?.name]).toStrictEqual([
-		'состав проверок',
-		'проверки',
-		'отчёт moon',
+		'check the set of tasks',
+		'run the tasks',
+		'check the moon report',
 	]);
 });
 
@@ -219,13 +219,13 @@ function runTasks(
 }
 
 const unknown = (input: string, name: string) =>
-	`::error::gates: ${input}: неизвестная задача «${name}»; допустимы lint, format, typecheck, test`;
+	`::error::gates: ${input}: unknown task "${name}"; expected one of lint, format, typecheck, test`;
 const missing = (name: string) =>
-	`::error::gates: задачи «${name}» нет ни у одного проекта; если так и задумано, назовите её в absent`;
+	`::error::gates: no project has the task "${name}"; if that is intended, name it in absent`;
 const skipped = (name: string) =>
-	`::error::gates: задача «${name}» есть, но CI её не запустит: у всех проектов runInCI false или skip либо чужая options.os; назовите её в absent или elsewhere`;
+	`::error::gates: the task "${name}" exists, but CI will not run it: every project has runInCI false or skip, or an options.os of another system; name it in absent or elsewhere`;
 const concurrencyError = (value: string) =>
-	`::error::gates: concurrency: нужно целое число от 1, получено «${value}»`;
+	`::error::gates: concurrency: expected an integer from 1, got "${value}"`;
 const EVERY =
 	'targets=:lint :format :typecheck :test\nexpected=a:lint a:format a:typecheck a:test\n';
 const outputs = (targets: string, expected: string): string =>
@@ -364,13 +364,13 @@ const RED: Red[] = [
 		'в absent названа задача, которая идёт',
 		{ a: ALL },
 		{ absent: 'test' },
-		['::error::gates: «test» названа в absent, но задача есть; уберите её из входа'],
+		['::error::gates: "test" is named in absent, but the task exists; remove it from the input'],
 	],
 	[
 		'в elsewhere названа задача, которой нет',
 		{ a: without('test') },
 		{ elsewhere: 'test' },
-		['::error::gates: «test» названа в elsewhere, но задачи нет ни у одного проекта'],
+		['::error::gates: "test" is named in elsewhere, but no project has the task'],
 	],
 	['неизвестное имя в absent', { a: ALL }, { absent: 'build' }, [unknown('absent', 'build')]],
 	[
@@ -383,13 +383,13 @@ const RED: Red[] = [
 		'имя в обоих входах',
 		{ a: ALL },
 		{ absent: 'test', elsewhere: 'test' },
-		['::error::gates: «test» названа и в absent, и в elsewhere'],
+		['::error::gates: "test" is named in both absent and elsewhere'],
 	],
 	[
 		'целей не осталось',
 		{ a: ALL },
 		{ elsewhere: 'lint format typecheck test' },
-		['::error::gates: запускать нечего: все четыре задачи названы в absent или elsewhere'],
+		['::error::gates: nothing to run: all four tasks are named in absent or elsewhere'],
 	],
 	[
 		'проектов с задачами нет',
@@ -437,13 +437,13 @@ test('шаг tasks: preload из bunfig.toml вызывающего не исп�
 test('шаг tasks: сводка называет запущенные, отсутствующие и чужие', () => {
 	const full = runTasks({ a: without('format') }, { absent: 'format', elsewhere: 'test' });
 	expect(full.summary.split('\n').filter((l) => l.startsWith('- '))).toEqual([
-		'- запускаются: lint, typecheck',
-		'- нет в CI (absent): format',
-		'- идут в другом job (elsewhere): test',
+		'- run: lint, typecheck',
+		'- not in CI (absent): format',
+		'- run in another job (elsewhere): test',
 	]);
 	const empty = runTasks({ a: ALL });
 	expect(empty.summary.split('\n').filter((l) => l.startsWith('- '))).toEqual([
-		'- запускаются: lint, format, typecheck, test',
+		'- run: lint, format, typecheck, test',
 	]);
 });
 
@@ -490,11 +490,11 @@ const reportOf = (actions: Action[]): string =>
 		],
 	});
 const notRun = (name: string) =>
-	`::error::gates: задача «${name}» не выполнена ни у одного проекта: moon её пропустил (checks); уберите условие или назовите её в elsewhere, если её запускает другой job`;
+	`::error::gates: the task "${name}" ran in no project: moon skipped it (checks); remove the condition, or name it in elsewhere if another job runs it`;
 const hidden = (target: string) =>
-	`::error::gates: «${target}» упала, а allowFailure это скрыл; уберите опцию`;
+	`::error::gates: "${target}" failed, and allowFailure hid it; remove the option`;
 const NO_REPORT =
-	'::error::gates: нет отчёта moon (<cwd>/.moon/cache/runReport.json): что выполнено, не видно';
+	'::error::gates: no moon report (<cwd>/.moon/cache/runReport.json): what ran is unknown';
 
 type Report = [string, string, string, string | null, string[]];
 const REPORTS: Report[] = [

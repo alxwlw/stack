@@ -3,27 +3,28 @@ on:
   workflow_call:
     inputs:
       install:
-        description: есть ли pnpm-воркспейс — запускать pnpm exec, а не bunx
+        description: is there a pnpm workspace — install the dependencies and run pnpm exec rather than bunx
         type: boolean
         default: true
       version:
-        description: версия @alxwlw/stack для репозиториев без pnpm
+        description: version of @alxwlw/stack for repositories without pnpm
         type: string
         default: latest
       gitleaks:
-        description: сканировать всю историю gitleaks (конфиг .gitleaks.toml, посеянный `stack sync` → канон → default)
+        description: scan the whole history with gitleaks (config .gitleaks.toml seeded by `stack sync` → canon → default)
         type: boolean
         default: false
       registry:
-        description: хост приватного npm-реестра без схемы (пусто — реестр не подключается)
+        description: host of a private npm registry without a scheme (empty means no registry is set up)
         type: string
         default: ''
     secrets:
       registry-token:
-        description: токен чтения приватного реестра; нужен вместе с входом registry
+        description: read token of the private registry; needed together with the registry input
         required: false
-# Токен берёт actions/checkout и git fetch шага history (креды checkout) — contents: read; больше ничего: реестр читается
-# секретом registry-token, а не GITHUB_TOKEN. Сверху, а не в джобе: потолок вызываемого задаёт вызывающий.
+# The token is taken by actions/checkout and by git fetch of the history step (checkout credentials) — contents: read;
+# nothing more: the registry is read with the secret registry-token, not with GITHUB_TOKEN. At the top, not in the job:
+# the ceiling of a called workflow is set by the caller.
 permissions:
   contents: read
 jobs:
@@ -31,18 +32,19 @@ jobs:
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
-      # Значение не печатается и не пишется на диск: setup по умолчанию берёт эту переменную и кладёт в npmrc джоба ссылку ${STACK_REGISTRY_TOKEN}.
+      # The value is neither printed nor written to disk: setup takes this variable by default and puts the reference
+      # ${STACK_REGISTRY_TOKEN} into the npmrc of the job.
       STACK_REGISTRY_TOKEN: ${{ secrets.registry-token }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # gitleaks нужна вся история; строки, а не числа: `0 || 1` в выражениях дало бы 1.
+          # gitleaks needs the whole history; strings, not numbers: `0 || 1` in expressions would give 1.
           fetch-depth: ${{ inputs.gitleaks && '0' || '1' }}
-      # Группы repo-rules и guardrails в PR: diff repo-rules и коммиты PR для gitleaks читают историю до
-      # merge-base с базовой веткой, а checkout выше берёт один коммит и не создаёт origin/<база>. Без этих
-      # групп и вне PR шаг ничего не скачивает; полный клон (gitleaks) уже содержит все ветки. blob:none —
-      # коммиты и деревья сразу, содержимое файлов git дозагружает сам. Сбой fetch роняет шаг: недостающая
-      # история не читается как «чисто».
+      # The repo-rules and guardrails groups in a PR: the repo-rules diff and the PR commits for gitleaks read the
+      # history down to the merge-base with the base branch, while the checkout above takes one commit and does not
+      # create origin/<base>. Without these groups and outside a PR the step downloads nothing; a full clone (gitleaks)
+      # already has all the branches. blob:none means commits and trees at once, git fetches the file contents itself
+      # later. A failed fetch fails the step: missing history is not read as "clean".
       - id: history
         if: github.event_name == 'pull_request'
         run: |

@@ -96,7 +96,7 @@ describe('setup: версия proto из .prototools', () => {
 		expect(run(`${line}\n`)).toStrictEqual({
 			status: 0,
 			output: '',
-			log: `::warning::proto в .prototools — «${value}», не точная версия x.y.z: берётся та же, что без этой строки\n`,
+			log: `::warning::proto in .prototools is "${value}", not an exact x.y.z version: the one used without this line is taken\n`,
 		});
 	});
 

@@ -3,42 +3,43 @@ on:
   workflow_call:
     inputs:
       version:
-        description: версия @alxwlw/stack, которую нужно применить
+        description: the @alxwlw/stack version to apply
         type: string
         required: true
       install:
-        description: 'устарел: его передают копии канон-файла до 1.12.0 (из STACK_SYNC_INSTALL); false — то же, что --no-install; ставить ли тулчейн и зависимости, решает корневой package.json'
+        description: 'deprecated: passed by copies of the canon file older than 1.12.0 (from STACK_SYNC_INSTALL); false means --no-install, with no registry wait, pnpm install or dedupe; whether to set up the toolchain and dependencies at all is decided by the root package.json'
         type: boolean
         default: true
       base:
-        description: базовая ветка PR (пусто — ветка по умолчанию репозитория)
+        description: base branch of the PR (empty means the default branch of the repository)
         type: string
         default: ''
       registry:
-        description: хост приватного npm-реестра без схемы (пусто — реестр не подключается)
+        description: host of a private npm registry without a scheme (empty means no registry is set up)
         type: string
         default: ''
     secrets:
       app-id:
-        description: ID GitHub App, от имени которого коммитится и открывается PR
+        description: ID of the GitHub App in whose name the commit is made and the PR opened
         required: true
       app-private-key:
-        description: приватный ключ той же GitHub App
+        description: private key of the same GitHub App
         required: true
       registry-token:
-        description: токен чтения приватного реестра; нужен вместе с входом registry
+        description: read token of the private registry; needed together with the registry input
         required: false
-# GITHUB_TOKEN не нужен никому: checkout и gh идут токеном приложения (create-github-app-token), реестр — registry-token.
+# Nobody needs GITHUB_TOKEN: checkout and gh use the app token (create-github-app-token), the registry registry-token.
 permissions: {}
 jobs:
   sync:
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
-      # Значение не печатается и не пишется на диск: setup по умолчанию берёт эту переменную и кладёт в npmrc джоба ссылку ${STACK_REGISTRY_TOKEN}.
+      # The value is neither printed nor written to disk: setup takes this variable by default and puts the reference
+      # ${STACK_REGISTRY_TOKEN} into the npmrc of the job.
       STACK_REGISTRY_TOKEN: ${{ secrets.registry-token }}
-    # Конкурентный workflow_dispatch на ту же версию может открыть два PR на одну ветку
-    # stack/v<version>; последующий запуск ждёт предыдущий, а не гонится с ним.
+    # Concurrent workflow_dispatch runs for one version would race for the branch stack/v<version> and its PR; a later
+    # run waits for the earlier one instead.
     concurrency:
       group: stack-sync-${{ inputs.version }}
       cancel-in-progress: false
@@ -56,14 +57,16 @@ jobs:
         with:
           install: false
           registry: ${{ inputs.registry }}
-      # Реестр здесь не ждём: job publish зелёный, только когда все версии есть в реестре и их tarball отдаётся, а
-      # rollout зовёт sync после него. Раннер потребителя увидел реестр позже — bunx падает с «No version matching» или с
-      # 404 на tarball, ничего не изменив; помогает повторный запуск (docs/release.md, «Rollout»). Записи @alxwlw/* каталога dev ждёт
-      # сама команда перед pnpm install (SYNC_PR_WAIT в packages/engine/src/sync-pr.ts).
-      # Команда — пакета той же версии (>= 1.11.0, первый релиз с sync-pr); dispatch более старой версии
-      # падает с ошибкой использования (код 2: версии до 1.11.0 не знают --base) — так задумано. INSTALL приходит только от копий
-      # канон-файла до 1.12.0. GH_TOKEN команда не передаёт ни git, ни proto, ни pnpm.
-      - name: открыть sync-PR
+      # No wait for the registry here: the publish job is green only when all versions are in the registry and their
+      # tarballs are served, and rollout calls sync after it. If the consumer's runner sees the registry later, bunx
+      # fails with "No version matching" or with a 404 on the tarball, having changed nothing; a rerun helps
+      # (docs/release.md, "Rollout"). The command itself waits for the @alxwlw/* entries of the dev catalog before
+      # pnpm install (SYNC_PR_WAIT in packages/engine/src/sync-pr.ts).
+      # The command is of the package of the same version (>= 1.11.0, the first release with sync-pr); a dispatch of an
+      # older version fails with a usage error (code 2: versions before 1.11.0 do not know --base) — as intended.
+      # INSTALL is false only with copies of the canon file older than 1.12.0. The command passes GH_TOKEN neither to
+      # git, nor to proto, nor to pnpm.
+      - name: open the sync-PR
         env:
           VERSION: ${{ inputs.version }}
           BASE: ${{ inputs.base }}

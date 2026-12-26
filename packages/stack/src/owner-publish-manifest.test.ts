@@ -17,6 +17,7 @@ import { expect, test } from 'bun:test';
 import { parseAllDocuments } from 'yaml';
 
 import { releasePackages } from '../../../scripts/release.ts';
+import { packedPaths } from './testkit-owner-pack.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 
@@ -109,17 +110,6 @@ test('markdownlint-cli2 — точная зависимость движка, р
 	expect(out).toContain('src/markdownlint-run.ts');
 	expect(out).toContain('src/markdownlint-run.bunfig.toml');
 }, 30_000);
-
-// Состав тарболла: пути, которые npm положил бы в архив.
-function packedPaths(pkg: string): string[] {
-	const res = spawnSync('npm', ['pack', '--dry-run', '--json'], {
-		cwd: join(ROOT, 'packages', pkg),
-		encoding: 'utf8',
-	});
-	expect(res.status).toBe(0);
-	const packed = (JSON.parse(res.stdout) as { files: { path: string }[] }[])[0]?.files ?? [];
-	return packed.map((f) => f.path);
-}
 
 const isTestFile = (p: string): boolean =>
 	/(^|\/)testkit[^/]*\.ts$/.test(p) || p.endsWith('.test.ts');
