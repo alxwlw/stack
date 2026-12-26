@@ -449,6 +449,26 @@ describe('publish в свой реестр', () => {
 		expect(r.err).toStartWith('@other/b: "publishConfig.registry" is ');
 	});
 
+	test('private-пакет с чужим реестром scope не мешает: код 0, npm зовётся только для публичного', async () => {
+		status = 200;
+		const r = await publish(
+			{
+				'packages/b/package.json': {
+					name: '@other/b',
+					version: '1.0.0',
+					private: true,
+					publishConfig: { registry: url },
+				},
+			},
+			'@other:registry=https://scoped.example/\n',
+		);
+		expect({ code: r.code, err: r.err, published: r.published }).toStrictEqual({
+			code: 0,
+			err: '',
+			published: '["publish","из входа"]\n',
+		});
+	});
+
 	test('npm publish без флагов npm; реестр и архив — publishConfig.registry с токеном', async () => {
 		status = 200;
 		const r = await publish();
