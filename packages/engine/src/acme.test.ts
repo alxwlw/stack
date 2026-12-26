@@ -144,7 +144,7 @@ test('канон acme: sync-pr, реестр не видит версию, по�
 		'package.json': '{ "name": "app" }\n',
 	});
 	const source = readCanonSource(ACME_CANON);
-	// Первая попытка опрашивает все свои пакеты и не видит ни одного, на второй сеть падает.
+	// Первая попытка опрашивает все свои пакеты и не видит ни одного, на второй сеть падает один раз.
 	const firstAttempt = served(source).length;
 	let calls = 0;
 	const r = await runSyncPr(
@@ -152,7 +152,8 @@ test('канон acme: sync-pr, реестр не видит версию, по�
 		{ source },
 		{
 			served: () => {
-				if (++calls > firstAttempt) throw new Error('getaddrinfo ENOTFOUND registry.npmjs.org');
+				if (++calls === firstAttempt + 1)
+					throw new Error('getaddrinfo ENOTFOUND registry.npmjs.org');
 				return 'unlisted';
 			},
 		},
@@ -161,6 +162,8 @@ test('канон acme: sync-pr, реестр не видит версию, по�
 	expect(calls).toBe(firstAttempt * 2);
 	const err = r.err.join('\n');
 	expect(err).toContain('not in the registry after 2 attempts:');
+	expect(err).toContain('(getaddrinfo ENOTFOUND registry.npmjs.org)');
+	expect(err).toContain('(not in the packument)');
 	expect(nonLatin([...r.out, ...r.err].join('\n'))).toStrictEqual([]);
 });
 
@@ -188,6 +191,7 @@ test('канон acme: справка и ошибки использования
 test('nonLatin: буквы вне латиницы, знаки и латиница с диакритикой — не они', () => {
 	expect(nonLatin('abc — → é')).toStrictEqual([]);
 	expect(nonLatin('aж')).toStrictEqual(['ж']);
+	expect(nonLatin('жaя')).toStrictEqual(['ж', 'я']);
 });
 
 test('канон acme без группы peers: peers-baseline говорит о каноне, drop-fixed молчит', async () => {
