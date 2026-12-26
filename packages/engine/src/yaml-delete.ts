@@ -51,7 +51,7 @@ function find(doc: Document, path: readonly string[]): Place | undefined {
 }
 
 // Only what the plan asks is deleted — a one-line version: for the rest one would have to find where
-// the nested value ends, and an anchor is referred to from another place of the file.
+// the nested value ends, and an anchor is referred to from another place of the file, an alias points to one.
 function isOneLineScalar(node: unknown, text: string): boolean {
 	if (!isScalar(node) || node.value === null || node.anchor) return false;
 	const [start, end] = rangeOf(node);
@@ -130,7 +130,8 @@ export function deleteEntry(
 		const keyLine = lineOf(rangeOf(pair?.key)[0]);
 		let first = keyLine;
 		while (isComment(lines[first - 1]) && !content.has(first - 1)) first--;
-		// The entry itself and an emptied flow map leave with their value; of the keys above only the key line goes.
+		// The entry itself and an emptied flow map leave with their value; of a key above only the key line with its own
+		// comment goes.
 		const whole = !isMap(pair?.value) || pair.value.flow === true;
 		const last = whole ? lineOf(rangeOf(pair?.value)[1] - 1) : keyLine;
 		const previous = ranges.at(-1);

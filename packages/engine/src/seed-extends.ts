@@ -32,7 +32,8 @@ function keyOf(table: Record<string, unknown>, name: string): unknown {
 const TRUE_STRINGS = new Set(['1', 't', 'T', 'TRUE', 'true', 'True']);
 const FALSE_STRINGS = new Set(['0', 'f', 'F', 'FALSE', 'false', 'False', '']);
 
-// useDefault as a boolean: a boolean as is, a number is true unless zero, a string by ParseBool; else undefined.
+// useDefault as a boolean: absent is false, a boolean as is, a number is true unless zero, a string by ParseBool;
+// an unclear string and anything else — undefined.
 function readBool(value: unknown): boolean | undefined {
 	if (value === undefined) return false;
 	if (typeof value === 'boolean') return value;
