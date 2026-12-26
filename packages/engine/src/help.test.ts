@@ -181,6 +181,19 @@ test('init: длинный список групп переносится по 1
 	]);
 });
 
+test('init: строка в 101 знак уже переносится', () => {
+	// "Groups: " (8) + 45 + ", " + 45 + "," = 101.
+	const files = ['a'.repeat(45), 'b'.repeat(45), 'ccc'];
+	const source = acmeSource({
+		settings: { ...ACME_SETTINGS, groups: [] },
+		groups: { files, catalogs: [] },
+	});
+	expect(about(help('init', source)).slice(2)).toStrictEqual([
+		`Groups: ${files[0]},`,
+		`${files[1]}, ccc`,
+	]);
+});
+
 test('ни у одной строки справки нет пробелов в конце', () => {
 	const source = acmeSource();
 	const lines = [
