@@ -185,6 +185,11 @@ test.each([
 	expect(env).toStrictEqual(shimmed(paths(...before)));
 });
 
+test('окружение шима node без PATH: переменная снята, PATH не появляется', () => {
+	const env = { PROTO_SHIM_NAME: TOOL, PROTO_NODE_VERSION: '20.0.0' };
+	expect(bunEnv(env, join(BIN, TOOL))).toStrictEqual({ PROTO_SHIM_NAME: TOOL });
+});
+
 test('окружение шима node, а запущен не он: переменная снята, PATH прежний', () => {
 	const path = paths(BIN, GLOBALS, '/x');
 	expect(bunEnv(shimmed(path, '24.0.0'), join(BIN, TOOL))).toStrictEqual(restored(path));
