@@ -1,11 +1,12 @@
 // Модуль релиза: форма версии, lockstep-версия пакетов и проверка тега. Импортирует только `node:*` и
-// registry.ts пакета (тот сам — только `node:*`):
+// registry.ts и npmrc.ts пакета (те сами — только `node:*`):
 // job dispatch воркфлоу rollout идёт с `install: false` (docs/release.md, «Why the rollout job skips install»),
 // а rollout.ts тянет отсюда stripTagPrefix.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { jobNpmrc } from '../packages/engine/src/npmrc.ts';
 import {
 	npmRegistryReader,
 	type Registry,
@@ -68,7 +69,7 @@ export interface Publisher extends Registry {
 }
 
 export function npmRegistry(npm: string, root: string, timeoutMs = 30_000): Publisher {
-	const reader = npmRegistryReader(timeoutMs);
+	const reader = npmRegistryReader((name) => jobNpmrc(process.env).forPackage(name), timeoutMs);
 	return {
 		has: (name, version) => reader.has(name, version),
 		served: (name, version) => reader.served(name, version),

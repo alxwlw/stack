@@ -494,6 +494,7 @@ describe('contractOf', () => {
 			'git-identity',
 			'install',
 			'registry',
+			'registry-scope',
 			'registry-token-var',
 			'working-directory',
 		]);

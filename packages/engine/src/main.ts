@@ -7,6 +7,7 @@ import { readCanonPackage } from './canon-package.ts';
 import { runCommand } from './command.ts';
 import { ghGitHub } from './gh.ts';
 import { spawnRunner } from './guardrails-port.ts';
+import { jobNpmrc } from './npmrc.ts';
 import type { Print } from './output.ts';
 import { pnpmPeers } from './peers-port.ts';
 import { npmRegistryReader } from './registry.ts';
@@ -72,7 +73,8 @@ export async function main(packageRoot: URL): Promise<never> {
 				guardrails: (repoRoot) => spawnRunner(repoRoot),
 				run: runProcess(env, print),
 				github: (repoRoot) => ghGitHub(repoRoot),
-				registry: npmRegistryReader(),
+				// The npmrc is read when a version is asked for: a command that asks nothing does not depend on the file.
+				registry: npmRegistryReader((name) => jobNpmrc(env).forPackage(name)),
 			},
 		),
 	);

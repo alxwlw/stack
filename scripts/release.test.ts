@@ -473,6 +473,7 @@ describe('CLI', () => {
 	function publishRun(
 		npmExit: number,
 		headStatus = 200,
+		env: Record<string, string> = {},
 	): {
 		code: number | null;
 		calls: { argv: string[]; cwd: string }[];
@@ -522,7 +523,7 @@ globalThis.fetch = async (url, init) => {
 				join(REPO_ROOT, 'scripts/release.ts'),
 				'publish',
 			],
-			{ cwd: root, env: { ...noNpmEnv(), NPM: join(root, 'fake-npm.js') } },
+			{ cwd: root, env: { ...noNpmEnv(), NPM: join(root, 'fake-npm.js'), ...env } },
 		);
 		const text = existsSync(log) ? readFileSync(log, 'utf8') : '';
 		const calls = text
@@ -540,6 +541,31 @@ globalThis.fetch = async (url, init) => {
 			err: r.stderr.toString(),
 		};
 	}
+
+	test('publish спрашивает реестр из npmrc джобы', () => {
+		const dir = mkdtempSync(join(tmpdir(), 'release-npmrc-'));
+		const npmrc = join(dir, 'npmrc');
+		writeFileSync(npmrc, '@x:registry=https://mirror.example/\n');
+		// Фейковый fetch отвечает любому реестру: HEAD уходит на dist.tarball из его ответа, а адрес packument виден в ошибке.
+		writeFileSync(
+			join(dir, 'spy.js'),
+			`const fs = require('node:fs');
+globalThis.fetch = async (url) => {
+	fs.appendFileSync(${JSON.stringify(join(dir, 'urls'))}, String(url) + '\\n');
+	return new Response(null, { status: 500 });
+};
+`,
+		);
+		const root = packagesTree(['a']);
+		writeFileSync(join(root, 'packages', 'a', 'package.json'), '{"name":"@x/a","version":"1.0.0"}');
+		const r = Bun.spawnSync(
+			['bun', '--preload', join(dir, 'spy.js'), join(REPO_ROOT, 'scripts/release.ts'), 'publish'],
+			{ cwd: root, env: { ...noNpmEnv(), NPM: 'unused', NPM_CONFIG_USERCONFIG: npmrc } },
+		);
+		expect(r.exitCode).not.toBe(0);
+		expect(readFileSync(join(dir, 'urls'), 'utf8')).toBe('https://mirror.example/@x%2fa\n');
+		rmSync(dir, { recursive: true, force: true });
+	});
 
 	test('publish: зовёт npm publish с флагами по порядку, пропускает выложенные и private, код 0', () => {
 		const { code, calls, heads, out } = publishRun(0);
@@ -700,7 +726,7 @@ describe('связность релиза', () => {
 });
 
 // Job dispatch воркфлоу rollout идёт с install: false (docs/release.md, «Why the rollout job skips install»).
-test('rollout.ts тянет node:* и release.ts, release.ts — node:* и registry.ts пакета, registry.ts — только node:*', () => {
+test('rollout.ts тянет node:* и release.ts, release.ts — node:* и registry.ts пакета, registry.ts и npmrc.ts — только node:*', () => {
 	const REGISTRY = '../packages/engine/src/registry.ts';
 	const imports = (f: string): string[] =>
 		new Bun.Transpiler({ loader: 'ts' })
@@ -709,7 +735,12 @@ test('rollout.ts тянет node:* и release.ts, release.ts — node:* и regis
 	expect(
 		imports('rollout.ts').filter((p) => !p.startsWith('node:') && p !== './release.ts'),
 	).toEqual([]);
-	expect(imports('release.ts').filter((p) => !p.startsWith('node:') && p !== REGISTRY)).toEqual([]);
+	const NPMRC = '../packages/engine/src/npmrc.ts';
+	expect(
+		imports('release.ts').filter((p) => !p.startsWith('node:') && p !== REGISTRY && p !== NPMRC),
+	).toEqual([]);
 	expect(imports('release.ts')).toContain(REGISTRY);
+	expect(imports('release.ts')).toContain(NPMRC);
 	expect(imports(REGISTRY).filter((p) => !p.startsWith('node:'))).toEqual([]);
+	expect(imports(NPMRC).filter((p) => !p.startsWith('node:'))).toEqual([]);
 });

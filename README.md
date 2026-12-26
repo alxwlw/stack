@@ -1214,8 +1214,15 @@ jobs:
 var `STACK_REGISTRY_TOKEN` (pnpm reads it), so the job only declares that variable; `registry-token-var` without
 `registry` fails the step.
 
+With `registry-scope: '@acme'` (it needs `registry`) the job's npmrc also gets
+`@acme:registry=https://<registry>/`, in place of the lines of that key in the previous config. `bunx` does not
+read the `.npmrc` of the repository: without this line in the job's npmrc it looks for `@acme` packages on
+npm, where anyone may take the name. The wait of `sync-pr` for a version asks the registry that the job's
+npmrc names, with its token.
+
 The project `.npmrc` must still map the scope to the registry (e.g.
-`@acme:registry=https://npm.pkg.github.com`); the action only adds the auth line.
+`@acme:registry=https://npm.pkg.github.com`) for an install on a developer's machine; the action writes only the
+npmrc of the job.
 
 The reusable workflows `check.yml`, `gates.yml`, `sync.yml`, `renovate.yml` and `renovate-post-sync.yml` pass this through: each takes an
 optional `registry` input (host without scheme, default empty) and an optional `registry-token`

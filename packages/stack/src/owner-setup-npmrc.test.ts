@@ -1,6 +1,8 @@
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { afterEach, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
@@ -59,6 +61,7 @@ function runTokenStep(
 			DEFAULT_TOKEN_VAR: DEFAULT,
 			REGISTRY: '',
 			TOKEN_VAR: '',
+			SCOPE: '',
 			...env,
 		},
 	});
@@ -151,6 +154,12 @@ test.each<[string, Record<string, string>, string]>([
 		{ REGISTRY: 'https://npm.pkg.github.com' },
 		'registry must be a host without a scheme and a trailing /, got: https://npm.pkg.github.com',
 	],
+	['registry-scope без registry', { SCOPE: '@acme' }, 'registry-scope needs registry'],
+	[
+		'registry-scope не область npm',
+		{ REGISTRY: 'npm.pkg.github.com', SCOPE: '@Acme/canon' },
+		'registry-scope must be an npm scope such as @acme, got: @Acme/canon',
+	],
 ])('%s — ошибка, ничего не экспортировано', (_name, env, error) => {
 	const r = runTokenStep(job(), env);
 	expect({ status: r.status, stdout: r.stdout, exported: r.exported }).toStrictEqual({
@@ -158,6 +167,44 @@ test.each<[string, Record<string, string>, string]>([
 		stdout: `::error::${error}\n`,
 		exported: {},
 	});
+});
+
+test('шаг токена идёт и при одном registry-scope; SCOPE берётся из входа', () => {
+	expect(tokenStep?.env?.SCOPE).toBe('${{ inputs.registry-scope }}');
+	expect((tokenStep as { if?: string }).if).toBe(
+		"inputs.registry != '' || inputs.registry-token-var != '' || inputs.registry-scope != ''",
+	);
+});
+
+test('registry-scope: в файле джоба реестр области и строка токена, ~/.npmrc не тронут', () => {
+	const j = job();
+	const r = runTokenStep(j, { REGISTRY: 'npm.pkg.github.com', SCOPE: '@acme' });
+	expect(r.status).toBe(0);
+	expect(lines(r.exported.NPM_CONFIG_USERCONFIG ?? '')).toStrictEqual([
+		'@acme:registry=https://npm.pkg.github.com/',
+		'//npm.pkg.github.com/:_authToken=${STACK_REGISTRY_TOKEN}',
+	]);
+	expect(existsSync(join(j.home, '.npmrc'))).toBe(false);
+});
+
+test('registry-scope: прежняя строка этой области уходит, чужие области остаются', () => {
+	const shared = [
+		'@acme:registry=https://old.example/',
+		'@acme.io:registry=https://io.example/',
+		'@other:registry=https://old.example/',
+		'@acme:registry = https://older.example',
+		'',
+	].join('\n');
+	const j = job(shared);
+	const r = runTokenStep(j, { REGISTRY: 'npm.pkg.github.com', SCOPE: '@acme' });
+	expect(r.status).toBe(0);
+	expect(lines(r.exported.NPM_CONFIG_USERCONFIG ?? '')).toStrictEqual([
+		'@acme.io:registry=https://io.example/',
+		'@other:registry=https://old.example/',
+		'@acme:registry=https://npm.pkg.github.com/',
+		'//npm.pkg.github.com/:_authToken=${STACK_REGISTRY_TOKEN}',
+	]);
+	expect(readFileSync(join(j.home, '.npmrc'), 'utf8')).toBe(shared);
 });
 
 test('без RUNNER_TEMP шаг падает и называет переменную, ничего не экспортировано', () => {
@@ -227,6 +274,86 @@ test('pnpm шлёт токен этого джоба, хотя последня�
 		});
 		expect(seen.length).toBeGreaterThan(0);
 		expect(new Set(seen)).toStrictEqual(new Set(['Bearer good-token']));
+	} finally {
+		await server.stop(true);
+	}
+}, 30_000);
+
+// bunx не читает .npmrc каталога: область и токен он берёт из файла джоба. Локальный реестр говорит по http, а шаг
+// пишет https://: схема в записанном файле заменяется, остальное — как написал шаг.
+test('bunx в каталоге без .npmrc ставит пакет области из реестра файла джоба с его токеном', async () => {
+	const j = job();
+	const source = join(j.temp, 'source', 'package');
+	mkdirSync(source, { recursive: true });
+	writeFileSync(
+		join(source, 'package.json'),
+		'{"name":"@acme/canon","version":"1.0.0","bin":{"acme":"acme.js"}}\n',
+	);
+	writeFileSync(join(source, 'acme.js'), "#!/usr/bin/env bun\nconsole.log('acme ran');\n", {
+		mode: 0o755,
+	});
+	const tgz = join(j.temp, 'canon.tgz');
+	expect(spawnSync('tar', ['-czf', tgz, '-C', join(j.temp, 'source'), 'package']).status).toBe(0);
+	const bytes = readFileSync(tgz);
+	const integrity = `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
+	const seen: string[] = [];
+	const server = Bun.serve({
+		port: 0,
+		hostname: '127.0.0.1',
+		fetch(req: Request): Response {
+			const { pathname } = new URL(req.url);
+			seen.push(`${pathname} ${req.headers.get('authorization') ?? '-'}`);
+			if (pathname.endsWith('.tgz')) return new Response(bytes);
+			const tarball = new URL('/t/canon-1.0.0.tgz', req.url).href;
+			return Response.json({
+				name: '@acme/canon',
+				'dist-tags': { latest: '1.0.0' },
+				versions: {
+					'1.0.0': {
+						name: '@acme/canon',
+						version: '1.0.0',
+						bin: { acme: 'acme.js' },
+						dist: { tarball, integrity },
+					},
+				},
+			});
+		},
+	});
+	try {
+		const r = runTokenStep(j, { REGISTRY: `127.0.0.1:${server.port}`, SCOPE: '@acme' });
+		expect(r.status).toBe(0);
+		const own = r.exported.NPM_CONFIG_USERCONFIG ?? '';
+		writeFileSync(own, readFileSync(own, 'utf8').replace('https://', 'http://'));
+		const cwd = join(j.temp, 'work');
+		const tmp = join(j.temp, 'tmp');
+		mkdirSync(cwd);
+		mkdirSync(tmp);
+		// Кэш и TMPDIR свои: иначе bunx взял бы пакет прошлого прогона и реестр не спросил.
+		const bunx = Bun.spawn([process.execPath, 'x', '@acme/canon@1.0.0'], {
+			cwd,
+			env: {
+				PATH: `${dirname(process.execPath)}:${process.env.PATH ?? ''}`,
+				HOME: j.home,
+				TMPDIR: tmp,
+				BUN_INSTALL_CACHE_DIR: join(j.temp, 'cache'),
+				NPM_CONFIG_USERCONFIG: own,
+				STACK_REGISTRY_TOKEN: 'job-token',
+			},
+			stdout: 'pipe',
+			stderr: 'pipe',
+		});
+		const [code, out, err] = await Promise.all([
+			bunx.exited,
+			new Response(bunx.stdout).text(),
+			new Response(bunx.stderr).text(),
+		]);
+		expect({ code, out, err: code === 0 ? '' : err }).toStrictEqual({
+			code: 0,
+			out: 'acme ran\n',
+			err: '',
+		});
+		expect(seen.filter((l) => l.startsWith('/@acme'))).not.toStrictEqual([]);
+		expect(seen.filter((l) => !l.endsWith(' Bearer job-token'))).toStrictEqual([]);
 	} finally {
 		await server.stop(true);
 	}
