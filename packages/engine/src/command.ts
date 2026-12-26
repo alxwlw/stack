@@ -194,7 +194,7 @@ export const COMMANDS: Record<'init' | 'sync' | 'check' | 'sync-pr' | 'peers-bas
 		exits: {
 			0: 'nothing has drifted',
 			1: (source) =>
-				`there are findings; the hint under the list says which of them "${source.settings.command} sync" fixes`,
+				`there are findings; the hint under the list counts how many of them "${source.settings.command} sync" fixes`,
 			2: USAGE_EXIT,
 		},
 		run({ repoRoot, flags, env, ports, source }) {
@@ -221,11 +221,11 @@ export const COMMANDS: Record<'init' | 'sync' | 'check' | 'sync-pr' | 'peers-bas
 				value: '<branch>',
 				text: 'base branch of the pull request (default: the default branch of the repository)',
 			},
-			'no-install': { text: 'skip the wait for the registry, proto install and pnpm install' },
+			'no-install': { text: 'skip the wait for the registry, pnpm install and pnpm dedupe' },
 		},
 		summary: 'sync, commit, push and open a pull request; for the sync workflow',
 		about: () => [
-			'Runs sync, commits the whole working tree, force-pushes the branch and opens or updates the pull request. Meant for the sync workflow.',
+			'Runs sync, commits the whole working tree, force-pushes the branch and opens or updates the pull request. Closes the older sync pull requests of the bot into the same base and deletes their branches, unless another open pull request uses one. Meant for the sync workflow.',
 			'Needs GH_TOKEN and STACK_APP_SLUG in the environment.',
 		],
 		exits: {
@@ -262,7 +262,7 @@ export const COMMANDS: Record<'init' | 'sync' | 'check' | 'sync-pr' | 'peers-bas
 	'peers-baseline': {
 		flags: {
 			init: { text: 'record every current peer issue in a new file' },
-			'allow-grow': { text: 'also record new issues' },
+			'allow-grow': { text: 'also record new issues; not together with --init' },
 		},
 		summary: (source) =>
 			offersPeers(source)
@@ -275,7 +275,7 @@ export const COMMANDS: Record<'init' | 'sync' | 'check' | 'sync-pr' | 'peers-bas
 		],
 		exits: {
 			0: 'the file is written',
-			1: 'pnpm could not answer, or there are new issues and no --allow-grow',
+			1: 'the peer issues could not be read, or there are new ones and no --allow-grow',
 			2: USAGE_EXIT,
 		},
 		run({ repoRoot, flags, ports, source }) {

@@ -33,7 +33,7 @@ Options:
 
 Exit codes:
   0  nothing has drifted
-  1  there are findings; the hint under the list says which of them "acme sync" fixes
+  1  there are findings; the hint under the list counts how many of them "acme sync" fixes
   2  usage or configuration error`;
 
 const withSettings = (over: Partial<CanonSource['settings']>): CanonSource =>
@@ -105,7 +105,7 @@ describe('справка остальных команд: Usage, флаги и �
 			usage: 'Usage: acme sync-pr [--base <branch>] [--no-install] [--repo <path>]',
 			options: [
 				'  --base <branch>  base branch of the pull request (default: the default branch of the repository)',
-				'  --no-install     skip the wait for the registry, proto install and pnpm install',
+				'  --no-install     skip the wait for the registry, pnpm install and pnpm dedupe',
 				`${REPO}    repository to work on (default: the current directory)`,
 				'  -h, --help       show this help',
 			],
@@ -122,13 +122,13 @@ describe('справка остальных команд: Usage, флаги и �
 			usage: 'Usage: acme peers-baseline [--init] [--allow-grow] [--repo <path>]',
 			options: [
 				'  --init         record every current peer issue in a new file',
-				'  --allow-grow   also record new issues',
+				'  --allow-grow   also record new issues; not together with --init',
 				`${REPO}  repository to work on (default: the current directory)`,
 				'  -h, --help     show this help',
 			],
 			exits: [
 				'  0  the file is written',
-				'  1  pnpm could not answer, or there are new issues and no --allow-grow',
+				'  1  the peer issues could not be read, or there are new ones and no --allow-grow',
 				USAGE_ERROR,
 			],
 		});
@@ -146,7 +146,8 @@ test('абзацы справки команд', () => {
 	]);
 	expect(about(help('sync-pr'))).toStrictEqual([
 		'Runs sync, commits the whole working tree, force-pushes the branch and opens or updates the pull',
-		'request. Meant for the sync workflow.',
+		'request. Closes the older sync pull requests of the bot into the same base and deletes their',
+		'branches, unless another open pull request uses one. Meant for the sync workflow.',
 		'',
 		'Needs GH_TOKEN and STACK_APP_SLUG in the environment.',
 	]);

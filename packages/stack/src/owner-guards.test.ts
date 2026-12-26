@@ -232,7 +232,8 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 	],
 	// Текст пробного входа — как у пакета канона.
 	'start.test.ts': ["new URL('..', import.meta.url)"],
-	// Сторож исходников читает src/ движка; два фрагмента guardrails-markdownlint.ts и четыре образца — его данные.
+	// Сторож исходников читает src/ движка; два фрагмента guardrails-markdownlint.ts, фрагмент main.ts
+	// и четыре образца — его данные.
 	'source-guards.test.ts': [
 		'join(import.meta.dir, file)',
 		"join(import.meta.dir, 'main.ts')",
