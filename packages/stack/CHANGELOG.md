@@ -1,5 +1,40 @@
 # @alxwlw/stack
 
+## 1.27.0
+
+### Minor Changes
+
+- 1422784: Messages of the command, of `repo-rules` and of the oxlint preset are now in English; quoted names use `"` instead of
+  guillemets. Finding codes, exit codes and the shape of `--json` are unchanged, but `repo-rules --json` now writes the
+  minus sign of `message` as the ASCII `-`.
+- c9ec6cb: The command entry is now a node script, `src/cli.mjs`, that starts Bun. Without Bun on `PATH` the command prints
+  one line saying so and exits with code 2, where the shell used to fail with "command not found". The engine gains
+  the entry point `@alxwlw/stack-engine/start` for canon packages. `pnpm install` updates `node_modules/.bin/stack`
+  to the new file. Run from `node_modules/.bin` (`pnpm exec`, `npx`), the command now needs both node and Bun on
+  `PATH`. `bunx` needs only Bun when `PATH` has no `node` or a working one: a `node` shim with no version to resolve
+  fails `bunx` too.
+
+  Signals are handled by the node process now: `nohup stack …` no longer survives SIGHUP, and SIGKILL on the node
+  process leaves Bun running. Under a proto `node` shim, Bun does not inherit the node version the shim pinned
+  (`PROTO_NODE_VERSION`, whether set by the shim or by hand).
+
+- 803fd80: `--help` and `-h` now print help for the command line and for every command, and `--version` prints the versions of
+  the canon and the engine. A run without a command prints the general help on stderr and still exits with code 2. A
+  parsing error now points at `--help` and drops Node's advice about positional arguments.
+- 3cd65c7: Messages of the sidecar action and the descriptions of its inputs and outputs are now in English; quoted values use `"`
+  instead of guillemets. Inputs, outputs, defaults, exit codes and behaviour are unchanged. A workflow that calls
+  `alxwlw/stack/.github/actions/sidecar@v1` gets the new texts when the `v1` tag moves.
+- 24ef403: The texts of the reusable workflows (`check`, `gates`, `sync`, `renovate`, `renovate-post-sync`) and of the setup
+  action are now in English: descriptions of inputs and secrets, step names, `::error::` and `::warning::` messages and
+  the summary of `gates`; quoted values use `"` instead of guillemets. Job names, inputs, secrets, step ids, outputs,
+  defaults, exit codes and behaviour are unchanged. A caller of `@v1` gets the new texts when the `v1` tag moves.
+
+### Patch Changes
+
+- Canon pins move: proto 0.65.2, pnpm 12.31.0, oxlint 1.99.0, oxfmt 0.84.0, knip 6.58.0, the Nest packages 12.7.6, `@tanstack/react-query` 5.108.9, `@tanstack/react-table` 9.3.7, zustand 5.1.1, lucide-react 1.96.0, `@vitejs/plugin-react` 6.4.0, viem 2.58.15.
+- @alxwlw/stack-engine@1.27.0
+  - @alxwlw/repo-rules@1.27.0
+
 ## 1.26.0
 
 ### Minor Changes
