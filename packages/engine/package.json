@@ -1,6 +1,6 @@
 {
 	"name": "@alxwlw/stack-engine",
-	"version": "1.25.0",
+	"version": "1.26.0",
 	"description": "Engine that checks and syncs a repository against the canon its canon package brings.",
 	"keywords": [
 		"toolchain",
@@ -33,7 +33,7 @@
 		"provenance": true
 	},
 	"dependencies": {
-		"@alxwlw/repo-rules": "1.25.0",
+		"@alxwlw/repo-rules": "1.26.0",
 		"json5": "^2.2.3",
 		"jsonc-parser": "^3.3.1",
 		"markdownlint-cli2": "0.25.0",
