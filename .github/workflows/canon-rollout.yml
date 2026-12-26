@@ -52,4 +52,4 @@ jobs:
           STACK_BOT_PRIVATE_KEY: ${{ secrets.app-private-key }}
           ROLLOUT_WAVE_SIZE: ${{ inputs.wave-size }}
           ROLLOUT_WAVE_PAUSE_MINUTES: ${{ inputs.wave-pause-minutes }}
-        run: bun .canon-engine/packages/engine/src/author-bin.mjs rollout
+        run: bun "$GITHUB_WORKSPACE/.canon-engine/packages/engine/src/author-bin.mjs" rollout

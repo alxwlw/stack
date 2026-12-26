@@ -336,7 +336,7 @@ test('рассылка: параметры волн идут из перемен
 		readFileSync(join(ROOT, '.github/workflows/canon-rollout.yml'), 'utf8'),
 	) as { jobs?: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }> };
 	const step = called.jobs?.rollout?.steps?.find((st) =>
-		st.run?.endsWith('packages/engine/src/author-bin.mjs rollout'),
+		st.run?.endsWith('packages/engine/src/author-bin.mjs" rollout'),
 	);
 	expect(Object.keys(step?.env ?? {}).sort()).toStrictEqual([
 		'ROLLOUT_WAVE_PAUSE_MINUTES',

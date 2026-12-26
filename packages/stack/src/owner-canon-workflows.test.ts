@@ -111,7 +111,8 @@ const CHECKOUTS: Step[] = [
 ];
 const SETUP = './.canon-engine/.github/actions/setup';
 const PUBLISH_ACTION = './.canon-engine/.github/actions/canon-publish';
-const ROLLOUT_RUN = 'bun .canon-engine/packages/engine/src/author-bin.mjs rollout';
+const ROLLOUT_ENGINE = 'packages/engine/src/author-bin.mjs';
+const ROLLOUT_RUN = `bun "$GITHUB_WORKSPACE/.canon-engine/${ROLLOUT_ENGINE}" rollout`;
 
 const CANON_WORKFLOWS = [
 	'canon-publish.yml',
@@ -218,9 +219,7 @@ describe('шаги общих workflow канона', () => {
 				run: ROLLOUT_RUN,
 			},
 		]);
-		expect(existsSync(join(ROOT, ROLLOUT_RUN.split(' ')[1]!.replace('.canon-engine/', '')))).toBe(
-			true,
-		);
+		expect(existsSync(join(ROOT, ROLLOUT_ENGINE))).toBe(true);
 	});
 
 	test('ни один джоб не ставит зависимости, не тянет пакет на лету и не берёт код с v1', () => {

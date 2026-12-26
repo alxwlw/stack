@@ -112,7 +112,7 @@ action, another permission (`packages: write` and no `id-token`).
 
 When `publish` succeeds, which means every tarball is already served, `rollout.yml` calls the reusable
 `canon-rollout.yml` with the version, the App credentials and the wave variables; it runs
-`bun .canon-engine/packages/engine/src/author-bin.mjs rollout` (`stack-engine rollout`). The command reads the command of the canon from its
+`stack-engine rollout` with the engine of its own commit. The command reads the command of the canon from its
 canon package and signs a JWT for the GitHub App, walks its installations with their installation tokens, and
 dispatches `<command>-sync.yml`, the `stack-sync` workflow here, with the version as input, on the default branch of
 every consumer. A consumer is a repository of an installation that is not archived, not disabled and has this
