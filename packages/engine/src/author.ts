@@ -4,13 +4,16 @@ import type { parseArgs, ParseArgsConfig } from 'node:util';
 
 import { parseFlags, usage, UsageError } from './args.ts';
 import { columns, wrap } from './help.ts';
+import { jobNpmrc } from './npmrc.ts';
 import type { Print } from './output.ts';
 import {
+	canonPackageDir,
 	checkTag,
 	lockstepVersion,
 	publishAll,
 	type Publisher,
 	type PublisherInput,
+	publishTargets,
 	releasePackages,
 	setVersion,
 	WAIT_BUDGET,
@@ -84,10 +87,11 @@ export const AUTHOR_COMMANDS: Record<string, AuthorCommand> = {
 		about: ['Checks that every package has the version of the tag, "v1.2.3" or "1.2.3".'],
 		exits: {
 			0: 'every package has that version',
-			1: 'a version differs, or the tag is not a version tag',
+			1: 'a version differs, the tag is not a version tag, or there are two canon packages',
 			2: USAGE_EXIT,
 		},
 		run({ args, cwd }) {
+			canonPackageDir(cwd); // two canon packages are refused here, not after the release
 			checkTag(cwd, argument(args));
 			return Promise.resolve(0);
 		},
@@ -112,8 +116,12 @@ export const AUTHOR_COMMANDS: Record<string, AuthorCommand> = {
 					`publish needs NPM, the absolute path to the npm CLI, in the environment. See ${PROGRAM} publish --help`,
 				);
 			}
+			canonPackageDir(cwd); // two canon packages are refused
 			const pkgs = releasePackages(cwd);
 			const version = lockstepVersion(pkgs);
+			// Every target before the first publish: a refusal in the middle would leave a partial release.
+			const target = publishTargets(pkgs, jobNpmrc(env));
+			for (const pkg of pkgs) if (pkg.published) target(pkg.name);
 			const registry = ports.publisher({ npm, root: cwd, env, pkgs });
 			await publishAll(pkgs, registry);
 			await waitPublished(pkgs, version, registry, WAIT_BUDGET);
@@ -223,7 +231,8 @@ export async function runAuthor(
 		// The second pass accepts the command's own flags only.
 		const own = parseFlags(input.argv, optionsOf(command), seeHelp);
 		const wanted = command.args === undefined ? 0 : 1;
-		if (args.length < wanted) usage(`${name} needs ${command.args}. See ${seeHelp}`);
+		// An empty argument is a missing one: `check-tag "$UNSET"`.
+		if (wanted > 0 && !args[0]) usage(`${name} needs ${command.args}. See ${seeHelp}`);
 		// A stray word must not be read past: "publish dry-run" would publish.
 		if (args.length > wanted) usage(`unexpected argument "${args[wanted]}". See ${seeHelp}`);
 		return await command.run({

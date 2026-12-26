@@ -71,7 +71,7 @@ export function releasePackages(root: string): ReleasePackage[] {
 
 /** The registry port with publishing: reading is registry.ts, `publish` is npm. A fake in tests. */
 export interface Publisher extends Registry {
-	publish(dir: string): Promise<void>;
+	publish(pkg: ReleasePackage): Promise<void>;
 }
 
 /** The arguments of `npm publish`: provenance and public access are npm's, another registry gets neither. */
@@ -117,17 +117,15 @@ export function npmRegistry(
 	return {
 		has: (name, version) => reader.has(name, version),
 		served: (name, version) => reader.served(name, version),
-		publish(dir) {
-			const pkg = pkgs.find((p) => p.dir === dir);
-			if (pkg === undefined) return Promise.reject(new Error(`no package in packages/${dir}`));
+		publish(pkg) {
 			const r = spawnSync('node', [npm, ...publishArgs(pkg)], {
-				cwd: join(root, 'packages', dir),
+				cwd: join(root, 'packages', pkg.dir),
 				env,
 				stdio: 'inherit',
 			});
 			return r.status === 0
 				? Promise.resolve()
-				: Promise.reject(new Error(`npm publish ${dir} exited with code ${String(r.status)}`));
+				: Promise.reject(new Error(`npm publish ${pkg.dir} exited with code ${String(r.status)}`));
 		},
 	};
 }
@@ -145,7 +143,7 @@ export async function publishAll(
 			skipped.push(pkg.name);
 			continue;
 		}
-		await registry.publish(pkg.dir);
+		await registry.publish(pkg);
 		published.push(pkg.name);
 	}
 	return { published, skipped };
@@ -248,9 +246,11 @@ export function checkTag(root: string, tag: string): void {
 /** The one lockstep version of the published packages; a mismatch or no package at all is an error. */
 export function lockstepVersion(pkgs: ReleasePackage[]): string {
 	const pub = pkgs.filter((p) => p.published);
-	const versions = new Set(pub.map((p) => p.version));
-	const [version] = versions;
-	if (version === undefined || versions.size !== 1) {
+	const [version, ...others] = new Set(pub.map((p) => p.version));
+	if (version === undefined) {
+		throw new Error('nothing to publish: every package of packages/* is private, or there is none');
+	}
+	if (others.length > 0) {
 		throw new Error(
 			`package versions differ: ${pub.map((p) => `${p.dir}=${p.version}`).join(', ')}`,
 		);

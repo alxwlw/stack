@@ -109,7 +109,7 @@ function fakeRegistry(
 					: 'unlisted',
 			);
 		},
-		publish(dir) {
+		publish({ dir }) {
 			calls.push(`publish ${dir}`);
 			return Promise.resolve();
 		},

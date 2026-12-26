@@ -111,7 +111,7 @@ describe('справка и аргументы', () => {
 			'check-tag <tag>',
 			[
 				'every package has that version',
-				'a version differs, or the tag is not a version tag',
+				'a version differs, the tag is not a version tag, or there are two canon packages',
 				'usage error',
 			],
 		],
@@ -134,6 +134,8 @@ describe('справка и аргументы', () => {
 		[['--bogus'], "Unknown option '--bogus'. See stack-engine --help"],
 		[['version'], 'version needs <X.Y.Z>. See stack-engine version --help'],
 		[['check-tag'], 'check-tag needs <tag>. See stack-engine check-tag --help'],
+		[['check-tag', ''], 'check-tag needs <tag>. See stack-engine check-tag --help'],
+		[['version', ''], 'version needs <X.Y.Z>. See stack-engine version --help'],
 		[['publish', 'dry-run'], 'unexpected argument "dry-run". See stack-engine publish --help'],
 		[['version', '1.2.3', '4.5.6'], 'unexpected argument "4.5.6". See stack-engine version --help'],
 		[
@@ -189,6 +191,17 @@ describe('справка и аргументы', () => {
 	});
 });
 
+// Подставной npm CLI: пишет в журнал аргументы и метку из окружения, которое ему дали.
+function loggingNpm(root: string) {
+	const log = join(root, 'npm.log');
+	const cli = join(root, 'npm.js');
+	writeFileSync(
+		cli,
+		`require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify([...process.argv.slice(2), process.env.ACME_MARK]) + '\\n');\n`,
+	);
+	return { cli, log, calls: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') };
+}
+
 const canonFiles = (dir: string, catalogs: unknown = {}) => ({
 	[`packages/${dir}/canon/settings.json`]: { command: 'acme' },
 	[`packages/${dir}/canon/catalogs.json`]: catalogs,
@@ -196,6 +209,24 @@ const canonFiles = (dir: string, catalogs: unknown = {}) => ({
 });
 
 describe('команды на дереве репозитория', () => {
+	test.each([[['publish']], [['sync-version']]])(
+		'%j, когда все пакеты private: код 1 и «нечего публиковать»',
+		async (argv) => {
+			const root = tree({
+				'packages/lib/package.json': { name: '@acme/lib', version: '1.0.0', private: true },
+			});
+			const npmrc = join(root, 'npmrc');
+			writeFileSync(npmrc, 'registry=http://127.0.0.1:1/\n');
+			expect(
+				await run(argv, root, testEnv({ NPM: '/nowhere', NPM_CONFIG_USERCONFIG: npmrc })),
+			).toStrictEqual({
+				code: 1,
+				out: '',
+				err: 'nothing to publish: every package of packages/* is private, or there is none',
+			});
+		},
+	);
+
 	const repo = () => tree({ 'packages/lib/package.json': { name: '@acme/lib', version: '1.0.0' } });
 
 	test('check-tag: своя версия — код 0, чужая — код 1', async () => {
@@ -218,6 +249,22 @@ describe('команды на дереве репозитория', () => {
 });
 
 describe('пакет канона', () => {
+	// Два пакета канона одной версии; NPM пишет в журнал каждый свой вызов.
+	test.each([[['check-tag', 'v1.0.0']], [['publish']]])(
+		'два пакета канона: %j — код 1 с обоими каталогами, npm не зовётся',
+		async (argv) => {
+			const root = tree({ ...canonFiles('b'), ...canonFiles('a') });
+			const npm = loggingNpm(root);
+			// Реестр — закрытый порт: дойди команда до публикации, она не уйдёт наружу.
+			const npmrc = join(root, 'npmrc');
+			writeFileSync(npmrc, 'registry=http://127.0.0.1:1/\n');
+			expect(
+				await run(argv, root, testEnv({ NPM: npm.cli, NPM_CONFIG_USERCONFIG: npmrc })),
+			).toStrictEqual({ code: 1, out: '', err: 'two canon packages: packages/a, packages/b' });
+			expect(npm.calls()).toBe('');
+		},
+	);
+
 	test('canonPackageDir: каталог с canon/settings.json и команда из него', () => {
 		const root = tree({ ...canonFiles('canon'), 'packages/lib/package.json': {} });
 		expect(canonPackageDir(root)).toStrictEqual({ dir: 'canon', command: 'acme' });
@@ -360,31 +407,47 @@ describe('publish в свой реестр', () => {
 		await server.stop(true);
 	});
 
-	async function publish() {
+	async function publish(more: Record<string, unknown> = {}, scopes = '') {
 		const root = tree({
 			'packages/a/package.json': {
 				name: '@acme/a',
 				version: '1.0.0',
 				publishConfig: { registry: url },
 			},
+			...more,
 		});
-		log = join(root, 'npm.log');
+		const npm = loggingNpm(root);
+		log = npm.log;
 		asked.length = 0;
-		const npm = join(root, 'npm.js');
-		writeFileSync(
-			npm,
-			`require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify([...process.argv.slice(2), process.env.ACME_MARK]) + '\\n');\n`,
-		);
 		const npmrc = join(root, 'npmrc');
-		writeFileSync(npmrc, `//127.0.0.1:${server.port}/own/:_authToken=secret\n`);
+		writeFileSync(npmrc, `${scopes}//127.0.0.1:${server.port}/own/:_authToken=secret\n`);
 		const r = await run(
 			['publish'],
 			root,
-			testEnv({ NPM: npm, NPM_CONFIG_USERCONFIG: npmrc, ACME_MARK: 'из входа' }),
+			testEnv({ NPM: npm.cli, NPM_CONFIG_USERCONFIG: npmrc, ACME_MARK: 'из входа' }),
 		);
-		const published = existsSync(log) ? readFileSync(log, 'utf8') : '';
-		return { ...r, published };
+		return { ...r, published: npm.calls() };
 	}
+
+	test('scope второго пакета ведёт в другой реестр: код 1 до первого вызова npm', async () => {
+		status = 200;
+		const r = await publish(
+			{
+				'packages/b/package.json': {
+					name: '@other/b',
+					version: '1.0.0',
+					publishConfig: { registry: url },
+				},
+			},
+			'@other:registry=https://scoped.example/\n',
+		);
+		expect({ code: r.code, published: r.published, asked }).toStrictEqual({
+			code: 1,
+			published: '',
+			asked: [],
+		});
+		expect(r.err).toStartWith('@other/b: "publishConfig.registry" is ');
+	});
 
 	test('npm publish без флагов npm; реестр и архив — publishConfig.registry с токеном', async () => {
 		status = 200;
