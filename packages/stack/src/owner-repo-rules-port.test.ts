@@ -17,7 +17,7 @@ const isKit = (f: string): boolean => /^testkit[^/]*\.ts$/.test(f);
 // Пути исходников без помощников тестов; тесты — вместе с помощниками (testkit*.ts): обёртка над main там же тест.
 const sources = (test: boolean): string[] =>
 	(test ? [ENGINE_DIR, import.meta.dir] : [ENGINE_DIR]).flatMap((dir) =>
-		[...new Bun.Glob('*.ts').scanSync(dir)]
+		[...new Bun.Glob('*.{ts,mjs}').scanSync(dir)]
 			.filter((f) =>
 				test ? f.endsWith('.test.ts') || isKit(f) : !f.endsWith('.test.ts') && !isKit(f),
 			)

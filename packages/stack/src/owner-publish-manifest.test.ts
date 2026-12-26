@@ -1,6 +1,6 @@
 /**
  * npm normalises the manifest it sends to the registry, and it does so SILENTLY apart from one
- * warning line. A `bin` value written as `./src/cli.mjs` is dropped entirely — the published
+ * warning line. A `bin` value written with a leading `./` is dropped entirely — the published
  * package then has no `stack` executable at all, breaking both the README quick start and the
  * `stack check` step of the reusable CI workflow. Caught for real on the first publish attempt
  * of 1.0.0; the warning text names the already-stripped value, not the leading `./` that causes

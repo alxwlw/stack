@@ -126,6 +126,15 @@ test(
 	TIMEOUT,
 );
 
+// SIGPIPE node игнорирует: свой сигнал вход переживает, и код остаётся тот, что он задал заранее.
+test(
+	'ребёнок убит сигналом, который вход не убивает: код 128 + номер сигнала',
+	() => {
+		expect(run([], fakeBin({ bun: 'kill -PIPE $$' }).env).code).toBe(141);
+	},
+	TIMEOUT,
+);
+
 const alive = (pid: number): boolean => {
 	try {
 		process.kill(pid, 0);
