@@ -266,14 +266,17 @@ test('check.yml: значения входов доходят до шагов п
 	});
 });
 
-test.each(['stack', 'acme'])('check.yml: с pnpm — pnpm exec %s check', (command) => {
-	expect(runCheck('inputs.install', { COMMAND: command })).toStrictEqual([
-		'pnpm',
-		'exec',
-		command,
-		'check',
-	]);
-});
+test.each(['stack', 'acme', 'a b; touch x'])(
+	'check.yml: с pnpm — pnpm exec %s check',
+	(command) => {
+		expect(runCheck('inputs.install', { COMMAND: command })).toStrictEqual([
+			'pnpm',
+			'exec',
+			command,
+			'check',
+		]);
+	},
+);
 
 test.each(['@alxwlw/stack', '@acme/canon', '@a/b; touch x'])(
 	'check.yml: без pnpm — bunx %s@1.2.3 check, пакет одним аргументом',

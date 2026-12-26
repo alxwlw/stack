@@ -79,12 +79,13 @@ describe('check.yml: история PR для групп guardrails и repo-rule
 
 	// Вход config называет файл канона: читается он, а не .stack.jsonc.
 	test.each([
-		['группа только в .acme.jsonc', [], ['guardrails'], 'false'],
-		['группа только в .stack.jsonc', ['guardrails'], [], 'true'],
-	])('config=.acme.jsonc: %s — мелкий checkout', (_name, stack, acme, shallowAfter) => {
-		const work = shallowPrCheckout(prOrigin(stack, { '.acme.jsonc': cfg(acme) }));
+		['группа только в .acme.jsonc', '.acme.jsonc', [], ['guardrails'], 'false'],
+		['группа только в .stack.jsonc', '.acme.jsonc', ['guardrails'], [], 'true'],
+		['имя файла с пробелом', '.acme x.jsonc', [], ['guardrails'], 'false'],
+	])('config канона: %s (%s) — мелкий checkout', (_name, config, stack, acme, shallowAfter) => {
+		const work = shallowPrCheckout(prOrigin(stack, { [config]: cfg(acme) }));
 		made.push(work);
-		expect(historyStep(work, 'main', '.acme.jsonc').code).toBe(0);
+		expect(historyStep(work, 'main', config).code).toBe(0);
 		expect(probe(work, 'rev-parse', '--is-shallow-repository')).toBe(shallowAfter);
 	});
 
