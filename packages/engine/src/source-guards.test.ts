@@ -58,7 +58,7 @@ test.each(['fs.writeSync(1, s)', 'Bun.stdout.writer()', 'process.stdout.write(s)
 
 // Запуски входа acme процессом дороги: они живут в трёх файлах и их немного. Запуск — вызов runAcme или константа
 // ACME_ENTRY среди аргументов (тест, которому нужны каналы и shell, зовёт вход сам).
-test('запуски входа acme: в acme и cli .test.ts не больше двадцати, в start.test.ts — два', () => {
+test('запуски входа acme: в acme и cli .test.ts не больше двадцати одного, в start.test.ts — два', () => {
 	const launches: Record<string, number> = {};
 	const aliased: string[] = [];
 	for (const f of new Bun.Glob('*.test.ts').scanSync(import.meta.dir)) {
@@ -80,7 +80,7 @@ test('запуски входа acme: в acme и cli .test.ts не больше 
 	// Два запуска start.test.ts — вход через ссылку и то, с чем его вывод сравнивается: они считаются отдельно.
 	expect(launches['start.test.ts']).toBe(2);
 	const others = (launches['acme.test.ts'] ?? 0) + (launches['cli.test.ts'] ?? 0);
-	expect(others).toBeLessThanOrEqual(20);
+	expect(others).toBeLessThanOrEqual(21);
 });
 
 // Исходники движка: не тесты и не помощники тестов.
@@ -97,6 +97,8 @@ const OWN_PLACE =
 	/import\.meta\.(?:url|dirname|dir|filename|path)\b|\b__dirname\b|\b__filename\b|\bcanonDir\b/;
 // Файлы движка рядом с ним (не канон): их место на диске — исходник самого движка.
 const OWN_FILE_FRAGMENTS: Record<string, string[]> = {
+	// package.json самого движка: его версию печатает --version.
+	'main.ts': ["new URL('../package.json', import.meta.url)"],
 	'guardrails-markdownlint.ts': [
 		"new URL('./markdownlint-run.ts', import.meta.url)",
 		"new URL('./markdownlint-run.bunfig.toml', import.meta.url)",

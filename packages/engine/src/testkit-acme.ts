@@ -1,5 +1,5 @@
 // Канон acme на диске: пакет, в котором живёт свой вход из двух операторов. Построен при загрузке модуля.
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -28,6 +28,13 @@ export function writeAcmeCanon(root: string): void {
 		`#!/usr/bin/env node\nimport { start } from '${join(import.meta.dir, 'start.mjs')}';\n\nawait start(new URL('..', import.meta.url));\n`,
 	);
 }
+
+// Версия из package.json самого движка: её печатает --version.
+export const ENGINE_VERSION: string = (
+	JSON.parse(readFileSync(join(import.meta.dir, '..', 'package.json'), 'utf8')) as {
+		version: string;
+	}
+).version;
 
 // Убирать за собой не нужно: каталог живёт под корнем прогона (testkit-preload.ts).
 export const ACME_ROOT: string = mkdtempSync(join(tmpdir(), 'acme-canon-'));

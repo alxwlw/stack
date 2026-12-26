@@ -224,7 +224,12 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 	// Тест CLI читает соседний пакет repo-rules, не канон.
 	'cli.test.ts': ["join(import.meta.dir, '../../repo-rules/src/cli.mjs')"],
 	// Подставной канон «acme» пишет вход, который зовёт start.mjs движка по абсолютному пути.
-	'testkit-acme.ts': ["join(import.meta.dir, 'start.mjs')", "new URL('..', import.meta.url)"],
+	'testkit-acme.ts': [
+		"join(import.meta.dir, 'start.mjs')",
+		"new URL('..', import.meta.url)",
+		// package.json самого движка: с его версией сверяется вывод --version.
+		"join(import.meta.dir, '..', 'package.json')",
+	],
 	// Текст пробного входа — как у пакета канона.
 	'start.test.ts': ["new URL('..', import.meta.url)"],
 	// Сторож исходников читает src/ движка; два фрагмента guardrails-markdownlint.ts и четыре образца — его данные.
@@ -236,6 +241,7 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 		'readdirSync(import.meta.dir)',
 		"new URL('./markdownlint-run.ts', import.meta.url)",
 		"new URL('./markdownlint-run.bunfig.toml', import.meta.url)",
+		"new URL('../package.json', import.meta.url)",
 		'join(import.meta.dir, file)',
 		"join(dirname(fileURLToPath(import.meta.url)), '..', 'canon')",
 		"'import.meta.dir'",

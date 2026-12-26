@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { main as repoRulesMain } from '@alxwlw/repo-rules';
@@ -12,7 +13,8 @@ import { npmRegistryReader } from './registry.ts';
 import { inProcessRepoRules } from './repo-rules-port.ts';
 import { runProcess } from './sync-pr-port.ts';
 
-// Обёртка процесса: корень пакета канона приходит от входа, сам файл своего места на диске не знает.
+// Обёртка процесса: корень пакета канона приходит от входа.
+// By its own place on disk the file finds one thing: the engine's package.json, for --version.
 export async function main(packageRoot: URL): Promise<never> {
 	// Проводник: аргументы после `repo-rules` уходят в repo-rules как есть, флаги самой команды здесь не разбираются.
 	// Версия правил — та, от которой зависит движок, а не та, что стоит в репозитории потребителя.
@@ -50,6 +52,9 @@ export async function main(packageRoot: URL): Promise<never> {
 	const print: Print = (stream, line) =>
 		stream === 'out' ? console.log(line) : console.error(line);
 	const env = process.env;
+	const manifest = JSON.parse(
+		readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+	) as { version: string };
 	process.exit(
 		await runCommand(
 			{
@@ -57,6 +62,7 @@ export async function main(packageRoot: URL): Promise<never> {
 				env,
 				cwd: process.cwd(),
 				canon: readCanonPackage(fileURLToPath(packageRoot)),
+				engineVersion: manifest.version,
 			},
 			{
 				print,

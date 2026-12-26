@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { PeersReader } from './peers.ts';
 import { peersBaseline } from './peers-baseline.ts';
 import { git, gitRepo, isolateGitConfig, PR_URL, repoDir, runStack, testCanon } from './testkit.ts';
-import { ACME_CANON, ACME_ROOT, runAcme } from './testkit-acme.ts';
+import { ACME_CANON, ACME_ROOT, ENGINE_VERSION, runAcme } from './testkit-acme.ts';
 import { ACME_FILES, ACME_SETTINGS } from './testkit-sources.ts';
 
 const TOKEN_ENV = { GH_TOKEN: 'secret-token', STACK_APP_SLUG: 'acme-bot' };
@@ -93,6 +93,15 @@ test('канон acme: init → sync → check через свой вход, с 
 
 	const texts = [...outputs, ...filesOf(dir).map((f) => readFileSync(join(dir, f), 'utf8'))];
 	expect(ownerNames(texts.join('\n'), [dir])).toStrictEqual([]);
+});
+
+test('канон acme: --version через вход — версия канона и версия package.json движка', () => {
+	const r = runAcme(['--version'], repoDir({}));
+	expect(r).toStrictEqual({
+		code: 0,
+		out: `@acme/canon 3.0.0 (engine ${ENGINE_VERSION})\n`,
+		err: '',
+	});
 });
 
 test('канон acme: sync-pr на подставных портах — тексты и свои пакеты из канона acme', async () => {

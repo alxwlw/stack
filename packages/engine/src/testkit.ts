@@ -649,7 +649,7 @@ export async function runStack(
 }> {
 	const { ports, lines, journal, github } = fakeCommandPorts(opts.ports);
 	const code = await runCommand(
-		{ argv: args, env: opts.env ?? {}, cwd: dir, canon: opts.canon },
+		{ argv: args, env: opts.env ?? {}, cwd: dir, canon: opts.canon, engineVersion: '9.9.9' },
 		ports,
 	);
 	return { code, ...channels(lines), lines, journal, github };
