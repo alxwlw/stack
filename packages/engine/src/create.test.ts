@@ -131,7 +131,7 @@ describe('отказ: код 2, одна строка, каталог не со�
 		expect(readFileSync(join(cwd, 'notes.txt'), 'utf8')).toBe('mine');
 	});
 
-	test('каталог не прочитать по другой причине: ошибка системы, код 1', async () => {
+	test('каталог не создать: ошибка системы, код 1', async () => {
 		const { code, err } = await run(fresh(), 'x'.repeat(300), ...argv({}));
 		expect(code).toBe(1);
 		expect(err[0]).toStartWith('ENAMETOOLONG');
@@ -346,9 +346,7 @@ test('без области свой пакет — точное имя', () => 
 test('render: метка заменяется, приставка секрета не съедает подчёркивание, незнакомая метка — ошибка', () => {
 	const values = { owner: 'acme', prefix: 'A_B' };
 	expect(render('__OWNER__/app: __PREFIX___KEY', values)).toBe('acme/app: A_B_KEY');
-	expect(() => render('__OTHER__', values)).toThrow(
-		'the template has no value for __OTHER__',
-	);
+	expect(() => render('__OTHER__', values)).toThrow('the template has no value for __OTHER__');
 	expect(() => render('__SCOPE__', { scope: undefined })).toThrow(
 		'the template has no value for __SCOPE__',
 	);

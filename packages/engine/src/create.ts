@@ -1,7 +1,7 @@
 // `stack-engine create`: writes the repository of a new canon from the template of this package. No network, no git and
 // no install: the README it writes holds the steps that are left. schema.json is built by the readers of the canon,
 // which need the installed dependencies, so the command imports this file only when it runs `create`.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -78,16 +78,9 @@ export function checkCreateOptions(o: CreateOptions): void {
 }
 
 function checkEmpty(dir: string): void {
-	let entries: string[];
-	try {
-		entries = readdirSync(dir);
-	} catch (error) {
-		const { code } = error as NodeJS.ErrnoException;
-		if (code === 'ENOENT') return;
-		if (code === 'ENOTDIR') usage(`${dir} is not a directory`);
-		throw error;
-	}
-	if (entries.length > 0) usage(`${dir} is not empty`);
+	if (!existsSync(dir)) return;
+	if (!statSync(dir).isDirectory()) usage(`${dir} is not a directory`);
+	if (readdirSync(dir).length > 0) usage(`${dir} is not empty`);
 }
 
 /** The marks of the template and their values; undefined — this canon has none, and its files do not ask for it. */
