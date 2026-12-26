@@ -181,8 +181,8 @@ consumer would fail; and a stray ref such as `main` would be fanned out to every
 not run third-party code from `node_modules`; it also starts faster. That is why everything `stack-engine`
 imports statically from its entry `packages/engine/src/author-bin.mjs` is `node:*` modules and engine files with the
 same property, among them `rollout.ts`, `registry.ts` (the registry wait) and `npmrc.ts` (the registry and the token
-of a package), the last two shared with the canon command. `schema` needs the installed readers of the canon, so
-`schema-file.ts` is imported only when that command runs. A test in `packages/engine/src/release.test.ts` keeps the
+of a package), the last two shared with the canon command. `schema` and `create` need the installed readers of the canon, so
+`schema-file.ts` and `create.ts` are imported only when these commands run. A test in `packages/engine/src/release.test.ts` keeps the
 graph closed, and one in `packages/stack/src/owner-release.test.ts` keeps `rollout.ts` on it.
 
 ## Move the floating v1 tag
