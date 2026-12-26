@@ -1279,7 +1279,7 @@ jobs:
       registry-token: ${{ secrets.ACME_REGISTRY_TOKEN }}
 ```
 
-The sync workflow of that canon, a file the rollout dispatches, is named after the command, here acme-sync.yml:
+The sync workflow of that canon, a file the rollout dispatches, is named after the command, `<command>-sync.yml`:
 
 ```yaml
 on:
