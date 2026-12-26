@@ -36,7 +36,8 @@ export function parseNpmrc(text: string, env: NodeJS.ProcessEnv): Npmrc {
 	const entries = new Map<string, string>();
 	for (const line of text.split(/[\r\n]+/)) {
 		const at = line.indexOf('=');
-		if (at < 0 || /^\s*[;#]/.test(line)) continue;
+		// A comment line needs no check of its own: unquote leaves nothing of a key that starts with `;` or `#`.
+		if (at < 0) continue;
 		// The last line of a key wins, as in npm and pnpm.
 		entries.set(expand(unquote(line.slice(0, at))), expand(unquote(line.slice(at + 1))));
 	}
