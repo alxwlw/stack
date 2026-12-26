@@ -58,7 +58,8 @@ npx stack sync
 
 The CLI requires **bun** on `PATH`: it uses Bun-only APIs. The entry itself is a small node script that
 starts Bun, so without Bun `npx stack …` prints one line saying so and exits with code 2. Run from
-`node_modules/.bin` (`pnpm exec`, `npx`), it needs both node and Bun; `bunx` needs only Bun.
+`node_modules/.bin` (`pnpm exec`, `npx`), it needs both node and Bun. `bunx` needs only Bun when `PATH` has no
+`node` or a working one: a `node` shim with no version to resolve fails `bunx` too.
 
 `init` writes `.stack.jsonc` at the repo root (it refuses to run if one already exists):
 

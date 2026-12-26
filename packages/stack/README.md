@@ -16,7 +16,8 @@ npx stack check                 # run this one in CI
 ```
 
 The CLI needs [Bun](https://bun.sh) on `PATH`; without it the command says so and exits with code 2. Run from
-`node_modules/.bin` (`pnpm exec`, `npx`), it also needs node; `bunx` needs only Bun.
+`node_modules/.bin` (`pnpm exec`, `npx`), it also needs node. `bunx` needs only Bun when `PATH` has no `node` or a
+working one: a `node` shim with no version to resolve fails `bunx` too.
 
 A profile says what kind of repository it is: `node`, `contracts` or `infra`. Opt-in groups add more through
 `with` in `.stack.jsonc`, such as `moon-tasks`, `peers`, `repo-rules`, `guardrails`, `deploy`, `healthcheck` or

@@ -38,6 +38,9 @@ function guardedFiles(): string[] {
 	const all = [
 		...packed,
 		'packages/stack/src/cli.mjs',
+		// Уезжают в пакете stack, которого нет среди четырёх `npm pack`.
+		'packages/stack/CHANGELOG.md',
+		'packages/stack/schema.json',
 		...filesUnder('.github/actions'),
 		...workflows.filter(isReusable),
 		'README.md',
@@ -63,6 +66,8 @@ test('сторож видит пакеты, вход канона, actions, reus
 		'packages/oxlint-config/base.jsonc',
 		'packages/tsconfig/package.json',
 		'packages/stack/src/cli.mjs',
+		'packages/stack/CHANGELOG.md',
+		'packages/stack/schema.json',
 		'.github/actions/setup/action.yml',
 		'.github/actions/sidecar/action.yml',
 		'.github/actions/sidecar/lib.mjs',

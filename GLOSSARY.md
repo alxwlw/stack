@@ -11,7 +11,7 @@ The one shared set of toolchain files and pinned dependency versions, shipped by
 _Avoid_: template, boilerplate, preset
 
 **Engine**:
-The package `@alxwlw/stack-engine` (`packages/engine`, a working name): the rules, the groups, the readers, the command function and the process wrapper (`main`, `packages/engine/src/main.ts`). It knows mechanisms and not one value of a canon: everything about the canon comes from the **Canon package** it is handed. For a canon of someone else, the engine and `@alxwlw/repo-rules` are third-party packages.
+The package `@alxwlw/stack-engine` (`packages/engine`, a working name): the rules, the groups, the readers, the command function, the process wrapper (`main`, `packages/engine/src/main.ts`) and the node entry that starts Bun (`start`, `packages/engine/src/start.mjs`). It knows mechanisms and not one value of a canon: everything about the canon comes from the **Canon package** it is handed. For a canon of someone else, the engine and `@alxwlw/repo-rules` are third-party packages.
 _Avoid_: core, runtime, framework
 
 **Canon package**:
