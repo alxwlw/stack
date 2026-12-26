@@ -46,7 +46,8 @@ export function checkEnginesNode(repo: Repo, canon: Canon): Finding[] {
 }
 
 // The canon preset disables Renovate for everything sync moves — without it the bot and rollout pull the same
-// versions in opposite directions. The canon names the line to include in the rule parameter. The profile does not matter.
+// versions in opposite directions. The rule's parameter gives the entry for "extends"; the canon sets it. The profile
+// does not matter.
 export function checkRenovatePreset(repo: Repo, canon: Canon, preset: string): Finding[] {
 	const { renovate } = repo;
 	const { command } = canon.settings;

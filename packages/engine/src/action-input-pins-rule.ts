@@ -21,7 +21,10 @@ function mismatchesByFile(repo: Repo, canon: Canon, params: ActionInputPinParams
 		.filter((f) => f.found.length > 0);
 }
 
-/** Findings with insertions: a step input differs from the canon version and the value can be replaced; at most one per file. */
+/**
+ * Findings with insertions: a step input differs from the canon version and the value can be replaced; at most one per
+ * file.
+ */
 export function planActionInputPins(
 	repo: Repo,
 	canon: Canon,
@@ -69,7 +72,9 @@ function manualMessage(m: InputMismatch): string {
 	return `${at} is not a plain value, the canon sets ${wanted}: set it by hand`;
 }
 
-/** Findings without an edit: a step has no input or the value cannot be replaced by an insertion; at most one per file. */
+/**
+ * Findings without an edit: a step has no input or the value cannot be replaced by an insertion; at most one per file.
+ */
 export function checkActionInputPins(
 	repo: Repo,
 	canon: Canon,

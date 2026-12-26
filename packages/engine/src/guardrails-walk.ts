@@ -47,9 +47,9 @@ export function launchEnvironment(
 }
 
 // A copy of the files into a new directory at the same relative paths: a tool that needs one directory as input gets it
-// whole, and cwd decides where it looks for its settings files. On failure the directory is removed and `unavailable` is returned;
-// the caller removes the directory. Paths are joined to the copy directory without a check that they stay inside
-// it: the input is only the output of regularFiles.
+// whole, and cwd decides where it looks for its settings files. On failure the directory is removed and `unavailable`
+// is returned; otherwise the caller removes it. Paths are joined to the copy directory without a check that they stay
+// inside it: the input is only the output of regularFiles.
 export function copyTracked(
 	root: string,
 	files: readonly string[],

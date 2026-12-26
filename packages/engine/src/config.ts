@@ -20,7 +20,8 @@ export interface StackConfig {
 export class StackConfigError extends Error {}
 
 // The value of a parse tree node. parse from jsonc-parser writes obj[key] = value: a __proto__ key would replace the
-// prototype, and a scalar would be lost; here the object is built from own properties, and __proto__ is an ordinary key.
+// prototype, and a scalar would be lost; here the object is built from own properties, and __proto__ is an ordinary
+// key.
 function nodeValue(node: Node): unknown {
 	if (node.type === 'object') {
 		return Object.fromEntries(
@@ -50,8 +51,8 @@ export function readStackConfig(repoRoot: string, settings: CanonSettings): Stac
 		throw new StackConfigError(`${configFile}: top level must be an object`);
 	}
 	const top = raw as Record<string, unknown>;
-	// The shape of the file is declared by CONFIG_KEYS, the profiles of the canon settings and EXCEPTION_SHAPES, schema.json
-	// is built from them: an extra key is a typo, not an extension.
+	// The shape of the file is declared by CONFIG_KEYS, the profiles of the canon settings and EXCEPTION_SHAPES,
+	// schema.json is built from them: an extra key is a typo, not an extension.
 	const unknownKey = Object.keys(top).find((k) => !(CONFIG_KEYS as readonly string[]).includes(k));
 	if (unknownKey !== undefined) {
 		throw new StackConfigError(
@@ -87,7 +88,8 @@ export function readStackConfig(repoRoot: string, settings: CanonSettings): Stac
 }
 
 // The JSON Schema of the file for editors: built from the same constants as the reader. `schema.json` of the owner's
-// canon package equals its result (the test is on the canon side). A property without a key in CONFIG_KEYS and a key without a property do not pass tsc.
+// canon package equals its result (the test is on the canon side). A property without a key in CONFIG_KEYS and a key
+// without a property do not pass tsc.
 export function stackConfigSchema(
 	settings: CanonSettings,
 	groups: readonly string[],

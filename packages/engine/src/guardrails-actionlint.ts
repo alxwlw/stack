@@ -20,8 +20,8 @@ const SHAPE = 'output has an unexpected shape: errors';
 const SHELLCHECK_MESSAGE =
 	/^shellcheck reported issue in this script: SC(\d+):([a-z]+):\d+:\d+: (.*)$/s;
 
-// Parsing `-format '{{json .}}'`: codes 0 and 1 are output, anything else is unavailability. With parsed output
-// stderr is not read. A shellcheck finding inside actionlint passes the same threshold as shellcheck itself.
+// Parsing `-format '{{json .}}'`: codes 0 and 1 are output, anything else is unavailability. When the output parses,
+// stderr is not read. A shellcheck finding inside actionlint is held to the same threshold as shellcheck itself.
 export function parseActionlint(run: GuardrailRun): ToolViolation<'actionlint'>[] | Unavailable {
 	if (run.code !== 0 && run.code !== 1) return { unavailable: failureReason(run) };
 	if (run.code === 0 && run.out.trim() === '') return [];

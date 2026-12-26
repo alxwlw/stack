@@ -8,15 +8,15 @@ import {
 } from './guardrails-tool.ts';
 
 // Environment of a shellcheck run without SHELLCHECK_OPTS: the variable replaces the threshold and flags, and a
-// foreign setting from the environment would make the run differ from the neighbour's. The input is not modified.
+// foreign setting from the environment would make the run differ between machines. The input is not modified.
 export function shellcheckEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 	const out = { ...env };
 	delete out.SHELLCHECK_OPTS;
 	return out;
 }
 
-// Levels below the threshold: `info` and `style` are not findings. The common threshold of the group: actionlint uses it
-// too for the shellcheck inside it. Any other level (an unknown one too) is a finding.
+// Levels below the threshold: `info` and `style` are not findings. The common threshold of the group: actionlint uses
+// it too for the shellcheck inside it. Any other level (an unknown one too) is a finding.
 export const QUIET_LEVELS: ReadonlySet<string> = new Set(['info', 'style']);
 
 // Without -x, -S and --norc: the repository's decisions (.shellcheckrc, directives) apply, the threshold is in parsing.
@@ -27,7 +27,7 @@ export function shellcheckArgv(files: readonly string[]): string[] {
 
 const SHAPE = 'output has an unexpected shape: comments';
 
-// Parsing json1: codes 0 and 1 are output, anything else is unavailability. With parsed output stderr is not read.
+// Parsing json1: codes 0 and 1 are output, anything else is unavailability. When the output parses, stderr is not read.
 export function parseShellcheck(run: GuardrailRun): ToolViolation<'shellcheck'>[] | Unavailable {
 	if (run.code !== 0 && run.code !== 1) return { unavailable: failureReason(run) };
 	let data: unknown;

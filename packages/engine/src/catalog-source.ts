@@ -14,7 +14,7 @@ function fits(value: string, name: string, own: readonly string[], canon: Canon)
 	return own.some((group) => String(canon.catalogs[group]?.[name]) === value);
 }
 
-// An `overrides` entry whose key is a canon package name. Fine is what fits accepts, and `$<the same name>`
+// An `overrides` entry whose key is a canon package name. Accepted: what fits accepts, and `$<the same name>`
 // when the value from the root package.json passes fits itself (pnpm reads `$name` through it).
 function overrideFinding(
 	file: string,

@@ -171,7 +171,8 @@ export function leakViolation(leak: GitleaksLeak, suffix = ''): ToolViolation<'g
 export const gitleaksTool = {
 	name: 'gitleaks',
 	files: ({ files }) => [...files],
-	// The probe is `version`: the output of `--version` differs (`gitleaks version 8.x`), and the probe does not accept it.
+	// The probe is `version`: the output of `--version` differs (`gitleaks version 8.x`), and the probe does not accept
+	// it.
 	binary: { proto: 'gitleaks', versionArgv: ['version'], version: bareVersion },
 	place: 'copy',
 	environment: gitleaksEnvironment,

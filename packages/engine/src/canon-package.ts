@@ -9,7 +9,8 @@ import { PACKAGE_NAME } from './rule-settings.ts';
 // knows the layout; everything else receives the package as a parameter.
 export type CanonPackage = { readonly dir: string; readonly manifest: unknown };
 
-// A violation in the canon package's package.json is a defect of the package: a plain Error with the `canon package: ` prefix.
+// A violation in the canon package's package.json is a defect of the package: a plain Error with the `canon package: `
+// prefix.
 function bad(message: string): never {
 	throw new Error(`canon package: ${message}`);
 }
@@ -36,8 +37,8 @@ export function readCanonPackage(root: string): CanonPackage {
 }
 
 // The canon package's package.json: name, version, dependencies and the command from the settings in bin; every
-// ownPackages pattern finds a package name, a dev catalog entry or a dependency (otherwise a typo in a pattern reads
-// as "there are no own packages"). Returns only name, version and dependencies.
+// ownPackages pattern matches the canon package's own name, a dev catalog entry or a dependency (otherwise a typo in a
+// pattern reads as "there are no own packages"). Returns only name, version and dependencies.
 export function checkCanonManifest(
 	raw: unknown,
 	settings: CanonSettings,

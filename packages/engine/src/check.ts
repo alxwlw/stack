@@ -69,15 +69,16 @@ export const RULE_MODULES = {
 // The drift plan: everything sync can close — files, catalogs, then the edits of the enabled rules in RULE_NAMES order
 // (release-age, release-age-exclude, packageManager, moving references to the canon catalog, the moon default branch,
 // copies of toolchain pins, action inputs). Order does not affect the result: planCatalogs counts needed entries by the
-// references after the move, so a second sync changes nothing. Insertions of different rules into one file do not depend
-// on each other: sync merges them into one list by offsets and they do not overlap — the rules do not edit the same value
-// (input names in the canon settings do not coincide, and the action input rule does not replace a literal under an
-// anchor or behind a reference). The insertion rules do not read the files the canon writes whole, so a canon write never
-// collides with insertions. sync applies the edits the exceptions left; the edits of one catalog-source pair share one
-// exception address and are not held separately. Exceptions are needed by those whose plan depends on what is held:
-// catalogs (references of a held pair stay on the old catalog), moving references (a pair is not moved onto a held canon
-// entry), pin copies (a held .prototools changes which pins they are compared with) and release-age-exclude entries (a
-// held minimumReleaseAge key will not be written, so it needs no entries); resolve suppresses the findings themselves.
+// references after the move, so a second sync changes nothing. Insertions of different rules into one file do not
+// depend on each other: sync merges them into one list by offsets and they do not overlap — the rules do not edit the
+// same value (input names in the canon settings do not coincide, and the action input rule does not replace a literal
+// under an anchor or behind a reference). The insertion rules do not read the files the canon writes whole, so a canon
+// write never collides with insertions. sync applies the edits the exceptions left; the edits of one catalog-source
+// pair share one exception address and are not held separately. Exceptions are needed by those whose plan depends on
+// what is held: catalogs (references of a held pair stay on the old catalog), moving references (a pair is not moved
+// onto a held canon entry), pin copies (a held .prototools changes which pins they are compared with) and
+// release-age-exclude entries (a held minimumReleaseAge key will not be written, so it needs no entries); resolve
+// suppresses the findings themselves.
 export function plan(repo: Repo, canon: Canon, exceptions: readonly Exception[] = []): Drift[] {
 	return [
 		...planFiles(repo, canon),

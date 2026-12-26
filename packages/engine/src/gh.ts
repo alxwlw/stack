@@ -80,7 +80,8 @@ export function ghGitHub(cwd: string, exec: Exec = spawnExec): GitHub {
 				if (name === '') throw new Error('gh repo view returned no default branch');
 				return name;
 			}),
-		// gh prints the login of a GitHub App as `app/<slug>`; `[bot]` is the form of the bot's `user.name` in `publishChanges`.
+		// gh prints the login of a GitHub App as `app/<slug>`; `[bot]` is the form of the bot's `user.name` in
+		// `publishChanges`.
 		openPrs: () =>
 			settle(() => {
 				const stdout = gh([

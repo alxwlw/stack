@@ -16,13 +16,19 @@ export interface CanonFile {
 	dest: string;
 	appliesTo: Profile[];
 	strategy?: SyncStrategy;
-	/** Group enabled through `with` in the consumer's settings file. A file without a group is mandatory for everyone. */
+	/**
+	 * Group enabled through `with` in the consumer's settings file. Without a group the file goes to every consumer whose
+	 * profile is in `appliesTo`.
+	 */
 	group?: string;
-	/** For create-if-absent: other paths, any of which also satisfies the seed (a config has several legitimate names). */
+	/**
+	 * For create-if-absent: other paths, any of which also satisfies the seed (a config has several legitimate names).
+	 */
 	satisfiedBy?: string[];
 }
 
-// Keys of a manifest entry: Record<keyof CanonFile, true> keeps a field without a key and a key without a field from passing tsc.
+// Keys of a manifest entry: Record<keyof CanonFile, true> keeps a field without a key and a key without a field from
+// passing tsc.
 const ENTRY_KEYS: Record<keyof CanonFile, true> = {
 	src: true,
 	dest: true,
@@ -120,7 +126,10 @@ export type CanonCatalogs = Record<string, Record<string, string>>;
 // The canon of one run as a value: already filtered by profile and groups, file contents are read, the pins come
 // from the canon's .prototools if it writes one. Rules and the plan accept it and do not know where the directory is.
 export interface Canon {
-	/** Names and texts of the canon: profiles, settings file, command, own-package patterns, sync PR texts, rule groups (`groups`, `deprecatedGroups`) and the enabled rules with parameters (`rules`). */
+	/**
+	 * Names and texts of the canon: profiles, settings file, command, own-package patterns, sync PR texts, rule groups
+	 * (`groups`, `deprecatedGroups`) and the enabled rules with parameters (`rules`).
+	 */
 	settings: CanonSettings;
 	files: { dest: string; content: string; strategy?: SyncStrategy; satisfiedBy?: string[] }[];
 	catalogs: CanonCatalogs;

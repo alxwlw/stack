@@ -74,7 +74,7 @@ function renderFile(file: string, current: string | undefined, changes: Change[]
 		throw new Error(`conflicting changes for ${file}`);
 	}
 	if (first.kind === 'write') {
-		// Several writes to one file: the last one wins (canon.test.ts catches a duplicate dest).
+		// Several writes to one file: the last one wins (checkManifest in canon.ts rejects a duplicate dest).
 		let content = '';
 		for (const c of changes) if (c.kind === 'write') content = c.content;
 		return content;

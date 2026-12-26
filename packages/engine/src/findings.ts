@@ -7,10 +7,10 @@ interface FindingBase {
 	suppressedBy?: Exception;
 }
 
-// The subject of a finding is data for matching with an exception from the consumer's settings file: a file is its dest,
-// a catalog entry is catalog+name, inline-version is name; for catalog-source it depends on the kind of finding: a
-// foreign catalog (catalog+name) or a file with an `overrides` entry (file). exceptions.ts builds the address from them.
-// A finding without a subject is suppressed only if the ADDRESS table there gives its code a fixed file
+// The subject of a finding is data for matching with an exception from the consumer's settings file: a file is its
+// dest, a catalog entry is catalog+name, inline-version is name; for catalog-source it depends on the kind of finding:
+// a foreign catalog (catalog+name) or a file with an `overrides` entry (file). exceptions.ts builds the address from
+// them. A finding without a subject is suppressed only if the ADDRESS table there gives its code a fixed file
 // (package-manager, moon-toolchain-version); no exception suppresses the rest.
 export type Finding = FindingBase &
 	(
@@ -69,11 +69,11 @@ export type Change =
 	| { file: string; kind: 'yaml-delete'; path: string[] }
 	| { file: string; kind: 'json-set'; path: string[]; value: string };
 
-// A difference that sync can close: a finding plus an edit. check prints message,
+// Drift that sync can close: a finding plus an edit. check prints message,
 // sync prints fix after applyChanges. The rules of deps.ts give a Finding without an edit — report only.
 export type Drift = Finding & { fix: string; change: Change };
 
-// Drift is a finding that `stack sync` closes (it has a change); the rest is fixed by hand.
+// Drift is a finding that `sync` closes (it has a change); the rest is fixed by hand.
 export function isDrift(f: Finding): f is Drift {
 	return 'change' in f;
 }

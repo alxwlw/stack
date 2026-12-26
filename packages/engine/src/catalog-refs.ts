@@ -1,6 +1,7 @@
 // Reading the repository's catalogs: `catalog:<name>` references in the dependency sections of package.json and in
 // `overrides`, the catalog entries of pnpm-workspace.yaml. They decide whether a canon catalog entry is needed
-// (catalogs.ts), where a canon package is taken from (catalog-source.ts) and whether it moves to the canon catalog (catalog-moves.ts).
+// (catalogs.ts), where a canon package is taken from (catalog-source.ts) and whether it moves to the canon catalog
+// (catalog-moves.ts).
 import { isAlias, isMap, isNode, isScalar, type YAMLMap } from 'yaml';
 
 import type { Canon } from './canon.ts';
@@ -22,7 +23,10 @@ export interface CatalogRef {
 	section: (typeof DEP_SECTIONS)[number] | 'overrides';
 }
 
-/** Catalog name in a `catalog:<name>` reference (empty is `default`, spaces trimmed); undefined — not a catalog reference. */
+/**
+ * Catalog name in a `catalog:<name>` reference (empty is `default`, spaces trimmed); undefined — not a catalog
+ * reference.
+ */
 export function catalogRef(spec: string): string | undefined {
 	if (!spec.startsWith('catalog:')) return undefined;
 	return spec.slice('catalog:'.length).trim() || 'default';
@@ -135,12 +139,12 @@ export function rootSpec(repo: Repo, name: string): string | undefined {
 	return undefined;
 }
 
-// Name of the package whose version an `overrides` key changes: `parent>package`, `package@range`. The separator is a `>`
-// not preceded by a space, `|` or `@` (there it is part of a range): this is how pnpm splits the key.
+// Name of the package whose version an `overrides` key changes: `parent>package`, `package@range`. The separator is a
+// `>` not preceded by a space, `|` or `@` (there it is part of a range): this is how pnpm splits the key.
 export function overrideName(key: string): string {
 	const at = key.search(/[^ |@]>/);
 	const target = at < 0 ? key : key.slice(at + 2);
-	// From one: a leading `@` is the scope of the name, not a version.
+	// From index 1: a leading `@` is the scope of the name, not a version.
 	const version = target.indexOf('@', 1);
 	return version < 0 ? target : target.slice(0, version);
 }

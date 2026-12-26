@@ -19,15 +19,18 @@ export interface ActionInputPinParams {
 /** A step whose input does not equal `<prefix><version>`. */
 export interface InputMismatch {
 	readonly pin: ActionInputPin;
-	/** The value as written; undefined — there is no input, it is empty (`version:`) or the value is not plain (`blocked: 'unplain'`). */
+	/**
+	 * The value as written; undefined — there is no input, it is empty (`version:`) or the value is not plain
+	 * (`blocked: 'unplain'`).
+	 */
 	readonly found: string | undefined;
 	/** Line of the value, and without an input the line of the step's `uses`; 1-based. */
 	readonly line: number;
 	/** undefined — no unambiguous replacement is possible, it is fixed by hand. */
 	readonly edit: TextEdit | undefined;
 	/**
-	 * Why there is no insertion although the input is there: `anchor` — a plain value under an anchor (`found` is it as written),
-	 * `unplain` — an expression, a block, a map, a list, a value on several lines or in quotes with escapes.
+	 * Why there is no insertion although the input is there: `anchor` — a plain value under an anchor (`found` holds it
+	 * as written), `unplain` — an expression, a block, a map, a list, a value on several lines or in quotes with escapes.
 	 * A step without the input does not have the field.
 	 */
 	readonly blocked?: 'anchor' | 'unplain';
@@ -80,7 +83,8 @@ export function inputMismatches(text: string, pins: readonly ActionInputPin[]): 
 					found.push({ pin, found: undefined, line: usesLine, edit: undefined });
 					continue;
 				}
-				// A literal under an anchor (behind a reference there is an anchor too) may be read by another step, key or rule.
+				// A literal under an anchor (behind a reference there is an anchor too) may be read by another step, key or
+				// rule.
 				const shared = hasAnchor(withMap) || hasAnchor(value);
 				const done = seen.get(pin);
 				if (done?.has(value)) continue;

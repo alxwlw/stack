@@ -21,8 +21,9 @@ import type { Registry } from './registry.ts';
 import type { RepoRulesReader } from './repo-rules.ts';
 import { type GitHub, type RunProcess, SYNC_PR_WAIT, syncPr } from './sync-pr.ts';
 
-// The command function: argv, environment, cwd and ports on input, lines into the print port and an exit code on output.
-// It reads nothing from the running program itself: environment, cwd and argv come as parameters, the exit is the returned code.
+// The command function: argv, environment, cwd and ports on input, lines into the print port and an exit code on
+// output. It reads no global state of the runtime: environment, cwd and argv come as parameters, the exit is the
+// returned code.
 
 export type ExitCode = 0 | 1 | 2;
 

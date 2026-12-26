@@ -49,8 +49,8 @@ export function catalogState(
 }
 
 // One pass and one predicate for check and sync — see planFiles. A canon entry is needed while a `catalog:<group>`
-// reference to it exists: a needed one is brought to the canon version (under a YAML alias — a finding without an edit),
-// an unneeded one is deleted if deleteEntry can do that.
+// reference to it exists: a needed one is brought to the canon version (under a YAML alias — a finding without an
+// edit), an unneeded one is deleted if deleteEntry can do that.
 function catalogFindings(
 	repo: Repo,
 	canon: Canon,

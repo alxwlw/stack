@@ -38,7 +38,7 @@ export const PROTO_GUARDRAIL_TOOLS: readonly GuardrailTool[] = (
 	.map((t) => t.name as GuardrailTool);
 
 // The port adapter: the command runs in the repository root (or in the call's cwd) with the given environment as is.
-// It did not start — code -1 and the reason in stderr.
+// If it does not start: code -1 and the reason in stderr.
 export function spawnRunner(root: string): GuardrailRunner {
 	return (cmd, argv, cwd, env) => {
 		const r = spawnSync(cmd, argv, {

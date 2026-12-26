@@ -26,7 +26,8 @@ import { deletable } from './yaml-delete.ts';
 // A whole version or its beginning (`8`, `8.3`), optionally preceded by `^` or `~`.
 const VERSION = /^[\^~]?(\d+)(?:\.(\d+)(?:\.\d+(?:[-+][\w.+-]+)?)?)?$/;
 
-// Version line: the major, and for a zero major together with the minor; undefined — not a version, another range or `0` without a minor.
+// Version line: the major, and for a zero major together with the minor; undefined — not a version, another range or
+// `0` without a minor.
 function lineOf(version: string): string | undefined {
 	const [, major, minor] = VERSION.exec(version) ?? [];
 	if (major !== '0') return major;
@@ -82,8 +83,8 @@ function foreignEntries(
 	);
 }
 
-// Whether `overrides` depends on the pair: it changes the version for the whole graph, and such a pair is moved by hand.
-// `$name` takes the reference of the root package.json: moving it would also change the version in overrides.
+// Whether `overrides` depends on the pair: it changes the version for the whole graph, and such a pair is moved by
+// hand. `$name` takes the reference of the root package.json: moving it would also change the version in overrides.
 function inOverrides(repo: Repo, { catalog, name }: ForeignEntry): boolean {
 	return overrideEntries(repo).some(({ key, value }) => {
 		const from = value.startsWith('$') ? value.slice(1) : undefined;
@@ -93,9 +94,10 @@ function inOverrides(repo: Repo, { catalog, name }: ForeignEntry): boolean {
 	});
 }
 
-// Whether the moved reference will get the canon's entry. No, if the canon catalog is a YAML alias (it cannot be written
-// into) or an exception holds the entry: it will not appear or will stay at its version. An exception narrowed to
-// catalog-drift holds a missing entry too: else the unneeded one under it would go as extra and a second sync would move the pair.
+// Whether the moved reference will get the canon's entry. No, if the canon catalog is a YAML alias (it cannot be
+// written into) or an exception holds the entry: it will not appear or will stay at its version. An exception narrowed
+// to catalog-drift holds a missing entry too: else the unneeded one under it would go as extra and a second sync would
+// move the pair.
 function writable(
 	repo: Repo,
 	catalog: string,
@@ -187,7 +189,9 @@ export function pairFindings(
 	return out;
 }
 
-/** Edits of all movable pairs: references in package.json and removal of the foreign catalog entry, code catalog-source. */
+/**
+ * Edits of all movable pairs: references in package.json and removal of the foreign catalog entry, code catalog-source.
+ */
 export function planCatalogMoves(
 	repo: Repo,
 	canon: Canon,
@@ -196,7 +200,10 @@ export function planCatalogMoves(
 	return pairFindings(repo, canon, exceptions).filter(isDrift);
 }
 
-/** catalogRefs(repo) after the edits of planCatalogMoves that exceptions did not hold; the other references are unchanged. */
+/**
+ * catalogRefs(repo) after the edits of planCatalogMoves that exceptions did not hold; the other references are
+ * unchanged.
+ */
 export function refsAfterMoves(
 	repo: Repo,
 	canon: Canon,

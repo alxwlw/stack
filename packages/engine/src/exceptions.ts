@@ -2,7 +2,8 @@ import type { CatalogState } from './catalogs.ts';
 import type { Finding, FindingCode, FindingOf } from './findings.ts';
 import { MOON_TOOLCHAINS } from './repo.ts';
 
-// An exception from the consumer's settings file: holds one finding, given by an address and a mandatory reason.
+// An exception from the consumer's settings file: an address and a mandatory reason; holds the findings at that
+// address.
 export interface Exception {
 	file?: string;
 	catalog?: string;
@@ -24,8 +25,8 @@ export const EXCEPTION_KEYS: readonly (keyof Exception)[] = [
 	'reason',
 ];
 
-// JSON Schema fragment of one exception entry: a oneOf branch per shape, `not` forbids the address keys of other shapes.
-// Assembled from EXCEPTION_KEYS and EXCEPTION_SHAPES so that the schema does not restate them by hand.
+// JSON Schema fragment of one exception entry: a oneOf branch per shape, `not` forbids the address keys of other
+// shapes. Assembled from EXCEPTION_KEYS and EXCEPTION_SHAPES so that the schema does not restate them by hand.
 export function exceptionSchema(): Record<string, unknown> {
 	const oneOf = EXCEPTION_SHAPES.map((shape) => {
 		const own: readonly string[] = shape;
@@ -48,9 +49,10 @@ export function exceptionSchema(): Record<string, unknown> {
 	};
 }
 
-// Text of the problem of one entry of the consumer's settings file, or undefined if the entry is valid. Order: the entry is
-// an object, keys are known, a reason is there and is a non-empty string, rule is a code of SUPPRESSIBLE, address shape.
-// A shape is allowed if all keys of one shape are non-empty strings and the other address keys are absent.
+// Text of the problem of one entry of the consumer's settings file, or undefined if the entry is valid. Order: the
+// entry is an object, keys are known, a reason is there and is a non-empty string, rule is a code of SUPPRESSIBLE,
+// address shape. A shape is allowed if all keys of one shape are non-empty strings and the other address keys are
+// absent.
 export function exceptionProblem(raw: unknown): string | undefined {
 	// The entry came from JSON: a string, an array or null is not an Exception, whatever the type promises.
 	if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -95,10 +97,12 @@ const ADDRESS: { [C in FindingCode]: ((f: FindingOf<C>) => Address) | 'unsuppres
 	'catalog-unused': (f) => ({ catalog: f.catalog, name: f.name }),
 	'inline-version': (f) => ({ name: f.name }),
 	// The address is the foreign catalog (`default` for `catalog:`), not the canon entry: the exception holds both the
-	// reference and the entry there, but not the drift of the canon entry of the same package. For an `overrides` entry the
-	// address is the file: it changes the version for the whole graph, and a foreign catalog's exception (a reference to it or an entry in it) must not hide it.
+	// reference and the entry there, but not the drift of the canon entry of the same package. For an `overrides` entry
+	// the address is the file: it changes the version for the whole graph, and a foreign catalog's exception (a reference
+	// to it or an entry in it) must not hide it.
 	'catalog-source': (f) => ('file' in f ? { file: f.file } : { catalog: f.catalog, name: f.name }),
-	// The minimumReleaseAge key in pnpm-workspace.yaml; an exception by file holds both writing the key and the "less than" report.
+	// The minimumReleaseAge key in pnpm-workspace.yaml; an exception by file holds both writing the key and the report
+	// that the value is too small.
 	'release-age': (f) => ({ file: f.file }),
 	// If a package is held at its version, neither its catalog entry nor its release-age exclusion is pushed.
 	'release-age-exclude': (f) => ({ catalog: 'dev', name: f.name }),
@@ -137,7 +141,7 @@ const ADDRESS: { [C in FindingCode]: ((f: FindingOf<C>) => Address) | 'unsuppres
 	'workflow-hygiene': 'unsuppressible',
 };
 
-/** Finding codes an exception can hold, in ADDRESS order: they bound the `rule` field. */
+/** Finding codes an exception can hold, in ADDRESS order: the `rule` field is limited to them. */
 export const SUPPRESSIBLE: readonly FindingCode[] = (
 	Object.entries(ADDRESS) as [FindingCode, unknown][]
 )
@@ -157,15 +161,15 @@ export function covers(e: Exception, f: Finding): boolean {
 	if (!a) return false;
 	if (e.rule !== undefined && e.rule !== f.code) return false;
 	if (e.file != null) return 'file' in a && a.file === e.file;
-	// A catalog+name exception suppresses not only its catalog entry but also the inline-version of the same package in any
-	// package.json: a package held at its version is declared directly, not through catalog:, and one justification
+	// A catalog+name exception suppresses not only its catalog entry but also the inline-version of the same package in
+	// any package.json: a package held at its version is declared directly, not through catalog:, and one justification
 	// covers both symptoms of one cause (fixtures/node: knip).
 	return 'name' in a && a.name === e.name && (!('catalog' in a) || a.catalog === e.catalog);
 }
 
 // Codes by which a narrowed exception holds a catalog entry, and with it the image tag, in this state. A finding with
-// that code may not exist (no entry and it is not needed; an unneeded entry under an anchor). Where the answer is unknown
-// (`pnpm-workspace.yaml` or package.json exists but does not parse), the code of every possible answer fits.
+// that code may not exist (no entry and it is not needed; an unneeded entry under an anchor). Where the answer is
+// unknown (`pnpm-workspace.yaml` or package.json exists but does not parse), the code of every possible answer fits.
 function entryCodes({ present, needed }: CatalogState): FindingCode[] {
 	const codes: FindingCode[] = [];
 	if (present !== true) codes.push('catalog-missing');
@@ -204,9 +208,9 @@ export function resolve<F extends Finding>(
 	findings: F[],
 	exceptions: readonly Exception[],
 ): { findings: (F | Held<F>)[]; stale: Finding[] } {
-	// The only call of covers: the "finding × exception" matrix. resolve is called for the whole plan (check, sync), and by
-	// the release-age-exclude rule over the planReleaseAge plan and by refsAfterMoves over the planCatalogMoves plan — to
-	// find out whether a finding is held.
+	// The only call of covers: the "finding × exception" matrix. resolve is called for the whole plan (check, sync), and
+	// by the release-age-exclude rule over the planReleaseAge plan and by refsAfterMoves over the planCatalogMoves plan —
+	// to find out whether a finding is held.
 	const hits = findings.map((f) => exceptions.map((e) => covers(e, f)));
 	const resolved = findings.map((f, i): F | Held<F> => {
 		const at = hits[i]?.indexOf(true) ?? -1;

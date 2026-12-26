@@ -8,7 +8,7 @@ import {
 } from './guardrails-tool.ts';
 
 // Environment of a yamllint run without YAMLLINT_CONFIG_FILE: the variable substitutes a foreign config, and the run
-// would differ from the neighbour's. UV_* are not touched: uv's proxies, mirrors and cache are needed in CI. The input is
+// would differ between machines. UV_* are not touched: uv's proxies, mirrors and cache are needed in CI. The input is
 // not modified.
 export function yamllintEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 	const out = { ...env };
@@ -37,8 +37,8 @@ export function yamllintConfig(files: readonly string[]): string | undefined {
 // PYYAML_VERSION and PATHSPEC_VERSION (`==`: uv itself holds the exact version; a version outside yamllint's range or a
 // nonexistent one is a uv failure, that is, unavailability). The Python interpreter is not pinned.
 // The run is in the copy of the tracked files (cwd), `.` is the whole copy, the config's `yaml-files` narrows the set.
-// `-c` is mandatory: without it yamllint looks for a config upward from cwd and in the home directory, and it could come
-// across an untracked one. `-q` removes the `Installed N packages` line from stderr: a non-empty stderr
+// `-c` is mandatory: without it yamllint looks for a config upward from cwd and in the home directory, and it could
+// come across an untracked one. `-q` removes the `Installed N packages` line from stderr: a non-empty stderr
 // means a failure (parseYamllint). `--strict` is not passed: its code 2 would coincide with the code of an unknown
 // flag, and warnings are parsed as findings without it anyway.
 export function yamllintArgv(config: string): string[] {

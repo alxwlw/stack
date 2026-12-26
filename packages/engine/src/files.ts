@@ -7,7 +7,7 @@ import type { Repo } from './repo.ts';
 export function planFiles(repo: Repo, canon: Canon): Drift[] {
 	const plan: Drift[] = [];
 	for (const f of canon.files) {
-		// create-if-absent belongs to the repository after the first seeding: only absence counts as a difference
+		// create-if-absent belongs to the repository after the first seeding: only absence counts as drift
 		// (as with existsSync: a directory and an unreadable file in place are not absence),
 		// the content is not touched. Seeding with alternatives: the repo already keeps the same config under another
 		// legitimate name.
