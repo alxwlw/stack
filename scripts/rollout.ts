@@ -1,7 +1,7 @@
 import { createSign } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 
-import { stripTagPrefix } from './release.ts';
+import { stripTagPrefix } from '../packages/engine/src/release.ts';
 
 export const DISPATCH_WORKFLOW = 'stack-sync.yml';
 

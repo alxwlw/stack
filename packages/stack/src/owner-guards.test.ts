@@ -164,6 +164,8 @@ const TOOL_FRAGMENTS: Record<string, string[]> = {
 	'toolchain-pins.ts': PINS_TOOL_FRAGMENTS,
 	'rule-settings.ts': ["['node']"],
 	'deps.ts': ["pinOf(canon.pins, 'node')", "pinOf(canon.pins, 'node')"],
+	// Бинарником node запускается npm CLI при публикации.
+	'release.ts': ["spawnSync('node'"],
 };
 const readForProfiles = (file: string): string => {
 	let text = readFileSync(join(ENGINE_DIR, file), 'utf8');
@@ -243,6 +245,8 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 		'readdirSync(import.meta.dir)',
 		"new URL('./markdownlint-run.ts', import.meta.url)",
 		"new URL('./markdownlint-run.bunfig.toml', import.meta.url)",
+		"new URL('../package.json', import.meta.url)",
+		// То же место у author-main.ts — образец сторожа.
 		"new URL('../package.json', import.meta.url)",
 		'join(import.meta.dir, file)',
 		"join(dirname(fileURLToPath(import.meta.url)), '..', 'canon')",

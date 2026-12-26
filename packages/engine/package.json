@@ -23,6 +23,9 @@
 		"./start": "./src/start.mjs",
 		"./package.json": "./package.json"
 	},
+	"bin": {
+		"stack-engine": "src/author-bin.mjs"
+	},
 	"files": [
 		"src",
 		"!src/**/*.test.ts",

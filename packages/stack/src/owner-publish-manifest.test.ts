@@ -17,7 +17,7 @@ import { dirname, join, normalize, relative } from 'node:path';
 import { expect, test } from 'bun:test';
 import { parseAllDocuments } from 'yaml';
 
-import { releasePackages } from '../../../scripts/release.ts';
+import { releasePackages } from '../../engine/src/release.ts';
 import { packedPaths } from './testkit-owner-pack.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
@@ -130,7 +130,8 @@ function closureMisses(
 	const misses: string[] = [];
 	for (const file of files) {
 		if (file.endsWith('.d.ts') || !(file.endsWith('.ts') || file.endsWith('.mjs'))) continue;
-		for (const { path: spec } of transpiler.scanImports(read(file))) {
+		// Транспайлер не читает строку запуска бинарника.
+		for (const { path: spec } of transpiler.scanImports(read(file).replace(/^#!.*\n/, ''))) {
 			if (spec.startsWith('.')) {
 				if (!inPack.has(normalize(join(dirname(file), spec)))) misses.push(`${file}: ${spec}`);
 				continue;

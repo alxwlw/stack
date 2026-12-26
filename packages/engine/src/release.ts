@@ -5,13 +5,9 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { jobNpmrc } from '../packages/engine/src/npmrc.ts';
-import {
-	npmRegistryReader,
-	type Registry,
-	type WaitOptions,
-	waitVisible,
-} from '../packages/engine/src/registry.ts';
+import { COMMAND_NAME } from './names.ts';
+import { jobNpmrc } from './npmrc.ts';
+import { npmRegistryReader, type Registry, type WaitOptions, waitVisible } from './registry.ts';
 
 export const SEMVER_RE = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
 
@@ -64,14 +60,20 @@ export interface Publisher extends Registry {
 	publish(dir: string): Promise<void>;
 }
 
-export function npmRegistry(npm: string, root: string, timeoutMs = 30_000): Publisher {
-	const reader = npmRegistryReader((name) => jobNpmrc(process.env).forPackage(name), timeoutMs);
+export function npmRegistry(
+	npm: string,
+	root: string,
+	env: NodeJS.ProcessEnv,
+	timeoutMs = 30_000,
+): Publisher {
+	const reader = npmRegistryReader((name) => jobNpmrc(env).forPackage(name), timeoutMs);
 	return {
 		has: (name, version) => reader.has(name, version),
 		served: (name, version) => reader.served(name, version),
 		publish(dir) {
 			const r = spawnSync('node', [npm, 'publish', '--provenance', '--access', 'public'], {
 				cwd: join(root, 'packages', dir),
+				env,
 				stdio: 'inherit',
 			});
 			return r.status === 0
@@ -123,14 +125,39 @@ export const DEP_FIELDS = [
 ] as const;
 
 /**
+ * The directory of the canon package: `packages/<dir>` with `canon/settings.json`, and the command those settings
+ * name. No such package is legal; two are an error.
+ */
+export function canonPackageDir(root: string): { dir: string; command: string } | undefined {
+	const packages = join(root, 'packages');
+	if (!existsSync(packages)) return undefined;
+	const settings = (dir: string) => join(packages, dir, 'canon', 'settings.json');
+	const found = readdirSync(packages)
+		.filter((dir) => existsSync(settings(dir)))
+		.sort();
+	const [dir] = found;
+	if (dir === undefined) return undefined;
+	if (found.length > 1) {
+		throw new Error(`two canon packages: ${found.map((d) => `packages/${d}`).join(', ')}`);
+	}
+	const { command } = JSON.parse(readFileSync(settings(dir), 'utf8')) as { command?: unknown };
+	if (typeof command !== 'string' || !COMMAND_NAME.test(command)) {
+		throw new Error(`packages/${dir}/canon/settings.json: "command" is not a command name`);
+	}
+	return { dir, command };
+}
+
+/**
  * Writes one lockstep version into every package, every dependency between them (`DEP_FIELDS`: on a mismatch pnpm
- * silently takes the package from the registry) and every entry of the catalogs that names a package of this
- * repository. Fixtures are not touched: they hold the seed only, sync brings the catalogs in tests.
+ * silently takes the package from the registry) and every entry of the canon package's catalogs that names a
+ * package of this repository. Fixtures are not touched: they hold the seed only, sync brings the catalogs in tests.
  */
 export function setVersion(root: string, version: string): void {
 	if (!SEMVER_RE.test(version)) {
 		throw new Error(`version is not semver: "${version}"`);
 	}
+	// Before the first write: a repository with two canon packages stays untouched.
+	const canon = canonPackageDir(root);
 	const pkgs = releasePackages(root);
 	const names = new Set(pkgs.map((p) => p.name));
 	for (const { dir: pkg } of pkgs) {
@@ -144,14 +171,15 @@ export function setVersion(root: string, version: string): void {
 		}
 		writeFileSync(path, `${JSON.stringify(data, null, '\t')}\n`);
 	}
-	const catalogsPath = join(root, 'packages', 'stack', 'canon', 'catalogs.json');
+	if (canon === undefined) return;
+	const catalogsPath = join(root, 'packages', canon.dir, 'canon', 'catalogs.json');
 	const catalogs = JSON.parse(readFileSync(catalogsPath, 'utf8')) as Record<
 		string,
 		Record<string, string>
 	>;
 	for (const entries of Object.values(catalogs)) {
 		for (const name of Object.keys(entries)) {
-			if (name.startsWith('@alxwlw/')) entries[name] = version;
+			if (names.has(name)) entries[name] = version;
 		}
 	}
 	writeFileSync(catalogsPath, `${JSON.stringify(catalogs, null, '\t')}\n`);
@@ -169,7 +197,7 @@ export function checkTag(root: string, tag: string): void {
 }
 
 /** The one lockstep version of the published packages; a mismatch or no package at all is an error. */
-function lockstepVersion(pkgs: ReleasePackage[]): string {
+export function lockstepVersion(pkgs: ReleasePackage[]): string {
 	const pub = pkgs.filter((p) => p.published);
 	const versions = new Set(pub.map((p) => p.version));
 	const [version] = versions;
@@ -179,49 +207,4 @@ function lockstepVersion(pkgs: ReleasePackage[]): string {
 		);
 	}
 	return version;
-}
-
-if (import.meta.main) {
-	const [command, arg = ''] = Bun.argv.slice(2);
-	const usage =
-		'usage: bun scripts/release.ts version <X.Y.Z> | sync-version | check-tag <tag> | publish';
-	if (command === 'publish') {
-		const npm = process.env.NPM;
-		if (npm === undefined || npm === '') {
-			console.error(`NPM, the absolute path to the npm CLI, is not set\n${usage}`);
-			process.exit(2);
-		}
-		try {
-			const pkgs = releasePackages(process.cwd());
-			const version = lockstepVersion(pkgs);
-			const registry = npmRegistry(npm, process.cwd());
-			await publishAll(pkgs, registry);
-			await waitPublished(pkgs, version, registry, WAIT_BUDGET);
-		} catch (e) {
-			console.error(e instanceof Error ? e.message : String(e));
-			process.exit(1);
-		}
-		process.exit(0);
-	}
-	if (command === 'sync-version') {
-		// The step after `changeset version`: that one writes package.json and knows nothing about catalogs.json.
-		try {
-			setVersion(process.cwd(), lockstepVersion(releasePackages(process.cwd())));
-		} catch (e) {
-			console.error(e instanceof Error ? e.message : String(e));
-			process.exit(1);
-		}
-		process.exit(0);
-	}
-	if ((command !== 'version' && command !== 'check-tag') || arg === '') {
-		console.error(usage);
-		process.exit(2);
-	}
-	try {
-		if (command === 'version') setVersion(process.cwd(), arg);
-		else checkTag(process.cwd(), arg);
-	} catch (e) {
-		console.error(e instanceof Error ? e.message : String(e));
-		process.exit(1);
-	}
 }

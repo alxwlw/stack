@@ -44,14 +44,14 @@ pnpm changeset --minor @alxwlw/stack -m 'The canon gains the `foo` input.'
      and into every dependency one of these packages has on another, adds an entry to each
      `packages/*/CHANGELOG.md` and deletes the used changesets. Without a changeset it fails and changes
      nothing.
-   - `bun scripts/release.ts sync-version` writes the same version into each `@alxwlw/*` entry of
+   - `bun packages/engine/src/author-bin.mjs sync-version` writes the same version into each `@alxwlw/*` entry of
      `canon/catalogs.json`, which Changesets does not know about.
    - `pnpm install --lockfile-only`: the lockfile stores the specifier of a dependency between the
      packages, and CI with `--frozen-lockfile` fails on a stale one.
 
-   `bun scripts/release.ts version X.Y.Z` still sets an explicit version everywhere, without a changelog.
+   `bun packages/engine/src/author-bin.mjs version X.Y.Z` still sets an explicit version everywhere, without a changelog.
 
-3. Read the diff: the version and the changelog texts. A new package needs nothing extra here: `release.ts`
+3. Read the diff: the version and the changelog texts. A new package needs nothing extra here: `stack-engine`
    finds every `packages/*` directory with a `package.json` by itself, and the `publish` job publishes whatever it finds, so
    there is no workflow edit, except the first release of a new package name (see
    [First release of a new package name](#first-release-of-a-new-package-name)). Nothing else lists the packages: `stack sync-pr`
@@ -85,9 +85,9 @@ it before the first release tag that carries it). Check with `npm view <name> di
 2. `publish.yml` runs on tags matching `v[0-9]*.[0-9]*.[0-9]*` only. The floating `v1` tag does not
    match, so moving it never starts a second publish.
 3. Job `selftest` runs the test, lint, format and typecheck gates, then
-   `bun scripts/release.ts check-tag "$GITHUB_REF_NAME"`, which fails when the version of any package
+   `bun packages/engine/src/author-bin.mjs check-tag "$GITHUB_REF_NAME"`, which fails when the version of any package
    differs from the tag.
-4. Job `publish` runs `bun scripts/release.ts publish`. It publishes every non-private package under
+4. Job `publish` runs `bun packages/engine/src/author-bin.mjs publish`. It publishes every non-private package under
    `packages/` from its own directory, with `--provenance`, through npm trusted publishing (OIDC, no
    npm token). A version that is already in the registry is skipped, so a re-run after a partial publish
    finishes the rest. When the registry answers a 5xx or the network fails during that «already
@@ -97,9 +97,9 @@ it before the first release tag that carries it). Check with `npm view <name> di
    green only then: a version in the packument whose tarball still answers 404 is not ready (the 1.12.0
    rollout).
 
-   `release.ts` publishes the packages in the alphabetical order of their directories and stops at the first
+   `stack-engine publish` publishes the packages in the alphabetical order of their directories and stops at the first
    error. The canon package comes after the engine and `repo-rules`, so `@alxwlw/stack` never goes out
-   without its dependencies (`scripts/release.test.ts`).
+   without its dependencies (`packages/stack/src/owner-release.test.ts`).
 
 ## Rollout
 
@@ -148,7 +148,7 @@ and this is the one mode that prints repository names.
 ### VERSION arrives with the tag prefix
 
 For a tag push, `github.event.workflow_run.head_branch` is the tag name (`v1.2.3`), not the bare
-version. `rollout.yml` passes it as `VERSION`, and `stripTagPrefix` in `scripts/release.ts` removes the
+version. `rollout.yml` passes it as `VERSION`, and `stripTagPrefix` in `packages/engine/src/release.ts` removes the
 leading `v` and throws on anything that is not a semver version. Without that, the consumer's `sync.yml`
 would ask `bunx` for `@alxwlw/stack@v1.2.3`, a version that does not exist, so every
 consumer would fail; and a stray ref such as `main` would be fanned out to every consumer.
@@ -157,10 +157,11 @@ consumer would fail; and a stray ref such as `main` would be fanned out to every
 
 `rollout.yml` calls the setup action with `install: false`. The job holds the App private key, so it must
 not run third-party code from `node_modules`; it also starts faster. That is why `scripts/rollout.ts`
-imports only `node:*` modules and `scripts/release.ts`; `release.ts` imports only `node:*` and
-`packages/engine/src/registry.ts` (the registry wait) and `packages/engine/src/npmrc.ts` (the registry and the
-token of a package), both shared with the package and both importing only `node:*` (`registry.ts` takes from
-`npmrc.ts` a type alone); a test in `scripts/release.test.ts` keeps that graph closed.
+imports only `node:*` modules and `packages/engine/src/release.ts`. The same holds for everything `stack-engine`
+imports statically from its entry `packages/engine/src/author-bin.mjs`: `node:*` modules and engine files with the
+same property, among them `registry.ts` (the registry wait) and `npmrc.ts` (the registry and the token of a
+package), both shared with the canon command. A test in `packages/engine/src/release.test.ts` keeps that graph
+closed, and one in `packages/stack/src/owner-release.test.ts` keeps `rollout.ts` on it.
 
 ## Move the floating v1 tag
 

@@ -147,7 +147,7 @@ _Avoid_: regenerate, refresh
 ### Releasing
 
 **Lockstep version**:
-The single version number shared by the five packages (`@alxwlw/stack`, `@alxwlw/stack-engine`, `@alxwlw/oxlint-config`, `@alxwlw/tsconfig`, `@alxwlw/repo-rules`) and by the `@alxwlw/*` entries of the dev catalog; a dependency of one package on another carries the same exact version. `setVersion` in `scripts/release.ts`.
+The single version number shared by the five packages (`@alxwlw/stack`, `@alxwlw/stack-engine`, `@alxwlw/oxlint-config`, `@alxwlw/tsconfig`, `@alxwlw/repo-rules`) and by the `@alxwlw/*` entries of the dev catalog; a dependency of one package on another carries the same exact version. `setVersion` in `packages/engine/src/release.ts`.
 _Avoid_: unified version, monorepo version
 
 **Floating major tag**:

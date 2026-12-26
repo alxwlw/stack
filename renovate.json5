@@ -120,7 +120,7 @@
 			allowedVersions: '!/-dev\\./',
 		},
 		{
-			description: 'Свои пакеты и ссылки на себя: версии ставит scripts/release.ts, v1 двигает релиз',
+			description: 'Свои пакеты и ссылки на себя: версии ставит packages/engine/src/release.ts, v1 двигает релиз',
 			matchPackageNames: ['@alxwlw/**', 'alxwlw/stack'],
 			enabled: false,
 		},

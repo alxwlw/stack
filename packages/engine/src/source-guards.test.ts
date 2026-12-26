@@ -16,6 +16,9 @@ const NO_PROCESS = [
 	'sync-pr-port.ts',
 	'guardrails-port.ts',
 	'canon-package.ts',
+	'args.ts',
+	'author.ts',
+	'release.ts',
 ];
 
 // Любое упоминание процесса: окружение, argv и выход, в том числе через Bun.env и деструктуризацию.
@@ -99,6 +102,8 @@ const OWN_PLACE =
 const OWN_FILE_FRAGMENTS: Record<string, string[]> = {
 	// package.json самого движка: его версию печатает --version.
 	'main.ts': ["new URL('../package.json', import.meta.url)"],
+	// То же у команды автора.
+	'author-main.ts': ["new URL('../package.json', import.meta.url)"],
 	'guardrails-markdownlint.ts': [
 		"new URL('./markdownlint-run.ts', import.meta.url)",
 		"new URL('./markdownlint-run.bunfig.toml', import.meta.url)",

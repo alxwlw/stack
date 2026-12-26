@@ -23,7 +23,7 @@ jobs:
       - run: pnpm exec oxfmt --check .
       - run: pnpm exec tsc --build
       - name: версия тега совпадает с версией каждого пакета
-        run: bun scripts/release.ts check-tag "$GITHUB_REF_NAME"
+        run: bun packages/engine/src/author-bin.mjs check-tag "$GITHUB_REF_NAME"
   publish:
     needs: selftest
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
@@ -56,9 +56,9 @@ jobs:
           }
           echo "npm $v ok"
 
-          # Пакеты, пропуск уже выложенных версий и ожидание реестра — в scripts/release.ts: список
+          # Пакеты, пропуск уже выложенных версий и ожидание реестра — в packages/engine/src/release.ts: список
           # не живёт в YAML. Job зелёный, только когда все версии есть в реестре и их tarball отдаётся, и rollout.yml
           # (workflow_run на publish) рассылает sync уже после этого. Если реестр не ответил на
           # проверку «уже выложено», job падает с именем пакета; перезапуск безопасен, выложенное
           # пропускается.
-          NPM="$NPM" bun scripts/release.ts publish
+          NPM="$NPM" bun packages/engine/src/author-bin.mjs publish
