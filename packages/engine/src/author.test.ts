@@ -208,10 +208,12 @@ describe('команды на дереве репозитория', () => {
 		});
 	});
 
-	test('sync-version: версия манифестов записывается обратно, код 0', async () => {
-		const root = repo();
+	test('sync-version: версия манифестов доходит до каталога пакета канона, код 0', async () => {
+		const root = tree(canonFiles('canon', { dev: { '@acme/canon': '0.9.0' } }));
 		expect(await run(['sync-version'], root)).toStrictEqual({ code: 0, out: '', err: '' });
-		expect(releasePackages(root).map((p) => p.version)).toStrictEqual(['1.0.0']);
+		expect(
+			JSON.parse(readFileSync(join(root, 'packages/canon/canon/catalogs.json'), 'utf8')),
+		).toStrictEqual({ dev: { '@acme/canon': '1.0.0' } });
 	});
 });
 
