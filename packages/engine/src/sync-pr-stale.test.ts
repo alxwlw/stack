@@ -44,9 +44,25 @@ describe('stalePrs', () => {
 			{ ...botPr(8, '1.12.0'), head: 'stack/v1.12.0-fix' },
 			{ ...botPr(9, '1.12.0'), head: 'renovate/x' },
 		];
-		const stale = stalePrs(prs, { version: '1.13.0', base: 'main', bot: 'acme-bot[bot]' });
+		const stale = stalePrs(prs, {
+			command: 'stack',
+			version: '1.13.0',
+			base: 'main',
+			bot: 'acme-bot[bot]',
+		});
 		expect(stale.map((p) => p.number)).toStrictEqual([1, 2]);
 		expect(stale).toHaveLength(2);
+	});
+
+	test('ветки другой команды под правило не попадают', () => {
+		const prs: OpenPr[] = [botPr(1, '1.0.0'), { ...botPr(2, '1.0.0'), head: 'acme/v1.0.0' }];
+		const stale = stalePrs(prs, {
+			command: 'acme',
+			version: '1.13.0',
+			base: 'main',
+			bot: 'acme-bot[bot]',
+		});
+		expect(stale.map((p) => p.number)).toStrictEqual([2]);
 	});
 
 	test('PR бота своей базы без поля ветки не попадает под правило', () => {
@@ -56,15 +72,38 @@ describe('stalePrs', () => {
 			base: 'main',
 			author: 'acme-bot[bot]',
 		} as unknown as OpenPr;
-		expect(stalePrs([broken], { version: '1.13.0', base: 'main', bot: 'acme-bot[bot]' })).toEqual(
-			[],
-		);
+		expect(
+			stalePrs([broken], {
+				command: 'stack',
+				version: '1.13.0',
+				base: 'main',
+				bot: 'acme-bot[bot]',
+			}),
+		).toEqual([]);
 	});
 });
 
 describe('publishChanges: устаревшие sync-PR', () => {
 	const opts13 = (dir: string, over: Partial<PublishOptions> = {}) =>
 		opts(dir, { version: '1.13.0', ...over });
+
+	test('команда acme: ветка acme/v…, PR бота с ветки stack/v1.0.0 остаётся открытым', async () => {
+		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
+		put(dir, 'b.txt', 'b');
+		pushBranch(dir, 'stack/v1.0.0');
+		pushBranch(dir, 'acme/v1.0.0');
+		const { github, open, closed } = fakeGitHub({}, [
+			botPr(11, '1.0.0'),
+			{ ...botPr(12, '1.0.0'), head: 'acme/v1.0.0' },
+		]);
+		const r = await run(opts13(dir, { command: 'acme' }), github);
+		expect(r.code, r.err.join('\n')).toBe(0);
+		expect(r.out[0]).toBe('pushed acme/v1.13.0');
+		expect(closed.map(([n]) => n)).toStrictEqual([12]);
+		expect(open.map((p) => p.head)).toStrictEqual(['stack/v1.0.0', 'acme/v1.13.0']);
+		expect(remoteHeads(remote)).toContain('refs/heads/stack/v1.0.0\n');
+		expect(remoteHeads(remote)).not.toContain('refs/heads/acme/v1.0.0\n');
+	});
 
 	test('повторный запуск той же версии ничего не закрывает', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });

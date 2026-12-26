@@ -237,6 +237,20 @@ test.each(['rowKey(cmd, argv)', 'keyOf(c)', "['a', 'b'].join(' ')"])(
 	},
 );
 
+// Имена ветки и хука идут из команды канона (names.ts): литералов владельца в исходниках не остаётся.
+const OWNER_NAMES = /stack\/v|stack:post-sync/;
+
+test.each(ENGINE_SOURCES)('%s не пишет имя ветки и хука литералом', (file) => {
+	expect(readWithoutOwnFiles(file).match(new RegExp(OWNER_NAMES, 'g')) ?? []).toStrictEqual([]);
+});
+
+test.each(['const b = `stack/v${version}`;', "scripts?.['stack:post-sync']"])(
+	'сторож имён ветки и хука ловит: %s',
+	(sample) => {
+		expect(OWNER_NAMES.test(sample)).toBe(true);
+	},
+);
+
 // Правило пинов читает места и образы из параметров канона и не знает имён инструментов: они живут
 // в канон-параметрах (в тестах — в подставном каноне), не в исходниках движка.
 const PIN_RULE_FILES = [

@@ -6,6 +6,10 @@ on:
         description: host of a private npm registry without a scheme (empty means no registry is set up)
         type: string
         default: ''
+      command:
+        description: command of the canon; the hook is the root package.json script <command>:post-sync
+        type: string
+        default: stack
     secrets:
       app-id:
         description: ID of the GitHub App in whose name the hook's commit is pushed; without it the push fails
@@ -23,7 +27,7 @@ permissions:
 jobs:
   compute:
     # The commit of this workflow itself does not run the hook again; a push that deletes a branch has nothing to run.
-    if: "${{ !github.event.deleted && github.event.head_commit.message != 'chore(deps): stack:post-sync' }}"
+    if: "${{ !github.event.deleted && github.event.head_commit.message != format('chore(deps): {0}:post-sync', inputs.command) }}"
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 30
     # The queue is here, not on the whole workflow: otherwise the run started by its own push would cancel the run that
@@ -42,13 +46,15 @@ jobs:
       - uses: alxwlw/stack/.github/actions/setup@v1
         with:
           registry: ${{ inputs.registry }}
-      - name: run the stack:post-sync hook
+      - name: run the ${{ inputs.command }}:post-sync hook
+        env:
+          HOOK: ${{ inputs.command }}:post-sync
         run: |
-          if ! node -e 'const s = require("./package.json").scripts?.["stack:post-sync"]; process.exit(typeof s === "string" && s !== "" ? 0 : 1)'; then
-            echo '::error::the renovate-post-sync group is on, but the root package.json has no stack:post-sync script: add the script, or drop the group and delete this workflow file'
+          if ! node -e 'const s = require("./package.json").scripts?.[process.env.HOOK]; process.exit(typeof s === "string" && s !== "" ? 0 : 1)'; then
+            echo "::error::the renovate-post-sync group is on, but the root package.json has no $HOOK script: add the script, or drop the group and delete this workflow file"
             exit 1
           fi
-          pnpm run stack:post-sync
+          pnpm run "$HOOK"
       - name: collect what the hook changed
         id: diff
         run: |
@@ -111,6 +117,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
           PATCH: ${{ runner.temp }}/post-sync/post-sync.patch
+          HOOK: ${{ inputs.command }}:post-sync
         run: |
           git apply --index "$PATCH"
           # The patch came from the job where the branch code ran: files under .github/ are not let through. The check
@@ -122,7 +129,7 @@ jobs:
             echo "$touched"
             exit 1
           fi
-          git -c user.name=Renovate -c user.email=renovate@whitesourcesoftware.com commit -m 'chore(deps): stack:post-sync'
+          git -c user.name=Renovate -c user.email=renovate@whitesourcesoftware.com commit -m "chore(deps): $HOOK"
           # Only on top of the commit the hook ran on: a branch that moved on or was deleted means a refusal, not a new
           # branch.
           if ! git push --force-with-lease="refs/heads/$BRANCH:$SHA" origin "HEAD:refs/heads/$BRANCH"; then

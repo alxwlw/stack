@@ -58,7 +58,8 @@ const named = (job: Job, name: string): Step => {
 	if (step === undefined) throw new Error(`в джобе нет шага «${name}»`);
 	return step;
 };
-const hookStep = named(compute, 'run the stack:post-sync hook');
+const HOOK_STEP = 'run the ${{ inputs.command }}:post-sync hook';
+const hookStep = named(compute, HOOK_STEP);
 const diffStep = named(compute, 'collect what the hook changed');
 const guardStep = named(push, 'require the GitHub App');
 const pushStep = named(push, 'commit and push');
@@ -72,6 +73,7 @@ function expressions(node: unknown): string[] {
 
 const DEST = '.github/workflows/renovate-post-sync.yml';
 const COMMIT = 'chore(deps): stack:post-sync';
+const HOOK_ENV = { HOOK: '${{ inputs.command }}:post-sync' };
 const BOT = 'renovate@whitesourcesoftware.com';
 const BRANCH = 'renovate/dep-1.x';
 const NO_SCRIPT =
@@ -178,11 +180,12 @@ function collect(r: Repo) {
 }
 
 /** Шаг «commit and push» в клоне push: значения env берутся из YAML по выражениям. */
-function apply(r: Repo, patch: string) {
+function apply(r: Repo, patch: string, command = 'stack') {
 	const values: Record<string, string> = {
 		'${{ github.ref_name }}': BRANCH,
 		'${{ github.sha }}': r.sha,
 		'${{ runner.temp }}/post-sync/post-sync.patch': patch,
+		[HOOK_ENV.HOOK]: `${command}:post-sync`,
 	};
 	const env = Object.fromEntries(
 		Object.entries(pushStep.env ?? {}).map(([name, expr]) => {
@@ -195,12 +198,12 @@ function apply(r: Repo, patch: string) {
 }
 
 /** Изменения «хука» в клоне compute, патч и его применение в клоне push. */
-function deliver(r: Repo, hook: (dir: string) => void) {
+function deliver(r: Repo, hook: (dir: string) => void, command = 'stack') {
 	hook(r.compute);
 	const diff = collect(r);
 	expect({ status: diff.status, stderr: diff.stderr }).toStrictEqual({ status: 0, stderr: '' });
 	expect(diff.output).toBe('changed=1\n');
-	return apply(r, diff.patch);
+	return apply(r, diff.patch, command);
 }
 
 describe('канон-файл', () => {
@@ -259,15 +262,19 @@ describe('джобы reusable workflow', () => {
 	test('compute: из секретов и токенов в джобе только токен чтения реестра', () => {
 		// Белый список всех выражений: secrets['…'], toJSON(secrets), github.token и toJSON(github) в него не входят.
 		expect(expressions(compute)).toStrictEqual([
-			"${{ !github.event.deleted && github.event.head_commit.message != 'chore(deps): stack:post-sync' }}",
+			"${{ !github.event.deleted && github.event.head_commit.message != format('chore(deps): {0}:post-sync', inputs.command) }}",
 			"${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}",
 			'${{ github.ref }}',
 			'${{ secrets.registry-token }}',
 			'${{ steps.diff.outputs.changed }}',
 			'${{ inputs.registry }}',
+			'${{ inputs.command }}',
+			'${{ inputs.command }}',
 			'${{ runner.temp }}',
 		]);
-		expect(compute.steps.filter((s) => s.env !== undefined)).toStrictEqual([]);
+		expect(
+			compute.steps.flatMap((s) => (s.env === undefined ? [] : [[s.name, s.env]])),
+		).toStrictEqual([[HOOK_STEP, HOOK_ENV]]);
 		expect(reusable.env).toBeUndefined();
 	});
 
@@ -275,7 +282,7 @@ describe('джобы reusable workflow', () => {
 		expect(compute.steps.map((s) => s.uses ?? s.name)).toStrictEqual([
 			'actions/checkout@v7',
 			'alxwlw/stack/.github/actions/setup@v1',
-			'run the stack:post-sync hook',
+			HOOK_STEP,
 			'collect what the hook changed',
 			'actions/upload-artifact@v7',
 		]);
@@ -333,11 +340,22 @@ describe('джобы reusable workflow', () => {
 		});
 	});
 
+	test('вход command: строка, по умолчанию stack', () => {
+		const call = reusable.on.workflow_call as { inputs: Record<string, unknown> };
+		expect(call.inputs.command).toStrictEqual({
+			description:
+				'command of the canon; the hook is the root package.json script <command>:post-sync',
+			type: 'string',
+			default: 'stack',
+		});
+	});
+
 	test('compute пропускает удаление ветки и собственный коммит workflow', () => {
 		expect(compute.if).toBe(
-			`\${{ !github.event.deleted && github.event.head_commit.message != '${COMMIT}' }}`,
+			"${{ !github.event.deleted && github.event.head_commit.message != format('chore(deps): {0}:post-sync', inputs.command) }}",
 		);
-		expect(pushStep.run).toContain(`commit -m '${COMMIT}'`);
+		expect(pushStep.env?.HOOK).toBe(HOOK_ENV.HOOK);
+		expect(pushStep.run).toContain('commit -m "chore(deps): $HOOK"');
 	});
 
 	test('автор коммита — тот, кого renovate.yml не считает чужой правкой', () => {
@@ -370,9 +388,9 @@ describe('джобы reusable workflow', () => {
 	});
 });
 
-describe('шаг «run the stack:post-sync hook»', () => {
+describe('шаг хука', () => {
 	// pnpm подставной: пишет свои аргументы в calls и выходит с кодом PNPM_CODE.
-	function run(packageJson: string, code = 0) {
+	function run(packageJson: string, code = 0, command = 'stack') {
 		const dir = temp();
 		writeFileSync(join(dir, 'package.json'), packageJson);
 		const calls = join(dir, 'calls');
@@ -380,7 +398,7 @@ describe('шаг «run the stack:post-sync hook»', () => {
 		dirs.push(bin.path);
 		const r = runStep(hookStep, {
 			cwd: dir,
-			env: { ...bin.env, CALLS: calls, PNPM_CODE: String(code) },
+			env: { ...bin.env, CALLS: calls, PNPM_CODE: String(code), HOOK: `${command}:post-sync` },
 		});
 		return {
 			status: r.status,
@@ -411,9 +429,35 @@ describe('шаг «run the stack:post-sync hook»', () => {
 	test('упавший хук роняет шаг его кодом', () => {
 		expect(run(WITH_SCRIPT, 3).status).toBe(3);
 	});
+
+	test('команда acme: зовётся acme:post-sync, а не соседний stack:post-sync', () => {
+		const both = '{"scripts":{"acme:post-sync":"true","stack:post-sync":"true"}}';
+		expect(run(both, 0, 'acme')).toStrictEqual({
+			status: 0,
+			stdout: '',
+			calls: 'run acme:post-sync\n',
+		});
+	});
+
+	test('команда acme: есть только stack:post-sync — ошибка называет скрипт acme', () => {
+		expect(run(WITH_SCRIPT, 0, 'acme')).toStrictEqual({
+			status: 1,
+			stdout: `${NO_SCRIPT.replace('stack:post-sync', 'acme:post-sync')}\n`,
+			calls: '',
+		});
+	});
 });
 
 describe('от хука до коммита в ветке', () => {
+	test('команда acme: коммит называется chore(deps): acme:post-sync', () => {
+		const r = repo();
+		const result = deliver(r, (dir) => write(dir, 'changed.txt', 'regenerated\n'), 'acme');
+		expect(result.status, result.stderr).toBe(0);
+		expect(git(r.env, r.origin, 'log', '-1', '--format=%s', BRANCH)).toBe(
+			'chore(deps): acme:post-sync',
+		);
+	});
+
 	test('хук ничего не изменил — выхода и патча нет', () => {
 		const r = repo();
 		const diff = collect(r);

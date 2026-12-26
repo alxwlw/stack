@@ -1,5 +1,6 @@
 // Canon settings: the names and texts the canon declares as data (canon/settings.json).
 // A violation is a defect of the canon package, not of the consumer: a plain Error, not StackConfigError.
+import { COMMAND_NAME } from './names.ts';
 import {
 	checkDeprecatedGroups,
 	checkGroups,
@@ -87,7 +88,11 @@ function checkConfigFile(v: unknown): string {
 
 function checkCommand(v: unknown): string {
 	if (typeof v !== 'string' || v === '') bad('"command" must be a non-empty string');
-	if (/\s/.test(v)) bad(`"command" must not contain whitespace: ${JSON.stringify(v)}`);
+	if (!COMMAND_NAME.test(v)) {
+		bad(
+			`"command" must be lower-case letters, digits and single hyphens, starting with a letter: ${JSON.stringify(v)}`,
+		);
+	}
 	return v;
 }
 

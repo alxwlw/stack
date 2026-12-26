@@ -159,7 +159,7 @@ The push of a release out to consumers: after publish, the sync workflow is disp
 _Avoid_: deploy, propagation
 
 **Post-sync hook**:
-The `stack:post-sync` script in a consumer's root `package.json`: the repository's own finishing step over what a version bump changed. `stack sync-pr` runs it for a sync PR (`packages/engine/src/sync-pr.ts`, with `VERSION` set); on `renovate/**` branches the reusable `renovate-post-sync.yml` runs it for a consumer with the group `renovate-post-sync`, without `VERSION`.
+The `<command>:post-sync` script in a consumer's root `package.json`, where `<command>` is the canon's command (`stack:post-sync` for the owner's canon): the repository's own finishing step over what a version bump changed. `stack sync-pr` runs it for a sync PR (`packages/engine/src/sync-pr.ts`, with `VERSION` set); on `renovate/**` branches the reusable `renovate-post-sync.yml` runs it for a consumer with the group `renovate-post-sync`, without `VERSION` (its input `command` names the script, `stack` by default).
 _Avoid_: postinstall, post-upgrade task
 
 ### Tests of the canon

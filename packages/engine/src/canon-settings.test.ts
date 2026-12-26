@@ -47,6 +47,23 @@ test.each([
 	expect(() => checkSettings({ ...valid(), [key]: value })).toThrow(`canon settings: "${key}"`);
 });
 
+test.each(['a.lock', 'Acme', 'my stack', '1acme', 'a--b', 'toString'])(
+	'command %j — не имя команды',
+	(command) => {
+		expect(() => checkSettings({ ...valid(), command })).toThrow(
+			new Error(
+				`canon settings: "command" must be lower-case letters, digits and single hyphens, starting with a letter: ${JSON.stringify(command)}`,
+			),
+		);
+	},
+);
+
+test('command: пустая строка — прежнее сообщение', () => {
+	expect(() => checkSettings({ ...valid(), command: '' })).toThrow(
+		new Error('canon settings: "command" must be a non-empty string'),
+	);
+});
+
 test.each([
 	'profiles',
 	'configFile',
