@@ -13,13 +13,14 @@ import { npmRegistryReader } from './registry.ts';
 import { inProcessRepoRules } from './repo-rules-port.ts';
 import { runProcess } from './sync-pr-port.ts';
 
-// Обёртка процесса: корень пакета канона приходит от входа.
+// Process wrapper: the root of the canon package comes from the entry.
 // By its own place on disk the file finds one thing: the engine's package.json, for --version.
 export async function main(packageRoot: URL): Promise<never> {
-	// Проводник: аргументы после `repo-rules` уходят в repo-rules как есть, флаги самой команды здесь не разбираются.
-	// Версия правил — та, от которой зависит движок, а не та, что стоит в репозитории потребителя.
+	// Pass-through: the arguments after `repo-rules` go to repo-rules as they are, the command's own flags are not
+	// parsed here.
+	// The version of the rules is the one the engine depends on, not the one installed in the consumer's repository.
 	if (Bun.argv[2] === 'repo-rules') {
-		// Вывод собирается и дописывается до выхода: process.exit сразу после write обрывает канал на 128 КиБ.
+		// Output is collected and written out before exit: process.exit right after write cuts a pipe at 128 KiB.
 		let out = '';
 		let err = '';
 		const code = repoRulesMain(
@@ -28,7 +29,7 @@ export async function main(packageRoot: URL): Promise<never> {
 			(s) => void (out += `${s}\n`),
 			(s) => void (err += `${s}\n`),
 		);
-		// Ошибка записи (диск полон, канал закрыт) — одна строка и код 2, как в бинарнике repo-rules.
+		// A write error (disk full, pipe closed) is one line and code 2, as in the repo-rules binary.
 		let writeError: Error | undefined;
 		const flush = (stream: NodeJS.WriteStream, text: string) =>
 			new Promise<void>((resolve) => {
@@ -47,8 +48,8 @@ export async function main(packageRoot: URL): Promise<never> {
 		process.exit(code);
 	}
 
-	// Вход: порт печати пишет строку сразу и через console — так сохраняется порядок с выводом дочерних
-	// процессов sync-pr, и вывод не обрывается при выходе.
+	// Entry: the print port writes a line at once and through console — this keeps the order with the output of the child
+	// processes of sync-pr, and the output is not cut off on exit.
 	const print: Print = (stream, line) =>
 		stream === 'out' ? console.log(line) : console.error(line);
 	const env = process.env;

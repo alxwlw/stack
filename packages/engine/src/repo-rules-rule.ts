@@ -1,6 +1,6 @@
-// Правило группы repo-rules: находки и пометки из исхода двух вызовов repo-rules (чистые функции над
-// значениями) и сама группа repoRulesGroup — через порт она зовёт repo-rules до двух раз (check и
-// diff от базы PR) в readRepoRules; разбор вывода — repo-rules.ts.
+// The rule of the repo-rules group: findings and notes from the outcome of two repo-rules calls (pure functions over
+// values) and the repoRulesGroup group itself — through the port it calls repo-rules up to two times (check and
+// diff from the PR base) in readRepoRules; output parsing is repo-rules.ts.
 
 import type { Finding } from './findings.ts';
 import {
@@ -44,7 +44,7 @@ export function checkRepoRules(outcome: RepoRulesOutcome, command: string): Find
 	];
 }
 
-// Пометка — часть проверки, которая пропущена или о чём стоит знать; выход она не меняет.
+// A note is a part of the check that was skipped or is worth knowing; it does not change the exit code.
 export function repoRulesNotes(outcome: RepoRulesOutcome): string[] {
 	const notes: string[] = [];
 	if (!('unavailable' in outcome.check)) {
@@ -59,7 +59,7 @@ export function repoRulesNotes(outcome: RepoRulesOutcome): string[] {
 	return notes;
 }
 
-// Группа repo-rules: два вызова через порт (check и diff от базы PR); читателю идёт окружение прогона.
+// The repo-rules group: two calls through the port (check and diff from the PR base); the reader gets the run env.
 export const repoRulesGroup: RuleGroupModule<RepoRulesReader> = (ctx, read) => {
 	const outcome = readRepoRules(ctx.repoRoot, read, ctx.env, ctx.prBase);
 	return {

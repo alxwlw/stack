@@ -2,8 +2,8 @@ import type { CheckReport, SyncResult } from './check.ts';
 import { type Held, isHeld } from './exceptions.ts';
 import { type Finding, isDrift } from './findings.ts';
 
-// Единственное место, где находка становится строкой вывода: строка блокирующей, строка удержанной,
-// подсказка и сборки вывода `check` и `sync`. Каждая строка несёт свой канал.
+// The only place where a finding becomes an output line: the line of a blocking one, the line of a held one,
+// the hint and the assembly of `check` and `sync` output. Each line carries its own stream.
 
 export type Stream = 'out' | 'err';
 
@@ -12,7 +12,7 @@ export interface Line {
 	text: string;
 }
 
-/** Порт печати: одна строка в один канал. */
+/** Print port: one line to one stream. */
 export type Print = (stream: Stream, line: string) => void;
 
 export function findingLine(f: Finding): string {
@@ -23,7 +23,7 @@ export function allowedLine(f: Held): string {
 	return `allowed (${f.suppressedBy.reason}): ${f.target} — ${f.message}`;
 }
 
-// Подсказка под находками: `<command> sync` закрывает только Drift; правила deps.ts — отчёт без действия.
+// The hint under the findings: `<command> sync` closes only a Drift; other findings (such as from deps.ts) are reports without action.
 export function fixHint(blocking: Finding[], command: string): string {
 	const total = blocking.length;
 	const bySync = blocking.filter(isDrift).length;
@@ -37,8 +37,8 @@ export function fixHint(blocking: Finding[], command: string): string {
 const err = (text: string): Line => ({ stream: 'err', text });
 const out = (text: string): Line => ({ stream: 'out', text });
 
-/** Пометки, удержанные, блокирующие, пустая строка и подсказка — всё в err, код 1; без блокирующих
- *  последней идёт `canon: no drift` в out, код 0. */
+/** Notes, held, blocking, an empty line and the hint all go to err, code 1; with nothing blocking,
+ *  `canon: no drift` comes last, to out, code 0. */
 export function checkOutput(report: CheckReport, command: string): { lines: Line[]; code: 0 | 1 } {
 	const blocking = report.findings.filter((f) => !isHeld(f));
 	const lines = [
@@ -50,7 +50,7 @@ export function checkOutput(report: CheckReport, command: string): { lines: Line
 	return { lines: [...lines, err(''), err(fixHint(blocking, command))], code: 1 };
 }
 
-/** Удержанные — в err, затем правки и итог — в out. */
+/** Held ones go to err, then the edits and the summary to out. */
 export function syncOutput(result: SyncResult): Line[] {
 	return [
 		...result.held.map((h) => err(allowedLine(h))),

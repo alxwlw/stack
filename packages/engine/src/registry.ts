@@ -1,14 +1,14 @@
-// Чтение реестра npm и ожидание, пока в нём появятся версии. Импортирует только `node:*` (здесь —
-// ничего): job rollout идёт без установки зависимостей (docs/release.md), а скрипт релиза
-// и команда пакета ждут реестр одним и тем же кодом.
+// Reading the npm registry and waiting until versions appear in it. Imports only `node:*` (here nothing): the
+// rollout job runs without installing dependencies (docs/release.md), and the release script and the package
+// command wait for the registry with the same code.
 
 /**
- * Читающий порт реестра: боевой — npm, в тестах — фейк. Два метода — два вопроса.
- * `has` — «версия уже опубликована» (packument её перечисляет): по нему `publishAll` пропускает пакет
- * при повторном запуске тега. `served` — «что видно по версии», одно из трёх состояний `Served`; ставить
- * можно только `'served'` (и packument её перечисляет, и tarball отдаётся): по нему ждут публикацию.
- * `has` и `served` расходятся, пока CDN отстаёт: в rollout 1.12.0 packument уже показывал версию,
- * а tarball отвечал 404.
+ * The reading port of the registry: npm in production, a fake in tests. Two methods for two questions.
+ * `has` — "the version is already published" (the packument lists it): by it `publishAll` skips the package
+ * on a rerun of the tag. `served` — "what is seen for the version", one of the three `Served` states; only
+ * `'served'` can be installed (the packument lists it and the tarball is served): publishing is awaited by it.
+ * `has` and `served` differ while the CDN lags: in rollout 1.12.0 the packument already showed the version,
+ * but the tarball answered 404.
  */
 export interface Registry {
 	has(name: string, version: string): Promise<boolean>;
@@ -16,9 +16,9 @@ export interface Registry {
 }
 
 /**
- * Что видно по версии. `'served'` — HEAD на `dist.tarball` версии ответил 2xx. `'unlisted'` — в packument нет
- * `dist.tarball` строкой для версии: пакета нет (404), версии нет или она без `dist.tarball`.
- * `'no-tarball'` — URL tarball известен, HEAD ответил 404.
+ * What is seen for a version. `'served'` — HEAD on the version's `dist.tarball` answered 2xx. `'unlisted'` — the
+ * packument has no string `dist.tarball` for the version: no package (404), no version, or it has no `dist.tarball`.
+ * `'no-tarball'` — the tarball URL is known, HEAD answered 404.
  */
 export type Served = 'served' | 'unlisted' | 'no-tarball';
 
@@ -33,20 +33,20 @@ export interface WaitOptions {
 	sleep?: (ms: number) => Promise<void>;
 }
 
-// Abbreviated-документ: тот же Accept шлёт bun при установке, и CDN отдаёт ту же запись.
+// Abbreviated document: bun sends the same Accept on install, and the CDN serves the same record.
 const ACCEPT = 'application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8, */*';
 
 interface Packument {
 	versions?: Record<string, { dist?: { tarball?: unknown } } | undefined>;
 }
 
-/** Читает abbreviated packument; 404 — `undefined` (пакета в реестре нет). */
+/** Reads the abbreviated packument; 404 is `undefined` (the package is not in the registry). */
 async function readPackument(name: string, timeoutMs: number): Promise<Packument | undefined> {
 	let res: Response;
 	try {
 		res = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`, {
 			headers: { Accept: ACCEPT },
-			// Зависшее соединение иначе держит job релиза вечно.
+			// Otherwise a hung connection holds the release job forever.
 			signal: AbortSignal.timeout(timeoutMs),
 		});
 	} catch (e) {
@@ -60,13 +60,13 @@ async function readPackument(name: string, timeoutMs: number): Promise<Packument
 	try {
 		body = await res.json();
 	} catch (e) {
-		// Не-JSON 200 или тело, оборванное abort'ом: без имени пакета лог не скажет, что чинить.
+		// A non-JSON 200 or a body cut off by abort: without the package name the log does not say what to fix.
 		throw new Error(
 			`${name}: unreadable answer of the registry: ${e instanceof Error ? e.message : String(e)}`,
 		);
 	}
-	// 200 с `null` или массивом — не packument: молча читать его как «версий нет» значило бы принять
-	// сломанный ответ за «ещё не опубликовано». Проверка вне `try` выше, чтобы префикс не удвоился.
+	// A 200 with `null` or an array is not a packument: silently reading it as "no versions" would mean taking a
+	// broken answer for "not published yet". The check is outside the `try` above so the prefix is not doubled.
 	if (typeof body !== 'object' || body === null || Array.isArray(body)) {
 		throw new Error(`${name}: unreadable answer of the registry: not an object`);
 	}
@@ -85,10 +85,10 @@ export function npmRegistryReader(timeoutMs = 30_000): Registry {
 			if (typeof tarball !== 'string') return 'unlisted';
 			let res: Response;
 			try {
-				// HEAD на tarball уходит, только когда packument уже перечисляет версию. Проба до публикации
-				// могла бы закэшировать в CDN 404 на URL tarball, и `npm install` после публикации получил бы
-				// этот 404.
-				// Ровно dist.tarball из packument, без своих заголовков и query: проба должна видеть то же, что npm install.
+				// HEAD on the tarball is sent only once the packument already lists the version. A probe before publication
+				// could cache a 404 for the tarball URL in the CDN, and `npm install` after publication would get that
+				// 404.
+				// Exactly dist.tarball from the packument, no headers or query of ours: the probe sees what npm install does.
 				res = await fetch(tarball, { method: 'HEAD', signal: AbortSignal.timeout(timeoutMs) });
 			} catch (e) {
 				throw new Error(
@@ -102,12 +102,12 @@ export function npmRegistryReader(timeoutMs = 30_000): Registry {
 	};
 }
 
-/** Запись ожидания с причиной последней попытки. */
+/** A waiting record with the reason of the last attempt. */
 interface Pending extends Wanted {
 	readonly why: string;
 }
 
-/** Ждёт, пока все записи появятся в реестре со своей версией и отдадут tarball; готовые повторно не опрашивает. */
+/** Waits until all records are in the registry at their version and serve the tarball; ready ones are not re-asked. */
 export async function waitVisible(
 	wanted: readonly Wanted[],
 	registry: Registry,
@@ -118,8 +118,8 @@ export async function waitVisible(
 	for (let i = 1; i <= opts.attempts; i++) {
 		const left: Pending[] = [];
 		for (const w of pending) {
-			// Сбой реестра (5xx, сеть) — «ещё не видно» на этой попытке; его message — причина.
-			// Читатель бросает только Error, поэтому приведение `as Error` верно.
+			// A registry failure (5xx, network) means "not seen yet" on this attempt; its message is the reason.
+			// The reader throws only Error, so the `as Error` cast is correct.
 			let why: string;
 			try {
 				const state = await registry.served(w.name, w.version);

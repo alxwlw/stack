@@ -1,15 +1,15 @@
-// Порт группы repo-rules: один вызов `main` из пакета repo-rules с захваченным выводом, какие вызовы
-// делать и как читать их исход. Правило группы — repo-rules-rule.ts; здесь только значения и разбор.
+// The port of the repo-rules group: one call of `main` from the repo-rules package with captured output, which calls
+// to make and how to read their outcome. The group's rule is repo-rules-rule.ts; here are only values and parsing.
 
 import type { PrBase } from './pr-base.ts';
 
-/** Один вызов `main` repo-rules: код выхода и захваченные строки, склеенные через `\n`. */
+/** One call of `main` of repo-rules: the exit code and the captured lines, joined with `\n`. */
 export interface RepoRulesRun {
 	code: number;
 	out: string;
 	err: string;
 }
-/** Порт: вызов repo-rules в процессе. Сбой repo-rules — не исключение, а код 2 в ответе. */
+/** Port: a repo-rules call in process. A repo-rules failure is not an exception but code 2 in the answer. */
 export type RepoRulesReader = (argv: string[], env: NodeJS.ProcessEnv) => RepoRulesRun;
 
 export interface RepoRulesViolation {
@@ -32,25 +32,25 @@ export interface RepoRulesReport {
 export type RepoRulesPart = RepoRulesReport | { unavailable: string };
 export interface RepoRulesOutcome {
 	check: RepoRulesPart;
-	// skipped — причина из PrBase, без слова «skipped»
+	// skipped — the reason from PrBase, without the word "skipped"
 	diff: RepoRulesPart | { skipped: string };
 }
 
 const ERROR_PREFIX = 'repo-rules: ';
 
-/** Аргументы режима repo-rules «убрать исправленное из baseline»: его зовёт sync-pr. */
+/** Arguments of the repo-rules mode "remove fixed entries from the baseline": sync-pr calls it. */
 export function repoRulesDropFixedCall(repoRoot: string): string[] {
 	return ['-C', repoRoot, 'baseline', '--drop-fixed'];
 }
 
-// Причина сбоя: первая непустая строка stderr без префикса repo-rules, при пустом stderr — код выхода.
+// The failure reason: the first non-empty stderr line without the repo-rules prefix; if stderr is empty, the exit code.
 function failureReason(run: RepoRulesRun): string {
 	const first = run.err.split('\n').find((l) => l.trim() !== '');
 	if (first === undefined) return `exited with ${run.code}`;
 	return first.startsWith(ERROR_PREFIX) ? first.slice(ERROR_PREFIX.length) : first;
 }
 
-/** Что sync-pr печатает по исходу режима: строки repo-rules при коде 0, иначе причина сбоя. */
+/** What sync-pr prints for the outcome of the mode: the repo-rules lines on code 0, else the failure reason. */
 export interface RepoRulesDropFixed {
 	out: string[];
 	err: string[];
@@ -80,7 +80,7 @@ function staleOf(v: unknown): RepoRulesStale | undefined {
 	return { rule, path, baseline, actual };
 }
 
-// Список целиком или undefined: один негодный элемент делает негодным весь ответ.
+// The whole list or undefined: one bad item makes the whole answer bad.
 function listOf<T>(v: unknown, one: (x: unknown) => T | undefined): T[] | undefined {
 	if (!Array.isArray(v)) return undefined;
 	const out: T[] = [];
@@ -112,7 +112,7 @@ export function repoRulesPart(run: RepoRulesRun): RepoRulesPart {
 	if (stale === undefined) return { unavailable: 'output has an unexpected shape: stale' };
 	const notes = listOf(data.notes, noteOf);
 	if (notes === undefined) return { unavailable: 'output has an unexpected shape: notes' };
-	// Код 1 без нарушений и без устаревших записей — ответ, которому нельзя верить как «чисто».
+	// Code 1 with no violations and no stale entries is an answer that cannot be trusted as "clean".
 	if (run.code === 1 && violations.length === 0 && stale.length === 0) {
 		return { unavailable: 'exited with 1 and reported nothing' };
 	}

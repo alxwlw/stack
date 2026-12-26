@@ -4,14 +4,14 @@ import { join } from 'node:path';
 import type { CanonSource } from './canon.ts';
 import { type Profile, StackConfigError } from './config.ts';
 
-// `oxfmt --check` канона (printWidth 100, ширина табуляции 2) держит короткий массив на одной строке, а
-// длиннее — по элементу на строку; `JSON.stringify(…, null, '\t')` переносит всегда. Файл, созданный
-// `stack init`, обязан проходить этот гейт до первой правки, поэтому `with` раскладывается здесь так же.
-// ponytail: считается ширина одной строки с латиницей — все имена групп такие.
+// The canon's `oxfmt --check` (printWidth 100, tab width 2) keeps a short array on one line and puts a longer one one
+// element per line; `JSON.stringify(…, null, '\t')` always breaks it. A file created by `init` has to pass this gate
+// before the first edit, so `with` is laid out the same way here.
+// ponytail: the width of one line of Latin characters is counted — all group names are such.
 function withLine(items: readonly string[]): string {
 	const quoted = items.map((s) => JSON.stringify(s));
 	const line = `\t"with": [${quoted.join(', ')}],`;
-	// Табуляция в начале — две колонки, а в длине строки один символ.
+	// A leading tab is two columns but one character in the string length.
 	if (line.length + 1 <= 100) return `${line}\n`;
 	return `\t"with": [\n${quoted.map((q) => `\t\t${q},\n`).join('')}\t],\n`;
 }

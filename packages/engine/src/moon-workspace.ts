@@ -1,14 +1,14 @@
 import type { Drift, Finding } from './findings.ts';
 import type { Repo } from './repo.ts';
 
-// Без vcs.defaultBranch moon сравнивает с master: на PR базу даёт событие и проверки зелёные, а на push
-// в ветку по умолчанию CI падает. Ветка и пояснение к ней — параметры правила в настройках канона.
+// Without vcs.defaultBranch moon compares with master: on a PR the event gives the base and checks are green, but on
+// a push to the default branch CI fails. The branch and its explanation are rule parameters in the canon settings.
 const target = (file: string) => `${file}:vcs.defaultBranch`;
 
 const isMap = (v: unknown): v is Record<string, unknown> =>
 	v !== null && typeof v === 'object' && !Array.isArray(v);
 
-// Только существующий файл и только когда vcs — словарь или его нет: на узел-не-словарь setIn бросает.
+// Only an existing file and only when vcs is a map or absent: setIn throws on a node that is not a map.
 export function planMoonDefaultBranch(repo: Repo, branch: string): Drift[] {
 	const top = repo.moonWorkspace;
 	const file = repo.moonWorkspacePath;
@@ -35,7 +35,7 @@ export function planMoonDefaultBranch(repo: Repo, branch: string): Drift[] {
 	];
 }
 
-// vcs не словарь (`vcs:` без значения, `vcs: git`): правки нет, только отчёт.
+// vcs is not a map (`vcs:` without a value, `vcs: git`): no edit, report only.
 export function checkMoonDefaultBranch(repo: Repo, branch: string, reason: string): Finding[] {
 	const top = repo.moonWorkspace;
 	const file = repo.moonWorkspacePath;

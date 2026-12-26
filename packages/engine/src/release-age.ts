@@ -8,8 +8,8 @@ import { LOCKFILE, type Repo, WORKSPACE_FILE } from './repo.ts';
 const KEY = 'minimumReleaseAgeExclude';
 const AGE_KEY = 'minimumReleaseAge';
 
-// Покрывает ли строка исключения версию пакета: голое имя, `<образец>*` (образец канона — префикс,
-// с которого начинается имя) или `<имя>@<список через ||>`.
+// Whether an exclude line covers a package version: a bare name, `<pattern>*` (a canon pattern is a prefix
+// the name starts with) or `<name>@<list joined by ||>`.
 function covers(
 	entry: string,
 	name: string,
@@ -26,29 +26,29 @@ function covers(
 		.some((v) => v.trim() === version);
 }
 
-// Ключ пакета в pnpm-lock.yaml: `  '@scope/name@1.2.3':` или `  name@1.2.3:`; в snapshots за версией идут peers в скобках.
-// Версия не из реестра (file:, https:) с цифры не начинается.
+// The package key in pnpm-lock.yaml: `  '@scope/name@1.2.3':` or `  name@1.2.3:`; in snapshots the version is followed
+// by peers in parentheses. A version not from the registry (file:, https:) does not start with a digit.
 const LOCK_KEY = /^ {2}'?(@?[^@'\s]+)@(\d[^'():\s]*)/gm;
 
-// Версии пакета, которые сейчас стоят в локе, по одному разу и в его порядке; лока нет — пусто.
+// The versions of the package now in the lock, each once and in lock order; no lock means empty.
 function lockedVersions(repo: Repo, name: string): string[] {
 	const keys = (repo.files.get(LOCKFILE) ?? '').matchAll(LOCK_KEY);
 	return [...new Set([...keys].filter((m) => m[1] === name).map((m) => m[2] as string))];
 }
 
-// Пока в pnpm-workspace.yaml включён minimumReleaseAge, свежий свой пакет канона (каталог dev и
-// зависимости пакета канона) pnpm install отвергает в день публикации: sync держит версии канона в
-// minimumReleaseAgeExclude. Чужие записи и их порядок не трогаются. Своя запись, не покрывающая
-// версию, приводится к версиям лока и текущей (список не растёт от релиза к релизу: прежние версии, которых в локе
-// уже нет, уходят); запись, которая версию уже покрывает, не трогается; нет записи — новая в конец.
-// Версии лока нужны, потому что pnpm сверяет с возрастом старый лок раньше, чем его обновит: без них релиз, вышедший
-// раньше чем через сутки после прошлого, роняет `pnpm install` сразу после sync.
-// Записи нужны и тогда, когда ключа ещё нет, но этот же проход `sync` его запишет (правило release-age
-// включено в каноне и находку не удержало исключение репозитория): без записей `pnpm install` того же
-// прохода отверг бы свежие пакеты канона. Запишет ли, решает resolve над планом planReleaseAge, поля
-// исключения здесь не сравниваются.
-// Правило называет намерение: позицию новой записи и создание списка (ключа нет, ключ без значения)
-// решает применитель, поэтому находки не зависят друг от друга и любую из них можно удержать.
+// While minimumReleaseAge is on in pnpm-workspace.yaml, pnpm install rejects a fresh own package of the canon (dev
+// catalog and dependencies of the canon package) on the day of publication: sync keeps the canon's versions in
+// minimumReleaseAgeExclude. Other entries and their order are left alone. An own entry that does not cover the version
+// is set to the versions of the lock and the current one (the list does not grow from release to release: earlier
+// versions no longer in the lock drop out); an entry that already covers the version is left alone; no entry — a new
+// one at the end. The lock versions are needed because pnpm checks the age of the old lock before updating it: without
+// them a release out less than a day after the previous one fails `pnpm install` right after sync.
+// The entries are also needed when the key is not there yet but this same `sync` run will write it (the release-age
+// rule is on in the canon and no repository exception held its finding): without the entries `pnpm install` of the
+// same run would reject the canon's fresh packages. Whether it will write is decided by resolve over the
+// planReleaseAge plan; the exception fields are not compared here.
+// The rule names an intention: the position of a new entry and the creation of the list (no key, a key without a
+// value) are decided by the applier, so findings do not depend on each other and any of them can be held.
 export function planReleaseAgeExcludes(
 	repo: Repo,
 	canon: Canon,
@@ -59,7 +59,7 @@ export function planReleaseAgeExcludes(
 	const age = releaseAge(doc);
 	if (!(age !== undefined && age > 0) && !writesAgeKey(repo, canon, exceptions)) return [];
 	const existing = doc.get(KEY);
-	// Не последовательность (скаляр, map): структуру руками не ломаем.
+	// Not a sequence (scalar, map): the structure is not broken by hand.
 	if (existing != null && !isSeq(existing)) return [];
 	const items: (string | undefined)[] = (existing?.items ?? []).map((n) =>
 		isScalar(n) && typeof n.value === 'string' ? n.value : undefined,
@@ -68,8 +68,8 @@ export function planReleaseAgeExcludes(
 	for (const { name, version } of canon.ownPackages) {
 		if (items.some((s) => s !== undefined && covers(s, name, version, canon.settings.ownPackages)))
 			continue;
-		// Существующие элементы не сдвигаются, новые идут в конец: индекс своей записи верен при любом
-		// подмножестве применённых правок.
+		// Existing items do not move, new ones go to the end: the index of an own entry is correct under any
+		// subset of applied edits.
 		const own = items.findIndex((s) => s !== undefined && s.trim().startsWith(`${name}@`));
 		const locked = lockedVersions(repo, name).filter((v) => v !== version);
 		const entry = `${name}@${[...locked, version].join(' || ')}`;
@@ -93,7 +93,7 @@ export function planReleaseAgeExcludes(
 	return plan;
 }
 
-// Запишет ли этот проход ключ: правило включено и в плане есть находка, которую исключения не удержали.
+// Whether this run will write the key: the rule is on and the plan has a finding the exceptions did not hold.
 function writesAgeKey(repo: Repo, canon: Canon, exceptions: readonly Exception[]): boolean {
 	const params = canon.settings.rules['release-age'];
 	if (params === undefined) return false;
@@ -101,9 +101,9 @@ function writesAgeKey(repo: Repo, canon: Canon, exceptions: readonly Exception[]
 }
 
 /**
- * Минуты minimumReleaseAge: undefined — не задан (нет ключа, пустое значение, `~`); NaN — не целое число минут.
- * Ссылка на якорь снимается; pnpm читает целое без знака, в том числе в кавычках и шестнадцатеричное;
- * `60.0` и `1e3` yaml от целого не отличает, а pnpm 12 их отвергает.
+ * Minutes of minimumReleaseAge: undefined — not set (no key, empty value, `~`); NaN — not a whole number of minutes.
+ * An anchor reference is resolved; pnpm reads an unsigned integer, quoted and hexadecimal included;
+ * yaml does not tell `60.0` and `1e3` from an integer, but pnpm 12 rejects them.
  */
 export function releaseAge(doc: Document): number | undefined {
 	let node = doc.get(AGE_KEY, true);
@@ -123,14 +123,14 @@ export function releaseAge(doc: Document): number | undefined {
 
 const ageTarget = `${WORKSPACE_FILE}:${AGE_KEY}`;
 
-// Правило молчит без pnpm-workspace.yaml и на документе, верх которого не словарь (пустой — не помеха):
-// setIn на такой узел бросает.
+// The rule is silent without pnpm-workspace.yaml and on a document whose top is not a map (an empty one is fine):
+// setIn throws on such a node.
 function topIsMap(doc: Document): boolean {
 	return doc.contents == null || isMap(doc.contents);
 }
 
-// Ключа нет (или он пуст) — одна правка: число на место, комментарии файла остаются. Меньше или не число
-// правка не чинит: решает человек.
+// No key (or it is empty) — one edit: the number is put in place, the file's comments stay. A smaller value or
+// not a number is not fixed by an edit: a human decides.
 export function planReleaseAge(repo: Repo, minutes: number): Drift[] {
 	const doc = repo.workspace;
 	if (doc === undefined || !topIsMap(doc) || releaseAge(doc) !== undefined) return [];

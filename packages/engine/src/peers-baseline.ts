@@ -1,6 +1,6 @@
-// `stack peers-baseline`: единственное место, где файл baseline группы peers пишется на диск.
-// init — записать текущие проблемы в новый файл; lower — только убрать исправленные; grow — принять
-// и новые; drop-fixed — убрать исправленные, если они есть, молча во всём остальном (sync-pr).
+// `peers-baseline`: the only place where the baseline file of the peers group is written to disk.
+// init — record the current issues in a new file; lower — only remove the fixed ones; grow — also accept the new
+// ones; drop-fixed — remove the fixed ones if there are any, silent in every other case (sync-pr).
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,8 +27,8 @@ export interface PeersBaselineResult {
 const failed = (code: 1 | 2, line: string): PeersBaselineResult => ({ code, out: [], err: [line] });
 const quiet = (): PeersBaselineResult => ({ code: 0, out: [], err: [] });
 
-// Порядок проверок: группа, разбор файла, есть ли файл для режима, лок, pnpm, рост в lower. Первая
-// сработавшая решает; файл пишется только в самом конце. drop-fixed там, где делать нечего, молчит.
+// Order of checks: group, file parsing, whether the file exists for the mode, lock, pnpm, growth in lower. The first
+// one that fires decides; the file is written only at the very end. drop-fixed is silent where there is nothing to do.
 export function peersBaseline(
 	repoRoot: string,
 	canon: Canon,
@@ -36,7 +36,7 @@ export function peersBaseline(
 	read: PeersReader,
 ): PeersBaselineResult {
 	const dropFixed = mode === 'drop-fixed';
-	// Канон без группы peers: baseline ему не принадлежит, об этом говорит канон, а не конфигурация.
+	// A canon without the peers group: the baseline is not its own; the message names the canon, not the configuration.
 	if (!canon.settings.groups.includes('peers')) {
 		return dropFixed
 			? quiet()
@@ -49,7 +49,7 @@ export function peersBaseline(
 	}
 	const file = peersBaselineFile(canon.settings.command);
 	const repo = loadRepo(repoRoot, canon);
-	// Неразобранный файл не перезаписывается: в нём могли быть записи, которых больше нигде нет.
+	// An unparsed file is not overwritten: it may hold records that exist nowhere else.
 	const broken = repo.unreadable.find((f) => f.target === file);
 	if (broken !== undefined) return failed(2, broken.message);
 	const exists = repo.paths.has(file);

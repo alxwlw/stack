@@ -1,33 +1,33 @@
-// Ядро гейта `pnpm peers check`: разбор ответа pnpm, ключ проблемы, файл baseline и сравнение.
-// Только чистые функции: процесс pnpm и диск — у вызывающих.
+// The core of the `pnpm peers check` gate: parsing the pnpm answer, the issue key, the baseline file and the
+// comparison. Pure functions only: the pnpm process and the disk belong to the callers.
 
-// Файл baseline канона: по имени его команды из настроек.
+// The canon's baseline file: named after its command from the settings.
 export const peersBaselineFile = (command: string): string => `.${command}-peers-baseline.json`;
 
-// Устойчивый ключ одной проблемы и запись baseline — одно и то же значение.
-// Сырой JSON pnpm недетерминирован, поэтому в ключе нет версии объявившего пакета, wantedRange
-// и parents[0].
+// The stable key of one issue and the baseline record are one and the same value.
+// Raw pnpm JSON is not deterministic, so the key has no version of the declaring package, no wantedRange
+// and no parents[0].
 export type PeerEntry =
 	| { importer: string; peer: string; kind: 'unmet'; by: string; found: string }
 	| { importer: string; peer: string; kind: 'missing'; by: string }
 	| { importer: string; peer: string; kind: 'conflict' };
 
-// Текущая проблема: ключ плюс текст для находки (не входит в ключ).
+// A current issue: the key plus the text for the finding (not part of the key).
 export interface PeerIssue {
 	entry: PeerEntry;
 	detail: string;
 }
 
-// Результат запуска pnpm как данные: порт процесса отдаёт его, разбор — чистый.
+// The result of a pnpm run as data: the process port returns it, parsing is pure.
 export type PeersRun =
 	| { status: number | null; signal: string | null; stdout: string; stderr: string }
 	| { error: string };
 export type PeersOutcome = { issues: PeerIssue[] } | { unavailable: string };
-// Порт процесса: запуск `pnpm peers check` в корне репозитория.
+// Process port: run `pnpm peers check` in the repository root.
 export type PeersReader = (repoRoot: string) => PeersRun;
 
-// Линия версии: major, у 0.x — 0.minor, у 0.0.x — 0.0.patch. Пре-релиз и build отброшены,
-// версия не по semver (link:, file:) остаётся как есть.
+// Version line: major, for 0.x — 0.minor, for 0.0.x — 0.0.patch. Pre-release and build are dropped,
+// a version that is not semver (link:, file:) stays as it is.
 export function versionLine(version: string): string {
 	const [major, minor, patch, ...rest] = version.replace(/[-+][\s\S]*$/, '').split('.');
 	const digits = (p: string | undefined): p is string => p !== undefined && /^\d+$/.test(p);
@@ -43,7 +43,7 @@ export function peerKey(e: PeerEntry): string {
 	return JSON.stringify([e.importer, e.peer, e.kind, by, found]);
 }
 
-// Порядок записей везде — по ключу, сравнением строк по кодовым единицам.
+// Records are ordered by key everywhere, comparing strings by code units.
 function byKey<T>(items: readonly T[], key: (t: T) => string): T[] {
 	return items
 		.map((item) => ({ item, k: key(item) }))
@@ -61,8 +61,8 @@ function isObject(v: unknown): v is Record<string, unknown> {
 
 const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v !== '';
 
-// Общая часть записи pnpm из bad и missing после проверки формы. by — parents[-1], пакет,
-// который объявил peer.
+// The common part of a pnpm record from bad and missing after the shape check. by is parents[-1], the package
+// that declared the peer.
 interface PnpmRecord {
 	by: string;
 	byVersion: string;
@@ -70,7 +70,7 @@ interface PnpmRecord {
 	suffix: string;
 }
 
-// Сбой формы ответа pnpm; peersOutcome превращает его в unavailable.
+// A shape failure in the pnpm answer; peersOutcome turns it into unavailable.
 class ShapeError extends Error {}
 
 function pnpmRecord(raw: Record<string, unknown>, at: string): PnpmRecord {
@@ -93,7 +93,7 @@ function pnpmRecord(raw: Record<string, unknown>, at: string): PnpmRecord {
 	};
 }
 
-// Записи поля bad или missing одного importer: peer, сама запись и её место для текста сбоя.
+// The records of the bad or missing field of one importer: peer, the record and its place for the failure text.
 function pnpmGroup(
 	importer: Record<string, unknown>,
 	field: 'bad' | 'missing',
@@ -114,8 +114,8 @@ function pnpmGroup(
 	return out;
 }
 
-// Разбор разобранного JSON в проблемы. Несколько исходных записей одного ключа — одна проблема
-// с наименьшим текстом: так текст не зависит от порядка записей в ответе pnpm.
+// Turns parsed JSON into issues. Several source records with one key are one issue with the smallest text:
+// this way the text does not depend on the order of records in the pnpm answer.
 function pnpmIssues(json: unknown): PeerIssue[] {
 	if (!isObject(json)) throw new ShapeError('top level is not an object');
 	const seen = new Map<string, PeerIssue>();
@@ -163,8 +163,8 @@ const firstLine = (text: string): string | undefined =>
 		.map((l) => l.trim())
 		.find((l) => l !== '');
 
-// Сбой запуска, сигнал, код кроме 0 и 1, не JSON или не та форма — unavailable, и чистым это
-// не считается никогда.
+// A failed start, a signal, a code other than 0 and 1, not JSON or the wrong shape is unavailable, and it is never
+// treated as clean.
 export function peersOutcome(run: PeersRun): PeersOutcome {
 	if ('error' in run) return { unavailable: `pnpm peers check did not start: ${run.error}` };
 	if (run.signal !== null) return { unavailable: `pnpm peers check killed by ${run.signal}` };
@@ -187,8 +187,8 @@ export function peersOutcome(run: PeersRun): PeersOutcome {
 	}
 }
 
-// Запись baseline из JSON: ровно ключи своего kind, все значения — непустые строки. Число ключей
-// вместе с обязательными полями исключает лишние. Ключи собираются заново в порядке peerKey.
+// A baseline record from JSON: exactly the keys of its kind, all values non-empty strings. The key count together
+// with the required fields rules out extra ones. The keys are reassembled in peerKey order.
 function baselineEntry(raw: unknown): PeerEntry | undefined {
 	if (!isObject(raw)) return undefined;
 	const size = Object.keys(raw).length;
@@ -201,8 +201,8 @@ function baselineEntry(raw: unknown): PeerEntry | undefined {
 	return undefined;
 }
 
-// Формат файла: { "version": 1, "peers": [<PeerEntry>…] }, оба ключа обязательны, других нет.
-// Порядок записей при чтении не проверяется, повтор записи — проблема.
+// File format: { "version": 1, "peers": [<PeerEntry>…] }, both keys required, no others.
+// Record order is not checked on read, a repeated record is a problem.
 export function parsePeersBaseline(text: string): { entries: PeerEntry[] } | { problem: string } {
 	let raw: unknown;
 	try {
@@ -227,7 +227,7 @@ export function parsePeersBaseline(text: string): { entries: PeerEntry[] } | { p
 	return { entries };
 }
 
-// Поля записи в порядке ключа, лишние свойства не пишутся.
+// Record fields in key order, extra properties are not written.
 function plainEntry(e: PeerEntry): PeerEntry {
 	switch (e.kind) {
 		case 'unmet':
@@ -239,8 +239,8 @@ function plainEntry(e: PeerEntry): PeerEntry {
 	}
 }
 
-// Записи по ключу, перевод строки в конце. Отступ — таб, а два пробела, если ими отступает
-// прежний текст файла.
+// Records by key, a newline at the end. The indent is a tab, or two spaces if the previous text of the file
+// is indented with them.
 export function serializePeersBaseline(entries: readonly PeerEntry[], previous?: string): string {
 	const indent = previous !== undefined && /^ {2}/m.test(previous) ? '  ' : '\t';
 	const peers = sortEntries(entries).map(plainEntry);
@@ -259,7 +259,7 @@ export function comparePeers(
 	};
 }
 
-// Baseline ∩ текущие: исправленное уходит, новое не добавляется.
+// Baseline ∩ current: the fixed ones leave, new ones are not added.
 export function lowerPeersBaseline(
 	baseline: readonly PeerEntry[],
 	current: readonly PeerIssue[],

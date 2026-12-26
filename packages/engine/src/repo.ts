@@ -9,13 +9,13 @@ import type { Finding } from './findings.ts';
 import { parsePeersBaseline, type PeerEntry, peersBaselineFile } from './peers.ts';
 import { pinSiteKind } from './toolchain-pins.ts';
 
-// package.json в этих каталогах не читаются: чужой или собранный файл — не предмет проверки.
-// По тем же причинам не читаются и файлы с копиями пинов тулчейна (Dockerfile, workflow).
-// Обход дерева (walkFiles) в такие каталоги не заходит.
+// package.json in these directories is not read: a foreign or built file is not a subject of the check.
+// Files with copies of toolchain pins (Dockerfile, workflow) are not read for the same reasons.
+// The tree walk (walkFiles) does not enter such directories.
 export const SKIP = /node_modules|\.worktrees|\.moon\/cache|(^|\/)(dist|build)\//;
 
-// Имена и порядок поиска — как у самого Renovate (расширения json, jsonc, json5 для каждого места; первый
-// найденный файл и есть конфиг), без устаревшего package.json#renovate. JSON5.parse читает и JSONC.
+// Names and search order are those of Renovate itself (json, jsonc, json5 extensions for each place; the first file
+// found is the config), without the deprecated package.json#renovate. JSON5.parse reads JSONC too.
 export const RENOVATE_CONFIGS = [
 	'renovate.json',
 	'renovate.jsonc',
@@ -35,47 +35,53 @@ export const RENOVATE_CONFIGS = [
 export const WORKSPACE_FILE = 'pnpm-workspace.yaml';
 
 export const MOON_TOOLCHAINS = '.moon/toolchains.yml';
-/** Имя конфига тулчейна в moon 1: moon 2 читает MOON_TOOLCHAINS, а этот файл — нет. */
+/** The name of the toolchain config in moon 1: moon 2 reads MOON_TOOLCHAINS, not this file. */
 export const MOON_TOOLCHAIN_V1 = '.moon/toolchain.yml';
 
 export const MOON_WORKSPACE = '.moon/workspace.yml';
 
-// Moon читает ещё json, jsonc, toml, pkl и hcl — они вне охвата. Как у RENOVATE_CONFIGS: найденный первым и есть конфиг.
+// Moon also reads json, jsonc, toml, pkl and hcl — out of scope. As with RENOVATE_CONFIGS: the first found wins.
 export const MOON_WORKSPACES = [MOON_WORKSPACE, '.moon/workspace.yaml'];
 
 export const DEPENDABOT_CONFIGS = ['.github/dependabot.yml', '.github/dependabot.yaml'];
 
-// Лок pnpm: правилу peers нужен только как существующий путь, его читает сам pnpm; release-age-exclude берёт из текста
-// запертые версии своих пакетов.
+// The pnpm lock: the peers rule needs it only as an existing path, pnpm reads it itself; release-age-exclude takes
+// the locked versions of own packages from its text.
 export const LOCKFILE = 'pnpm-lock.yaml';
 
-// Репозиторий потребителя как значение: правила получают его и не читают диск сами.
+// The consumer's repository as a value: rules receive it and do not read the disk themselves.
 export interface Repo {
-	/** Содержимое прочитанных файлов; нечитаемый (каталог, нет прав) в files не попадает — его существование в paths. */
+	/** Contents of the files read; an unreadable one (directory, no rights) is not in files, only in paths. */
 	files: ReadonlyMap<string, string>;
-	/** Какие из прочитанных загрузчиком путей существуют — как у existsSync: каталог и нечитаемый файл тоже есть. */
+	/** Which of the loader's paths exist — as with existsSync: a directory and an unreadable file also exist. */
 	paths: ReadonlySet<string>;
-	/** Разобранный pnpm-workspace.yaml; нет документа — файла нет или он не разобрался. */
+	/** The parsed pnpm-workspace.yaml; no document means the file is missing or did not parse. */
 	workspace?: Document;
-	/** Разобранные package.json по пути от корня: корень — всегда, вложенные — только при pnpm-workspace.yaml. */
+	/** Parsed package.json by path from the root: the root one always, nested ones only with pnpm-workspace.yaml. */
 	packages: ReadonlyMap<string, Record<string, unknown>>;
-	/** Первый конфиг Renovate в порядке поиска самого Renovate; config нет — файл не разобрался. */
+	/** The first Renovate config in Renovate's own search order; no config means the file did not parse. */
 	renovate?: { path: string; config?: unknown };
-	/** Разобранный moon toolchains (MOON_TOOLCHAINS) (верхний уровень); нет поля — файла нет или он не разобрался. */
+	/** The parsed moon toolchains (MOON_TOOLCHAINS), top level; no field means the file is missing or did not parse. */
 	moonToolchains?: Record<string, unknown>;
-	/** Разобранный верхний уровень moon workspace (первый из MOON_WORKSPACES); пустой файл — пустой словарь; нет поля — файла нет или он не разобрался (в том числе верх — не словарь). */
+	/**
+	 * The parsed top level of the moon workspace (the first of MOON_WORKSPACES); an empty file is an empty map; no
+	 * field means the file is missing or did not parse (including a top that is not a map).
+	 */
 	moonWorkspace?: Record<string, unknown>;
-	/** Путь moon workspace, который прочитан первым из MOON_WORKSPACES; есть, когда файл есть (и разобрался, и нет). */
+	/** The moon workspace path read first of MOON_WORKSPACES; present when the file exists (parsed or not). */
 	moonWorkspacePath?: string;
-	/** Разобранный файл базы peers (peersBaselineFile); нет поля — файла нет или он не разобрался. */
+	/** The parsed peers baseline file (peersBaselineFile); no field means the file is missing or did not parse. */
 	peersBaseline?: PeerEntry[];
-	/** Ровно одна находка unreadable-file на каждый неразобранный package.json, pnpm-workspace.yaml, первый конфиг Renovate, MOON_TOOLCHAINS, найденный из MOON_WORKSPACES и файл базы peers. */
+	/**
+	 * Exactly one unreadable-file finding per unparsed package.json, pnpm-workspace.yaml, first Renovate config,
+	 * MOON_TOOLCHAINS, the found one of MOON_WORKSPACES and the peers baseline file.
+	 */
 	unreadable: Finding[];
 }
 
 const basename = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 
-// Порядок находок: корневой package.json, pnpm-workspace.yaml, вложенные package.json, остальное (Renovate).
+// Order of findings: root package.json, pnpm-workspace.yaml, nested package.json, the rest (Renovate, moon, peers).
 const rank = (f: Finding): number =>
 	f.target === 'package.json'
 		? 0
@@ -85,24 +91,24 @@ const rank = (f: Finding): number =>
 				? 2
 				: 3;
 
-// Первая строка первой ошибки yaml: остальное — контекст разбора, в находку не идёт.
-// split отдаёт хотя бы один элемент, поэтому каст к string честный.
+// The first line of the first yaml error: the rest is parsing context and does not go into the finding.
+// split yields at least one element, so the cast to string is honest.
 const firstYamlError = (doc: Document): string =>
 	(doc.errors[0] as Error).message.split('\n')[0] as string;
 
-// Прочитанное с диска по одному пути: текст, «файла нет» или ошибка чтения (файл есть, но не читается).
+// What was read from disk at one path: text, "no file" or a read error (the file exists but cannot be read).
 export type Read = { text: string } | { missing: true } | { failed: Error };
 
-// Снимок диска: путь от корня → результат чтения. Порядок ключей — порядок чтения адаптера.
+// A disk snapshot: path from the root → read result. Key order is the adapter's read order.
 export type Snapshot = ReadonlyMap<string, Read>;
 
-// Чистая часть: из снимка строит Repo. Здесь единственная классификация unreadable-file: сбой чтения и
-// сбой разбора одной роли — одна находка. Разбираемые роли: package.json (корневой всегда; вложенные —
-// только при pnpm-workspace.yaml среди путей), pnpm-workspace.yaml и первый из RENOVATE_CONFIGS среди
-// путей (нечитаемый заслоняет остальные), MOON_TOOLCHAINS, найденный из MOON_WORKSPACES и файл базы peers.
-// Остальные пути (среди них LOCKFILE и MOON_TOOLCHAIN_V1) загрузчик не разбирает и находок по ним не даёт:
-// они лежат в paths, существование MOON_TOOLCHAIN_V1 читает правило checkMoonV1Toolchain.
-// Порядок unreadable: по rank, равные — в порядке снимка.
+// The pure part: builds Repo from a snapshot. This is the only classification of unreadable-file: a read failure and
+// a parse failure of one role are one finding. Roles that are parsed: package.json (the root one always; nested ones
+// only with pnpm-workspace.yaml among the paths), pnpm-workspace.yaml and the first of RENOVATE_CONFIGS among the
+// paths (an unreadable one hides the rest), MOON_TOOLCHAINS, the found one of MOON_WORKSPACES, the peers baseline file.
+// The loader does not parse the other paths (LOCKFILE and MOON_TOOLCHAIN_V1 among them) and reports no findings for
+// them: they are in paths, the existence of MOON_TOOLCHAIN_V1 is read by the rule checkMoonV1Toolchain.
+// Order of unreadable: by rank, equal ones in snapshot order.
 export function repoFromSnapshot(snapshot: Snapshot, peersFile: string): Repo {
 	const files = new Map<string, string>();
 	const paths = new Set<string>();
@@ -140,7 +146,7 @@ export function repoFromSnapshot(snapshot: Snapshot, peersFile: string): Repo {
 					: {},
 			);
 		} catch (err) {
-			// JSON.parse бросает только SyntaxError, поэтому у err есть message.
+			// JSON.parse throws only SyntaxError, so err has a message.
 			unparsable(file, (err as Error).message);
 		}
 	}
@@ -164,7 +170,7 @@ export function repoFromSnapshot(snapshot: Snapshot, peersFile: string): Repo {
 			renovate = { path: renovatePath, config: JSON5.parse((read as { text: string }).text) };
 		} catch (err) {
 			renovate = { path: renovatePath };
-			// JSON5.parse бросает SyntaxError, read.failed — Error из fs: message есть у обоих.
+			// JSON5.parse throws SyntaxError, read.failed is an Error from fs: both have a message.
 			unparsable(renovatePath, (err as Error).message);
 		}
 	}
@@ -184,7 +190,7 @@ export function repoFromSnapshot(snapshot: Snapshot, peersFile: string): Repo {
 					: {};
 		}
 	}
-	// В найденный из MOON_WORKSPACES файл пишет sync, а setIn на не-словаре бросает: верх — не словарь здесь неразобранный файл.
+	// sync writes into the found MOON_WORKSPACES file, and setIn on a non-map throws: a non-map top is unparsed here.
 	let moonWorkspace: Record<string, unknown> | undefined;
 	const moonWorkspacePath = MOON_WORKSPACES.find((p) => {
 		const read = snapshot.get(p);
@@ -209,7 +215,7 @@ export function repoFromSnapshot(snapshot: Snapshot, peersFile: string): Repo {
 			}
 		}
 	}
-	// Неразобранный baseline не становится пустым: поля нет, и правило peers не сравнивает.
+	// An unparsed baseline does not become empty: the field is absent, and the peers rule does not compare.
 	let peersBaseline: PeerEntry[] | undefined;
 	const peersRead = snapshot.get(peersFile);
 	if (peersRead !== undefined && 'failed' in peersRead) {
@@ -234,8 +240,8 @@ export function repoFromSnapshot(snapshot: Snapshot, peersFile: string): Repo {
 	};
 }
 
-// Нет файла — так же, как его видит existsSync: ENOENT, ENOTDIR (путь под обычным файлом, например
-// `.github` — файл) и ELOOP. Любая другая ошибка (EACCES, EISDIR) — файл есть, но не читается.
+// No file, as existsSync sees it: ENOENT, ENOTDIR (a path under a regular file, for example
+// `.github` is a file) and ELOOP. Any other error (EACCES, EISDIR) means the file exists but cannot be read.
 const MISSING = new Set(['ENOENT', 'ENOTDIR', 'ELOOP']);
 
 function readFile(root: string, path: string): Read {
@@ -248,10 +254,10 @@ function readFile(root: string, path: string): Read {
 	}
 }
 
-// Файлы под dir (путь от корня репозитория, '' — сам корень), отсортированные, пути через `/`.
-// Каталог, который не читается (или которого нет), пропускается молча: Bun.Glob#scanSync бросает на первом
-// же таком каталоге, а stack check и sync не должны падать из-за чужих данных в дереве. Заходит только в
-// настоящий каталог (не симлинк), без точки в имени и не под SKIP; файл — только настоящий файл.
+// Files under dir (a path from the repository root, '' is the root itself), sorted, paths with `/`.
+// A directory that cannot be read (or does not exist) is skipped silently: Bun.Glob#scanSync throws on the first
+// such directory, and check and sync must not fail because of foreign data in the tree. Only a real directory is
+// entered (not a symlink), with no leading dot in the name and not under SKIP; a file is only a real file.
 function walkFiles(root: string, dir: string): string[] {
 	let entries;
 	try {
@@ -270,11 +276,11 @@ function walkFiles(root: string, dir: string): string[] {
 	return out.sort();
 }
 
-// Адаптер диска, без классификации: dest и satisfiedBy канон-файлов, конфиги Renovate и dependabot,
-// MOON_TOOLCHAINS, MOON_TOOLCHAIN_V1, MOON_WORKSPACES, файл базы peers, LOCKFILE, pnpm-workspace.yaml, корневой package.json;
-// если pnpm-workspace.yaml есть (текст или сбой чтения) — ещё вложенные package.json без SKIP;
-// всегда — Dockerfile и workflow с возможными копиями пинов (pinSiteKind) без SKIP. Дерево обходится один
-// раз (без скрытых каталогов), каталоги .github/workflows и .github/actions — отдельными обходами.
+// The disk adapter, without classification: dest and satisfiedBy of canon files, Renovate and dependabot configs,
+// MOON_TOOLCHAINS, MOON_TOOLCHAIN_V1, MOON_WORKSPACES, the peers baseline file, LOCKFILE, pnpm-workspace.yaml and
+// the root package.json; with pnpm-workspace.yaml (text or read failure) also nested package.json outside SKIP;
+// always the Dockerfiles and workflows with possible pin copies (pinSiteKind) outside SKIP. The tree is walked once
+// (no hidden directories), the .github/workflows and .github/actions directories by separate walks.
 export function readSnapshot(root: string, canon: Canon): Snapshot {
 	const candidates = new Set<string>(['package.json', WORKSPACE_FILE]);
 	for (const f of canon.files) {
@@ -313,10 +319,10 @@ export function readSnapshot(root: string, canon: Canon): Snapshot {
 	return snapshot;
 }
 
-// Verbatim канон-файл сравнивается по содержимому, поэтому нечитаемый (например, каталог) для правила
-// отсутствует: file-missing, затем sync падает с EISDIR — громко, намеренно. Create-if-absent
-// dest/satisfiedBy, конфиги dependabot и MOON_TOOLCHAIN_V1 нужны правилам только как существующие пути, LOCKFILE — ещё и
-// как текст (загрузчик их не разбирает).
+// A verbatim canon file is compared by content, so an unreadable one (a directory, for example) is absent for the
+// rule: file-missing, then sync fails with EISDIR — loudly, on purpose. Rules need create-if-absent
+// dest/satisfiedBy, dependabot configs and MOON_TOOLCHAIN_V1 only as existing paths, LOCKFILE also as
+// text (the loader does not parse them).
 export function loadRepo(root: string, canon: Canon): Repo {
 	return repoFromSnapshot(readSnapshot(root, canon), peersBaselineFile(canon.settings.command));
 }

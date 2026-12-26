@@ -1,6 +1,6 @@
-// Удаление записи YAML: вырезаются строки записи из исходного текста. В дереве yaml комментарий в строке
-// ключа, блок через пустую строку и комментарий самой записи лежат одной строкой, и удаление узла уносит
-// их все.
+// Deleting a YAML entry: the lines of the entry are cut out of the source text. In the yaml tree the comment on the
+// key line, a block separated by an empty line and the entry's own comment are one string, and deleting the node
+// takes them all away.
 import {
 	type Document,
 	isMap,
@@ -15,22 +15,22 @@ import {
 // pnpm-workspace.yaml's own pre-existing catalogs already use single quotes for scoped names.
 // New scoped-package keys (@foo/bar isn't a plain-scalar-safe start char) default to
 // double quotes otherwise, so a freshly-synced workspace fails `oxfmt --check`.
-// lineWidth: 0 — без переноса: по умолчанию yaml режет скаляры длиннее 80 колонок во
-// всём документе, и sync переписал бы строки, к каталогам не относящиеся.
+// lineWidth: 0 — no wrapping: by default yaml cuts scalars longer than 80 columns in the
+// whole document, and sync would rewrite lines unrelated to the catalogs.
 export const YAML_OUTPUT = { singleQuote: true, lineWidth: 0 } as const;
 
 const isBlank = (line: string | undefined) => line?.trim() === '';
 const isComment = (line: string | undefined) => line?.trimStart().startsWith('#') === true;
 const indentOf = (line: string) => line.length - line.trimStart().length;
 
-// У узла из parseDocument диапазон есть всегда.
+// A node from parseDocument always has a range.
 const rangeOf = (node: unknown) => (node as Node).range as [number, number, number];
 
-// Есть ли запись по этому пути или глубже.
+// Whether an entry is on this path or deeper.
 export const within = (path: string[], prefix: string[]) =>
 	prefix.every((segment, i) => String(path[i]) === segment);
 
-// Место записи: словари от верхнего к своему с номером пары в каждом и значение записи.
+// The place of an entry: maps from the top one to its own with the pair index in each, and the entry's value.
 interface Place {
 	chain: { map: YAMLMap; index: number }[];
 	node: unknown;
@@ -41,7 +41,7 @@ function find(doc: Document, path: readonly string[]): Place | undefined {
 	let node: unknown = doc.contents;
 	for (const segment of path) {
 		if (!isMap(node)) return undefined;
-		// String(key): у узла-скаляра это его значение.
+		// String(key): for a scalar node this is its value.
 		const index = node.items.findIndex(({ key }) => String(key) === segment);
 		if (index < 0) return undefined;
 		chain.push({ map: node, index });
@@ -50,16 +50,16 @@ function find(doc: Document, path: readonly string[]): Place | undefined {
 	return { chain, node };
 }
 
-// Удаляется только то, что просит план, — версия в одну строку: для остального пришлось бы искать, где
-// кончается вложенное значение, а на якорь или ссылку смотрит другое место файла.
+// Only what the plan asks is deleted — a one-line version: for the rest one would have to find where
+// the nested value ends, and an anchor or an alias is looked at by another place of the file.
 function isOneLineScalar(node: unknown, text: string): boolean {
 	if (!isScalar(node) || node.value === null || node.anchor) return false;
 	const [start, end] = rangeOf(node);
 	return !text.slice(start, end).includes('\n');
 }
 
-// Почему запись не удаляется; undefined — удаляется. Якорь словаря или ключа на пути мешает так же, как якорь
-// значения: по ссылке на словарь запись видна и в другом месте, а опустевший словарь уходит вместе с якорем.
+// Why an entry is not deleted; undefined — it is. An anchor on a map or key on the path blocks as much as a value
+// anchor: through a map reference the entry is visible elsewhere, and an emptied map leaves with its anchor.
 function refusal({ chain, node }: Place, text: string): string | undefined {
 	const anchored = chain.some(({ map, index }) => {
 		const key = map.items[index]?.key;
@@ -69,13 +69,13 @@ function refusal({ chain, node }: Place, text: string): string | undefined {
 	return isOneLineScalar(node, text) ? undefined : 'is not a one-line scalar without an anchor';
 }
 
-/** Удалит ли deleteEntry запись документа, разобранного из text: нет записи или есть причина отказа — false. */
+/** Whether deleteEntry deletes an entry of the document parsed from text: no entry or a refusal reason — false. */
 export function deletable(doc: Document, text: string, path: readonly string[]): boolean {
 	const place = find(doc, path);
 	return place !== undefined && refusal(place, text) === undefined;
 }
 
-// Строки, продолжающие многострочный скаляр: `#` в них — часть значения, а не комментарий.
+// Lines continuing a multi-line scalar: `#` in them is part of the value, not a comment.
 function contentLines(doc: Document, lineOf: (offset: number) => number): Set<number> {
 	const content = new Set<number>();
 	visit(doc, (_, node) => {
@@ -86,9 +86,9 @@ function contentLines(doc: Document, lineOf: (offset: number) => number): Set<nu
 	return content;
 }
 
-// Словарь из kept не уходит с ключом, даже опустев: в него ещё пишут.
-// Задан later — удаление из flow-словаря только откладывается в него: перезапись файла переносит
-// комментарий из строки ключа, и вырезать строки можно лишь до неё.
+// A map from kept does not leave with its key, even when emptied: it is still written into.
+// With later given, a deletion from a flow map is only deferred into it: rewriting the file moves the comment
+// from the key line, and lines can be cut only before that.
 export function deleteEntry(
 	file: string,
 	text: string,
@@ -102,7 +102,7 @@ export function deleteEntry(
 	const reason = refusal(place, text);
 	if (reason !== undefined) throw new Error(`${file}: ${path.join('.')} ${reason}`);
 	const { chain } = place;
-	// Словарь, опустевший от удаления, уходит вместе с ключом — вверх до верхнего ключа файла.
+	// A map emptied by the deletion leaves with its key — up to the top key of the file.
 	let top = chain.length - 1;
 	while (chain[top]?.map.items.length === 1) {
 		const own = path.slice(0, top);
@@ -110,7 +110,7 @@ export function deleteEntry(
 		top--;
 	}
 	const { map, index } = chain[top] as (typeof chain)[number];
-	// Во flow-словаре у записи нет своих строк: пару убирает yaml и переписывает файл.
+	// In a flow map an entry has no lines of its own: yaml removes the pair and rewrites the file.
 	if (map.flow) {
 		if (later) {
 			later.push(path);
@@ -123,14 +123,14 @@ export function deleteEntry(
 	const lines = text.replace(/\n$/, '').split('\n');
 	const lineOf = (offset: number) => text.slice(0, offset).split('\n').length - 1;
 	const content = contentLines(doc, lineOf);
-	// Диапазоны строк [первая, последняя]: ключ каждого уходящего уровня со своим комментарием.
+	// Line ranges [first, last]: the key of each leaving level with its own comment.
 	const ranges: [number, number][] = [];
 	for (const level of chain.slice(top)) {
 		const pair = level.map.items[level.index];
 		const keyLine = lineOf(rangeOf(pair?.key)[0]);
 		let first = keyLine;
 		while (isComment(lines[first - 1]) && !content.has(first - 1)) first--;
-		// Сама запись и опустевший flow-словарь уходят со значением; у ключей выше под ним — их дети.
+		// The entry itself and an emptied flow map leave with their value; keys above them have their children below.
 		const whole = !isMap(pair?.value) || pair.value.flow === true;
 		const last = whole ? lineOf(rangeOf(pair?.value)[1] - 1) : keyLine;
 		const previous = ranges.at(-1);
@@ -138,7 +138,7 @@ export function deleteEntry(
 		else ranges.push([first, last]);
 		if (whole) break;
 	}
-	// Комментарии, оставшиеся от опустевших словарей, встают на уровень самого верхнего ключа.
+	// Comments left from emptied maps move to the level of the topmost key.
 	const [head, tail] = [ranges[0] as [number, number], ranges.at(-1) as [number, number]];
 	const margin = ' '.repeat(indentOf(lines[lineOf(rangeOf(map.items[index]?.key)[0])] ?? ''));
 	for (let i = head[1] + 1; i < tail[0]; i++) {
@@ -148,11 +148,11 @@ export function deleteEntry(
 		const indent = indentOf(lines[last] ?? '');
 		lines.splice(first, last - first + 1);
 		const above = lines[first - 1];
-		// Пустые строки с двух сторон не складываются, а под ключом родителя пустая строка не нужна.
+		// Empty lines on both sides do not add up, and under the parent's key an empty line is not needed.
 		if (above === undefined || isBlank(above) || indentOf(above) < indent) {
 			while (isBlank(lines[first])) lines.splice(first, 1);
 		}
-		// Строки выше first не сдвигались, поэтому номера content для них ещё верны.
+		// Lines above first have not shifted, so the content numbers are still correct for them.
 		if (first !== lines.length) continue;
 		while (isBlank(lines.at(-1)) && !content.has(lines.length - 1)) lines.pop();
 	}

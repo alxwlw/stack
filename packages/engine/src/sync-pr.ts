@@ -24,16 +24,16 @@ export interface OpenPr {
 	url: string;
 	head: string; // headRefName
 	base: string; // baseRefName
-	author: string; // логин; у GitHub App — `<slug>[bot]`, у PR без автора — ''
+	author: string; // login; for a GitHub App `<slug>[bot]`, for a PR without an author ''
 }
 
-// Порт GitHub. Боевой adapter — gh; тесты — литерал.
+// The GitHub port. The production adapter is gh; tests use a literal.
 export interface GitHub {
 	botUserId(slug: string): Promise<number>;
-	createPr(pr: NewPr): Promise<string>; // URL созданного PR
+	createPr(pr: NewPr): Promise<string>; // URL of the created PR
 	defaultBranch(): Promise<string>;
-	openPrs(): Promise<OpenPr[]>; // все открытые PR репозитория
-	closePr(number: number, comment: string): Promise<void>; // закрыть с комментарием; ветку не трогает
+	openPrs(): Promise<OpenPr[]>; // all open PRs of the repository
+	closePr(number: number, comment: string): Promise<void>; // close with a comment; leaves the branch
 }
 
 export interface PublishOptions {
@@ -43,7 +43,7 @@ export interface PublishOptions {
 	appSlug: string;
 }
 
-// Тело PR из шаблона настроек канона; `{files}` — строки `- <путь>\n` подряд, формат строки задаёт движок.
+// The PR body from the template of the canon settings; `{files}` is lines `- <path>\n` in a row, the engine sets them.
 export function prBody(texts: SyncPrTexts, version: string, files: readonly string[]): string {
 	return syncPrText(texts, 'body', { version, files: files.map((f) => `- ${f}\n`).join('') });
 }
@@ -54,17 +54,17 @@ interface GitResult {
 	stderr: string;
 }
 
-// Окружение дочернего процесса без GH_TOKEN: токен нужен только gh. git-хуки и скрипты зависимостей
-// consumer'а исполняют чужой код и токена не получают (sync.yml даёт его одному шагу вызова, а команда не передаёт ни git, ни proto, ни pnpm, ни хуку).
+// The child process environment without GH_TOKEN: only gh needs the token. The consumer's git hooks and dependency
+// scripts run foreign code and get no token (sync.yml gives it to one call step; git, proto, pnpm, hook get none).
 export function withoutGhToken(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 	const rest = { ...env };
 	delete rest.GH_TOKEN;
 	return rest;
 }
 
-// Хуки consumer'а (их ставит `pnpm install`) не роняют и не блокируют sync-PR: результат проверяет CI
-// consumer'а на PR. `-c` из командной строки сильнее `core.hooksPath` из `.git/config`, а `.git/hooks`
-// при заданном hooksPath не читается вовсе.
+// The consumer's hooks (`pnpm install` sets them) neither fail nor block the sync PR: the result is checked by the
+// consumer's CI on the PR. `-c` on the command line beats `core.hooksPath` from `.git/config`, and with hooksPath set
+// `.git/hooks` is not read at all.
 function runGit(cwd: string, args: readonly string[]): GitResult {
 	const r = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], {
 		cwd,
@@ -76,7 +76,7 @@ function runGit(cwd: string, args: readonly string[]): GitResult {
 	return { ok: r.status === 0 && !r.error, stdout: r.stdout, stderr: stderr.trimEnd() };
 }
 
-// Записи `XY путь` через NUL; при R/C следом идёт исходный путь. Игнорируемые файлы git не выводит.
+// `XY path` records separated by NUL; for R/C the original path follows. git does not print ignored files.
 function changedFiles(repoRoot: string): string[] {
 	const r = runGit(repoRoot, ['status', '--porcelain=v1', '-z', '--untracked-files=all']);
 	if (!r.ok) throw new Error(r.stderr);
@@ -99,8 +99,8 @@ const message = (error: unknown): string =>
 
 const SYNC_BRANCH = /^stack\/v(\d+\.\d+\.\d+)$/;
 
-// PR бота из веток `stack/v<X.Y.Z>` строго старше version с той же базой; порядок входа сохраняется.
-// Ветку проверяем первой: PR с чужой или битой веткой под правило не попадает, что бы ни лежало в других полях.
+// The bot's PRs from `stack/v<X.Y.Z>` branches strictly older than version with the same base; input order is kept.
+// The branch is checked first: a PR with a foreign or broken branch is out of the rule, whatever the other fields say.
 export function stalePrs(
 	prs: readonly OpenPr[],
 	opts: { version: string; base: string; bot: string },
@@ -116,8 +116,8 @@ export function stalePrs(
 	});
 }
 
-// Закрывает устаревшие PR по порядку: комментарий, затем удаление ветки. Первая ошибка останавливает.
-// Ветку не трогаем, пока на ней открыт PR, который мы не закрываем (другая база).
+// Closes stale PRs in order: close with a comment, then delete the branch. The first error stops.
+// The branch is left alone while a PR we do not close is open on it (another base).
 async function closeStale(
 	repoRoot: string,
 	github: GitHub,
@@ -151,8 +151,8 @@ async function closeStale(
 	return 0;
 }
 
-// Всё после установки и хука: список изменённых файлов, ветка по умолчанию, пользователь бота, ветка,
-// commit, force-push, PR и закрытие PR старших версий.
+// Everything after the install and the hook: the list of changed files, the default branch, the bot user, the branch,
+// commit, force-push, PR and closing the PRs of older versions.
 export async function publishChanges(
 	opts: PublishOptions,
 	texts: SyncPrTexts,
@@ -267,7 +267,7 @@ export async function publishChanges(
 	);
 }
 
-// Порт процессов: код выхода; вывод процесса идёт в лог job (боевой adapter наследует stdio).
+// The process port: exit code; the process output goes to the job log (the production adapter inherits stdio).
 export type RunProcess = (
 	cmd: string,
 	args: readonly string[],
@@ -289,15 +289,16 @@ export interface SyncPrPorts {
 	repoRules: RepoRulesReader;
 }
 
-// Страховка: выпуск канона дождался реестра до рассылки, а раннер потребителя может увидеть его позже.
-// Число попыток названо в docs/release.md, тест сверяет.
+// Insurance: the canon release waited for the registry before the rollout, but a consumer's runner may see it later.
+// The number of attempts is named in docs/release.md, a test checks it.
 export const SYNC_PR_WAIT: WaitOptions = { attempts: 12, intervalMs: 10_000 };
 
 class StepFailed extends Error {}
 
-// Исправленные записи baseline repo-rules уходят в тот же коммит: правила идут в процессе и читают исходники,
-// поэтому режим нужен и без package.json, и без установки. Рост и новые нарушения он не записывает, а код
-// не меняет итог: что осталось несведённым, покажет stack check в CI sync-PR. Группу проверяет эта функция.
+// The fixed records of the repo-rules baseline go into the same commit: the rules run in process and read the sources,
+// so the mode is run even without package.json and without an install. It records no growth and no new violations,
+// and its code does not change the result: what stays unresolved is shown by check in the CI of the sync PR.
+// This function checks the group.
 function dropFixedRepoRules(
 	repoRoot: string,
 	canon: Canon,
@@ -310,8 +311,9 @@ function dropFixedRepoRules(
 	for (const line of r.err) print('err', `sync-pr: repo-rules baseline: ${line}`);
 }
 
-// sync в процессе, ожидание реестра, установка, dedupe, хук stack:post-sync, baseline peers и repo-rules, затем
-// publishChanges. dedupe стоит до хука и до baseline peers: и хук, и baseline читают lockfile, который пойдёт в коммит.
+// sync in process, waiting for the registry, proto install, pnpm install, dedupe, the stack:post-sync hook, the peers
+// and repo-rules baselines, then publishChanges. dedupe comes before the hook and the peers baseline: both read the
+// lockfile that is committed.
 export async function syncPr(opts: SyncPrOptions, ports: SyncPrPorts): Promise<0 | 1 | 2> {
 	const { repoRoot, version } = opts;
 	const { run, print } = ports;
@@ -362,9 +364,10 @@ export async function syncPr(opts: SyncPrOptions, ports: SyncPrPorts): Promise<0
 		}
 		if (hook) step('pnpm', ['run', 'stack:post-sync'], { VERSION: version });
 
-		// Новый лок мог исправить записи baseline группы peers: они уходят в тот же коммит, иначе CI
-		// sync-PR краснел бы на stale-peer-baseline. Новые записи не добавляются, а код не меняет итог:
-		// и новые записи, и сбой pnpm покажет stack check в CI sync-PR. Группу проверяет peersBaseline.
+		// A new lock may have fixed records of the peers group baseline: they go into the same commit, otherwise the CI
+		// of the sync PR would go red on stale-peer-baseline. No new records are added, and the code does not change the
+		// result: both new records and a pnpm failure will be shown by check in the CI of the sync PR.
+		// peersBaseline checks the group.
 		const peers = peersBaseline(repoRoot, canon, 'drop-fixed', ports.peers);
 		for (const line of peers.out) print('out', line);
 		for (const line of peers.err) print('err', `sync-pr: peers baseline: ${line}`);

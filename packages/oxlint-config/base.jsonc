@@ -138,7 +138,7 @@
 				"**/*.mjs",
 				"**/*.cjs",
 			],
-			// Список сверяет тест «каждое type-aware правило … выключено в слое disableTypeChecked» (oxlint-config.test.ts).
+			// A test in oxlint-config.test.ts checks this list: every type-aware rule is off in the disableTypeChecked layer.
 			"rules": {
 				// tseslint's disableTypeChecked also covered naming-convention (its
 				// selector engine is type-capable) — mirror that scope for the node/

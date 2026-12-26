@@ -6,7 +6,7 @@ export declare const nest: OxlintConfig;
 export declare const react: OxlintConfig;
 export declare const next: OxlintConfig;
 export declare const library: OxlintConfig;
-/** То, что `react` добавляет к `base`; `files` задаёт потребитель. */
+/** What `react` adds to `base`; the consumer sets `files`. */
 export declare const reactLayer: Required<Pick<OxlintOverride, 'plugins' | 'env' | 'rules'>>;
-/** Override из `base` для файлов вне tsc-программ, вместе с его `files`. */
+/** The override of `base` for files outside the tsc programs, with its `files`. */
 export declare const outOfProgramLayer: Required<Pick<OxlintOverride, 'files' | 'rules'>>;

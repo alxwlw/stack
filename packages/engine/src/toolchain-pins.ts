@@ -2,14 +2,14 @@ import { isMap, isPair, isScalar, parseDocument, visit } from 'yaml';
 
 import { lineOf, scalarSpan, type TextEdit } from './text-edits.ts';
 
-// Копии пинов тулчейна вне .prototools: версии node, bun, pnpm и proto, повторённые в Dockerfile и
-// в workflow. Модуль чистый: находит копии в тексте и отдаёт вставки по смещениям, текст не собирает.
-// Workflow разбирается `parseDocument`, но берутся только позиции скаляров, файл не пересобирается
-// из дерева: так кавычки, комментарии, отступы и концы строк остаются как были, а в диффе sync
-// меняются одни цифры версии.
+// Copies of toolchain pins outside .prototools: versions of node, bun, pnpm and proto repeated in a Dockerfile and
+// in a workflow. The module is pure: it finds copies in the text and returns insertions at offsets, it builds no text.
+// A workflow is parsed with `parseDocument`, but only scalar positions are taken, the file is not rebuilt from the
+// tree: so quotes, comments, indents and line ends stay as they were, and the sync diff changes only the digits of
+// the version.
 
-// Форма параметров правила `toolchain-pin`: места и образы, которые канон добавляет к встроенным.
-// Проверку формы делает rule-settings.ts, сверку с каноном — canon.ts; механизмы чтения мест — ниже.
+// The shape of the `toolchain-pin` rule parameters: places and images the canon adds to the built-in ones.
+// rule-settings.ts checks the shape, canon.ts checks against the canon; the reading of places is below.
 export type PinSite =
 	| { readonly kind: 'package-literal'; readonly tool: string; readonly package: string }
 	| {
@@ -22,7 +22,7 @@ export type PinSite =
 
 export interface CatalogImage {
 	readonly image: string;
-	/** Текст тега перед версией; после проверки всегда строка, '' по умолчанию. */
+	/** Tag text before the version; always a string after the check, '' by default. */
 	readonly tagPrefix: string;
 	readonly catalog: string;
 	readonly package: string;
@@ -37,14 +37,14 @@ export interface ToolchainPinParams {
 export type PinSiteKind = 'dockerfile' | 'workflow';
 export type PinnedTool = 'node' | 'bun' | 'pnpm' | 'proto';
 
-/** Образ, тег которого следует версии; version — значение записи каталога, undefined — сверять не с чем. */
+/** An image whose tag follows a version; version is the catalog entry value, undefined — nothing to compare with. */
 export interface ImageTarget {
 	readonly image: string;
 	readonly tagPrefix: string;
 	readonly version: string | undefined;
 }
 
-/** Что читать сверх встроенных мест. */
+/** What to read beyond the built-in places. */
 export interface PinScan {
 	readonly latest: boolean;
 	readonly sites: readonly PinSite[];
@@ -53,21 +53,21 @@ export interface PinScan {
 
 export const NO_SCAN: PinScan = { latest: false, sites: [], images: [] };
 
-/** Копия пина: версия пинованного инструмента, записанная в тексте файла. */
+/** A copy of a pin: a version of a pinned tool written in the text of a file. */
 export interface PinCopy {
-	/** Встроенные места дают имена PinnedTool, места из параметров — свои. */
+	/** Built-in places give PinnedTool names, places from parameters give their own. */
 	tool: string;
-	/** Как записана: 1–3 числа через точку, без суффикса тега и без хэша; 'latest' — при scan.latest. */
+	/** As written: 1–3 numbers joined by dots, without tag suffix and hash; 'latest' with scan.latest. */
 	version: string;
-	/** Номер строки, с 1. */
+	/** Line number, from 1. */
 	line: number;
-	/** Смещение начала версии в тексте. */
+	/** Offset of the version start in the text. */
 	start: number;
-	/** Смещение конца заменяемого участка: у `pnpm@<версия>+<хэш>` включает хэш. */
+	/** Offset of the end of the replaced span: for `pnpm@<version>+<hash>` it includes the hash. */
 	end: number;
-	/** Версия без кавычек в YAML: число, которое парсер мог бы прочитать иначе. */
+	/** An unquoted version in YAML: a number the parser could read differently. */
 	plain: boolean;
-	/** Только у тега образа: версия записи каталога вместо пина по tool; undefined — сверять не с чем. */
+	/** Only for an image tag: the catalog entry version instead of the pin by tool; undefined — nothing to compare. */
 	catalog?: { target: string | undefined };
 }
 
@@ -76,7 +76,7 @@ export interface PinChange {
 	line: number;
 	from: string;
 	to: string;
-	/** Только у правки тега образа: цель — запись каталога, не пин. */
+	/** Only for an image tag edit: the target is a catalog entry, not a pin. */
 	follows?: 'catalog';
 }
 
@@ -84,23 +84,23 @@ const VERSION = /^\d+(?:\.\d+){0,2}$/;
 const DOCKER_IMAGE = /^(node|oven\/bun):(\d+(?:\.\d+){0,2})(?:-[A-Za-z0-9._-]+)?$/;
 const DOCKER_IMAGE_LATEST = /^(node|oven\/bun):(\d+(?:\.\d+){0,2}|latest)(?:-[A-Za-z0-9._-]+)?$/;
 const DOCKER_FROM = /^\s*FROM((?:\s+--[A-Za-z][\w-]*=\S*)*)\s+(\S+)/i;
-// Перед `pnpm@` нет символа имени пакета; за версией и хэшем нет продолжения имени версии.
+// Before `pnpm@` there is no package name character; after version and hash there is no continuation of a version name.
 const PNPM_LITERAL = /(?<![\w@/.-])pnpm@(\d+(?:\.\d+){0,2})(\+[^\s"']*)?(?![\w.+-])/g;
 const PNPM_LITERAL_LATEST = /(?<![\w@/.-])pnpm@(\d+(?:\.\d+){0,2}|latest)(\+[^\s"']*)?(?![\w.+-])/g;
-// Версия установщика: 1–3 числа (или `latest`), за ней нет продолжения имени версии.
+// Installer version: 1–3 numbers (or `latest`), with no continuation of a version name after it.
 const INSTALLER_VERSION = /^(\d+(?:\.\d+){0,2})(?![\w.+-])/;
 const INSTALLER_VERSION_LATEST = /^(\d+(?:\.\d+){0,2}|latest)(?![\w.+-])/;
-/** Ключи `with`, у которых версия — копия пина встроенного инструмента. */
+/** `with` keys whose version is a copy of the pin of a built-in tool. */
 export const WORKFLOW_KEYS: Readonly<Record<string, PinnedTool>> = {
 	'proto-version': 'proto',
 	'node-version': 'node',
 	'bun-version': 'bun',
 };
 
-/** Файл workflow: прямо в `.github/workflows` корня. Вложенный каталог и чужой `.github` GitHub не читает. */
+/** A workflow file: directly in the root `.github/workflows`. GitHub reads no nested directory or foreign `.github`. */
 export const WORKFLOW_FILE = /^\.github\/workflows\/[^/]+\.ya?ml$/;
 
-/** Вид файла по пути от корня репозитория; undefined — в файле копии не ищутся. */
+/** The kind of a file by path from the repository root; undefined — copies are not searched in the file. */
 export function pinSiteKind(path: string): PinSiteKind | undefined {
 	const name = path.slice(path.lastIndexOf('/') + 1);
 	if (name === 'Dockerfile') return 'dockerfile';
@@ -111,7 +111,7 @@ export function pinSiteKind(path: string): PinSiteKind | undefined {
 	return undefined;
 }
 
-// Литерал `<пакет>@<версия>` — те же границы, что у `pnpm@`: группы — `<пакет>@`, версия, хэш.
+// The `<package>@<version>` literal (packageLiteral) has the bounds of `pnpm@`: groups `<package>@`, version, hash.
 function escapeRegex(text: string): string {
 	return text.replaceAll(/[$()*+.?[\\\]^{|}-]/g, String.raw`\$&`);
 }
@@ -133,7 +133,7 @@ function dockerfileCopies(text: string, scan: PinScan): PinCopy[] {
 			? [{ tool: site.tool, regex: packageLiteral(site.package, latest) }]
 			: [],
 	);
-	// Тег образа каталога: образ целиком, префикс, 1–3 числа, необязательный суффикс; ни дайджеста, ни переменной.
+	// Catalog image tag: the whole image, prefix, 1–3 numbers, an optional suffix; no digest and no variable.
 	const images = scan.images.map((target) => ({
 		target,
 		regex: new RegExp(
@@ -224,8 +224,8 @@ function dockerfileCopies(text: string, scan: PinScan): PinCopy[] {
 	return uniqueByStart(copies);
 }
 
-// Копии с одним началом — одно место, названное дважды (встроенное и из параметров): берётся первая,
-// иначе две правки одного участка испортили бы файл.
+// Copies with one start are one place named twice (built-in and from parameters): the first is taken,
+// otherwise two edits of one span would corrupt the file.
 function uniqueByStart(copies: readonly PinCopy[]): PinCopy[] {
 	const seen = new Set<number>();
 	return copies
@@ -237,7 +237,7 @@ function uniqueByStart(copies: readonly PinCopy[]): PinCopy[] {
 		.toSorted((a, b) => a.start - b.start);
 }
 
-// Скаляр без кавычек или в кавычках, равный версии (или `latest`): откуда начать правку и как записан.
+// A plain or quoted scalar equal to a version (or `latest`): where the edit starts and how it is written.
 function versionScalar(
 	value: unknown,
 	text: string,
@@ -249,8 +249,8 @@ function versionScalar(
 	return { version: span.source, start: span.start, plain: span.plain };
 }
 
-// Конец первого вхождения адреса в строку, за которым пробел, кавычка, `|` или конец строки: адрес,
-// который длиннее (`<адрес>.sig`, `<адрес>?v=2`), — другой адрес. -1 — вхождения нет.
+// The end of the first occurrence of the address in a line followed by a space, a quote, `|` or the end of line:
+// a longer address (`<address>.sig`, `<address>?v=2`) is another address. -1 — no occurrence.
 function urlEnd(row: string, url: string): number {
 	for (let at = row.indexOf(url); at !== -1; at = row.indexOf(url, at + 1)) {
 		const end = at + url.length;
@@ -259,8 +259,8 @@ function urlEnd(row: string, url: string): number {
 	return -1;
 }
 
-// Копии из значения ключа `run`: строки, не начинающиеся с `#`, где после адреса установщика
-// идёт `-- <версия>`. Смещения — в сыром тексте значения, в файле они сдвинуты на `base`.
+// Copies from the value of a `run` key: lines not starting with `#` where `-- <version>` follows the installer
+// address. Positions are found in the raw value text and shifted by `base`, so they are offsets in the file.
 function installerCopies(
 	raw: string,
 	base: number,
@@ -276,7 +276,7 @@ function installerCopies(
 		for (const [url, tool] of urls) {
 			const after = urlEnd(row, url);
 			if (after === -1) continue;
-			// Поиск ` -- ` обрывается на `&&`, `||` и `;`: за ними идёт уже другая команда.
+			// The search for ` -- ` stops at `&&`, `||` and `;`: another command follows them.
 			const tail = row.slice(after);
 			const cut = tail.search(/&&|\|\||;/);
 			const dashes = /\s--\s+/.exec(cut === -1 ? tail : tail.slice(0, cut));
@@ -320,17 +320,17 @@ function workflowCopies(text: string, scan: PinScan): PinCopy[] {
 				}
 				return;
 			}
-			// Ключ лежит прямо в карте под ключом `with`: шаг, composite action или вызов reusable workflow.
+			// The key lies directly in the map under a `with` key: a step, a composite action or a reusable workflow call.
 			const owner = path.at(-2);
 			if (!isMap(path.at(-1)) || !isPair(owner)) return;
 			if (!isScalar(owner.key) || owner.key.value !== 'with') return;
 			const found = versionScalar(pair.value, text, latest);
 			if (found === undefined) return;
-			// Встроенное место раньше мест из параметров: у одной копии одно начало.
+			// The built-in place goes before places from parameters: one copy has one start.
 			const tools: string[] = Object.hasOwn(WORKFLOW_KEYS, key)
 				? [WORKFLOW_KEYS[key] as string]
 				: [];
-			// Карта шага, которой принадлежит этот `with`: её `uses` называет action до первого `@`.
+			// The step map that owns this `with`: its `uses` names the action up to the first `@`.
 			const step = path.at(-3);
 			const uses: unknown = isMap(step) ? step.get('uses') : undefined;
 			const action = typeof uses === 'string' ? uses.split('@')[0] : undefined;
@@ -354,29 +354,29 @@ function workflowCopies(text: string, scan: PinScan): PinCopy[] {
 	return uniqueByStart(copies);
 }
 
-/** Все копии в тексте, в порядке строк. */
+/** All copies in the text, in line order. */
 export function pinCopies(kind: PinSiteKind, text: string, scan: PinScan = NO_SCAN): PinCopy[] {
 	return kind === 'dockerfile' ? dockerfileCopies(text, scan) : workflowCopies(text, scan);
 }
 
-// `latest` — пин целиком; цифровая копия — пин, обрезанный до её точности.
+// `latest` is the whole pin; a numeric copy is the pin cut to its precision.
 function pinFor(found: string, pin: string): string | undefined {
 	if (found !== 'latest') return alignToPin(found, pin);
 	return /^\d+\.\d+\.\d+$/.test(pin) ? pin : undefined;
 }
 
-/** Пин, обрезанный до числа компонентов found; undefined — пин не вида N.N.N. */
+/** The pin cut to the number of components of found; undefined — the pin is not of the form N.N.N. */
 export function alignToPin(found: string, pin: string): string | undefined {
 	if (!/^\d+\.\d+\.\d+$/.test(pin)) return undefined;
 	return pin.split('.').slice(0, found.split('.').length).join('.');
 }
 
-// Два числа без кавычек YAML читает числом: `26.10` стало бы `26.1`.
+// YAML reads two unquoted numbers as a number: `26.10` would become `26.1`.
 function needsQuotes(version: string): boolean {
 	return version.split('.').length === 2 && String(Number(version)) !== version;
 }
 
-/** Вставки, приводящие копии к пинам, и описание правок. Ничего не разошлось — оба списка пусты. */
+/** Insertions that bring copies to the pins, and a description of the edits. Nothing differs — both lists empty. */
 export function pinEdits(
 	kind: PinSiteKind,
 	text: string,

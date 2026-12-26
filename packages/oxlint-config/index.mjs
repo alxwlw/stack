@@ -1,23 +1,23 @@
 /**
- * Пресеты и слои правил объектами для `oxlint.config.{ts,mts}`. Источник правил — `.jsonc` рядом:
- * они читаются при загрузке, второй копии нет.
+ * Presets and rule layers as objects for `oxlint.config.{ts,mts}`. The source of the rules is the `.jsonc` beside:
+ * they are read on load, there is no second copy.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { parse } from 'jsonc-parser';
 
-/** Каждый вызов даёт новый объект: слои не делят ссылки с пресетами. */
+/** Each call gives a new object: layers share no references with presets. */
 const read = (name) => parse(readFileSync(new URL(`./${name}.jsonc`, import.meta.url), 'utf8'));
 
 /**
- * @param name имя пресета
- * @param parents пресеты-объекты вместо строк `extends` файла
+ * @param name preset name
+ * @param parents preset objects instead of the file's `extends` strings
  */
 const preset = (name, ...parents) => {
 	const config = read(name);
 	if (parents.length > 0) config.extends = parents;
-	// Относительный путь плагина в объекте из `extends` oxlint отвергает.
+	// oxlint rejects a relative plugin path in an object from `extends`.
 	for (const plugin of config.jsPlugins ?? []) {
 		plugin.specifier = fileURLToPath(new URL(plugin.specifier, import.meta.url));
 	}

@@ -12,9 +12,9 @@ import {
 	type ToolchainPinParams,
 } from './toolchain-pins.ts';
 
-// Пины, с которыми сверяются копии. Исключение на .prototools — репозиторий держит свой тулчейн:
-// берутся строки его собственного файла (нет файла или он не разбирается — пинов нет). Иначе — пины
-// канона: это пины файла, который будет у репозитория после sync, один sync двигает и их, и копии.
+// The pins the copies are compared with. An exception on .prototools means the repository keeps its own toolchain:
+// the lines of its own file are taken (no file or it does not parse — no pins). Otherwise the canon's pins: they are
+// the pins of the file the repository will have after sync, and one sync moves both them and the copies.
 function pinsFor(
 	repo: Repo,
 	canon: Canon,
@@ -31,8 +31,8 @@ function pinsFor(
 	}
 }
 
-// Версия записи каталога для тега образа; исключение { catalog, name } держит запись — репозиторий держит
-// свою версию, тег не сверяется. Группы или записи нет — сверять не с чем.
+// The version of the catalog entry for an image tag; an exception { catalog, name } holds the entry — the repository
+// keeps its own version, the tag is not compared. No group or no entry — nothing to compare with.
 function imageTargets(
 	repo: Repo,
 	canon: Canon,
@@ -54,7 +54,7 @@ function imageTargets(
 	});
 }
 
-/** Файлы с местами версий (Dockerfile и workflow), кроме тех, что пишет канон, по порядку путей. */
+/** Files with version places (Dockerfile and workflow), except those the canon writes, in path order. */
 export function pinFiles(
 	repo: Repo,
 	canon: Canon,
@@ -69,11 +69,11 @@ export function pinFiles(
 	return out;
 }
 
-// Копии пинов тулчейна в Dockerfile и workflow: одна находка на файл, правка — список вставок по смещениям.
-// Файлы, которыми владеет канон, правило не смотрит (pinFiles) — все dest, и verbatim (их текст целиком задаёт
-// planFiles или удерживает исключение), и засеваемые (create-if-absent): `write` канона несовместим со вставками
-// правил, а вставки разных правил одного файла sync сливает в один список. Среди dest сегодня нет файлов с
-// копиями пинов — это закрепляет тест «в канон-файлах копий пинов нет».
+// Copies of toolchain pins in Dockerfiles and workflows: one finding per file, the edit is a list of insertions at
+// offsets. The rule does not look at files the canon owns (pinFiles) — all dest, both verbatim (planFiles sets their
+// whole text or an exception holds it) and seeded (create-if-absent): a canon `write` is incompatible with rule
+// insertions, and sync merges insertions of different rules of one file into one list. Today no dest has pin copies —
+// a test pins that canon files hold none.
 export function planToolchainPins(
 	repo: Repo,
 	canon: Canon,
@@ -86,7 +86,7 @@ export function planToolchainPins(
 		sites: params.sites ?? [],
 		images: imageTargets(repo, canon, params, exceptions),
 	};
-	// Образ, названный дважды, читается по первой записи — как uniqueByStart берёт первую копию.
+	// An image named twice is read by its first entry — as uniqueByStart takes the first copy.
 	const images = new Map((params.images ?? []).toReversed().map((img) => [img.image, img]));
 	const drifts: Drift[] = [];
 	for (const { path, kind, text } of pinFiles(repo, canon)) {

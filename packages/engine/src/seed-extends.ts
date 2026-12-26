@@ -5,7 +5,7 @@ import type { Finding } from './findings.ts';
 import type { Repo } from './repo.ts';
 import type { SeedSpec } from './rule-settings.ts';
 
-/** Канон-файл с правилами gitleaks: его подключает засев gitleaks. */
+/** The canon file with the gitleaks rules: the gitleaks seed connects it. */
 export const GITLEAKS_CANON = '.gitleaks.canon.toml';
 
 const NOT_PARSED_TAIL = 'cannot tell whether it extends the canon';
@@ -18,9 +18,9 @@ const notParsed = (format: string, reason: string, command: string) =>
 
 const firstLine = (text: string): string => text.split('\n')[0] ?? '';
 
-// Ключ записи так, как его находит gitleaks: регистр не важен, а при нескольких написаниях действует то,
-// что идёт первым по ASCII (замер gitleaks 8.30.1: `EXTEND` раньше `Extend`, `Extend` раньше `extend`;
-// остальные написания молча отбрасываются).
+// A record key as gitleaks finds it: case does not matter, and with several spellings the one that comes first in
+// ASCII wins (measured on gitleaks 8.30.1: `EXTEND` before `Extend`, `Extend` before `extend`;
+// the other spellings are silently dropped).
 function keyOf(table: Record<string, unknown>, name: string): unknown {
 	const key = Object.keys(table)
 		.filter((k) => k.toLowerCase() === name)
@@ -28,11 +28,11 @@ function keyOf(table: Record<string, unknown>, name: string): unknown {
 	return key === undefined ? undefined : table[key];
 }
 
-// Строки, которые gitleaks (viper, strconv.ParseBool) читает как булево; пустая строка — ложь.
+// Strings that gitleaks (viper, strconv.ParseBool) reads as a boolean; an empty string is false.
 const TRUE_STRINGS = new Set(['1', 't', 'T', 'TRUE', 'true', 'True']);
 const FALSE_STRINGS = new Set(['0', 'f', 'F', 'FALSE', 'false', 'False', '']);
 
-// Булево useDefault: boolean как есть, число — не ноль, строка — по ParseBool; иное — undefined.
+// A boolean useDefault: boolean as is, a number — not zero, a string — by ParseBool; anything else — undefined.
 function readBool(value: unknown): boolean | undefined {
 	if (value === undefined) return false;
 	if (typeof value === 'boolean') return value;
@@ -42,10 +42,10 @@ function readBool(value: unknown): boolean | undefined {
 	return FALSE_STRINGS.has(value) ? false : undefined;
 }
 
-// Засев gitleaks: канон подключён, когда extend.path указывает на канон-файл правил. useDefault = true
-// не годится и вместе с path: gitleaks такой конфиг не загружает. Ключи и булевы читаются как у
-// gitleaks (viper), по замеру этой фазы: регистр ключей не важен, useDefault может быть строкой или
-// числом, а непонятная строка или массив — конфиг, который gitleaks не загружает.
+// The gitleaks seed: the canon is connected when extend.path points to the canon rules file. useDefault = true
+// does not do, even together with path: gitleaks does not load such a config. Keys and booleans are read as
+// gitleaks (viper) does, as measured: key case does not matter, useDefault may be a string or a
+// number, and an unclear string or an array is a config that gitleaks does not load.
 function readGitleaks(text: string, command: string): string | undefined {
 	let data: unknown;
 	try {
@@ -68,7 +68,7 @@ function readGitleaks(text: string, command: string): string | undefined {
 	return `[extend] path must be "${GITLEAKS_CANON}" — without it the canon ruleset does not apply`;
 }
 
-// Записи extends верхнего уровня: строка — одна запись, массив — его строки, прочее — ни одной.
+// Entries of top-level extends: a string is one entry, an array is its strings, anything else is none.
 function readExtends(text: string, command: string): string[] | string {
 	const errors: ParseError[] = [];
 	const data: unknown = parse(text.replace(/^\uFEFF/, ''), errors, { allowTrailingComma: true });
@@ -94,15 +94,15 @@ function jsonSeed(pattern: RegExp, message: string): SeedCheck {
 	};
 }
 
-// Засев-модуль: канон подключён, когда пакет целиком стоит в статическом импорте или реэкспорте.
-// Подпуть, динамический импорт, require и импорт одних типов не считаются.
+// A module seed: the canon is connected when the whole package is in a static import or re-export.
+// A subpath, a dynamic import, require and a type-only import do not count.
 function moduleSeed(pkg: string, message: string): SeedCheck {
 	return (text, command) => {
 		let imports: ReturnType<Bun.Transpiler['scanImports']>;
 		try {
 			imports = new Bun.Transpiler({ loader: 'ts' }).scanImports(text);
 		} catch (error) {
-			// Несколько ошибок разбора приходят AggregateError без причины в тексте. BuildMessage — не Error.
+			// Several parse errors come as an AggregateError with no reason in the text. BuildMessage is not an Error.
 			const first: unknown = error instanceof AggregateError ? error.errors[0] : error;
 			const { message: reason } = first as { message: string };
 			return notParsed('TypeScript', firstLine(reason), command);
@@ -112,22 +112,22 @@ function moduleSeed(pkg: string, message: string): SeedCheck {
 	};
 }
 
-/** Чтение текста засева: undefined — канон подключён, строка — текст находки; command — команда канона. */
+/** Reads the seed text: undefined — the canon is connected, a string — the finding text; command — canon command. */
 export type SeedCheck = (text: string, command: string) => string | undefined;
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Чтение засева по его описанию из настроек канона. */
+/** Reading a seed by its description from the canon settings. */
 export function seedCheck(spec: SeedSpec): SeedCheck {
 	if (spec.kind === 'gitleaks') return readGitleaks;
 	if (spec.kind === 'module-import') return moduleSeed(spec.package, spec.message);
 	return jsonSeed(new RegExp(`(^|/)${escapeRegExp(spec.package)}/`), spec.message);
 }
 
-// Правило только для отчёта: засев на месте, но канон не подключает. Засевы — из настроек канона
-// (`rules.canon-not-extended.seeds`); идёт по файлам канона, не по ключам засевов: файла нет в каноне —
-// проверять нечего. Читаются сам засев и его замены из satisfiedBy, у которых есть своя запись в seeds.
-// Отсутствие засева сообщает file-missing. Имя команды в тексте находки — из настроек канона.
+// A report-only rule: the seed is in place but does not connect the canon. Seeds come from the canon settings
+// (`rules.canon-not-extended.seeds`); it walks the canon files, not the seed keys: a file not in the canon means
+// nothing to check. Read are the seed itself and its satisfiedBy substitutes that have their own entry in seeds.
+// A missing seed is reported by file-missing. The command name in the finding text comes from the canon settings.
 export function checkSeedExtends(
 	repo: Repo,
 	canon: Canon,
@@ -137,7 +137,7 @@ export function checkSeedExtends(
 	const findings: Finding[] = [];
 	for (const { dest, satisfiedBy = [] } of canon.files) {
 		for (const path of [dest, ...satisfiedBy]) {
-			// path — имя из канона: читается только собственное свойство, не ключ прототипа.
+			// path is a name from the canon: only an own property is read, not a prototype key.
 			const spec = Object.hasOwn(seeds, path) ? seeds[path] : undefined;
 			if (!spec || !repo.paths.has(path)) continue;
 			const read = seedCheck(spec);

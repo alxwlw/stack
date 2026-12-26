@@ -1,15 +1,15 @@
 import { isScalar } from 'yaml';
 
-// Правка текста вставками по смещениям: участок [start, end) исходного текста заменяется на text.
-// Модуль чистый и не знает ни правил, ни форматов: правила отдают списки вставок, применитель сливает
-// списки одного файла и вызывает spliceText один раз.
+// Editing text by insertions at offsets: the span [start, end) of the source text is replaced by text.
+// The module is pure and knows neither rules nor formats: rules return lists of insertions, the applier merges
+// the lists of one file and calls spliceText once.
 export interface TextEdit {
 	readonly start: number;
 	readonly end: number;
 	readonly text: string;
 }
 
-/** Текст с вставками; смещения — в исходном тексте, порядок в списке не важен. Пересечение — ошибка. */
+/** Text with insertions; offsets are in the source text, order in the list does not matter. An overlap is an error. */
 export function spliceText(text: string, edits: readonly TextEdit[]): string {
 	const sorted = edits.toSorted((a, b) => a.start - b.start || a.end - b.end);
 	let result = '';
@@ -22,12 +22,12 @@ export function spliceText(text: string, edits: readonly TextEdit[]): string {
 	return result + text.slice(cursor);
 }
 
-/** Номер строки (с 1), в которой лежит смещение. */
+/** The line number (from 1) the offset lies on. */
 export function lineOf(text: string, offset: number): number {
 	return text.slice(0, offset).split('\n').length;
 }
 
-/** Однострочный скаляр YAML без кавычек или в кавычках: его запись и место; undefined — сырой текст не равен записи. */
+/** A one-line YAML scalar, plain or quoted: its text and place; undefined — not one, or raw text differs from it. */
 export function scalarSpan(
 	value: unknown,
 	text: string,
@@ -39,8 +39,8 @@ export function scalarSpan(
 	if (typeof source !== 'string') return undefined;
 	const plain = value.type === 'PLAIN';
 	const start = value.range[0] + (plain ? 0 : 1);
-	// YAML-escape в двойных кавычках и `''` в одинарных: `source` короче сырого текста, замена по смещениям
-	// испортила бы строку. Сырое значение целиком — между кавычками или в пределах значения узла.
+	// YAML escapes in double quotes and `''` in single quotes: `source` is shorter than the raw text, and replacing by
+	// offsets would corrupt the string. The whole raw value is between the quotes or within the node's value.
 	const end = value.range[1] - (plain ? 0 : 1);
 	if (text.slice(start, end) !== source) return undefined;
 	return { source, start, plain };

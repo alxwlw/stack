@@ -1,7 +1,7 @@
-// Имена и параметры правил, которые канон называет в своих настройках (canon/settings.json).
-// Лист: из других модулей импортирует типы (FindingCode; параметры правил пинов) и таблицу ключей workflow
-// toolchain-pins.ts, которая сама не зависит от правил (canon-settings.ts импортирует этот файл, а модули правил — canon.ts).
-// Нарушение — дефект пакета канона: обычная Error с тем же префиксом, что у canon-settings.ts.
+// Names and parameters of the rules the canon names in its settings (canon/settings.json).
+// A leaf: imports from other modules are types (FindingCode; the pin rule parameters) and the table of workflow keys
+// of toolchain-pins.ts, which itself does not depend on rules (canon-settings.ts imports this file, rule modules
+// import canon.ts). A violation is a defect of the canon package: a plain Error, same prefix as canon-settings.ts.
 import type { ActionInputPin, ActionInputPinParams } from './action-input-pins.ts';
 import type { FindingCode } from './findings.ts';
 import {
@@ -11,7 +11,7 @@ import {
 	WORKFLOW_KEYS,
 } from './toolchain-pins.ts';
 
-// Группа правила включает правило `stack check`, файлов и каталогов не даёт.
+// A rule group turns on a rule of `check`, it brings no files or catalogs.
 export const RULE_GROUPS = ['peers', 'repo-rules', 'guardrails'] as const;
 export type RuleGroup = (typeof RULE_GROUPS)[number];
 
@@ -22,7 +22,7 @@ function bad(message: string): never {
 	throw new Error(`canon settings: ${message}`);
 }
 
-// Предлагаемые группы: порядок настроек сохраняется, порядок находок задаёт RULE_GROUPS.
+// Offered groups: the settings order is kept, RULE_GROUPS sets the order of findings.
 export function checkGroups(raw: unknown): RuleGroup[] {
 	const shape = '"groups" must be an array of rule group names';
 	if (!Array.isArray(raw)) return bad(shape);
@@ -40,7 +40,7 @@ export function checkGroups(raw: unknown): RuleGroup[] {
 	return out;
 }
 
-// Устаревшие группы: имя → причина; имя, совпадающее с предлагаемой группой, — дефект канона.
+// Deprecated groups: name → reason; a name matching an offered group is a canon defect.
 export function checkDeprecatedGroups(
 	raw: unknown,
 	offered: readonly RuleGroup[],
@@ -57,12 +57,12 @@ export function checkDeprecatedGroups(
 		}
 		out.push([name, reason]);
 	}
-	// fromEntries определяет собственное свойство: имя __proto__ из JSON не подменяет прототип.
+	// fromEntries defines an own property: the name __proto__ from JSON does not replace the prototype.
 	return Object.fromEntries(out);
 }
 
-// Правило вне групп: имя — код его находок. Канон включает правило ключом `rules` своих настроек;
-// порядок списка — порядок находок в check.
+// A rule outside groups: the name is the code of its findings. The canon turns a rule on with the `rules` key of its
+// settings; the order of the list is the order of findings in check.
 export const RULE_NAMES = [
 	'release-age',
 	'release-age-exclude',
@@ -81,8 +81,8 @@ export const RULE_NAMES = [
 ] as const satisfies readonly FindingCode[];
 export type RuleName = (typeof RULE_NAMES)[number];
 
-// Что правилу нужно от .prototools канона: null — ничего; [] — запись манифеста, которая пишет .prototools;
-// непустой список — и эту запись с названными пинами (engines-node: node). Полна по RuleName: правило без записи не компилируется.
+// What a rule needs from the canon's .prototools: null — nothing; [] — a manifest entry that writes .prototools;
+// a non-empty list — that entry with the named pins (engines-node: node). Complete over RuleName: else no compile.
 export const RULE_PINS: { readonly [K in RuleName]: readonly string[] | null } = {
 	'release-age': null,
 	'release-age-exclude': null,
@@ -100,19 +100,19 @@ export const RULE_PINS: { readonly [K in RuleName]: readonly string[] | null } =
 	'action-input-pin': null,
 };
 
-// То же для групп правил. guardrails — []: инструменты группы ищутся по .prototools, который пишет канон.
+// The same for rule groups. guardrails is []: the group's tools are found by the .prototools the canon writes.
 export const GROUP_PINS: { readonly [K in RuleGroup]: readonly string[] | null } = {
 	peers: null,
 	'repo-rules': null,
 	guardrails: [],
 };
 
-// Имя пакета npm: со scope или без; тем же образцом canon-settings.ts проверяет ownPackages.
+// An npm package name: with or without a scope; canon-settings.ts checks ownPackages with the same pattern.
 export const PACKAGE_NAME = /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 
 /**
- * Засев, который канон просит держать подключённым: gitleaks — встроенный вид, JSON — extends на пакет
- * пресета, модуль — статический импорт этого пакета.
+ * A seed the canon asks to keep connected: gitleaks is a built-in kind, JSON is extends on the preset
+ * package, module is a static import of that package.
  */
 export type SeedSpec =
 	| { readonly kind: 'gitleaks' }
@@ -121,7 +121,7 @@ export type SeedSpec =
 
 export type NoParams = Readonly<Record<string, never>>;
 
-/** Параметры правила по имени; полный по RuleName: имя без записи не компилируется. */
+/** Parameters of a rule by name; complete over RuleName: a name without an entry does not compile. */
 export interface RuleParams {
 	'release-age': { readonly minutes: number };
 	'release-age-exclude': NoParams;
@@ -139,7 +139,7 @@ export interface RuleParams {
 	'action-input-pin': ActionInputPinParams;
 }
 
-/** Включённые правила канона: имя → его параметры. */
+/** Enabled rules of the canon: name → its parameters. */
 export type RuleSettings = { readonly [K in RuleName]?: RuleParams[K] };
 
 type ParamsCheck = (raw: Record<string, unknown>, at: string) => RuleParams[RuleName];
@@ -246,8 +246,8 @@ function checkList<T>(
 	return raw.map((entry, i) => item(entry, `${at}[${i}]`));
 }
 
-// Повтор в списке отвергается: вторая запись на то же место или образ молча терялась бы (берётся первая)
-// или правила две правки одного тега. Место, повторяющее встроенное, — не повтор: встроенное берётся первым.
+// A repeat in the list is rejected: a second entry for the same place or image would be silently lost (the first is
+// taken) or would make two edits of one tag. A place repeating a built-in one is not a repeat: built-in goes first.
 function rejectRepeats<T>(list: readonly T[], at: string, key: (entry: T) => string): void {
 	const first = new Map<string, number>();
 	for (const [i, entry] of list.entries()) {
@@ -269,7 +269,7 @@ const siteKey = (site: PinSite): string =>
 				: [site.kind, site.action, site.input],
 	);
 
-// Ключи не добавляются, пока их нет в настройках: `{}` остаётся `{}`.
+// Keys are not added while the settings do not have them: `{}` stays `{}`.
 function checkToolchainPin(raw: Record<string, unknown>, at: string): ToolchainPinParams {
 	onlyKeys(raw, at, ['latest', 'sites', 'images']);
 	const out: { latest?: boolean; sites?: readonly PinSite[]; images?: readonly CatalogImage[] } =
@@ -320,7 +320,7 @@ function checkActionInputPins(raw: Record<string, unknown>, at: string): ActionI
 	return { pins };
 }
 
-// Вход, который читают оба правила, правили бы две вставки в одно место: это ошибка канона.
+// An input that both rules read would get two insertions into one place: this is a canon error.
 function rejectSharedInputs(rules: RuleSettings): void {
 	const { 'action-input-pin': own, 'toolchain-pin': toolchain } = rules;
 	if (own === undefined || toolchain === undefined) return;
@@ -393,7 +393,7 @@ const PARAMS_CHECKS: {
 	'action-input-pin': checkActionInputPins,
 };
 
-// Включённые правила: имя из RULE_NAMES → объект параметров (пустой законен, если параметров нет).
+// Enabled rules: a name from RULE_NAMES → a parameter object (an empty one is legal when there are no parameters).
 export function checkRules(raw: unknown): RuleSettings {
 	if (!isRecord(raw)) return bad('"rules" must be an object');
 	const out: Record<string, unknown> = {};
@@ -405,7 +405,7 @@ export function checkRules(raw: unknown): RuleSettings {
 		}
 		const at = `rules.${name}`;
 		if (!isRecord(params)) return bad(`"${at}" must be an object`);
-		// TS не связывает ключ таблицы с типом проверки (коррелированный union): имя проверено выше.
+		// TS does not tie the table key to the check type (a correlated union): the name is checked above.
 		out[name] = (PARAMS_CHECKS[name as RuleName] as ParamsCheck)(params, at);
 	}
 	rejectSharedInputs(out);
