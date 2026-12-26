@@ -8,7 +8,7 @@ import { BARE, fakeBin, protoBin, repoDir, UNMET_PEER_LOCK } from '../../engine/
 import { baselineDir, checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 
 // Приёмка группы peers на боевом adapter: pnpmPeers получает testEnv(env), pnpm — настоящий из пина
-// или подставной скрипт на PATH. Команда идёт функциями, что зовёт обработчик, без процесса cli.ts.
+// или подставной скрипт на PATH. Команда идёт функциями, что зовёт обработчик, без процесса cli.mjs.
 
 // Репо после init --with peers и sync; lock — текст pnpm-lock.yaml, null — лока нет.
 function peersRepo(lock: string | null): string {

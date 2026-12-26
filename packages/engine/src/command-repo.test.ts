@@ -7,7 +7,7 @@ import { BARE, gitRepo, isolateGitConfig, repoDir, runStack } from './testkit.ts
 import { ACME_CANON } from './testkit-acme.ts';
 
 // Команды на каталоге: функция команды на подставных портах, файлы пишет настоящий код. Окружение —
-// только то, что тест передал; процесс cli.ts не запускается (сквозной набор — cli.test.ts).
+// только то, что тест передал; процесс cli.mjs не запускается (сквозной набор — cli.test.ts).
 const TOKEN_ENV = { GH_TOKEN: 'secret-token', STACK_APP_SLUG: 'acme-bot' };
 const WEB_REPO = { ...BARE, '.acme.jsonc': '{ "profile": "web" }' };
 
@@ -117,8 +117,8 @@ test('неизвестный флаг — код 2, без необработа�
 	const r = await runStack(['sync', '--bogus'], dir, { canon: ACME_CANON });
 	expect(r.code).toBe(2);
 	expect(r.err).toContain('bogus');
-	// В процессе — «строка ошибки одна и без пути»: стектрейс с cli.ts здесь невозможен, утверждение держит форму.
-	expect(r.err).not.toContain('cli.ts');
+	// В процессе — «строка ошибки одна и без пути»: стектрейс с cli.mjs здесь невозможен, утверждение держит форму.
+	expect(r.err).not.toContain('cli.mjs');
 });
 
 test('init с несуществующим --repo — код 2, без стектрейса', async () => {
@@ -128,7 +128,7 @@ test('init с несуществующим --repo — код 2, без стек�
 	});
 	expect(r.code).toBe(2);
 	expect(r.err).toBe(`--repo does not exist: ${missing}\n`);
-	expect(r.err).not.toContain('cli.ts');
+	expect(r.err).not.toContain('cli.mjs');
 	expect(r.err).not.toContain('ENOENT');
 });
 
@@ -154,7 +154,7 @@ test('check и sync с опечаткой в with — код 2, ошибка н�
 		const r = await runStack([command], dir, { canon: ACME_CANON });
 		expect(r.code).toBe(2);
 		expect(r.err).toContain('unknown group "moon-task"');
-		expect(r.err).not.toContain('cli.ts');
+		expect(r.err).not.toContain('cli.mjs');
 	}
 });
 

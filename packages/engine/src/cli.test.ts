@@ -17,10 +17,10 @@ test('вход: argv доходит до функции команды, код �
 	const usage = runAcme(['sync', '--bogus', '--repo', dir], dir);
 	expect({ code: usage.code, out: usage.out }).toStrictEqual({ code: 2, out: '' });
 	expect(usage.err).toStartWith("Unknown option '--bogus'");
-	expect(usage.err).not.toContain('cli.ts');
+	expect(usage.err).not.toContain('cli.mjs');
 }, 60_000);
 
-// Фальшивые бинари на PATH: адаптеры процессов и gh проверяются настоящим cli.ts без сети.
+// Фальшивые бинари на PATH: адаптеры процессов и gh проверяются настоящим cli.mjs без сети.
 const TOKEN_ENV = { GH_TOKEN: 'secret-token', STACK_APP_SLUG: 'acme-bot' };
 
 const WEB_REPO_NO_PKG = { '.acme.jsonc': '{ "profile": "web" }' };

@@ -111,12 +111,9 @@ const readWithoutOwnFiles = (file: string): string => {
 	return text;
 };
 
-test.each(ENGINE_SOURCES.filter((f) => f !== 'cli.ts'))(
-	'%s не знает своего места на диске',
-	(file) => {
-		expect(readWithoutOwnFiles(file).match(new RegExp(OWN_PLACE, 'g')) ?? []).toStrictEqual([]);
-	},
-);
+test.each(ENGINE_SOURCES)('%s не знает своего места на диске', (file) => {
+	expect(readWithoutOwnFiles(file).match(new RegExp(OWN_PLACE, 'g')) ?? []).toStrictEqual([]);
+});
 
 test.each([
 	"join(dirname(fileURLToPath(import.meta.url)), '..', 'canon')",

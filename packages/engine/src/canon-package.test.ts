@@ -72,11 +72,11 @@ test.each([
 	['dependencies массивом', { ...TEST_PACKAGE_JSON, dependencies: [] }, DEPS_SHAPE],
 	['версия зависимости числом', { ...TEST_PACKAGE_JSON, dependencies: { x: 1 } }, DEPS_SHAPE],
 	['нет bin', { ...TEST_PACKAGE_JSON, bin: undefined }, BIN_SHAPE],
-	['bin строкой', { ...TEST_PACKAGE_JSON, bin: 'src/cli.ts' }, BIN_SHAPE],
+	['bin строкой', { ...TEST_PACKAGE_JSON, bin: 'src/cli.mjs' }, BIN_SHAPE],
 	['bin с числом', { ...TEST_PACKAGE_JSON, bin: { stack: 1 } }, BIN_SHAPE],
 	[
 		'bin без команды настроек',
-		{ ...TEST_PACKAGE_JSON, bin: { other: 'src/cli.ts' } },
+		{ ...TEST_PACKAGE_JSON, bin: { other: 'src/cli.mjs' } },
 		'canon package: "bin" has no "stack" command, which "command" in the canon settings names',
 	],
 ])('package.json пакета канона: %s — ошибка', (_name, manifest, message) => {
