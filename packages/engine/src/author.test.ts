@@ -54,15 +54,32 @@ async function run(argv: string[], cwd = tree({}), env: NodeJS.ProcessEnv = {}) 
 	return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
+const GENERAL_HELP = `Usage: stack-engine <command> [options]
+
+Releases a canon repository; run it from the root of the repository.
+
+Commands:
+  version       write one version into every package
+  sync-version  carry the version of the packages into the rest
+  check-tag     refuse a tag that disagrees with a package
+  publish       publish the packages and wait for the registry
+
+Options:
+  -h, --help  show this help; "stack-engine <command> --help" describes a command
+  --version   print the name and the version of the engine`;
+
+// Конец справки команды: флаги и коды выхода.
+const tail = (...exits: string[]) =>
+	`\n\nOptions:\n  -h, --help  show this help\n\nExit codes:\n${exits.map((e, code) => `  ${code}  ${e}`).join('\n')}`;
+const WRITTEN = ['the versions are written', 'the version could not be written', 'usage error'];
+
 describe('справка и аргументы', () => {
 	const COMMANDS = ['version', 'sync-version', 'check-tag', 'publish'];
 
 	test.each([['--help'], ['-h']])('%s — общая справка в stdout, код 0', async (flag) => {
 		const r = await run([flag]);
 		expect({ code: r.code, err: r.err }).toStrictEqual({ code: 0, err: '' });
-		expect(r.out).toStartWith('Usage: stack-engine <command> [options]\n');
-		for (const name of COMMANDS) expect(r.out).toContain(`\n  ${name}`);
-		expect(r.out).toContain('--version');
+		expect(r.out).toBe(GENERAL_HELP);
 	});
 
 	test('без аргументов — та же справка в stderr, код 2', async () => {
@@ -74,17 +91,34 @@ describe('справка и аргументы', () => {
 	test('publish --help — справка команды в stdout, код 0, реестр и дерево не читаются', async () => {
 		const r = await run(['publish', '--help']);
 		expect({ code: r.code, err: r.err }).toStrictEqual({ code: 0, err: '' });
-		expect(r.out).toStartWith('Usage: stack-engine publish\n');
+		expect(r.out).toStartWith('Usage: stack-engine publish\n\nPublishes every package of');
 		expect(r.out).toContain('publishConfig.registry');
-		expect(r.out).toContain('NPM');
-		expect(r.out).toContain('Exit codes:\n  0  every version is in the registry\n  1  ');
+		expect(r.out).toContain('Needs NPM');
+		expect(r.out).toEndWith(
+			tail(
+				'every version is in the registry',
+				'a package is not published or not served',
+				'usage error',
+			),
+		);
 	});
 
-	test('справка команды с аргументом называет его', async () => {
-		expect((await run(['version', '-h'])).out).toStartWith('Usage: stack-engine version <X.Y.Z>\n');
-		expect((await run(['check-tag', '--help'])).out).toStartWith(
-			'Usage: stack-engine check-tag <tag>\n',
-		);
+	test.each<[string, string, string[]]>([
+		['version', 'version <X.Y.Z>', WRITTEN],
+		['sync-version', 'sync-version', WRITTEN],
+		[
+			'check-tag',
+			'check-tag <tag>',
+			[
+				'every package has that version',
+				'a version differs, or the tag is not a version tag',
+				'usage error',
+			],
+		],
+	])('справка %s: вызов, описание и коды выхода', async (name, usageLine, exits) => {
+		const { out } = await run([name, '-h']);
+		expect(out).toStartWith(`Usage: stack-engine ${usageLine}\n\n`);
+		expect(out).toEndWith(tail(...exits));
 	});
 
 	test('неизвестная команда — код 2 со списком команд', async () => {
@@ -159,6 +193,26 @@ const canonFiles = (dir: string, catalogs: unknown = {}) => ({
 	[`packages/${dir}/canon/settings.json`]: { command: 'acme' },
 	[`packages/${dir}/canon/catalogs.json`]: catalogs,
 	[`packages/${dir}/package.json`]: { name: `@acme/${dir}`, version: '1.0.0' },
+});
+
+describe('команды на дереве репозитория', () => {
+	const repo = () => tree({ 'packages/lib/package.json': { name: '@acme/lib', version: '1.0.0' } });
+
+	test('check-tag: своя версия — код 0, чужая — код 1', async () => {
+		const root = repo();
+		expect(await run(['check-tag', 'v1.0.0'], root)).toStrictEqual({ code: 0, out: '', err: '' });
+		expect(await run(['check-tag', 'v2.0.0'], root)).toStrictEqual({
+			code: 1,
+			out: '',
+			err: 'tag v2.0.0; package versions: lib=1.0.0',
+		});
+	});
+
+	test('sync-version: версия манифестов записывается обратно, код 0', async () => {
+		const root = repo();
+		expect(await run(['sync-version'], root)).toStrictEqual({ code: 0, out: '', err: '' });
+		expect(releasePackages(root).map((p) => p.version)).toStrictEqual(['1.0.0']);
+	});
 });
 
 describe('пакет канона', () => {
@@ -243,6 +297,7 @@ describe('реестр пакета', () => {
 		['не адрес', 'r.example'],
 		['число', 7],
 		['null', null],
+		['массив с адресом', ['https://r.example']],
 	])('publishConfig.registry — %s: ошибка, а не публикация в npm', (_name, registry) => {
 		const root = tree({ 'packages/a/package.json': { publishConfig: { registry } } });
 		expect(() => releasePackages(root)).toThrow(
@@ -316,11 +371,15 @@ describe('publish в свой реестр', () => {
 		const npm = join(root, 'npm.js');
 		writeFileSync(
 			npm,
-			`require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + '\\n');\n`,
+			`require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify([...process.argv.slice(2), process.env.ACME_MARK]) + '\\n');\n`,
 		);
 		const npmrc = join(root, 'npmrc');
 		writeFileSync(npmrc, `//127.0.0.1:${server.port}/own/:_authToken=secret\n`);
-		const r = await run(['publish'], root, testEnv({ NPM: npm, NPM_CONFIG_USERCONFIG: npmrc }));
+		const r = await run(
+			['publish'],
+			root,
+			testEnv({ NPM: npm, NPM_CONFIG_USERCONFIG: npmrc, ACME_MARK: 'из входа' }),
+		);
 		const published = existsSync(log) ? readFileSync(log, 'utf8') : '';
 		return { ...r, published };
 	}
@@ -329,7 +388,8 @@ describe('publish в свой реестр', () => {
 		status = 200;
 		const r = await publish();
 		expect({ code: r.code, err: r.err }).toStrictEqual({ code: 0, err: '' });
-		expect(r.published).toBe('["publish"]\n');
+		// Окружение npm — то, что пришло командой, а не окружение процесса теста.
+		expect(r.published).toBe('["publish","из входа"]\n');
 		expect(asked).toStrictEqual([
 			'GET /own/@acme%2fa Bearer secret',
 			'GET /own/@acme%2fa Bearer secret',
