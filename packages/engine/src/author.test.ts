@@ -151,6 +151,20 @@ describe('справка и аргументы', () => {
 		);
 	});
 
+	test('справка rollout называет файл workflow, переменные окружения и запрет --list в Actions', async () => {
+		const text = (await run(['rollout', '-h'])).out.replaceAll('\n', ' ');
+		expect(text).toContain(
+			'Dispatches "<command>-sync.yml", named after the command of the canon,',
+		);
+		expect(text).toContain(
+			'Needs STACK_BOT_APP_ID and STACK_BOT_PRIVATE_KEY in the environment, and VERSION',
+		);
+		expect(text).toContain('ROLLOUT_WAVE_SIZE and ROLLOUT_WAVE_PAUSE_MINUTES');
+		expect(text).toContain(
+			'--list is the one mode that prints repository names, and it does not run in Actions.',
+		);
+	});
+
 	test('неизвестная команда — код 2 со списком команд', async () => {
 		expect(await run(['nope'])).toStrictEqual({
 			code: 2,
