@@ -1,5 +1,9 @@
 # @alxwlw/repo-rules
 
+## 1.26.0
+
+No changes in this release.
+
 ## 1.25.0
 
 No changes in this release.

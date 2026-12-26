@@ -1,5 +1,71 @@
 # @alxwlw/stack
 
+## 1.26.0
+
+### Minor Changes
+
+- 9f8c022: Two new opt-in file groups for the `node` profile, both synced verbatim.
+
+  `deploy` puts `scripts/ci/deploy-env.sh` in place: it re-points the floating tags of the images at the build of a
+  commit and then moves the `env/<production|staging>` branch to that commit. See
+  [Environment branch](https://github.com/alxwlw/stack#environment-branch).
+
+  `healthcheck` puts `scripts/healthcheck.mjs` in place: the container healthcheck that asks Redis for the readiness key
+  `sg:service:healthy:<name>`. The repository installs `ioredis` itself; the script is written for `ioredis` 6, and
+  with an older one the output stays as clean but the reason may be another code. See
+  [Readiness key](https://github.com/alxwlw/stack#readiness-key).
+
+  A repository that enables a group and already has its own file at that path: `sync` overwrites it with the canon's
+  file, so compare the two first. A healthcheck of your own may differ in behaviour: this one goes to `localhost` when
+  neither `REDIS_URL` nor `REDIS_HOST` is set, exits `2` without a service name and sets no deadline on a reply, so keep
+  a `--timeout` on the container healthcheck. It sends `REDIS_PASSWORD` only together with `REDIS_USERNAME`: for a Redis
+  that has only `requirepass`, set `REDIS_USERNAME=default` or `REDIS_URL`.
+  The script prints its own lines only, so that the address, the user and the password stay out of the health log: a
+  check that could not ask Redis prints `healthcheck error: <reason>` with a fixed text or an error code, and a refused
+  `SELECT` prints `healthcheck warning: …`. A healthcheck of your own that printed the message of an error now prints a
+  code. Percent-encode the user and the password in `REDIS_URL`: a URL that does not parse ends with code `1` and
+  `healthcheck error: REDIS_URL is not a valid URL`.
+
+  `sync` does not set the executable bit, so call the files through `bash`, `node` or `bun`. Without the new groups
+  nothing changes.
+
+- bfd2011: A new opt-in group `renovate-post-sync` for the `node` and `contracts` profiles. It puts
+  `.github/workflows/renovate-post-sync.yml` in place: on every push to a `renovate/**` branch it runs the
+  repository's `stack:post-sync` script and commits what the script changed. The script runs in a job without a write
+  token; a second job, which runs no code of the branch, pushes the commit and refuses a change under `.github/`. See
+  [Post-sync on Renovate branches](https://github.com/alxwlw/stack#post-sync-on-renovate-branches).
+
+  It needs the `stack:post-sync` script in the root `package.json` and the GitHub App Renovate runs under, secrets
+  `RENOVATE_APP_ID` and `RENOVATE_APP_PRIVATE_KEY`, with `Contents: write`.
+
+  A repository that enables the group and already has its own file at that path: `sync` overwrites it with the
+  canon's file, so compare the two first. Without the group nothing changes.
+
+  Enable the group once the `v1` tag has moved to this release: until then `renovate-post-sync.yml@v1` does not exist
+  and the workflow is invalid.
+
+- 0aa4e34: The setup action takes a new input, `git-identity` (default `'false'`): with `'true'` git gets the user `ci`
+  `<ci@example.invalid>` and the default branch `main` for that job only, without a write to `~/.gitconfig`.
+
+  The action also installs the proto version that `.prototools` pins (`proto = "x.y.z"`) instead of the latest one.
+  Once `v1` moves, this reaches every job on the setup action and on the reusable `check.yml`, `gates.yml` and
+  `sync.yml`. See [CI](https://github.com/alxwlw/stack#ci).
+
+- 1206c5d: A new action, `alxwlw/stack/.github/actions/sidecar@v1`: one step starts a container next to a job (Postgres, Redis,
+  MinIO), waits until it is ready, hands over `host` and `port`, and removes the container at the end of the job, a
+  failed or cancelled one included. It works on a runner that itself runs in a container, with the Docker that runs
+  that container, and on a runner on the machine. Nothing changes for a workflow that does not call it. See
+  [Service containers](https://github.com/alxwlw/stack#service-containers).
+
+### Patch Changes
+
+- d316b8a: The Renovate preset `night.json5` now sets `updateNotScheduled: false`. Before, the window held back only new branches:
+  open ones were still rebuilt by a run outside it, so their CI took the runners during the day. An open PR that gets a
+  conflict now waits for the night, or for the rebase checkbox in the PR. Vulnerability PRs ignore the window as before.
+- Updated dependencies [7627705]
+  - @alxwlw/stack-engine@1.26.0
+  - @alxwlw/repo-rules@1.26.0
+
 ## 1.25.0
 
 ### Minor Changes

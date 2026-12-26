@@ -1,5 +1,13 @@
 # @alxwlw/stack-engine
 
+## 1.26.0
+
+### Patch Changes
+
+- 7627705: `stack init` writes `with` one group per line when the single line would be longer than 100 columns, so that the new
+  `.stack.jsonc` passes `oxfmt --check`.
+- @alxwlw/repo-rules@1.26.0
+
 ## 1.25.0
 
 ### Minor Changes
