@@ -344,8 +344,9 @@ test('без области свой пакет — точное имя', () => 
 });
 
 test('render: метка заменяется, приставка секрета не съедает подчёркивание, незнакомая метка — ошибка', () => {
-	expect(render('__NAME__: __NAME___KEY', { name: 'A_B' })).toBe('A_B: A_B_KEY');
-	expect(() => render('__OTHER__', { name: 'x' })).toThrow(
+	const values = { owner: 'acme', prefix: 'A_B' };
+	expect(render('__OWNER__/app: __PREFIX___KEY', values)).toBe('acme/app: A_B_KEY');
+	expect(() => render('__OTHER__', values)).toThrow(
 		'the template has no value for __OTHER__',
 	);
 	expect(() => render('__SCOPE__', { scope: undefined })).toThrow(

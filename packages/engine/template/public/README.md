@@ -6,7 +6,7 @@ in each connected repository.
 
 The canon itself is `packages/canon/canon`: the files in `files/`, where each one goes in `manifest.json`, versions of
 packages in `catalogs.json`, rules in `settings.json`. After a change there run `pnpm exec stack-engine schema`: it
-rewrites the schema of `.__COMMAND__.jsonc`, the config file of a connected repository, and CI compares it.
+rewrites the JSON schema of the config file that a connected repository gets, and CI compares it.
 
 The steps below lead to the first release and the first connected repository. You need git, Node, pnpm, Bun and the
 [GitHub CLI](https://cli.github.com), signed in with `gh auth login`. With [proto](https://moonrepo.dev/proto)
