@@ -105,6 +105,20 @@ describe('publishChanges: устаревшие sync-PR', () => {
 		expect(remoteHeads(remote)).not.toContain('refs/heads/acme/v1.0.0\n');
 	});
 
+	test('команда acme, коммитить нечего: PR бота с ветки acme/v1.0.0 закрывается', async () => {
+		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
+		pushBranch(dir, 'acme/v1.0.0');
+		const { github, open, closed } = fakeGitHub({}, [
+			{ ...botPr(21, '1.0.0'), head: 'acme/v1.0.0' },
+		]);
+		const r = await run(opts13(dir, { command: 'acme' }), github);
+		expect(r.code, r.err.join('\n')).toBe(0);
+		expect(r.out[0]).toBe('canon already applied, nothing to commit');
+		expect(closed.map(([n]) => n)).toStrictEqual([21]);
+		expect(open).toStrictEqual([]);
+		expect(remoteHeads(remote)).not.toContain('refs/heads/acme/v1.0.0\n');
+	});
+
 	test('повторный запуск той же версии ничего не закрывает', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
