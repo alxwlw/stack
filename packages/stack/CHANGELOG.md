@@ -1,5 +1,27 @@
 # @alxwlw/stack
 
+## 1.28.0
+
+### Minor Changes
+
+- 41777b9: The names of the sync branch, the post-sync hook and the sync workflow come from the command of the canon: `<command>/v<version>`, `<command>:post-sync`. A command is lower-case letters, digits and single hyphens, starting with a letter. The reusable `renovate-post-sync.yml` takes an input `command` (default `stack`). Nothing changes for the command `stack`.
+- bfd0242: `renovate-post-sync.yml` takes an optional input `registry-scope` (with `registry`) and hands it to the setup action, so the hook of a canon that lives in a private registry under its own scope installs it from there.
+- 6174872: A canon may live in a private registry. The setup action takes an input `registry-scope` (with `registry`) and writes the registry of that scope into the npmrc of the job, so `bunx` finds the packages there. The wait for a published version asks the registry that npmrc names, with its token, and sends the token to the origin of that registry only.
+- 6919020: The reusable workflows `check.yml` and `sync.yml` serve another canon. Both take `package` (the canon package `bunx` runs) and `registry-scope` (the scope of that package in a private registry); `check.yml` also takes `command` and `config`. The defaults are `@alxwlw/stack`, `stack` and `.stack.jsonc`, so callers need no change.
+
+### Patch Changes
+
+- Updated dependencies [4cebd40]
+- Updated dependencies [6fff5fa]
+- Updated dependencies [cff0cf4]
+- Updated dependencies [b4972ac]
+- Updated dependencies [3086aae]
+- Updated dependencies [2dcd2b8]
+- Updated dependencies [c5a052d]
+- Updated dependencies [876e87e]
+  - @alxwlw/stack-engine@1.28.0
+  - @alxwlw/repo-rules@1.28.0
+
 ## 1.27.0
 
 ### Minor Changes

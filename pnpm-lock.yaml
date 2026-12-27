@@ -249,7 +249,7 @@ importers:
   packages/engine:
     dependencies:
       '@alxwlw/repo-rules':
-        specifier: 1.27.0
+        specifier: 1.28.0
         version: link:../repo-rules
       json5:
         specifier: ^2.2.3
@@ -277,7 +277,7 @@ importers:
         version: 3.3.1
     devDependencies:
       '@alxwlw/stack-engine':
-        specifier: 1.27.0
+        specifier: 1.28.0
         version: link:../engine
       oxlint:
         specifier: catalog:dev
@@ -291,10 +291,10 @@ importers:
   packages/stack:
     dependencies:
       '@alxwlw/repo-rules':
-        specifier: 1.27.0
+        specifier: 1.28.0
         version: link:../repo-rules
       '@alxwlw/stack-engine':
-        specifier: 1.27.0
+        specifier: 1.28.0
         version: link:../engine
     devDependencies:
       ioredis:
@@ -313,7 +313,7 @@ importers:
   packages/tsconfig:
     devDependencies:
       '@alxwlw/stack-engine':
-        specifier: 1.27.0
+        specifier: 1.28.0
         version: link:../engine
       '@types/bun':
         specifier: catalog:dev
