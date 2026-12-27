@@ -3,6 +3,14 @@ import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 // The fields of a workflow or composite action step that decide how it is run.
 export type WorkflowStep = { run?: string; shell?: string };
 
+// The `concurrency` of a workflow in which a new push to a pull request cancels the previous run and a push to a
+// branch does not.
+export const PR_CANCEL_CONCURRENCY = {
+	group:
+		"${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}",
+	'cancel-in-progress': "${{ github.event_name == 'pull_request' }}",
+};
+
 // Runs the `run:` of a step with the flags of the runner: without `shell:` the runner calls `bash -e {0}`, with
 // `shell: bash` it calls `bash --noprofile --norc -eo pipefail {0}`. One difference: the script goes through `-c`,
 // not as a file. Only a workflow step can lack `shell:`: in a composite action GitHub requires it on every step

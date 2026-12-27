@@ -1,5 +1,6 @@
 // Сверка вызова reusable workflow или action с договором цели: входы и секреты (callProblems) и права (excess). Одна на
-// свои workflow, канон владельца и репозиторий, который пишет `stack-engine create`.
+// свои workflow, канон владельца и репозиторий, который пишет `stack-engine create`. Здесь же — свои workflow репозитория
+// и вызовы в них.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -43,10 +44,15 @@ type ActionManifest = { inputs?: Contract['inputs'] };
 
 export type Workflow = {
 	on?: string | string[] | { workflow_call?: Partial<Contract> | null } | null;
+	permissions?: Perms;
+	concurrency?: unknown;
 	jobs?: Record<
 		string,
 		{
 			uses?: string;
+			permissions?: Perms;
+			concurrency?: unknown;
+			'timeout-minutes'?: unknown;
 			with?: Record<string, unknown>;
 			env?: Record<string, unknown>;
 			secrets?: Record<string, unknown> | string;
@@ -94,6 +100,20 @@ export function callsOf(from: string, text: string): Call[] {
 		return calls;
 	});
 }
+
+// Свои workflow репозитория: путь от корня → текст, по алфавиту. Пустой обход — ошибка: проверки над ним прошли бы
+// молча.
+export function ownWorkflows(): Map<string, string> {
+	const paths = [...new Bun.Glob(`${WORKFLOWS}*.{yml,yaml}`).scanSync({ cwd: ROOT })].toSorted();
+	if (paths.length === 0) throw new Error(`no workflow under ${WORKFLOWS}`);
+	return new Map(paths.map((p) => [p, readFileSync(join(ROOT, p), 'utf8')]));
+}
+
+export const ownCalls = (): Call[] => [...ownWorkflows()].flatMap(([p, text]) => callsOf(p, text));
+
+// Разобранный свой workflow по имени файла; нет такого — пустой документ.
+export const ownWorkflow = (name: string): Workflow =>
+	parseYaml(ownWorkflows().get(`${WORKFLOWS}${name}`) ?? '') as Workflow;
 
 export function workflowCallOf(on: Workflow['on']): Partial<Contract> | null {
 	return on != null && typeof on === 'object' && !Array.isArray(on)

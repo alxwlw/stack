@@ -1,13 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { readCanonSource } from '@alxwlw/stack-engine/internal/canon.ts';
-import { syncWorkflow } from '@alxwlw/stack-engine/internal/names.ts';
-import { dispatchRequest } from '@alxwlw/stack-engine/internal/rollout.ts';
-import { ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
+import { ROOT } from '../packages/engine/src/testkit.ts';
 import {
 	ACTION_USES,
 	ACTIONS,
@@ -17,55 +14,19 @@ import {
 	type Contract,
 	contractOf,
 	declaresWorkflowCall,
+	ownCalls,
+	ownWorkflows,
 	type Workflow,
 	workflowCallOf,
 	WORKFLOWS,
-} from '../../../tests/testkit-calls.ts';
-import { canonFile, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
+} from './testkit-calls.ts';
 
-// Вызов reusable workflow стека должен укладываться в on.workflow_call цели: иначе у потребителя
-// workflow падает при запуске. Таблицу вызовов строит обход файлов (корень + канон-файлы), а не список
-// в тесте: новый `uses:` попадает под проверку сам. Таблица держит и вызовы своего action из шагов:
-// actionlint сверяет входы локального `./.github/actions/…`, но молчит на `alxwlw/stack/.github/actions/…@v1`,
-// а именно такой вызов исполняет потребитель.
-const rootFiles = [...new Bun.Glob(`${WORKFLOWS}*.yml`).scanSync({ cwd: ROOT })].toSorted();
-const rootCalls = rootFiles.flatMap((f) => callsOf(f, readFileSync(join(ROOT, f), 'utf8')));
-const canonEntries = readCanonSource(OWNER_CANON).entries.filter((e) =>
-	e.dest.startsWith(WORKFLOWS),
-);
-const canonCalls = canonEntries.flatMap((e) => callsOf(`canon:${e.src}`, e.content));
-const calls = [...rootCalls, ...canonCalls];
-
-test('обход находит вызовы reusable workflow и своего action', () => {
-	expect(calls.length).toBeGreaterThanOrEqual(5);
-	const pairs = calls.map((c) => [c.from, c.target]);
-	for (const pair of [
-		['canon:files/workflow-renovate.yml', '.github/workflows/renovate.yml'],
-		['canon:files/workflow-renovate-post-sync.yml', '.github/workflows/renovate-post-sync.yml'],
-		['.github/workflows/renovate-post-sync.yml', '.github/actions/setup/action.yml'],
-		['canon:files/workflow-stack-sync.yml', '.github/workflows/sync.yml'],
-		['canon:files/workflow-stack-check.yml', '.github/workflows/check.yml'],
-		['canon:files/workflow-stack-check-infra.yml', '.github/workflows/check.yml'],
-		['.github/workflows/renovate-self.yml', '.github/workflows/renovate.yml'],
-		['.github/workflows/check.yml', '.github/actions/setup/action.yml'],
-		['.github/workflows/sync.yml', '.github/actions/setup/action.yml'],
-		['.github/workflows/gates.yml', '.github/actions/setup/action.yml'],
-		['.github/workflows/ci.yml', '.github/actions/setup/action.yml'],
-		['.github/workflows/publish.yml', '.github/actions/setup/action.yml'],
-		['.github/workflows/publish.yml', '.github/workflows/canon-publish.yml'],
-		['.github/workflows/rollout.yml', '.github/workflows/canon-rollout.yml'],
-		['.github/workflows/canon-publish.yml', '.github/actions/setup/action.yml'],
-		['.github/workflows/canon-publish.yml', '.github/actions/canon-publish/action.yml'],
-		['.github/workflows/canon-publish-registry.yml', '.github/actions/setup/action.yml'],
-		['.github/workflows/canon-publish-registry.yml', '.github/actions/canon-publish/action.yml'],
-		['.github/workflows/canon-rollout.yml', '.github/actions/setup/action.yml'],
-	]) {
-		expect(pairs).toContainEqual(pair);
-	}
-	// Пол: вызовы своих action из шагов, что уже стоят (ci 13, три canon-* 5, check, gates, publish, renovate-post-sync и
-	// sync по одному); новые его только поднимают.
-	expect(calls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(23);
-});
+// Свой вызов reusable workflow и своего action должен укладываться в контракт цели: иначе workflow падает при запуске.
+// Таблицу вызовов строит обход файлов, а не список в тесте: новый `uses:` попадает под проверку сам. Вызовы
+// канон-файлов — в cross-workflow-calls.test.ts.
+const rootFiles = [...ownWorkflows().keys()];
+const rootCalls = ownCalls();
+const calls = rootCalls;
 
 describe('вызовы в рамках контракта цели', () => {
 	test.each(
@@ -76,12 +37,6 @@ describe('вызовы в рамках контракта цели', () => {
 	)('%s', (_name, call) => {
 		expect(callProblems(call, contractOf(call.target))).toEqual([]);
 	});
-});
-
-test('канон-файлы зовут reusable workflow стека на @v1', () => {
-	expect(canonCalls.length).toBeGreaterThan(0);
-	for (const c of canonCalls)
-		expect({ from: c.from, ref: c.ref }).toEqual({ from: c.from, ref: 'v1' });
 });
 
 test('reusable workflow стека зовёт свой action по alxwlw/stack/…@v1: ./ у потребителя — его репозиторий', () => {
@@ -100,47 +55,6 @@ test('reusable workflow стека зовёт свой action по alxwlw/stack/
 	expect(stepCalls.length).toBeGreaterThan(0);
 	for (const c of stepCalls)
 		expect({ from: c.from, ref: c.ref }).toEqual({ from: c.from, ref: 'v1' });
-});
-
-test('проводка канон-файлов: токен Renovate и базовая ветка sync', () => {
-	const job = (src: string, name: string) =>
-		(parseYaml(canonEntries.find((e) => e.src === src)?.content ?? '') as Workflow).jobs?.[name];
-	// Без token: Renovate идёт только под GitHub App, PAT владельца в вызов не передаётся.
-	expect(job('files/workflow-renovate.yml', 'renovate')?.secrets).toEqual({
-		'app-id': '${{ secrets.RENOVATE_APP_ID }}',
-		'app-private-key': '${{ secrets.RENOVATE_APP_PRIVATE_KEY }}',
-		'registry-token': '${{ secrets.STACK_REGISTRY_TOKEN }}',
-	});
-	const self = (
-		parseYaml(readFileSync(join(ROOT, WORKFLOWS, 'renovate-self.yml'), 'utf8')) as Workflow
-	).jobs?.renovate;
-	expect(self?.secrets).toEqual({
-		'app-id': '${{ secrets.RENOVATE_APP_ID }}',
-		'app-private-key': '${{ secrets.RENOVATE_APP_PRIVATE_KEY }}',
-	});
-	for (const [src, name] of [
-		['files/workflow-stack-check.yml', 'check'],
-		['files/workflow-stack-sync.yml', 'sync'],
-		['files/workflow-renovate.yml', 'renovate'],
-	] as const) {
-		expect(job(src, name)?.with?.registry).toBe("${{ vars.STACK_REGISTRY || '' }}");
-	}
-	for (const [src, name] of [
-		['files/workflow-stack-check.yml', 'check'],
-		['files/workflow-stack-sync.yml', 'sync'],
-	] as const) {
-		expect(job(src, name)?.secrets).toMatchObject({
-			'registry-token': '${{ secrets.STACK_REGISTRY_TOKEN }}',
-		});
-	}
-	expect(job('files/workflow-stack-sync.yml', 'sync')?.with?.base).toBe(
-		"${{ vars.STACK_SYNC_BASE || '' }}",
-	);
-	expect(Object.keys(job('files/workflow-stack-sync.yml', 'sync')?.with ?? {}).toSorted()).toEqual([
-		'base',
-		'registry',
-		'version',
-	]);
 });
 
 test('свой setup с registry без registry-token-var: job несёт переменную умолчания action', () => {
@@ -193,33 +107,6 @@ test('проводка registry: свой setup в check.yml, sync.yml, gates.ym
 		);
 		expect({ f, withs }).toStrictEqual({ f, withs: ['${{ inputs.registry }}'] });
 	}
-});
-
-// rollout шлёт workflow_dispatch каждому потребителю, какой бы у него ни был Profile: канон-файл с этим именем
-// есть в каждом Profile, и тело dispatch укладывается в его on.workflow_dispatch.inputs — иначе GitHub отвечает 422.
-describe('dispatch из packages/engine/src/rollout.ts в рамках workflow_dispatch канон-файла', () => {
-	test.each([...OWNER_SOURCE.settings.profiles])('%s', (profile) => {
-		const dest = `${WORKFLOWS}${syncWorkflow(OWNER_SOURCE.settings.command)}`;
-		const text = canonFile(dest, profile);
-		const wd = (
-			parseYaml(text) as {
-				on?: { workflow_dispatch?: { inputs?: Contract['inputs'] } | null };
-			}
-		).on?.workflow_dispatch;
-		if (wd == null) throw new Error(`${dest} (${profile}): нет on.workflow_dispatch`);
-		const contract: Contract = { inputs: wd.inputs ?? {}, secrets: {} };
-		const call: Call = {
-			from: 'packages/engine/src/rollout.ts',
-			job: 'dispatch',
-			step: null,
-			target: dest,
-			ref: null,
-			with: Object.keys(dispatchRequest('1.2.3', 'main').inputs),
-			secrets: [],
-			env: {},
-		};
-		expect(callProblems(call, contract)).toStrictEqual([]);
-	});
 });
 
 test('рассылка: параметры волн идут из переменных репозитория через входы canon-rollout.yml в окружение шага', () => {
