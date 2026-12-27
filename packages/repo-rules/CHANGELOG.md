@@ -1,5 +1,11 @@
 # @alxwlw/repo-rules
 
+## 1.28.0
+
+### Patch Changes
+
+- 2dcd2b8: The package declares the types of its entry, so a consumer that type-checks the engine's sources gets no missing-declaration errors for it.
+
 ## 1.27.0
 
 No changes in this release.

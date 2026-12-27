@@ -1,5 +1,22 @@
 # @alxwlw/stack-engine
 
+## 1.28.0
+
+### Minor Changes
+
+- 4cebd40: A canon repository releases itself with three reusable workflows: `canon-publish.yml` (npm, trusted publishing), `canon-publish-registry.yml` (a private registry) and `canon-rollout.yml` (dispatch to the consumers of the App of the canon). They run the engine of their own commit and install no dependencies.
+- 6fff5fa: `stack-engine create <dir> --package <name> --command <name> --repo <owner/name>` writes the repository of a new canon: a small canon package, its CI, release and rollout through the reusable workflows, and a README with the steps that are left. With `--registry <host>` the canon is private: it is published to that npm registry and its consumers read it from there.
+- cff0cf4: The engine ships its sources and test helpers under `./internal/*` for the tests of a canon of the same author; nothing there is promised, so pin the engine to an exact version. `@alxwlw/stack-engine/start` now has a type declaration, so a canon can type-check its `cli.mjs`.
+- 3086aae: The `renovate-preset` rule takes `moved`, a map of former preset address → new address: `check` reports a former address in the Renovate config and `sync` replaces it in place.
+- c5a052d: `stack-engine rollout` and `stack-engine schema`. `rollout` dispatches `<command>-sync.yml`, named after the command of the canon, in every repository of the App installations that has this workflow active, so each canon reaches its own consumers only; `rollout --list` prints them. `schema` writes `schema.json` next to the `canon/` directory of the canon package, and `schema --check` fails when the file is stale. `schema.json` of `@alxwlw/stack` is now written by this command: the same schema, every object and list on its own lines.
+- 876e87e: The engine has a command for authors of a canon, `stack-engine`: `version`, `sync-version`, `check-tag` and `publish`. It releases the packages of `packages/*` in lockstep and publishes them to npm with provenance, or to the `publishConfig.registry` of a package with the token of the npmrc of the job.
+
+### Patch Changes
+
+- b4972ac: An own package among the dependencies of the canon is expected in the exact version written there. A range, `workspace:` or `catalog:` still means the version of the canon package.
+- Updated dependencies [2dcd2b8]
+  - @alxwlw/repo-rules@1.28.0
+
 ## 1.27.0
 
 ### Patch Changes

@@ -1,5 +1,9 @@
 # @alxwlw/oxlint-config
 
+## 1.28.0
+
+No changes in this release.
+
 ## 1.27.0
 
 No changes in this release.
