@@ -1,6 +1,7 @@
-// Фейковый GitHub рассылки: мир описан установками и их репозиториями, каждый вызов пишется в журнал, сеть не
-// трогается. Токен установки — `token-<id>`: видно, что репозиторий вызван токеном своей установки. После `@` тест
-// может дописать своё (время выдачи): мир ищется по части до него.
+// A fake GitHub for the rollout: the world is described by installations and their repositories, every call goes to a
+// journal, the network is not touched. The token of an installation is `token-<id>`: it shows that a repository was
+// called with the token of its own installation. After `@` a test may append its own (the time of issue): the world
+// is looked up by the part before it.
 import type { Consumer, GitHubApi, RolloutOutput } from './rollout.ts';
 
 export const WORKFLOW = 'stack-sync.yml';
@@ -11,9 +12,9 @@ export interface WorldRepo {
 	defaultBranch?: string;
 	archived?: boolean;
 	disabled?: boolean;
-	/** Состояние workflow: по умолчанию active. */
+	/** The state of the workflow: active by default. */
 	active?: boolean;
-	/** Имя файла workflow, который есть в репозитории; без него — любой спрошенный. */
+	/** The name of the workflow file the repository has; without it — whichever is asked for. */
 	workflow?: string;
 }
 
@@ -36,7 +37,7 @@ export interface Harness {
 	out: RolloutOutput;
 	dispatched: { consumer: Consumer; version: string }[];
 	args: string[];
-	/** Имя файла workflow каждого запроса и вызова. */
+	/** The workflow file name of every request and call. */
 	workflows: string[];
 }
 

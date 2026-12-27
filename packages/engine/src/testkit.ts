@@ -33,9 +33,9 @@ import {
 } from './sync-pr.ts';
 import { TEST_SETTINGS, testSource } from './testkit-sources.ts';
 
-// Приватный каталог под tmpdir процесса для теста, который кладёт `TMPDIR: dir` в окружение группы:
-// перечисление временных каталогов видит только каталоги этого теста, а не соседние процессы на том же
-// хосте (раннеры CI делят /tmp). Процесс не трогается; каталог удаляется.
+// A private directory under the process tmpdir for a test that puts `TMPDIR: dir` into the environment of a group:
+// listing the temporary directories then sees those of this test only, not of the neighbouring processes on the same
+// host (CI runners share /tmp). The process itself is not touched; the directory is removed.
 export function withTmpRoot<T>(fn: (dir: string) => T): T {
 	const dir = mkdtempSync(join(tmpdir(), 'stack-private-tmp-'));
 	try {
@@ -45,14 +45,14 @@ export function withTmpRoot<T>(fn: (dir: string) => T): T {
 	}
 }
 
-/** Окружение для боевых adapter в тестах: окружение процесса без GITHUB_*, сверху — over. Читает
- *  окружение в момент вызова: звать в тесте или beforeAll (после isolateGitConfig), не на верхнем уровне. */
+/** The environment for the real adapters in tests: the process environment without GITHUB_*, with `over` on top. It
+ *  reads the environment at the moment of the call: call it in a test or in beforeAll (after isolateGitConfig), not at the top level. */
 export function testEnv(over: Record<string, string> = {}): NodeJS.ProcessEnv {
 	const base = Object.entries(process.env).filter(([key]) => !key.startsWith('GITHUB_'));
 	return { ...Object.fromEntries(base), ...over };
 }
 
-/** Каталог с исполняемыми sh-скриптами и PATH, где он первый. */
+/** A directory with executable sh scripts and a PATH where it comes first. */
 export function fakeBin(scripts: Record<string, string>): { path: string; env: { PATH: string } } {
 	const path = mkdtempSync(join(tmpdir(), 'stack-bin-'));
 	for (const [name, body] of Object.entries(scripts)) {
@@ -62,11 +62,11 @@ export function fakeBin(scripts: Record<string, string>): { path: string; env: {
 	return { path, env: { PATH: `${path}:${process.env.PATH ?? ''}` } };
 }
 
-// Корень репозитория стека: тесты запускают proto и moon из него.
+// The root of the stack repository: tests run proto and moon from it.
 export const ROOT = join(import.meta.dir, '..', '..', '..');
 
-// Канон для тестов правил. Пины нарочно не равны реальным пинам канона: иначе константа,
-// зашитая в правило, осталась бы незамеченной (engines-node в deps.ts, packageManager в package-manager.ts).
+// The canon for rule tests. The pins deliberately differ from the real pins of the canon: otherwise a constant
+// hard-coded in a rule would go unnoticed (engines-node in deps.ts, packageManager in package-manager.ts).
 export function testCanon(over: Partial<Canon> = {}): Canon {
 	return {
 		settings: TEST_SETTINGS,
@@ -83,9 +83,9 @@ export function testCanon(over: Partial<Canon> = {}): Canon {
 	};
 }
 
-// Рукописный pnpm-lock.yaml для настоящего `pnpm peers check --lockfile-only`: вымышленный decl@1.0.0
-// объявляет peer ^2.0.0, а стоит peer@1.0.0 — одна запись bad. Пакетов нет ни в одном реестре, и pnpm
-// читает только лок, поэтому тест идёт офлайн.
+// A handwritten pnpm-lock.yaml for a real `pnpm peers check --lockfile-only`: the invented decl@1.0.0 declares the
+// peer ^2.0.0 while peer@1.0.0 is installed — one bad entry. No registry has either package, and pnpm reads the lock
+// only, so the test runs offline.
 export const UNMET_PEER_LOCK = `lockfileVersion: '9.0'
 
 settings:
@@ -122,8 +122,9 @@ snapshots:
   peer@1.0.0: {}
 `;
 
-// Пакет со ссылкой `catalog:<группа>` на каждую запись каталогов канона: запись без ссылки не нужна. Имя,
-// которое в devDependencies уже занято ссылкой на другую группу, идёт в peerDependencies. Записей нет — нет и файла.
+// A package with a `catalog:<group>` reference to every entry of the canon catalogs: an entry without a reference is
+// not needed. A name that devDependencies already takes with a reference to another group goes to peerDependencies.
+// No entries, no file.
 export function catalogRefsFiles({ catalogs }: Pick<Canon, 'catalogs'>): Record<string, string> {
 	const devDependencies: Record<string, string> = {};
 	const peerDependencies: Record<string, string> = {};
@@ -138,17 +139,17 @@ export function catalogRefsFiles({ catalogs }: Pick<Canon, 'catalogs'>): Record<
 	return { 'packages/catalog-refs/package.json': JSON.stringify(pkg) };
 }
 
-// Репозиторий, согласованный с каноном: файлы канона, pnpm-workspace.yaml с его каталогами,
-// package.json с packageManager на пине, renovate.json5 с пресетом. Правила, которых тест не касается, молчат.
-// Ссылки на записи каталогов лежат в отдельном пакете (catalogRefsFiles): тест, который заменяет корневой
-// package.json, их не теряет.
-// Если канон сам кладёт конфиг Renovate (любое из имён RENOVATE_CONFIGS), своего не добавляется:
-// у репозитория один конфиг, и содержимое берётся из канона.
+// A repository that agrees with the canon: the canon files, pnpm-workspace.yaml with its catalogs, package.json with
+// packageManager on the pin, renovate.json5 with the preset. The rules a test does not touch stay silent.
+// The references to the catalog entries are in a separate package (catalogRefsFiles): a test that replaces the root
+// package.json does not lose them.
+// If the canon itself places a Renovate config (any of the RENOVATE_CONFIGS names), no other one is added:
+// a repository has one config, and its content comes from the canon.
 export function canonRepoFiles(canon: Canon): Map<string, string> {
 	const files = new Map<string, string>();
 	for (const f of canon.files) files.set(f.dest, f.content);
 	for (const [path, text] of Object.entries(catalogRefsFiles(canon))) files.set(path, text);
-	// Правило release-age включено — ключ уже стоит на значении канона; выключено — ключа нет.
+	// The release-age rule is on — the key already holds the value of the canon; it is off — there is no key.
 	const minutes = canon.settings.rules['release-age']?.minutes;
 	files.set(
 		'pnpm-workspace.yaml',
@@ -156,7 +157,7 @@ export function canonRepoFiles(canon: Canon): Map<string, string> {
 			packages: ['packages/*'],
 			catalogs: canon.catalogs,
 			...(minutes === undefined ? {} : { minimumReleaseAge: minutes }),
-			// Ключ задан — свои пакеты канона уже в списке исключений, если правило записей включено.
+			// The key is set — the canon's own packages are already in the exclude list if the entries rule is on.
 			...(minutes !== undefined && canon.settings.rules['release-age-exclude'] !== undefined
 				? { minimumReleaseAgeExclude: canon.ownPackages.map((p) => `${p.name}@${p.version}`) }
 				: {}),
@@ -166,7 +167,7 @@ export function canonRepoFiles(canon: Canon): Map<string, string> {
 		'package.json',
 		JSON.stringify({ name: 'repo', packageManager: `pnpm@${canon.pins.pnpm}` }),
 	);
-	// Правило выключено у канона — конфиг Renovate не пишется: проверять нечего.
+	// The canon has the rule off — no Renovate config is written: there is nothing to check.
 	const preset = canon.settings.rules['renovate-preset']?.preset;
 	if (preset !== undefined && !canon.files.some((f) => RENOVATE_CONFIGS.includes(f.dest))) {
 		files.set('renovate.json5', `{ extends: ['${preset}'] }\n`);
@@ -174,12 +175,12 @@ export function canonRepoFiles(canon: Canon): Map<string, string> {
 	return files;
 }
 
-// Ошибка чтения, как её отдаёт fs: сообщение `<код>: <текст>`, поле code.
+// A read error the way fs reports it: the message `<code>: <text>`, the field `code`.
 export function ioError(code: string, message: string): Error {
 	return Object.assign(new Error(`${code}: ${message}`), { code });
 }
 
-// canonRepoFiles + правки теста: строка — текст файла, Read кладётся как есть, null удаляет файл.
+// canonRepoFiles + the edits of the test: a string is the text of the file, a Read is put as it is, null removes the file.
 export function testRepo(canon: Canon, over: Record<string, string | Read | null> = {}): Repo {
 	const snapshot = new Map<string, Read>();
 	for (const [path, text] of canonRepoFiles(canon)) snapshot.set(path, { text });
@@ -190,7 +191,7 @@ export function testRepo(canon: Canon, over: Record<string, string | Read | null
 	return repoFromSnapshot(snapshot, peersBaselineFile(canon.settings.command));
 }
 
-// Контекст группы правил для тестов: корень '/r', пустое окружение, база PR пропущена.
+// The context of a rule group for tests: the root '/r', an empty environment, the PR base skipped.
 export function groupContext(repo: Repo, over: Partial<GroupContext> = {}): GroupContext {
 	return {
 		repoRoot: '/r',
@@ -202,14 +203,14 @@ export function groupContext(repo: Repo, over: Partial<GroupContext> = {}): Grou
 	};
 }
 
-// Ответ repo-rules: код выхода и отчёт, сериализованный в stdout.
+// The answer of repo-rules: the exit code and the report, serialized to stdout.
 export const repoRulesRun = (code: number, report: unknown): RepoRulesRun => ({
 	code,
 	out: JSON.stringify(report),
 	err: '',
 });
 
-// Порт pnpm: записывает каталог каждого вызова и отдаёт заданный запуск.
+// The pnpm port: records the directory of every call and returns the given run.
 export function fakePeersReader(run: PeersRun): { read: PeersReader; calls: string[] } {
 	const calls: string[] = [];
 	return {
@@ -221,7 +222,7 @@ export function fakePeersReader(run: PeersRun): { read: PeersReader; calls: stri
 	};
 }
 
-// Порт repo-rules: записывает argv и окружение каждого вызова, отвечает по очереди; лишний вызов бросает.
+// The repo-rules port: records the argv and environment of every call, answers in turn; a call too many throws.
 export function fakeRepoRulesReader(...runs: RepoRulesRun[]): {
 	read: RepoRulesReader;
 	calls: { argv: string[]; env: NodeJS.ProcessEnv }[];
@@ -231,15 +232,15 @@ export function fakeRepoRulesReader(...runs: RepoRulesRun[]): {
 		read: (argv, env) => {
 			calls.push({ argv, env });
 			const run = runs[calls.length - 1];
-			if (run === undefined) throw new Error('лишний вызов порта repo-rules');
+			if (run === undefined) throw new Error('one call too many of the repo-rules port');
 			return run;
 		},
 		calls,
 	};
 }
 
-// Порт guardrails: ключ таблицы — «cmd argv…»; строка — готовый ответ или функция от cwd и окружения
-// вызова. Журнал держит cwd и окружение каждого вызова; вызов вне таблицы пишется и бросает.
+// The guardrails port: the table key is «cmd argv…»; a row is a ready answer or a function of the cwd and environment
+// of the call. The journal keeps the cwd and environment of every call; a call outside the table is recorded and throws.
 export type GuardrailRow =
 	| GuardrailRun
 	| ((cwd: string | undefined, env: NodeJS.ProcessEnv) => GuardrailRun);
@@ -267,7 +268,7 @@ export function fakeGuardrailRunner(table: Record<string, GuardrailRow>): {
 	};
 }
 
-// Единственный сборщик каталога на диске: ключ — путь от корня, вложенные каталоги создаются.
+// The only builder of a directory on disk: the key is a path from the root, nested directories are created.
 export function repoDir(files: Record<string, string>): string {
 	const dir = mkdtempSync(join(tmpdir(), 'stack-repo-'));
 	for (const [path, content] of Object.entries(files)) {
@@ -277,19 +278,19 @@ export function repoDir(files: Record<string, string>): string {
 	return dir;
 }
 
-// План дрейфа каталога на диске. Боевой код так не ходит: checkRepo и syncRepo читают репозиторий сами.
+// The drift plan of a directory on disk. Production code does not go this way: checkRepo and syncRepo read the repository themselves.
 export function planRepo(repoRoot: string, canon: Canon): Drift[] {
 	return plan(loadRepo(repoRoot, canon), canon);
 }
 
-// git без портов: тесты гоняют настоящий бинарь. stdout; ненулевой код — throw со stderr.
+// git without ports: the tests run the real binary. Returns stdout; a non-zero exit code throws with stderr.
 export function git(dir: string, ...args: string[]): string {
 	const r = spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
 	if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.stderr}`);
 	return r.stdout;
 }
 
-// Запуск закреплённого бинаря. ctx — status, signal, stdout и stderr для второго аргумента expect.
+// A run of a pinned binary. ctx — status, signal, stdout and stderr for the second argument of expect.
 export type ToolRun = { status: number | null; stdout: string; stderr: string; ctx: string };
 
 export function runTool(
@@ -299,13 +300,13 @@ export function runTool(
 	env?: NodeJS.ProcessEnv,
 ): ToolRun {
 	const r = spawnSync(bin, args, { cwd, encoding: 'utf8', env });
-	if (r.error) throw new Error(`${bin}: не запустился: ${r.error.message}`);
+	if (r.error) throw new Error(`${bin}: did not start: ${r.error.message}`);
 	const ctx = `status=${r.status} signal=${r.signal}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`;
 	return { status: r.status, stdout: r.stdout, stderr: r.stderr, ctx };
 }
 
-// Путь к бинарю из пина: последняя непустая строка stdout. В окружении агента proto печатает NDJSON,
-// и путь лежит в поле message последней строки. Нет бинаря — тест падает с выводом proto, а не пропускается.
+// The path to the binary of a pin: the last non-empty line of stdout. In an agent environment proto prints NDJSON,
+// and the path is in the message field of the last line. No binary — the test fails with the output of proto, it is not skipped.
 export function protoBin(tool: string): string {
 	const r = spawnSync('proto', ['bin', tool], { cwd: ROOT, encoding: 'utf8' });
 	if (r.error) throw new Error(`proto bin ${tool}: ${r.error.message}`);
@@ -319,31 +320,34 @@ export function protoBin(tool: string): string {
 			const message: unknown = (JSON.parse(last) as { message?: unknown }).message;
 			if (typeof message === 'string') last = message;
 		} catch {
-			// не JSON: остаётся как есть, existsSync ниже отклонит
+			// not JSON: it stays as it is, existsSync below rejects it
 		}
 	}
 	if (r.status !== 0 || !last || !existsSync(last)) {
 		throw new Error(
-			`proto bin ${tool}: нет бинаря (status=${r.status})\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`,
+			`proto bin ${tool}: no binary (status=${r.status})\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`,
 		);
 	}
 	return last;
 }
 
-// JSON из stdout; не разбирается — Error с текстом ошибки разбора и run.ctx.
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- T задаёт тип разобранного JSON на стороне вызова
+// JSON from stdout; if it does not parse — an Error with the text of the parse error and run.ctx.
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- T names the type of the parsed JSON on the caller's side
 export function toolJson<T>(run: ToolRun): T {
 	try {
 		return JSON.parse(run.stdout) as T;
 	} catch (e) {
-		throw new Error(`stdout не JSON: ${e instanceof Error ? e.message : String(e)}\n${run.ctx}`, {
-			cause: e,
-		});
+		throw new Error(
+			`stdout is not JSON: ${e instanceof Error ? e.message : String(e)}\n${run.ctx}`,
+			{
+				cause: e,
+			},
+		);
 	}
 }
 
-// Конфигурация git на время файла тестов: у владельца глобально commit.gpgsign=true, в CI нет идентичности.
-// Возвращает функцию, которая возвращает прежние значения.
+// The git configuration for the duration of a test file: the owner has commit.gpgsign=true globally, CI has no identity.
+// Returns a function that restores the previous values.
 export function isolateGitConfig(): () => void {
 	const dir = mkdtempSync(join(tmpdir(), 'stack-gitconfig-'));
 	const config = join(dir, 'gitconfig');
@@ -363,7 +367,7 @@ export function isolateGitConfig(): () => void {
 	};
 }
 
-// repoDir(files) под git: commit всех файлов на main и bare-remote origin с этим commit.
+// repoDir(files) under git: a commit of all files on main and a bare remote origin with that commit.
 export function gitRepo(files: Record<string, string>): { dir: string; remote: string } {
 	const dir = repoDir(files);
 	const remote = mkdtempSync(join(tmpdir(), 'stack-remote-'));
@@ -376,8 +380,8 @@ export function gitRepo(files: Record<string, string>): { dir: string; remote: s
 	return { dir, remote };
 }
 
-// Каталог, каким его оставляет actions/checkout в PR-джобе с fetch-depth 1: один коммит, HEAD — merge-коммит,
-// origin/<база> нет.
+// A directory as actions/checkout leaves it in a PR job with fetch-depth 1: one commit, HEAD is the merge commit,
+// there is no origin/<base>.
 export function shallowPrCheckout(remote: string): string {
 	const work = mkdtempSync(join(tmpdir(), 'stack-pr-'));
 	git(work, 'init', '-b', 'main');
@@ -394,7 +398,7 @@ export function shallowPrCheckout(remote: string): string {
 	return work;
 }
 
-// Помощники тестов sync-pr: поддельный порт GitHub и запуск publishChanges.
+// Helpers of the sync-pr tests: a fake GitHub port and a run of publishChanges.
 export const PR_URL = 'https://github.com/acme/app/pull/1';
 
 export function botPr(
@@ -412,7 +416,7 @@ export function botPr(
 	};
 }
 
-// open — изменяемый список открытых PR: createPr добавляет свой, closePr убирает закрытый.
+// open — the mutable list of open PRs: createPr adds its own, closePr removes the closed one.
 export function fakeGitHub(
 	over: Partial<GitHub> = {},
 	initial: readonly OpenPr[] = [],
@@ -490,13 +494,13 @@ export const opts = (dir: string, over: Partial<PublishOptions> = {}): PublishOp
 	...over,
 });
 
-// Репозиторий до init: package.json с engines на реальном каноне и пустой workspace.
+// A repository before init: package.json with engines on the real canon and an empty workspace.
 export const BARE = {
 	'package.json': '{ "name": "r", "engines": { "node": ">=26.8.1" } }',
 	'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
 };
 
-// Без добавки --repo: проводник и бинарник repo-rules получают аргументы как есть.
+// No added --repo: the passthrough and the repo-rules binary get the arguments as they are.
 export async function spawnIn(cmd: string[], cwd: string) {
 	const proc = Bun.spawn(cmd, { cwd, stdout: 'pipe', stderr: 'pipe' });
 	const [out, err, code] = await Promise.all([
@@ -511,7 +515,7 @@ export const HOOK = 'pnpm run stack:post-sync|VERSION=1.2.3';
 
 export const NODE_PKG = JSON.stringify({ name: 'app', scripts: { 'stack:post-sync': 'true' } });
 
-// Ожидаемые обращения к реестру — из канона источника, а не литералом: свои пакеты канона для его первого профиля.
+// The expected registry requests come from the canon of the source, not from a literal: the canon's own packages for its first profile.
 export function served(source: CanonSource): string[] {
 	return canonFor(source, {
 		profile: source.settings.profiles[0] as string,
@@ -565,12 +569,12 @@ export async function runSyncPr(
 				},
 			},
 			print: (stream, line) => (stream === 'out' ? out : err).push(line),
-			// Вызов порта pnpm виден в журнале; по умолчанию pnpm ничего не находит.
+			// The call of the pnpm port is visible in the journal; by default pnpm finds nothing.
 			peers: (root) => {
 				journal.push('peers');
 				return handlers.peers?.(root) ?? { status: 0, signal: null, stdout: '{}', stderr: '' };
 			},
-			// Вызов порта repo-rules виден в журнале; по умолчанию режим ничего не меняет.
+			// The call of the repo-rules port is visible in the journal; by default the mode changes nothing.
 			repoRules: (argv, env) => {
 				journal.push(`repo-rules ${argv.join(' ')}`);
 				return handlers.repoRules?.(argv, env) ?? { code: 0, out: '', err: '' };
@@ -580,12 +584,12 @@ export async function runSyncPr(
 	return { code, journal, out, err, github: fake };
 }
 
-// Подставные порты функции команды. Печать копится в lines. journal: `peers <root>`,
-// `repo-rules <argv через пробел>`, `guardrails <root>` (вызов фабрики), `github <root>` (вызов фабрики),
-// `<cmd> <args>` и `<cmd> <args>|VERSION=<v>` (порт процессов), `served <name>@<version>` (реестр).
-// По умолчанию: peers — { status: 0, signal: null, stdout: '{}', stderr: '' }; repo-rules —
-// { code: 0, out: '', err: '' }; запуск инструмента Guardrails бросает; процесс — код 0; GitHub —
-// fakeGitHub(); реестр — виден и отдаётся. over заменяет порт целиком.
+// Fake ports of the command function. The output piles up in lines. journal: `peers <root>`,
+// `repo-rules <argv joined by spaces>`, `guardrails <root>` (a factory call), `github <root>` (a factory call),
+// `<cmd> <args>` and `<cmd> <args>|VERSION=<v>` (the process port), `served <name>@<version>` (the registry).
+// By default: peers — { status: 0, signal: null, stdout: '{}', stderr: '' }; repo-rules —
+// { code: 0, out: '', err: '' }; a run of a Guardrails tool throws; a process — code 0; GitHub —
+// fakeGitHub(); the registry — visible and serving. `over` replaces a port entirely.
 export function fakeCommandPorts(over: Partial<CommandPorts> = {}): {
 	ports: CommandPorts;
 	lines: Line[];
@@ -608,9 +612,7 @@ export function fakeCommandPorts(over: Partial<CommandPorts> = {}): {
 		guardrails: (root) => {
 			journal.push(`guardrails ${root}`);
 			return (cmd, argv) => {
-				throw new Error(
-					`запуск инструмента Guardrails без подставного порта: ${cmd} ${argv.join(' ')}`,
-				);
+				throw new Error(`a Guardrails tool was run without a fake port: ${cmd} ${argv.join(' ')}`);
 			};
 		},
 		run: (cmd, args, o) => {
@@ -634,8 +636,8 @@ export function fakeCommandPorts(over: Partial<CommandPorts> = {}): {
 	return { ports, lines, journal, github };
 }
 
-// Команда в процессе на подставных портах: dir — cwd, окружение — только opts.env. out и err — строки
-// своего канала, каждая с переводом строки, как их увидел бы процесс.
+// The command in process on fake ports: dir is the cwd, the environment is opts.env only. out and err are the lines
+// of their own channel, each with a newline, as a process would see them.
 export async function runStack(
 	args: string[],
 	dir: string,
@@ -656,12 +658,12 @@ export async function runStack(
 	return { code, ...channels(lines), lines, journal, github };
 }
 
-// Все буквы вне латиницы: команда печатает по-английски. Знаки (`—`, `→`, `…`) — не буквы.
+// Every letter outside the Latin script: the command prints in English. Signs (`—`, `→`, `…`) are not letters.
 export function nonLatin(text: string): string[] {
 	return text.match(/(?!\p{Script=Latin})\p{L}/gu) ?? [];
 }
 
-// Строки одного канала подряд, каждая с переводом строки, как их увидел бы процесс.
+// The lines of one channel in a row, each with a newline, as a process would see them.
 export function channels(lines: readonly Line[]): { out: string; err: string } {
 	const channel = (stream: Line['stream']) =>
 		lines

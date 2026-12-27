@@ -9,7 +9,7 @@ import {
 	type PinSiteKind,
 } from './toolchain-pins.ts';
 
-/** Для тестов: текст с копиями, приведёнными к пинам, и описание правок; ничего не разошлось — тот же text. */
+/** For tests: the text with its copies brought to the pins, and a description of the edits; nothing differed — the same text. */
 export function rewritePinCopies(
 	kind: PinSiteKind,
 	text: string,
@@ -20,7 +20,7 @@ export function rewritePinCopies(
 	return { text: spliceText(text, edits), changes };
 }
 
-/** Для тестов: итог правки находки над текстом файла. */
+/** For tests: the result of the fix of a finding over the text of a file. */
 export function renderedDrift(file: string, text: string, drift: Drift): string | undefined {
 	return renderChanges(new Map([[file, text]]), [drift.change]).get(file);
 }

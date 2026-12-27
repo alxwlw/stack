@@ -1,4 +1,4 @@
-// Источники канона для тестов: настройки, манифест и литерал CanonSource. Из testkit.ts ничего не берёт.
+// Canon sources for tests: settings, a manifest and a CanonSource literal. Takes nothing from testkit.ts.
 import type { CanonSource } from './canon.ts';
 import type { CanonSettings } from './canon-settings.ts';
 import type { StackManifest } from './own-packages.ts';
@@ -11,10 +11,10 @@ import {
 	type SeedSpec,
 } from './rule-settings.ts';
 
-// Пресет тестового канона: на нём строятся и TEST_SETTINGS, и репозитории testkit.ts.
+// The preset of the test canon: both TEST_SETTINGS and the repositories of testkit.ts are built on it.
 export const TEST_RENOVATE_PRESET = 'github>test/stack//renovate/canon.json5#v1';
 
-// Засевы тестового канона: тексты находок записаны литералами.
+// Seeds of the test canon: the texts of the findings are written as literals.
 const OXLINT_JSON: SeedSpec = {
 	kind: 'json-extends',
 	package: '@test/oxlint-config',
@@ -43,13 +43,13 @@ export const TEST_SEEDS: Readonly<Record<string, SeedSpec>> = {
 	},
 };
 
-// Засев чужого канона: свой пакет пресета и свой текст.
+// A seed of a foreign canon: its own preset package and its own text.
 export const ACME_SEEDS: Readonly<Record<string, SeedSpec>> = {
 	'.oxlintrc.json': { kind: 'json-extends', package: '@acme/lint', message: 'extend @acme/lint' },
 };
 
-// Правила тестового канона — зеркало канона владельца (его проверяет owner-canon.test.ts); порядок ключей — как
-// в settings.json: тест сверяет JSON-текст.
+// The rules of the test canon mirror the canon of the owner (owner-canon.test.ts checks that); the order of the keys
+// is that of settings.json: the test compares the JSON text.
 const MIRROR_RULES = {
 	'release-age': { minutes: 1440 },
 	'release-age-exclude': {},
@@ -95,7 +95,7 @@ const MIRROR_RULES = {
 	},
 } satisfies RuleSettings;
 
-// Имена тестового канона нарочно не имена владельца; configFile, command и тексты sync-PR прежние: они не канон владельца, а настройки.
+// The names of the test canon deliberately differ from the owner's; configFile, command and the sync-PR texts are the same: they are settings, not the owner's canon.
 export const TEST_SETTINGS: CanonSettings = {
 	profiles: ['app', 'sol', 'ops'],
 	configFile: '.stack.jsonc',
@@ -112,13 +112,13 @@ export const TEST_SETTINGS: CanonSettings = {
 	rules: MIRROR_RULES,
 };
 
-// Параметры каждого правила движка для тестов: зеркало канона владельца; отдельная константа — место для
-// следующего правила, которое канон владельца ещё не включил.
+// The parameters of every engine rule for tests: a mirror of the owner's canon; a separate constant is the place for
+// the next rule that the owner's canon has not enabled yet.
 export const TEST_RULES: Required<RuleSettings> = {
 	...MIRROR_RULES,
 };
 
-// Выборка из TEST_RULES: только названные правила / все, кроме названных.
+// A selection from TEST_RULES: only the named rules / all except the named ones.
 export function rulesOnly(...names: RuleName[]): RuleSettings {
 	return Object.fromEntries(
 		RULE_NAMES.filter((n) => names.includes(n)).map((n) => [n, TEST_RULES[n]]),
@@ -128,7 +128,7 @@ export function rulesWithout(...names: RuleName[]): RuleSettings {
 	return rulesOnly(...RULE_NAMES.filter((n) => !names.includes(n)));
 }
 
-// Настройки без правил и групп, которым нужны пины: такой канон законен и без записи .prototools.
+// Settings without the rules and groups that need pins: such a canon is legal without a .prototools entry too.
 export function pinFree(settings: CanonSettings): CanonSettings {
 	return {
 		...settings,
@@ -139,7 +139,7 @@ export function pinFree(settings: CanonSettings): CanonSettings {
 	};
 }
 
-// Чужой канон: доказывает, что настройки действуют.
+// A foreign canon: proves that the settings take effect.
 export const ACME_SETTINGS: CanonSettings = {
 	profiles: ['web', 'chain'],
 	configFile: '.acme.jsonc',
@@ -158,13 +158,13 @@ export const ACME_SETTINGS: CanonSettings = {
 		'dependabot-config': {},
 		'moon-v1-toolchain': {},
 		'moon-default-branch': { branch: 'trunk', reason: 'the branch acme CI runs on' },
-		// Правила, на которых тесты проверяют, что тексты и имена идут из настроек чужого канона.
+		// Rules on which the tests check that texts and names come from the settings of the foreign canon.
 		'release-age-exclude': {},
 		'canon-not-extended': { seeds: ACME_SEEDS },
 	},
 };
 
-// Чужой канон с пресетом Renovate: acme по умолчанию его не включает.
+// A foreign canon with a Renovate preset: acme does not enable it by default.
 export const ACME_WITH_PRESET: CanonSettings = {
 	...ACME_SETTINGS,
 	rules: {
@@ -179,7 +179,7 @@ export const ACME_MANIFEST: StackManifest = {
 	dependencies: { '@acme/utils': '3.0.0', 'left-pad': '^1.3.0' },
 };
 
-// package.json пакетов канона для тестов: команда в bin совпадает с `command` настроек.
+// The package.json of the canon packages for tests: the command in bin matches `command` of the settings.
 export const TEST_PACKAGE_JSON = {
 	name: '@test/stack',
 	version: '0.0.0',
@@ -193,7 +193,7 @@ export const ACME_PACKAGE_JSON = {
 	dependencies: { ...ACME_MANIFEST.dependencies, 'acme-engine': '3.0.0' },
 };
 
-// Файлы канона acme: записи манифеста с содержимым. .prototools нет, пинов канон не даёт.
+// The files of the acme canon: manifest entries with their content. There is no .prototools, the canon gives no pins.
 export const ACME_FILES: CanonSource['entries'] = [
 	{
 		src: 'files/editorconfig',
@@ -228,7 +228,7 @@ export function testSource(over: Partial<CanonSource> = {}): CanonSource {
 	};
 }
 
-// Чужой канон целиком: настройки и манифест acme, записи ACME_FILES. .prototools у него нет, пинов он не даёт.
+// The whole foreign canon: the settings and manifest of acme, the ACME_FILES entries. It has no .prototools and gives no pins.
 export function acmeSource(over: Partial<CanonSource> = {}): CanonSource {
 	return {
 		settings: ACME_SETTINGS,
