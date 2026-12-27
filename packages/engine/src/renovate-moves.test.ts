@@ -5,8 +5,8 @@ import { expect, test } from 'bun:test';
 
 import type { Canon } from './canon.ts';
 import { checkRepo, syncRepo } from './check.ts';
-import { stringLiterals } from './renovate-moves.ts';
-import { canonRepoFiles, repoDir, testCanon } from './testkit.ts';
+import { planRenovateMoves, stringLiterals } from './renovate-moves.ts';
+import { canonRepoFiles, repoDir, testCanon, testRepo } from './testkit.ts';
 import { TEST_SETTINGS } from './testkit-sources.ts';
 
 const at = (repo: string, name: string, ref = '#v1'): string =>
@@ -197,6 +197,11 @@ test('check: у репозитория без конфига Renovate плани
 	]);
 });
 
+test('planRenovateMoves: прежних адресов в конфиге нет — плана нет, пустой список', () => {
+	const repo = testRepo(movedCanon(), { 'renovate.json5': `{ extends: ['${PRESET}'] }\n` });
+	expect(planRenovateMoves(repo, MOVED)).toStrictEqual([]);
+});
+
 const raws = (text: string) => stringLiterals(text).map((l) => l.raw);
 
 test('stringLiterals: позиции — внутри кавычек', () => {
@@ -216,6 +221,7 @@ test.each([
 	['строчный комментарий кончается на U+2028', `// 'no'\u2028'yes'`, ['yes']],
 	['строчный комментарий кончается на U+2029', `// 'no'\u2029'yes'`, ['yes']],
 	['комментарий впритык к строке', `'a'// 'no'\n'b'`, ['a', 'b']],
+	['пустой блочный комментарий', `/**/ 'a'`, ['a']],
 	['строчный комментарий до конца текста', `'a' // 'no'`, ['a']],
 	['блочный комментарий без закрытия', `'a' /* 'no'`, ['a']],
 	['/*/ не закрывает сам себя', `/*/ 'no' */ 'a'`, ['a']],
