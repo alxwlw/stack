@@ -3,9 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-
-import { inProcessRepoRules } from '../../engine/src/repo-rules-port.ts';
+import { inProcessRepoRules } from '@alxwlw/stack-engine/internal/repo-rules-port.ts';
 import {
 	BARE,
 	git,
@@ -14,7 +12,9 @@ import {
 	repoDir,
 	shallowPrCheckout,
 	testEnv,
-} from '../../engine/src/testkit.ts';
+} from '@alxwlw/stack-engine/internal/testkit.ts';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+
 import { historyStep as step } from './testkit-owner.ts';
 import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 

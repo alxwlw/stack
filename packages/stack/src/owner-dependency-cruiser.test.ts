@@ -1,9 +1,9 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { repoDir, runTool, toolJson } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { expect, test } from 'bun:test';
 
-import { repoDir, runTool, toolJson } from '../../engine/src/testkit.ts';
 import { canonFile } from './testkit-owner.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');

@@ -3,15 +3,14 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { describe, expect, test } from 'bun:test';
-
 import {
 	checkTag,
 	DEP_FIELDS,
 	releasePackages,
 	setVersion,
 	WAIT_BUDGET,
-} from '../../engine/src/release.ts';
+} from '@alxwlw/stack-engine/internal/release.ts';
+import { describe, expect, test } from 'bun:test';
 
 const REPO_ROOT = join(import.meta.dir, '..', '..', '..');
 const BIN = join(REPO_ROOT, 'packages', 'engine', 'src', 'author-bin.mjs');
@@ -287,8 +286,11 @@ describe('связность релиза', () => {
 		}
 		expect(found).toStrictEqual([
 			'@alxwlw/stack-engine dependencies @alxwlw/repo-rules',
+			// Пресеты берут движок ради preload тестов (bunfig.toml).
+			'@alxwlw/oxlint-config devDependencies @alxwlw/stack-engine',
 			'@alxwlw/stack dependencies @alxwlw/repo-rules',
 			'@alxwlw/stack dependencies @alxwlw/stack-engine',
+			'@alxwlw/tsconfig devDependencies @alxwlw/stack-engine',
 		]);
 	});
 

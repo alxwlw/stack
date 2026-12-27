@@ -1,15 +1,16 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { beforeAll, expect, test } from 'bun:test';
-import { parse as parseJsonc } from 'jsonc-parser';
-
-import { canonFor, readCanonSource } from '../../engine/src/canon.ts';
-import { check, plan, syncRepo } from '../../engine/src/check.ts';
-import type { Exception } from '../../engine/src/exceptions.ts';
-import { loadRepo } from '../../engine/src/repo.ts';
-import type { SeedSpec } from '../../engine/src/rule-settings.ts';
-import { checkSeedExtends, GITLEAKS_CANON, seedCheck } from '../../engine/src/seed-extends.ts';
+import { canonFor, readCanonSource } from '@alxwlw/stack-engine/internal/canon.ts';
+import { check, plan, syncRepo } from '@alxwlw/stack-engine/internal/check.ts';
+import type { Exception } from '@alxwlw/stack-engine/internal/exceptions.ts';
+import { loadRepo } from '@alxwlw/stack-engine/internal/repo.ts';
+import type { SeedSpec } from '@alxwlw/stack-engine/internal/rule-settings.ts';
+import {
+	checkSeedExtends,
+	GITLEAKS_CANON,
+	seedCheck,
+} from '@alxwlw/stack-engine/internal/seed-extends.ts';
 import {
 	BARE,
 	canonRepoFiles,
@@ -20,8 +21,11 @@ import {
 	testCanon,
 	testRepo,
 	toolJson,
-} from '../../engine/src/testkit.ts';
-import { ACME_SETTINGS, TEST_SEEDS } from '../../engine/src/testkit-sources.ts';
+} from '@alxwlw/stack-engine/internal/testkit.ts';
+import { ACME_SETTINGS, TEST_SEEDS } from '@alxwlw/stack-engine/internal/testkit-sources.ts';
+import { beforeAll, expect, test } from 'bun:test';
+import { parse as parseJsonc } from 'jsonc-parser';
+
 import { canonFile, loadCanon, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 

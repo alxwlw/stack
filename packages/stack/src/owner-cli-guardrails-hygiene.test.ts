@@ -1,10 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { parsePins } from '@alxwlw/stack-engine/internal/canon.ts';
+import { git, isolateGitConfig, protoBin, ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { parsePins } from '../../engine/src/canon.ts';
-import { git, isolateGitConfig, protoBin, ROOT } from '../../engine/src/testkit.ts';
 import { checkDir, guardRepos, syncDir } from './testkit-owner-acceptance.ts';
 
 // Гигиена workflow в группе guardrails на настоящих инструментах: пиннутые actionlint и shellcheck.

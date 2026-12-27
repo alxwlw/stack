@@ -1,11 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import {
+	type Canon,
+	canonFor,
+	type CanonSource,
+	readCanonSource,
+} from '@alxwlw/stack-engine/internal/canon.ts';
+import {
+	type CanonPackage,
+	readCanonPackage,
+} from '@alxwlw/stack-engine/internal/canon-package.ts';
+import type { Profile, StackConfig } from '@alxwlw/stack-engine/internal/config.ts';
 import { parse as parseYaml } from 'yaml';
 
-import { type Canon, canonFor, type CanonSource, readCanonSource } from '../../engine/src/canon.ts';
-import { type CanonPackage, readCanonPackage } from '../../engine/src/canon-package.ts';
-import type { Profile, StackConfig } from '../../engine/src/config.ts';
 import { runStep } from './testkit-owner-step.ts';
 
 // Канон владельца как пакет: корень packages/stack, откуда читаются canon/ и package.json.

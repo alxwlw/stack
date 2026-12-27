@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { ROOT } from '../../engine/src/testkit.ts';
 import { canonFile } from './testkit-owner.ts';
 
 // Раздел «Gates» README — то, по чему потребитель пишет свой вызов gates.yml: таблица входов и пример

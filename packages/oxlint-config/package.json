@@ -51,6 +51,7 @@
 		"jsonc-parser": "^3.3.1"
 	},
 	"devDependencies": {
+		"@alxwlw/stack-engine": "1.27.0",
 		"oxlint": "catalog:dev",
 		"oxlint-tsgolint": "catalog:dev"
 	},

@@ -1,9 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-
-import { parsePins } from '../../engine/src/canon.ts';
+import { parsePins } from '@alxwlw/stack-engine/internal/canon.ts';
 import {
 	git,
 	isolateGitConfig,
@@ -11,7 +9,9 @@ import {
 	put,
 	ROOT,
 	shallowPrCheckout,
-} from '../../engine/src/testkit.ts';
+} from '@alxwlw/stack-engine/internal/testkit.ts';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+
 import { CLI, historyStep } from './testkit-owner.ts';
 import { checkDir, guardRepos } from './testkit-owner-acceptance.ts';
 

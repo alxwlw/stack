@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { fakeBin, repoDir } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { describe, expect, test } from 'bun:test';
 import JSON5 from 'json5';
 import { parse as parseYaml } from 'yaml';
 
-import { fakeBin, repoDir } from '../../engine/src/testkit.ts';
 import { OWNER_SOURCE } from './testkit-owner.ts';
 import { runStep } from './testkit-owner-step.ts';
 

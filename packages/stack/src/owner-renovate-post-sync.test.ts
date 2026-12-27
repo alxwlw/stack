@@ -13,11 +13,11 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import type { Profile } from '@alxwlw/stack-engine/internal/config.ts';
+import { fakeBin, ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import type { Profile } from '../../engine/src/config.ts';
-import { fakeBin, ROOT } from '../../engine/src/testkit.ts';
 import { canonFile, loadCanon } from './testkit-owner.ts';
 import { runStep } from './testkit-owner-step.ts';
 

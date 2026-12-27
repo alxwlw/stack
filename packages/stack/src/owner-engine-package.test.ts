@@ -5,10 +5,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { isOwnPackage } from '@alxwlw/stack-engine/internal/own-packages.ts';
+import { ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { expect, test } from 'bun:test';
 
-import { isOwnPackage } from '../../engine/src/own-packages.ts';
-import { ROOT } from '../../engine/src/testkit.ts';
 import { OWNER_PACKAGE, OWNER_SOURCE } from './testkit-owner.ts';
 
 type Manifest = {

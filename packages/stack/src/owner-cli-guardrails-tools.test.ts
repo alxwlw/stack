@@ -10,11 +10,17 @@ import {
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import { parsePins } from '@alxwlw/stack-engine/internal/canon.ts';
+import { YAMLLINT_VERSION } from '@alxwlw/stack-engine/internal/guardrails-yamllint.ts';
+import {
+	git,
+	isolateGitConfig,
+	protoBin,
+	put,
+	ROOT,
+} from '@alxwlw/stack-engine/internal/testkit.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { parsePins } from '../../engine/src/canon.ts';
-import { YAMLLINT_VERSION } from '../../engine/src/guardrails-yamllint.ts';
-import { git, isolateGitConfig, protoBin, put, ROOT } from '../../engine/src/testkit.ts';
 import { checkDir, guardRepos } from './testkit-owner-acceptance.ts';
 
 // Приёмка группы guardrails на всех шести настоящих инструментах.

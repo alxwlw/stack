@@ -1,8 +1,6 @@
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
-
 import {
 	fakeBin,
 	git,
@@ -11,7 +9,9 @@ import {
 	repoDir,
 	runTool,
 	testEnv,
-} from '../../engine/src/testkit.ts';
+} from '@alxwlw/stack-engine/internal/testkit.ts';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+
 import { canonFile } from './testkit-owner.ts';
 
 const BRANCH = 'env/staging';

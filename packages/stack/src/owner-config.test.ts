@@ -2,13 +2,13 @@ import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { runAuthor } from '@alxwlw/stack-engine/internal/author.ts';
+import { knownGroups } from '@alxwlw/stack-engine/internal/canon.ts';
+import { stackConfigSchema } from '@alxwlw/stack-engine/internal/config.ts';
+import { npmRegistry } from '@alxwlw/stack-engine/internal/release.ts';
+import { githubApi } from '@alxwlw/stack-engine/internal/rollout.ts';
 import { expect, test } from 'bun:test';
 
-import { runAuthor } from '../../engine/src/author.ts';
-import { knownGroups } from '../../engine/src/canon.ts';
-import { stackConfigSchema } from '../../engine/src/config.ts';
-import { npmRegistry } from '../../engine/src/release.ts';
-import { githubApi } from '../../engine/src/rollout.ts';
 import { OWNER_SOURCE, SCHEMA_PATH } from './testkit-owner.ts';
 
 // schema.json читает редактор по `$schema`, который пишет init; CLI его не читает. Файл — производный:

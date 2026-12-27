@@ -2,13 +2,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
+import { readCanonSource } from '@alxwlw/stack-engine/internal/canon.ts';
+import { protoBin, ROOT, runTool } from '@alxwlw/stack-engine/internal/testkit.ts';
+import { WORKFLOW_FILE } from '@alxwlw/stack-engine/internal/toolchain-pins.ts';
+import { checkWorkflowHygiene } from '@alxwlw/stack-engine/internal/workflow-hygiene.ts';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { readCanonSource } from '../../engine/src/canon.ts';
-import { protoBin, ROOT, runTool } from '../../engine/src/testkit.ts';
-import { WORKFLOW_FILE } from '../../engine/src/toolchain-pins.ts';
-import { checkWorkflowHygiene } from '../../engine/src/workflow-hygiene.ts';
 import { OWNER_CANON } from './testkit-owner.ts';
 import { excess, permissionRequests, type Perms } from './testkit-owner-calls.ts';
 

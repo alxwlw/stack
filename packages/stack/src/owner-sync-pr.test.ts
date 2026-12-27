@@ -9,9 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-
-import { type NewPr, prBody, SYNC_PR_WAIT } from '../../engine/src/sync-pr.ts';
+import { type NewPr, prBody, SYNC_PR_WAIT } from '@alxwlw/stack-engine/internal/sync-pr.ts';
 import {
 	fakeGitHub,
 	git,
@@ -21,7 +19,9 @@ import {
 	opts,
 	PR_URL,
 	put,
-} from '../../engine/src/testkit.ts';
+} from '@alxwlw/stack-engine/internal/testkit.ts';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+
 import { OWNER_SOURCE } from './testkit-owner.ts';
 import { publishOwner, runOwnerSyncPr } from './testkit-owner-acceptance.ts';
 

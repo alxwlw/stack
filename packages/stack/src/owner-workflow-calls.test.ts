@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { readCanonSource } from '@alxwlw/stack-engine/internal/canon.ts';
+import { syncWorkflow } from '@alxwlw/stack-engine/internal/names.ts';
+import { dispatchRequest } from '@alxwlw/stack-engine/internal/rollout.ts';
+import { ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { readCanonSource } from '../../engine/src/canon.ts';
-import { syncWorkflow } from '../../engine/src/names.ts';
-import { dispatchRequest } from '../../engine/src/rollout.ts';
-import { ROOT } from '../../engine/src/testkit.ts';
 import { canonFile, declaresWorkflowCall, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 import {
 	ACTION_USES,

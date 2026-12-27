@@ -1,12 +1,18 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { gitleaksTool } from '@alxwlw/stack-engine/internal/guardrails-gitleaks.ts';
+import type { PrBase } from '@alxwlw/stack-engine/internal/pr-base.ts';
+import {
+	git,
+	gitRepo,
+	isolateGitConfig,
+	put,
+	repoDir,
+} from '@alxwlw/stack-engine/internal/testkit.ts';
+import { parts, ROOT_PINS, walkReal } from '@alxwlw/stack-engine/internal/testkit-walk.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { gitleaksTool } from '../../engine/src/guardrails-gitleaks.ts';
-import type { PrBase } from '../../engine/src/pr-base.ts';
-import { git, gitRepo, isolateGitConfig, put, repoDir } from '../../engine/src/testkit.ts';
-import { parts, ROOT_PINS, walkReal } from '../../engine/src/testkit-walk.ts';
 import { canonFile } from './testkit-owner.ts';
 
 // 64 hex собираются во время выполнения, поэтому eth-правило канона не видит их в исходнике; в имени

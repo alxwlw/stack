@@ -1,9 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-
-import { parsePins } from '../../engine/src/canon.ts';
+import { parsePins } from '@alxwlw/stack-engine/internal/canon.ts';
 import {
 	BARE,
 	git,
@@ -12,7 +10,9 @@ import {
 	put,
 	repoDir,
 	ROOT,
-} from '../../engine/src/testkit.ts';
+} from '@alxwlw/stack-engine/internal/testkit.ts';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+
 import { checkDir, guardRepos, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 
 // Приёмка группы guardrails на настоящих инструментах: пиннутые actionlint и shellcheck.

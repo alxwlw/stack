@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { readCanonSource } from '@alxwlw/stack-engine/internal/canon.ts';
+import { loadRepo } from '@alxwlw/stack-engine/internal/repo.ts';
+import { planToolchainPins } from '@alxwlw/stack-engine/internal/toolchain-pins-rule.ts';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { readCanonSource } from '../../engine/src/canon.ts';
-import { loadRepo } from '../../engine/src/repo.ts';
-import { planToolchainPins } from '../../engine/src/toolchain-pins-rule.ts';
 import { canonFile, loadCanon, OWNER_CANON } from './testkit-owner.ts';
 
 // Репозиторий канона сознательно не вызывает `stack sync` на себе (его каталог dev называет

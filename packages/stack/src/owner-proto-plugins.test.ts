@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { parsePins } from '@alxwlw/stack-engine/internal/canon.ts';
+import { PROTO_GUARDRAIL_TOOLS } from '@alxwlw/stack-engine/internal/guardrails-port.ts';
+import { ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { parsePins } from '../../engine/src/canon.ts';
-import { PROTO_GUARDRAIL_TOOLS } from '../../engine/src/guardrails-port.ts';
-import { ROOT } from '../../engine/src/testkit.ts';
 import { canonFile } from './testkit-owner.ts';
 
 // Связь трёх мест: [plugins] канонного prototools, файлы плагинов в canon/files/proto-plugins и записи

@@ -270,6 +270,9 @@ importers:
         specifier: ^3.3.1
         version: 3.3.1
     devDependencies:
+      '@alxwlw/stack-engine':
+        specifier: 1.27.0
+        version: link:../engine
       oxlint:
         specifier: catalog:dev
         version: 1.99.0(oxlint-tsgolint@7.1.2000)
@@ -303,6 +306,9 @@ importers:
 
   packages/tsconfig:
     devDependencies:
+      '@alxwlw/stack-engine':
+        specifier: 1.27.0
+        version: link:../engine
       '@types/bun':
         specifier: catalog:dev
         version: 1.5.0

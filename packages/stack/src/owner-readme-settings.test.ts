@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
+import { WORKFLOW_FILE } from '@alxwlw/stack-engine/internal/toolchain-pins.ts';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { ROOT } from '../../engine/src/testkit.ts';
-import { WORKFLOW_FILE } from '../../engine/src/toolchain-pins.ts';
 import { declaresWorkflowCall, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Настройка потребителя — `vars.*` и `secrets.*` канонных workflow и reusable workflow стека: их зовут не

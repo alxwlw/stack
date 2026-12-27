@@ -2,11 +2,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { markdownlintTool } from '@alxwlw/stack-engine/internal/guardrails-markdownlint.ts';
+import { gitRepo, isolateGitConfig } from '@alxwlw/stack-engine/internal/testkit.ts';
+import { parts, walkReal } from '@alxwlw/stack-engine/internal/testkit-walk.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { markdownlintTool } from '../../engine/src/guardrails-markdownlint.ts';
-import { gitRepo, isolateGitConfig } from '../../engine/src/testkit.ts';
-import { parts, walkReal } from '../../engine/src/testkit-walk.ts';
 import { canonFile } from './testkit-owner.ts';
 
 const DEPENDENCY = (

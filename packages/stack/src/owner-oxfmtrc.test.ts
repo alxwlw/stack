@@ -11,11 +11,11 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { knownGroups } from '@alxwlw/stack-engine/internal/canon.ts';
+import { initConfig } from '@alxwlw/stack-engine/internal/init.ts';
+import { peersBaselineFile } from '@alxwlw/stack-engine/internal/peers.ts';
 import { expect, test } from 'bun:test';
 
-import { knownGroups } from '../../engine/src/canon.ts';
-import { initConfig } from '../../engine/src/init.ts';
-import { peersBaselineFile } from '../../engine/src/peers.ts';
 import { canonFile, OWNER_SOURCE } from './testkit-owner.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');

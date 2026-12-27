@@ -1,16 +1,16 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 
-import { describe, expect, test } from 'bun:test';
-import JSON5 from 'json5';
-
-import { parsePins } from '../../engine/src/canon.ts';
-import { PROTO_GUARDRAIL_TOOLS } from '../../engine/src/guardrails-port.ts';
+import { parsePins } from '@alxwlw/stack-engine/internal/canon.ts';
+import { PROTO_GUARDRAIL_TOOLS } from '@alxwlw/stack-engine/internal/guardrails-port.ts';
 import {
 	PATHSPEC_VERSION,
 	PYYAML_VERSION,
 	YAMLLINT_VERSION,
-} from '../../engine/src/guardrails-yamllint.ts';
+} from '@alxwlw/stack-engine/internal/guardrails-yamllint.ts';
+import { describe, expect, test } from 'bun:test';
+import JSON5 from 'json5';
+
 import { canonBundles } from './testkit-owner.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');

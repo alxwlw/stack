@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { BARE, repoDir, spawnIn } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { expect, test } from 'bun:test';
 
-import { BARE, repoDir, spawnIn } from '../../engine/src/testkit.ts';
 import { CLI, OWNER_SOURCE, runCli } from './testkit-owner.ts';
 
 // Исходники движка — соседний пакет (решение 4 плана фазы 5).

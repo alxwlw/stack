@@ -14,10 +14,10 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize, relative } from 'node:path';
 
+import { releasePackages } from '@alxwlw/stack-engine/internal/release.ts';
 import { expect, test } from 'bun:test';
 import { parseAllDocuments } from 'yaml';
 
-import { releasePackages } from '../../engine/src/release.ts';
 import { packedPaths } from './testkit-owner-pack.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');

@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+import { ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { beforeAll, expect, test } from 'bun:test';
 
-import { ROOT } from '../../engine/src/testkit.ts';
 import { packedPaths } from './testkit-owner-pack.ts';
 
 // Сторож языка: то, что уезжает пользователю (пакеты npm, reusable workflow, actions) и читается им

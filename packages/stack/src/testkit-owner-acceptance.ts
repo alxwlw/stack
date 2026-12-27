@@ -3,17 +3,24 @@
 // предел 800 строк; здесь только то, что берут тесты приёмки Guardrails, peers и команд.
 import { rmSync } from 'node:fs';
 
-import { assertKnownGroups } from '../../engine/src/canon.ts';
-import { checkRepo, syncRepo } from '../../engine/src/check.ts';
-import type { CommandPorts } from '../../engine/src/command.ts';
-import { type Profile, readStackConfig } from '../../engine/src/config.ts';
-import { spawnRunner } from '../../engine/src/guardrails-port.ts';
-import { initConfig } from '../../engine/src/init.ts';
-import { checkOutput, syncOutput } from '../../engine/src/output.ts';
-import { peersBaseline, type PeersBaselineMode } from '../../engine/src/peers-baseline.ts';
-import { pnpmPeers } from '../../engine/src/peers-port.ts';
-import { inProcessRepoRules } from '../../engine/src/repo-rules-port.ts';
-import type { GitHub, PublishOptions, SyncPrOptions } from '../../engine/src/sync-pr.ts';
+import { assertKnownGroups } from '@alxwlw/stack-engine/internal/canon.ts';
+import { checkRepo, syncRepo } from '@alxwlw/stack-engine/internal/check.ts';
+import type { CommandPorts } from '@alxwlw/stack-engine/internal/command.ts';
+import { type Profile, readStackConfig } from '@alxwlw/stack-engine/internal/config.ts';
+import { spawnRunner } from '@alxwlw/stack-engine/internal/guardrails-port.ts';
+import { initConfig } from '@alxwlw/stack-engine/internal/init.ts';
+import { checkOutput, syncOutput } from '@alxwlw/stack-engine/internal/output.ts';
+import {
+	peersBaseline,
+	type PeersBaselineMode,
+} from '@alxwlw/stack-engine/internal/peers-baseline.ts';
+import { pnpmPeers } from '@alxwlw/stack-engine/internal/peers-port.ts';
+import { inProcessRepoRules } from '@alxwlw/stack-engine/internal/repo-rules-port.ts';
+import type {
+	GitHub,
+	PublishOptions,
+	SyncPrOptions,
+} from '@alxwlw/stack-engine/internal/sync-pr.ts';
 import {
 	BARE,
 	channels,
@@ -24,7 +31,8 @@ import {
 	runSyncPr,
 	served,
 	testEnv,
-} from '../../engine/src/testkit.ts';
+} from '@alxwlw/stack-engine/internal/testkit.ts';
+
 import { loadCanon, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Приёмка ниже команды: те же функции, что зовёт обработчик, на боевых adapter. StackConfigError они

@@ -2,15 +2,15 @@ import * as fs from 'node:fs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { canonFor, knownGroups, readCanonSource } from '@alxwlw/stack-engine/internal/canon.ts';
+import { type Profile } from '@alxwlw/stack-engine/internal/config.ts';
+import { RENOVATE_CONFIGS } from '@alxwlw/stack-engine/internal/repo.ts';
+import { RULE_NAMES, type RuleName } from '@alxwlw/stack-engine/internal/rule-settings.ts';
+import { TEST_SETTINGS } from '@alxwlw/stack-engine/internal/testkit-sources.ts';
 import { describe, expect, spyOn, test } from 'bun:test';
 import { parse as parseJsonc } from 'jsonc-parser';
 import { parse as parseYaml } from 'yaml';
 
-import { canonFor, knownGroups, readCanonSource } from '../../engine/src/canon.ts';
-import { type Profile } from '../../engine/src/config.ts';
-import { RENOVATE_CONFIGS } from '../../engine/src/repo.ts';
-import { RULE_NAMES, type RuleName } from '../../engine/src/rule-settings.ts';
-import { TEST_SETTINGS } from '../../engine/src/testkit-sources.ts';
 import {
 	canonBundles,
 	canonFile,
