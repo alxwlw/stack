@@ -12,9 +12,6 @@ import {
 	readCanonPackage,
 } from '@alxwlw/stack-engine/internal/canon-package.ts';
 import type { Profile, StackConfig } from '@alxwlw/stack-engine/internal/config.ts';
-import { parse as parseYaml } from 'yaml';
-
-import { runStep } from './testkit-owner-step.ts';
 
 // Канон владельца как пакет: корень packages/stack, откуда читаются canon/ и package.json.
 export const OWNER_PACKAGE: string = join(import.meta.dir, '..');
@@ -43,14 +40,6 @@ export function canonFile(dest: string, profile: Profile = 'node'): string {
 	const file = canon.files.find((f) => f.dest === dest);
 	if (!file) throw new Error(`no canon file ${dest} for profile ${profile}`);
 	return file.content;
-}
-
-// Файл reusable, если ключ workflow_call есть в любой из форм `on`: пустой `workflow_call:` (null), `{}`,
-// строка `on: workflow_call`, список `on: [workflow_call]`. Проверка значения на null их теряет.
-export function declaresWorkflowCall(on: unknown): boolean {
-	if (typeof on === 'string') return on === 'workflow_call';
-	if (Array.isArray(on)) return on.includes('workflow_call');
-	return typeof on === 'object' && on !== null && Object.hasOwn(on, 'workflow_call');
 }
 
 export function matchesAny(patterns: readonly string[], name: string): boolean {
@@ -118,25 +107,6 @@ export function canonBundles(): Record<string, Bundle> {
 		readFileSync(join(OWNER_CANON.dir, 'bundles.json'), 'utf8'),
 		'canon/bundles.json',
 	);
-}
-
-// Шаг history из check.yml, запущенный в корне checkout потребителя. config — значение входа config.
-export function historyStep(
-	cwd: string,
-	baseRef = 'main',
-	config = '.stack.jsonc',
-): { code: number | null; err: string } {
-	const wf = parseYaml(
-		readFileSync(join(import.meta.dir, '../../../.github/workflows/check.yml'), 'utf8'),
-	) as { jobs: Record<string, { steps: { id?: string; run?: string }[] }> };
-	const step = Object.values(wf.jobs)
-		.flatMap((j) => j.steps)
-		.find((s) => s.id === 'history');
-	const r = runStep(step, {
-		cwd,
-		env: { ...process.env, GITHUB_BASE_REF: baseRef, CONFIG: config },
-	});
-	return { code: r.status, err: r.stderr };
 }
 
 export const CLI = join(import.meta.dir, 'cli.mjs');

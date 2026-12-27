@@ -13,8 +13,8 @@ import {
 	runnerNetwork,
 	selfId,
 	splitWords,
-} from '../../../.github/actions/sidecar/lib.mjs';
-import { fakeBin, ROOT } from '../../engine/src/testkit.ts';
+} from '../.github/actions/sidecar/lib.mjs';
+import { fakeBin, ROOT } from '../packages/engine/src/testkit.ts';
 
 const DIR = join(ROOT, '.github/actions/sidecar');
 

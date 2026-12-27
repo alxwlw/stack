@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { runStep } from './testkit-owner-step.ts';
+import { runStep } from '../packages/engine/src/testkit-step.ts';
 
-const ROOT = join(import.meta.dir, '..', '..', '..');
+const ROOT = join(import.meta.dir, '..');
 
-// Reusable workflow, который зовёт канон-файл packages/stack/canon/files/workflow-stack-check.yml.
+// Reusable workflow, который зовёт канон-файл workflow-stack-check.yml пакета канона.
 test('reusable check.yml: вход gitleaks выключен по умолчанию и включает скан всей истории', () => {
 	const wf = parseYaml(readFileSync(join(ROOT, '.github', 'workflows', 'check.yml'), 'utf8')) as {
 		on?: { workflow_call?: { inputs?: Record<string, { type?: string; default?: unknown }> } };
@@ -55,7 +55,7 @@ test('reusable check.yml: шаг history — только pull_request, межд
 	expect(history?.run).not.toContain('${{');
 });
 
-// Reusable workflow, который зовёт канон-файл packages/stack/canon/files/workflow-renovate.yml.
+// Reusable workflow, который зовёт канон-файл workflow-renovate.yml пакета канона.
 test('reusable renovate.yml: секреты необязательны, action на полной версии', () => {
 	const wf = parseYaml(
 		readFileSync(join(ROOT, '.github', 'workflows', 'renovate.yml'), 'utf8'),

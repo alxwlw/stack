@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { readInputs } from '../../../.github/actions/sidecar/lib.mjs';
-import { ROOT } from '../../engine/src/testkit.ts';
+import { readInputs } from '../.github/actions/sidecar/lib.mjs';
+import { ROOT } from '../packages/engine/src/testkit.ts';
 
 // Раздел «Service containers» README — то, по чему потребитель пишет свой вызов action sidecar: таблица входов и
 // пример сверяются с самим action.yml, цитаты таблицы «What you see» — с текстами lib.mjs и main.mjs.

@@ -55,6 +55,19 @@ test('сквозных запусков cli.mjs — не больше пятна
 	expect(Object.values(launches).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(15);
 });
 
+// Тесты и помощники канона зовут repo-rules через inProcessRepoRules; то же для движка и tests/ держит
+// repo-rules-port.test.ts. Динамический импорт читает экспорты пакета и сюда не входит.
+test('тесты не импортируют main repo-rules: он зовётся через inProcessRepoRules', () => {
+	const files = [...new Bun.Glob('*.ts').scanSync(import.meta.dir)].toSorted();
+	expect(files).toContain('testkit-owner.ts');
+	const direct = files.filter((f) =>
+		new Bun.Transpiler({ loader: 'ts' })
+			.scanImports(readFileSync(join(import.meta.dir, f), 'utf8'))
+			.some((i) => i.kind === 'import-statement' && i.path === '@alxwlw/repo-rules'),
+	);
+	expect(direct).toStrictEqual([]);
+});
+
 // Имена канона владельца живут в его настройках, не в исходниках движка (спецификация, «Чего нельзя допустить»).
 const ENGINE_SOURCES = readdirSync(ENGINE_DIR).filter(
 	(f) => /\.(?:ts|mts|mjs)$/.test(f) && !f.endsWith('.test.ts') && !f.startsWith('testkit'),
@@ -476,7 +489,10 @@ test('раскладка: в пакете канона — вход и тест�
 	expect(canon).toContain('cli.mjs');
 	expect(
 		canon.filter(
-			(f) => f !== 'cli.mjs' && !/^owner-.+\.test\.ts$/.test(f) && !/^testkit-owner.*\.ts$/.test(f),
+			(f) =>
+				f !== 'cli.mjs' &&
+				!/^owner-.+\.test\.ts$/.test(f) &&
+				!/^testkit-owner(?:-acceptance)?\.ts$/.test(f),
 		),
 	).toStrictEqual([]);
 	expect(ENGINE_FILES).toContain('main.ts');

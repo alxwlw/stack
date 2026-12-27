@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { fakeBin, repoDir, ROOT } from '../../engine/src/testkit.ts';
-import { runStep, type WorkflowStep } from './testkit-owner-step.ts';
+import { fakeBin, repoDir, ROOT } from '../packages/engine/src/testkit.ts';
+import { runStep, type WorkflowStep } from '../packages/engine/src/testkit-step.ts';
 
 test.each<[string, WorkflowStep, string[]]>([
 	['без shell:', { run: 'echo hi' }, ['-e', '-c', 'echo hi']],
@@ -30,7 +30,7 @@ test.each<[string, WorkflowStep | undefined]>([
 	['шага нет', undefined],
 	['у шага нет run', {}],
 ])('%s — ошибка «нет run»', (_name, step) => {
-	expect(() => runStep(step, { env: {} })).toThrow('нет run');
+	expect(() => runStep(step, { env: {} })).toThrow('it has no run');
 });
 
 test.each(['sh', 'python'])('shell: %s — ошибка называет значение shell', (shell) => {

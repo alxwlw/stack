@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { ROOT } from '../../engine/src/testkit.ts';
-import { runStep } from './testkit-owner-step.ts';
+import { ROOT } from '../packages/engine/src/testkit.ts';
+import { runStep } from '../packages/engine/src/testkit-step.ts';
 
 // `proto-version` у setup-toolchain не читает .prototools: пустой вход — последняя версия proto. Версию
 // читает шаг action, и он гоняется здесь как есть.

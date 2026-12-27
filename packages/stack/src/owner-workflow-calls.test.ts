@@ -8,7 +8,6 @@ import { ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { canonFile, declaresWorkflowCall, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 import {
 	ACTION_USES,
 	ACTIONS,
@@ -17,10 +16,12 @@ import {
 	callsOf,
 	type Contract,
 	contractOf,
+	declaresWorkflowCall,
 	type Workflow,
 	workflowCallOf,
 	WORKFLOWS,
-} from './testkit-owner-calls.ts';
+} from '../../../tests/testkit-calls.ts';
+import { canonFile, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Вызов reusable workflow стека должен укладываться в on.workflow_call цели: иначе у потребителя
 // workflow падает при запуске. Таблицу вызовов строит обход файлов (корень + канон-файлы), а не список
@@ -88,7 +89,7 @@ test('reusable workflow стека зовёт свой action по alxwlw/stack/
 		declaresWorkflowCall((parseYaml(readFileSync(join(ROOT, f), 'utf8')) as Workflow).on),
 	);
 	expect(reusable.length).toBeGreaterThan(0);
-	// Эти три берут action из чекаута своего же коммита, а не с v1; их шаги держит owner-canon-workflows.test.ts. По
+	// Эти три берут action из чекаута своего же коммита, а не с v1; их шаги держит tests/canon-workflows.test.ts. По
 	// именам, а не по приставке canon-: новый файл с `./.github/actions/…` исключением не становится.
 	const ownCheckout = ['canon-publish.yml', 'canon-publish-registry.yml', 'canon-rollout.yml'].map(
 		(f) => `${WORKFLOWS}${f}`,

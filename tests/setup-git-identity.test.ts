@@ -14,8 +14,8 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { ROOT } from '../../engine/src/testkit.ts';
-import { runStep } from './testkit-owner-step.ts';
+import { ROOT } from '../packages/engine/src/testkit.ts';
+import { runStep } from '../packages/engine/src/testkit-step.ts';
 
 // ~/.gitconfig self-hosted раннера общий для всех репозиториев: вход git-identity пишет свой файл на
 // джобу. Шаг гоняется как есть, спрашивается настоящий git.

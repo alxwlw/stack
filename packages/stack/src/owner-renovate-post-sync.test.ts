@@ -15,11 +15,11 @@ import { dirname, join } from 'node:path';
 
 import type { Profile } from '@alxwlw/stack-engine/internal/config.ts';
 import { fakeBin, ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
+import { runStep } from '@alxwlw/stack-engine/internal/testkit-step.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
 import { canonFile, loadCanon } from './testkit-owner.ts';
-import { runStep } from './testkit-owner-step.ts';
 
 // Группа renovate-post-sync: канон-файл и reusable workflow. Шаги с `run:` гоняются как есть на настоящем git:
 // bare-репозиторий вместо origin, клон джобы compute и отдельный клон джобы push.

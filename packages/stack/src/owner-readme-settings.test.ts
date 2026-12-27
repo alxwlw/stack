@@ -6,7 +6,8 @@ import { WORKFLOW_FILE } from '@alxwlw/stack-engine/internal/toolchain-pins.ts';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { declaresWorkflowCall, OWNER_SOURCE } from './testkit-owner.ts';
+import { declaresWorkflowCall } from '../../../tests/testkit-calls.ts';
+import { OWNER_SOURCE } from './testkit-owner.ts';
 
 // Настройка потребителя — `vars.*` и `secrets.*` канонных workflow и reusable workflow стека: их зовут не
 // только канон-файлы, но и свой вызов потребителя. Таблица README перечисляет их руками, поэтому сверяется в

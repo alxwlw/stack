@@ -5,8 +5,13 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { git, gitRepo, isolateGitConfig, shallowPrCheckout } from '../../engine/src/testkit.ts';
-import { historyStep } from './testkit-owner.ts';
+import {
+	git,
+	gitRepo,
+	isolateGitConfig,
+	shallowPrCheckout,
+} from '../packages/engine/src/testkit.ts';
+import { historyStep } from './testkit-history.ts';
 
 // Шаг history из check.yml на PR-checkout: историю догружают обе группы, которым она нужна.
 describe('check.yml: история PR для групп guardrails и repo-rules', () => {
@@ -91,7 +96,7 @@ describe('check.yml: история PR для групп guardrails и repo-rule
 
 	test('check.yml: history берёт CONFIG из входа config', () => {
 		const wf = parseYaml(
-			readFileSync(join(import.meta.dir, '../../../.github/workflows/check.yml'), 'utf8'),
+			readFileSync(join(import.meta.dir, '../.github/workflows/check.yml'), 'utf8'),
 		) as { jobs: Record<string, { steps: { id?: string; env?: Record<string, string> }[] }> };
 		const step = Object.values(wf.jobs)
 			.flatMap((j) => j.steps)

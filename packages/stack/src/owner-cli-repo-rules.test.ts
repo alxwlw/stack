@@ -15,7 +15,7 @@ import {
 } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { historyStep as step } from './testkit-owner.ts';
+import { historyStep as step } from '../../../tests/testkit-history.ts';
 import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 
 describe('check с группой repo-rules на настоящем repo-rules', () => {

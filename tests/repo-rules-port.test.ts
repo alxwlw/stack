@@ -3,11 +3,11 @@ import { basename, join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { inProcessRepoRules } from '../../engine/src/repo-rules-port.ts';
-import { OWNER_SOURCE } from './testkit-owner.ts';
+import { inProcessRepoRules } from '../packages/engine/src/repo-rules-port.ts';
+import { ROOT } from '../packages/engine/src/testkit.ts';
 
-// Исходники движка живут в соседнем пакете (решение 4 плана фазы 5); тесты и помощники — в обоих каталогах.
-const ENGINE_DIR = join(import.meta.dir, '..', '..', 'engine', 'src');
+// Тесты и помощники движка — в его src/ и рядом с этим файлом; тесты канона смотрит owner-guards.test.ts.
+const ENGINE_DIR = join(ROOT, 'packages', 'engine', 'src');
 const imports = (path: string, kind?: string): string[] =>
 	new Bun.Transpiler({ loader: 'ts' })
 		.scanImports(readFileSync(path, 'utf8').replace(/^#!.*\n/, ''))
@@ -28,7 +28,11 @@ const sources = (test: boolean): string[] =>
 test('inProcessRepoRules: настоящий repo-rules в процессе, вывод — строками в ответе', () => {
 	expect(inProcessRepoRules(['--version'], {})).toStrictEqual({
 		code: 0,
-		out: OWNER_SOURCE.manifest.version,
+		out: (
+			JSON.parse(readFileSync(join(ROOT, 'packages/repo-rules/package.json'), 'utf8')) as {
+				version: string;
+			}
+		).version,
 		err: '',
 	});
 });

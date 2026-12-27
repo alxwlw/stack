@@ -1,14 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
 
 import { expect } from 'bun:test';
 
-import { ROOT } from '../../engine/src/testkit.ts';
-
-// Состав тарболла: пути, которые npm положил бы в архив.
-export function packedPaths(pkg: string): string[] {
+// The content of a tarball: the paths that npm would put into the archive of the package in `dir`.
+export function packedPaths(dir: string): string[] {
 	const res = spawnSync('npm', ['pack', '--dry-run', '--json'], {
-		cwd: join(ROOT, 'packages', pkg),
+		cwd: dir,
 		encoding: 'utf8',
 	});
 	expect(res.status).toBe(0);

@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { runStep } from './testkit-owner-step.ts';
+import { runStep } from '../packages/engine/src/testkit-step.ts';
 
-const ROOT = join(import.meta.dir, '..', '..', '..');
+const ROOT = join(import.meta.dir, '..');
 
 type SyncStep = {
 	name?: string;

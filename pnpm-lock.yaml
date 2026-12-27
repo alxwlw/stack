@@ -224,6 +224,9 @@ importers:
       dependency-cruiser:
         specifier: catalog:dev
         version: 18.9.1
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       knip:
         specifier: catalog:dev
         version: 6.58.0
@@ -239,6 +242,9 @@ importers:
       typescript:
         specifier: catalog:dev
         version: 7.1.2
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
 
   packages/engine:
     dependencies:

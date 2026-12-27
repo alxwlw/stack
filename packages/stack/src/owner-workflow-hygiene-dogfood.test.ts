@@ -9,8 +9,8 @@ import { checkWorkflowHygiene } from '@alxwlw/stack-engine/internal/workflow-hyg
 import { afterAll, describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
+import { excess, permissionRequests, type Perms } from '../../../tests/testkit-calls.ts';
 import { OWNER_CANON } from './testkit-owner.ts';
-import { excess, permissionRequests, type Perms } from './testkit-owner-calls.ts';
 
 // Правило гигиены (permissions, concurrency, timeout-minutes) видит один файл. Согласованность вызывающего
 // и вызываемого reusable не видит ни оно, ни actionlint: право, которого вызывающий не даёт, делает workflow

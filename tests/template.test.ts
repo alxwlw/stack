@@ -17,15 +17,16 @@ import { basename, dirname, join, relative } from 'node:path';
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { AUTHOR_COMMANDS, runAuthor } from '../../engine/src/author.ts';
-import { parsePins } from '../../engine/src/canon.ts';
-import { COMMANDS } from '../../engine/src/command.ts';
-import { createCanon } from '../../engine/src/create.ts';
-import { parseNpmrc } from '../../engine/src/npmrc.ts';
-import { npmRegistry, publishTargets, releasePackages } from '../../engine/src/release.ts';
-import { githubApi } from '../../engine/src/rollout.ts';
-import { fakeBin, protoBin, ROOT, runTool, testEnv } from '../../engine/src/testkit.ts';
-import { checkWorkflowHygiene } from '../../engine/src/workflow-hygiene.ts';
+import { AUTHOR_COMMANDS, runAuthor } from '../packages/engine/src/author.ts';
+import { parsePins } from '../packages/engine/src/canon.ts';
+import { COMMANDS } from '../packages/engine/src/command.ts';
+import { createCanon } from '../packages/engine/src/create.ts';
+import { parseNpmrc } from '../packages/engine/src/npmrc.ts';
+import { npmRegistry, publishTargets, releasePackages } from '../packages/engine/src/release.ts';
+import { githubApi } from '../packages/engine/src/rollout.ts';
+import { fakeBin, protoBin, ROOT, runTool, testEnv } from '../packages/engine/src/testkit.ts';
+import { runStep, type WorkflowStep } from '../packages/engine/src/testkit-step.ts';
+import { checkWorkflowHygiene } from '../packages/engine/src/workflow-hygiene.ts';
 import {
 	callProblems,
 	callsOf,
@@ -34,8 +35,7 @@ import {
 	permissionRequests,
 	type Perms,
 	WORKFLOWS,
-} from './testkit-owner-calls.ts';
-import { runStep, type WorkflowStep } from './testkit-owner-step.ts';
+} from './testkit-calls.ts';
 
 const ENGINE_DIR = join(ROOT, 'packages', 'engine');
 const ENGINE = JSON.parse(readFileSync(join(ENGINE_DIR, 'package.json'), 'utf8')) as {

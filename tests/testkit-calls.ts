@@ -5,8 +5,15 @@ import { join } from 'node:path';
 
 import { parse as parseYaml } from 'yaml';
 
-import { ROOT } from '../../engine/src/testkit.ts';
-import { declaresWorkflowCall } from './testkit-owner.ts';
+import { ROOT } from '../packages/engine/src/testkit.ts';
+
+// Файл reusable, если ключ workflow_call есть в любой из форм `on`: пустой `workflow_call:` (null), `{}`,
+// строка `on: workflow_call`, список `on: [workflow_call]`. Проверка значения на null их теряет.
+export function declaresWorkflowCall(on: unknown): boolean {
+	if (typeof on === 'string') return on === 'workflow_call';
+	if (Array.isArray(on)) return on.includes('workflow_call');
+	return typeof on === 'object' && on !== null && Object.hasOwn(on, 'workflow_call');
+}
 
 export const WORKFLOWS = '.github/workflows/';
 export const ACTIONS = '.github/actions/';
@@ -49,7 +56,7 @@ export type Workflow = {
 };
 
 const USES = /^(?:alxwlw\/stack\/|\.\/)\.github\/workflows\/([\w.-]+\.yml)(?:@(.+))?$/;
-// `.canon-engine/` — чекаут движка в общих workflow канона (owner-canon-workflows.test.ts держит их шаги).
+// `.canon-engine/` — чекаут движка в общих workflow канона (canon-workflows.test.ts держит их шаги).
 export const ACTION_USES =
 	/^(?:alxwlw\/stack\/|\.\/(?:\.canon-engine\/)?)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
 

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { ROOT } from '../../engine/src/testkit.ts';
+import { ROOT } from '../packages/engine/src/testkit.ts';
 
 type Step = { uses?: string; with?: Record<string, unknown> };
 

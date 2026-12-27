@@ -21,8 +21,8 @@ import {
 	protoBin,
 	ROOT,
 	shallowPrCheckout,
-} from '../../engine/src/testkit.ts';
-import { runStep, type WorkflowStep } from './testkit-owner-step.ts';
+} from '../packages/engine/src/testkit.ts';
+import { runStep, type WorkflowStep } from '../packages/engine/src/testkit-step.ts';
 
 type Step = WorkflowStep & {
 	id?: string;

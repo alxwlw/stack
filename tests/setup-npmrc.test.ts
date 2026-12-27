@@ -7,10 +7,10 @@ import { dirname, join } from 'node:path';
 import { afterEach, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { protoBin } from '../../engine/src/testkit.ts';
-import { runStep } from './testkit-owner-step.ts';
+import { protoBin } from '../packages/engine/src/testkit.ts';
+import { runStep } from '../packages/engine/src/testkit-step.ts';
 
-const ROOT = join(import.meta.dir, '..', '..', '..');
+const ROOT = join(import.meta.dir, '..');
 
 // На self-hosted раннере ~/.npmrc живёт между джобами всех репозиториев. Шаг токена
 // дописывал туда свою строку, только если её там ещё не было, — и строка того же реестра от другого

@@ -12,7 +12,8 @@ import {
 } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { CLI, historyStep } from './testkit-owner.ts';
+import { historyStep } from '../../../tests/testkit-history.ts';
+import { CLI } from './testkit-owner.ts';
 import { checkDir, guardRepos } from './testkit-owner-acceptance.ts';
 
 // Приёмка gitleaks группы guardrails на настоящих пиннутых бинарниках.

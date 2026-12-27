@@ -5,9 +5,9 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { fakeBin, ROOT } from '../../engine/src/testkit.ts';
+import { fakeBin, ROOT } from '../packages/engine/src/testkit.ts';
 
-// Текст пробы health-url при ответе не 2xx. Отдельный файл: owner-sidecar-action.test.ts у предела в 800 строк.
+// Текст пробы health-url при ответе не 2xx. Отдельный файл: sidecar-action.test.ts у предела в 800 строк.
 
 // Настоящий бинарь, а не шим proto: окружение шага собрано с нуля.
 const NODE = spawnSync('node', ['-p', 'process.execPath'], { encoding: 'utf8' }).stdout.trim();

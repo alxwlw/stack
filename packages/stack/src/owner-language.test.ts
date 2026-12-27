@@ -2,9 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
+import { packedPaths } from '@alxwlw/stack-engine/internal/testkit-pack.ts';
 import { beforeAll, expect, test } from 'bun:test';
-
-import { packedPaths } from './testkit-owner-pack.ts';
 
 // Сторож языка: то, что уезжает пользователю (пакеты npm, reusable workflow, actions) и читается им
 // (документы и все workflow репозитория), написано по-английски. Находка — `файл:строка`, исключений нет.
@@ -21,7 +20,7 @@ const filesUnder = (dir: string): string[] =>
 
 function guardedFiles(): string[] {
 	const packed = ['engine', 'repo-rules', 'oxlint-config', 'tsconfig'].flatMap((pkg) =>
-		packedPaths(pkg).map((p) => `packages/${pkg}/${p}`),
+		packedPaths(join(ROOT, 'packages', pkg)).map((p) => `packages/${pkg}/${p}`),
 	);
 	const workflows = filesUnder('.github/workflows').filter((f) => /\.ya?ml$/.test(f));
 	// README пакета приходит и из `npm pack`: без повторов.

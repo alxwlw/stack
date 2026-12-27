@@ -15,15 +15,15 @@ import { tmpdir } from 'node:os';
 import { dirname, join, normalize, relative } from 'node:path';
 
 import { releasePackages } from '@alxwlw/stack-engine/internal/release.ts';
+import { packedPaths } from '@alxwlw/stack-engine/internal/testkit-pack.ts';
 import { expect, test } from 'bun:test';
 import { parseAllDocuments } from 'yaml';
-
-import { packedPaths } from './testkit-owner-pack.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 
 // Derived, not listed (DP-027): a package directory under packages/ joins this gate on its own.
 const packages = releasePackages(ROOT);
+const packageDir = (name: string): string => join(ROOT, 'packages', name);
 
 test('the manifest gate finds the workspace packages', () => {
 	expect(packages.length).toBeGreaterThan(0);
@@ -145,32 +145,32 @@ function closureMisses(
 	return misses.sort();
 }
 
-/** Пакет из одного package.json во временном каталоге; packedPaths берёт имя от packages/. */
-function withPackage(manifest: object, run: (dir: string, pkg: string) => void): void {
+/** Пакет из одного package.json во временном каталоге. */
+function withPackage(manifest: object, run: (dir: string) => void): void {
 	const dir = mkdtempSync(join(tmpdir(), 'packed-paths-'));
 	try {
 		writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest));
-		run(dir, relative(join(ROOT, 'packages'), dir));
+		run(dir);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
 }
 
 test('packedPaths называет состав и не пакует: архива в каталоге пакета не остаётся', () => {
-	withPackage({ name: 'probe', version: '1.0.0' }, (dir, pkg) => {
-		expect(packedPaths(pkg)).toStrictEqual(['package.json']);
+	withPackage({ name: 'probe', version: '1.0.0' }, (dir) => {
+		expect(packedPaths(dir)).toStrictEqual(['package.json']);
 		expect(readdirSync(dir)).toStrictEqual(['package.json']);
 	});
 }, 30_000);
 
 test('packedPaths: отказ npm pack — ошибка, а не пустой список', () => {
-	withPackage({}, (_dir, pkg) => {
-		expect(() => packedPaths(pkg)).toThrow();
+	withPackage({}, (dir) => {
+		expect(() => packedPaths(dir)).toThrow();
 	});
 }, 30_000);
 
 test('в тарболл stack не попадают помощники тестов и сами тесты', () => {
-	const paths = packedPaths('stack');
+	const paths = packedPaths(packageDir('stack'));
 	// Положительный контроль: список непустой и содержит исходники.
 	expect(paths).toContain('src/cli.mjs');
 	expect(paths.filter(isTestkit)).toStrictEqual([]);
@@ -178,7 +178,7 @@ test('в тарболл stack не попадают помощники тест�
 
 for (const pkg of packages) {
 	test(`в тарболле ${pkg.name} нет файлов тестов`, () => {
-		const paths = packedPaths(pkg.dir);
+		const paths = packedPaths(packageDir(pkg.dir));
 		expect(paths).toContain('package.json');
 		expect(paths.filter(isTest)).toStrictEqual([]);
 	}, 30_000);
@@ -195,7 +195,7 @@ test.each([
 			readFileSync(join(ROOT, 'packages', dir, 'package.json'), 'utf8'),
 		) as { exports: Record<string, { types?: string }> };
 		expect(manifest.exports[entry]?.types).toBe(types);
-		expect(packedPaths(dir)).toContain(normalize(types));
+		expect(packedPaths(packageDir(dir))).toContain(normalize(types));
 	},
 	30_000,
 );
@@ -206,11 +206,11 @@ test('движок: в тарболле весь testkit с диска', () => {
 		.filter(isTestkit)
 		.toSorted();
 	expect(onDisk).toContain('src/testkit-preload.ts');
-	expect(packedPaths('engine').filter(isTestkit).toSorted()).toStrictEqual(onDisk);
+	expect(packedPaths(packageDir('engine')).filter(isTestkit).toSorted()).toStrictEqual(onDisk);
 }, 30_000);
 
 test('движок: тарболл с входом, объявлением типов входа и раннером markdownlint', () => {
-	const paths = packedPaths('engine');
+	const paths = packedPaths(packageDir('engine'));
 	for (const want of [
 		'package.json',
 		'LICENSE',
@@ -226,7 +226,7 @@ test('движок: тарболл с входом, объявлением ти�
 
 test('движок: каждый импорт тарболла ведёт в тарболл или в dependencies', () => {
 	const dir = join(ROOT, 'packages', 'engine');
-	const paths = packedPaths('engine');
+	const paths = packedPaths(packageDir('engine'));
 	const deps = Object.keys(
 		(
 			JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
@@ -234,7 +234,7 @@ test('движок: каждый импорт тарболла ведёт в т�
 			}
 		).dependencies,
 	);
-	// template/ — не модули движка: import в нём с меткой вместо имени, его держит owner-template.test.ts.
+	// template/ — не модули движка: import в нём с меткой вместо имени, его держит tests/template.test.ts.
 	const own = paths.filter((p) => !p.startsWith('template/'));
 	expect(own.filter((p) => p.endsWith('.ts')).length).toBeGreaterThan(50);
 	expect(own).toContain('src/testkit.ts');
@@ -255,7 +255,7 @@ test('движок: в тарболле каждый файл шаблона р�
 		.toSorted();
 	expect(files.length).toBeGreaterThan(20);
 	expect(
-		packedPaths('engine')
+		packedPaths(packageDir('engine'))
 			.filter((p) => p.startsWith('template/'))
 			.toSorted(),
 	).toStrictEqual(files);
@@ -272,7 +272,7 @@ test('closureMisses ловит файл вне тарболла и пакет в
 });
 
 test('пакет канона: под src/ только вход, есть schema.json и канон', () => {
-	const paths = packedPaths('stack');
+	const paths = packedPaths(packageDir('stack'));
 	expect(paths.filter((p) => p.startsWith('src/'))).toStrictEqual(['src/cli.mjs']);
 	for (const want of [
 		'package.json',
