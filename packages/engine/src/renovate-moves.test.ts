@@ -115,6 +115,15 @@ test.each([
 	expect(r.left).toStrictEqual([mustInclude]);
 });
 
+// Адрес ищется среди своих ключей карты: имя из прототипа объекта — не прежний адрес.
+test('sync: строки "constructor" и "toString" не трогаются', () => {
+	const text = `{ extends: ['${PRESET}'], labels: ['constructor', 'toString'] }\n`;
+	const r = synced('renovate.json5', text);
+	expect(r.applied).toStrictEqual([]);
+	expect(r.after).toBe(text);
+	expect(r.left).toStrictEqual([]);
+});
+
 test('sync: прежний адрес заменён, а пресета канона нет и среди новых — остаётся "must include"', () => {
 	const r = synced('renovate.json5', `{ extends: ['${at('old', 'night')}'] }\n`);
 	expect(r.after).toBe(`{ extends: ['${at('canon', 'night')}'] }\n`);
