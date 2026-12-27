@@ -5,10 +5,13 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 
 import {
+	fakeCommandPorts,
 	fakeGuardrailRunner,
+	fakeRepoRulesReader,
 	put,
 	repoRoot,
 	ROOT,
+	runTool,
 	testEnv,
 	toolJson,
 	withTmpRoot,
@@ -62,9 +65,35 @@ test('testEnv: ключи GITHUB_* окружения процесса отбр�
 	}
 });
 
-test('toolJson: stdout не JSON — ошибка с текстом разбора и контекстом запуска', () => {
+test('toolJson: stdout не JSON — ошибка с текстом разбора, контекстом запуска и причиной', () => {
 	const run = { status: 1, stdout: 'nope', stderr: '', ctx: 'run-context' };
-	expect(() => toolJson(run)).toThrow(/^stdout is not JSON: JSON Parse error[^\n]*\nrun-context$/);
+	let thrown: unknown;
+	try {
+		toolJson(run);
+	} catch (e) {
+		thrown = e;
+	}
+	const error = thrown as Error;
+	expect(error.message).toMatch(/^stdout is not JSON: JSON Parse error[^\n]*\nrun-context$/);
+	expect(error.cause).toBeInstanceOf(SyntaxError);
+});
+
+test('runTool: бинарь, который не запустился, — ошибка с его путём и причиной', () => {
+	const bin = join(tmpdir(), 'stack-no-such-bin');
+	expect(() => runTool(bin, [], tmpdir())).toThrow(`${bin}: did not start: `);
+});
+
+test('fakeRepoRulesReader: вызов сверх заданных ответов бросает', () => {
+	const fake = fakeRepoRulesReader({ code: 0, out: 'one', err: '' });
+	expect(fake.read(['a'], {}).out).toBe('one');
+	expect(() => fake.read(['b'], {})).toThrow('one call too many of the repo-rules port');
+});
+
+test('fakeCommandPorts: запуск инструмента Guardrails без подставного порта бросает', () => {
+	const runner = fakeCommandPorts().ports.guardrails('/r');
+	expect(() => runner('tool', ['-x'], undefined, {})).toThrow(
+		'a Guardrails tool was run without a fake port: tool -x',
+	);
 });
 
 describe('repoRoot', () => {
