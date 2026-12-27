@@ -6,7 +6,7 @@ import { expect, test } from 'bun:test';
 import { inProcessRepoRules } from '../packages/engine/src/repo-rules-port.ts';
 import { ROOT } from '../packages/engine/src/testkit.ts';
 
-// Тесты и помощники движка — в его src/ и рядом с этим файлом; тесты канона смотрит owner-guards.test.ts.
+// Тесты и помощники движка — в его src/ и рядом с этим файлом; тесты канона смотрит его сторож раскладки.
 const ENGINE_DIR = join(ROOT, 'packages', 'engine', 'src');
 const imports = (path: string, kind?: string): string[] =>
 	new Bun.Transpiler({ loader: 'ts' })
