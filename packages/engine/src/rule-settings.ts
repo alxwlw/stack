@@ -339,6 +339,9 @@ function rejectSharedInputs(rules: RuleSettings): void {
 	}
 }
 
+// sync splices a new address between the quotes of the config's own literal: these characters would break it.
+const UNSAFE_IN_LITERAL = /["'\\\p{Cc}]/u;
+
 // A new address that is itself a former one would need a second sync, and a cycle would never settle.
 function checkMoved(raw: unknown, preset: string, at: string): Readonly<Record<string, string>> {
 	if (!isRecord(raw) || Object.keys(raw).length === 0) {
@@ -347,6 +350,11 @@ function checkMoved(raw: unknown, preset: string, at: string): Readonly<Record<s
 	const entries = Object.entries(raw).map(([former, next]) => {
 		if (former === '' || typeof next !== 'string' || next === '') {
 			return bad(`"${at}" must hold non-empty strings`);
+		}
+		if (UNSAFE_IN_LITERAL.test(next)) {
+			return bad(
+				`"${at}" entry ${JSON.stringify(former)} leads to an address with a quote, a backslash or a control character`,
+			);
 		}
 		return [former, next] as const;
 	});

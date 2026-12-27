@@ -228,7 +228,8 @@ its own Renovate config, which the canon seeds once and does not overwrite. To m
 4. Keep each file at a former address and make it only forward: `{ extends: ['github>acme/renovate//canon.json5#v1'] }`.
    Move the tag that the former address names to that commit.
 5. Release the canon. In each connected repository `check` names the former addresses and `sync` replaces them in the
-   config, so the rollout pull request carries the change.
+   config, so the rollout pull request carries the change. When the canon writes the Renovate config whole (no
+   `create-if-absent`), `sync` rewrites the file from the canon, and there is no finding about a former address.
 
 Remove the former files only after every connected repository has merged that pull request. A new address cannot itself
 be listed as a former one: after a second move, point every former address at the latest one.

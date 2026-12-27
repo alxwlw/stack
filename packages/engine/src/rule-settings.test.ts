@@ -40,7 +40,8 @@ test('deprecatedGroups: пустое имя группы — ошибка', () =
 });
 
 test('renovate-preset: moved возвращается как есть, без него ключа нет', () => {
-	const moved = { old: 'new', 'old-night': 'new-night' };
+	// Кавычка и обратная косая черта в прежнем адресе законны: в конфиг вставляется только новый.
+	const moved = { old: 'new', 'old-night': 'new-night', "a'b\\c": 'new' };
 	const raw = { 'renovate-preset': { preset: 'new', moved } };
 	expect(checkRules(raw)).toStrictEqual(raw);
 	expect(checkRules({ 'renovate-preset': { preset: 'new' } })).toStrictEqual({
@@ -51,6 +52,8 @@ test('renovate-preset: moved возвращается как есть, без н
 const MOVED_SHAPE =
 	'"rules.renovate-preset.moved" must be a non-empty object of former address → new address';
 const MOVED_STRINGS = '"rules.renovate-preset.moved" must hold non-empty strings';
+const MOVED_UNSAFE =
+	'"rules.renovate-preset.moved" entry "old" leads to an address with a quote, a backslash or a control character';
 
 test.each([
 	[[], MOVED_SHAPE],
@@ -60,6 +63,12 @@ test.each([
 	[{ old: '' }, MOVED_STRINGS],
 	[{ '': 'new' }, MOVED_STRINGS],
 	[{ old: 1 }, MOVED_STRINGS],
+	[{ old: "a'b" }, MOVED_UNSAFE],
+	[{ old: 'a"b' }, MOVED_UNSAFE],
+	[{ old: 'a\\b' }, MOVED_UNSAFE],
+	[{ old: 'a\nb' }, MOVED_UNSAFE],
+	// Порядок проверок: негодный адрес называется раньше текущего пресета среди прежних и раньше цепочки.
+	[{ old: "a'b", new: 'x' }, MOVED_UNSAFE],
 	[
 		{ new: 'x' },
 		'"rules.renovate-preset.moved" names the current preset "new" as a former address',

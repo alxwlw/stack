@@ -87,7 +87,8 @@ from that point on). The oxlint seed is not written when the repo already has th
 Anything held by an exception (see [Exceptions](#exceptions)) is left as it is: `sync` prints it
 as `allowed (<reason>): …` and moves on, and `check` reports the same item as allowed — `sync`
 never turns a held item into a stale exception. (Among `check`'s report-only rules — `engines.node`,
-a Renovate config without the canon preset, a leftover Dependabot config, inline versions, a seed that no longer
+a Renovate config without the canon preset (`sync` only replaces the former addresses of a moved preset
+there), a leftover Dependabot config, inline versions, a seed that no longer
 extends the canon, a needed entry of a catalog that is a YAML alias — none is something `sync` fixes. A package of the
 canon taken from another catalog (`catalog-source`) is fixed or only reported, depending on the entry.)
 
@@ -491,7 +492,9 @@ doesn't extend the preset with exactly the `#v1` tag — no tag or `#main` would
 canon — and when `.github/dependabot.yml` (or `.yaml`) exists. Neither can be held back by an exception.
 A canon that has moved its presets lists the former addresses in `rules.renovate-preset.moved` of its settings: `check`
 reports the ones still written in the Renovate config, and `sync` replaces them in place, keeping the comments, layout and
-quotes of the file. An address written with escapes, or with another tag, is not recognized.
+quotes of the file. An address written with escapes, or with another tag, is not recognized. When the canon writes the
+Renovate config whole (no `create-if-absent`), `sync` rewrites the file from the canon, and there is no finding about a
+former address.
 
 `stack check` also reports a `version` set in moon's toolchain config (in the `.moon` directory) for any tool the canon pins (`node: { version: … }`),
 even when it equals the `.prototools` pin: `.prototools` owns the version, so leave it unset (`node: {}`). `stack sync` does
