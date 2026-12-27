@@ -1,7 +1,12 @@
 // Релиз этого репозитория командой движка: настоящие packages/, publish.yml, action canon-publish и docs/release.md.
+// Здесь же всё, что держится, пока канон и движок выпускаются вместе: одна версия, ссылки workspace в lockfile и
+// список профилей у сторожей движка.
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { describe, expect, test } from 'bun:test';
+import { parseAllDocuments } from 'yaml';
 
 import {
 	checkTag,
@@ -9,10 +14,12 @@ import {
 	releasePackages,
 	setVersion,
 	WAIT_BUDGET,
-} from '@alxwlw/stack-engine/internal/release.ts';
-import { describe, expect, test } from 'bun:test';
+} from '../packages/engine/src/release.ts';
+import { OWNER_PACKAGE, OWNER_SOURCE } from '../packages/stack/src/testkit-owner.ts';
+import { PROFILES } from './testkit-profiles.ts';
 
-const REPO_ROOT = join(import.meta.dir, '..', '..', '..');
+const REPO_ROOT = join(import.meta.dir, '..');
+const ROOT = REPO_ROOT;
 const BIN = join(REPO_ROOT, 'packages', 'engine', 'src', 'author-bin.mjs');
 
 // Копируем только то, что setVersion читает и пишет — не весь packages/ (там живут
@@ -326,4 +333,69 @@ test('rollout.ts тянет только node:* и release.ts движка', () 
 		.map((i) => i.path)
 		.filter((p) => !p.startsWith('node:'));
 	expect(imports).toStrictEqual(['./release.ts']);
+});
+
+type Lock = {
+	importers: Record<
+		string,
+		{ dependencies?: Record<string, { specifier: string; version: string }> }
+	>;
+};
+
+// pnpm 12 пишет lockfile из двух документов: окружение (packageManager) и проект; нужен второй.
+function readLock(): Lock | undefined {
+	const docs = parseAllDocuments(readFileSync(join(ROOT, 'pnpm-lock.yaml'), 'utf8')).map(
+		(d) => d.toJS() as Lock,
+	);
+	return docs.find((d) => d.importers['packages/stack'] !== undefined);
+}
+
+const manifestVersion = (dir: string): string =>
+	(JSON.parse(readFileSync(join(ROOT, dir, 'package.json'), 'utf8')) as { version: string })
+		.version;
+
+test('lockfile связывает repo-rules из workspace, а не из реестра', () => {
+	const own = JSON.parse(readFileSync(join(ROOT, 'packages/stack/package.json'), 'utf8')) as {
+		version: string;
+	};
+	expect(
+		readLock()?.importers['packages/stack']?.dependencies?.['@alxwlw/repo-rules'],
+	).toStrictEqual({
+		specifier: own.version,
+		version: 'link:../repo-rules',
+	});
+});
+
+test('pnpm-lock: движок связан ссылкой workspace у канона, repo-rules — у движка', () => {
+	const lock = readLock();
+	expect(lock?.importers['packages/stack']?.dependencies?.['@alxwlw/stack-engine']).toStrictEqual({
+		specifier: manifestVersion('packages/stack'),
+		version: 'link:../engine',
+	});
+	expect(lock?.importers['packages/engine']?.dependencies?.['@alxwlw/repo-rules']).toStrictEqual({
+		specifier: manifestVersion('packages/engine'),
+		version: 'link:../repo-rules',
+	});
+});
+
+type Manifest = { version: string; dependencies?: Record<string, string> };
+
+const read = (dir: string): Manifest =>
+	JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as Manifest;
+
+const ENGINE = read(join(ROOT, 'packages', 'engine'));
+const CANON = read(OWNER_PACKAGE);
+
+test('движок и канон — одна версия, движок — прямая зависимость канона этой версией', () => {
+	expect(ENGINE.version).toBe(CANON.version);
+	expect(CANON.dependencies?.['@alxwlw/stack-engine']).toBe(CANON.version);
+});
+
+test('имена профилей владельца прочитаны из канона', () => {
+	expect(OWNER_SOURCE.settings.profiles.length).toBeGreaterThan(0);
+	expect(OWNER_SOURCE.settings.profiles).toContain('node');
+});
+
+test('список профилей у сторожей движка — профили канона', () => {
+	expect(PROFILES).toStrictEqual([...OWNER_SOURCE.settings.profiles]);
 });
