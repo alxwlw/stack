@@ -59,7 +59,7 @@ export function fakeTool(
 	};
 }
 
-// The output of `shellcheck -f json1`: one SC2086 warning in a.sh per line, code 1 when there are findings.
+// The output of `shellcheck -f json1`: one SC2086 warning for each line number given, code 1 when there are findings.
 export const shellcheckJson = (...lines: number[]): GuardrailRun => ({
 	code: lines.length > 0 ? 1 : 0,
 	err: '',

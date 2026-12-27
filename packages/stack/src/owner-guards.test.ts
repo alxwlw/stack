@@ -57,7 +57,7 @@ test('сквозных запусков cli.mjs — не больше пятна
 
 // Имена канона владельца живут в его настройках, не в исходниках движка (спецификация, «Чего нельзя допустить»).
 const ENGINE_SOURCES = readdirSync(ENGINE_DIR).filter(
-	(f) => /\.(?:ts|mjs)$/.test(f) && !f.endsWith('.test.ts') && !f.startsWith('testkit'),
+	(f) => /\.(?:ts|mts|mjs)$/.test(f) && !f.endsWith('.test.ts') && !f.startsWith('testkit'),
 );
 // Имена удалённых констант собраны из частей: цельным словом они в тесте были бы остатком удалённого для cite-check.
 const REMOVED = [
@@ -96,6 +96,7 @@ test('сторож имён видит исходники', () => {
 	expect(ENGINE_SOURCES.length).toBeGreaterThanOrEqual(50);
 	expect(ENGINE_SOURCES).toContain('canon-settings.ts');
 	expect(ENGINE_SOURCES).toContain('start.mjs');
+	expect(ENGINE_SOURCES).toContain('start-exports.d.mts');
 	expect(ENGINE_SOURCES).not.toContain('testkit-sources.ts');
 });
 
@@ -223,7 +224,9 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 	],
 	// Корень репозитория — не пакет канона.
 	'repo-walk.test.ts': ["join(import.meta.dir, '..', '..', '..')"],
-	'testkit.ts': ["join(import.meta.dir, '..', '..', '..')"],
+	'testkit.ts': ['repoRoot(import.meta.dir, process.cwd())'],
+	// Пробный набор вне репозитория импортирует testkit по абсолютному пути.
+	'testkit.test.ts': ["join(import.meta.dir, 'testkit.ts')"],
 	// Тест CLI читает соседний пакет repo-rules, не канон.
 	'cli.test.ts': ["join(import.meta.dir, '../../repo-rules/src/cli.mjs')"],
 	// Подставной канон «acme» пишет вход, который зовёт start.mjs движка по абсолютному пути.

@@ -1,8 +1,10 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-import { fakeGuardrailRunner, testEnv, withTmpRoot } from './testkit.ts';
+import { fakeGuardrailRunner, put, repoRoot, ROOT, testEnv, withTmpRoot } from './testkit.ts';
 
 test('fakeGuardrailRunner: строка-функция получает cwd и env, журнал держит cwd и env, чужой вызов бросает', () => {
 	const seen: unknown[] = [];
@@ -51,3 +53,63 @@ test('testEnv: ключи GITHUB_* окружения процесса отбр�
 		else process.env.GITHUB_ACTIONS = prior;
 	}
 });
+
+describe('repoRoot', () => {
+	// Каталог testkit, каким его ставит pnpm: по нему самому о репозитории сказать нечего.
+	const installed = '/nowhere/node_modules/.pnpm/e/node_modules/@scope/engine/src';
+
+	// Два workspace, один в другом: ближайший вверх от cwd — не любой из них.
+	function workspace(): string {
+		const root = mkdtempSync(join(tmpdir(), 'stack-workspace-'));
+		for (const at of ['.', 'packages/nested']) put(root, join(at, 'pnpm-workspace.yaml'), '');
+		put(root, 'packages/x/src/a.ts', '');
+		put(root, 'packages/nested/src/a.ts', '');
+		return root;
+	}
+
+	test.each(['/a/b/packages/engine/src', '/a/my_node_modules/packages/engine/src'])(
+		'без каталога node_modules в пути — три уровня вверх, cwd не смотрится: %s',
+		(dir) => {
+			expect(repoRoot(dir, workspace())).toBe(join(dir, '..', '..', '..'));
+		},
+	);
+
+	test.each(['.', 'packages/x', 'packages/x/src'])(
+		'из node_modules — ближайший вверх от cwd каталог с pnpm-workspace.yaml: %s',
+		(cwd) => {
+			const root = workspace();
+			expect(repoRoot(installed, join(root, cwd))).toBe(root);
+		},
+	);
+
+	test('из node_modules вложенный workspace ближе внешнего', () => {
+		const root = workspace();
+		expect(repoRoot(installed, join(root, 'packages/nested/src'))).toBe(
+			join(root, 'packages/nested'),
+		);
+	});
+
+	test('из node_modules без pnpm-workspace.yaml выше cwd — ошибка, называющая cwd', () => {
+		const cwd = mkdtempSync(join(tmpdir(), 'stack-no-workspace-'));
+		expect(() => repoRoot(installed, cwd)).toThrow(
+			new Error(`testkit: no pnpm-workspace.yaml above ${cwd}`),
+		);
+	});
+});
+
+test('ROOT из каталога пакета тот же, что из корня', () => {
+	const probe = join(mkdtempSync(join(tmpdir(), 'stack-root-')), 'probe.test.ts');
+	writeFileSync(
+		probe,
+		`import { test } from 'bun:test';
+import { ROOT } from '${join(import.meta.dir, 'testkit.ts')}';
+
+test('probe', () => console.log('ROOT=' + ROOT));
+`,
+	);
+	for (const cwd of [ROOT, join(ROOT, 'packages', 'repo-rules')]) {
+		const r = Bun.spawnSync(['bun', 'test', probe], { cwd, env: testEnv() });
+		expect(r.exitCode, r.stderr.toString()).toBe(0);
+		expect(/^ROOT=(.*)$/m.exec(r.stdout.toString())?.[1], cwd).toBe(ROOT);
+	}
+}, 20_000);

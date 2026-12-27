@@ -20,7 +20,11 @@
 	},
 	"exports": {
 		".": "./src/main.ts",
-		"./start": "./src/start.mjs",
+		"./start": {
+			"types": "./src/start-exports.d.mts",
+			"default": "./src/start.mjs"
+		},
+		"./internal/*": "./src/*",
 		"./package.json": "./package.json"
 	},
 	"bin": {
@@ -29,7 +33,6 @@
 	"files": [
 		"src",
 		"!src/**/*.test.ts",
-		"!src/testkit*.ts",
 		"template"
 	],
 	"type": "module",

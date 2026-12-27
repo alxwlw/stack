@@ -112,8 +112,8 @@ test('markdownlint-cli2 — точная зависимость движка, р
 	expect(out).toContain('src/markdownlint-run.bunfig.toml');
 }, 30_000);
 
-const isTestFile = (p: string): boolean =>
-	/(^|\/)testkit[^/]*\.ts$/.test(p) || p.endsWith('.test.ts');
+const isTest = (p: string): boolean => p.endsWith('.test.ts');
+const isTestkit = (p: string): boolean => /(^|\/)testkit[^/]*\.ts$/.test(p) && !isTest(p);
 
 /**
  * Замыкание тарболла: каждый импорт `.ts`/`.mjs` файла из `files` либо относительный и тоже лежит в
@@ -173,22 +173,39 @@ test('в тарболл stack не попадают помощники тест�
 	const paths = packedPaths('stack');
 	// Положительный контроль: список непустой и содержит исходники.
 	expect(paths).toContain('src/cli.mjs');
-	expect(paths.filter(isTestFile)).toStrictEqual([]);
+	expect(paths.filter(isTestkit)).toStrictEqual([]);
 }, 30_000);
 
-test('движок: тарболл без тестов и testkit, с входом и раннером markdownlint', () => {
+for (const pkg of packages) {
+	test(`в тарболле ${pkg.name} нет файлов тестов`, () => {
+		const paths = packedPaths(pkg.dir);
+		expect(paths).toContain('package.json');
+		expect(paths.filter(isTest)).toStrictEqual([]);
+	}, 30_000);
+}
+
+test('движок: в тарболле весь testkit с диска', () => {
+	const onDisk = readdirSync(join(ROOT, 'packages', 'engine', 'src'))
+		.map((f) => `src/${f}`)
+		.filter(isTestkit)
+		.toSorted();
+	expect(onDisk).toContain('src/testkit-preload.ts');
+	expect(packedPaths('engine').filter(isTestkit).toSorted()).toStrictEqual(onDisk);
+}, 30_000);
+
+test('движок: тарболл с входом, объявлением типов входа и раннером markdownlint', () => {
 	const paths = packedPaths('engine');
 	for (const want of [
 		'package.json',
 		'LICENSE',
 		'src/main.ts',
 		'src/start.mjs',
+		'src/start-exports.d.mts',
 		'src/markdownlint-run.ts',
 		'src/markdownlint-run.bunfig.toml',
 	]) {
 		expect(paths).toContain(want);
 	}
-	expect(paths.filter(isTestFile)).toStrictEqual([]);
 }, 30_000);
 
 test('движок: каждый импорт тарболла ведёт в тарболл или в dependencies', () => {
@@ -204,6 +221,7 @@ test('движок: каждый импорт тарболла ведёт в т�
 	// template/ — не модули движка: import в нём с меткой вместо имени, его держит owner-template.test.ts.
 	const own = paths.filter((p) => !p.startsWith('template/'));
 	expect(own.filter((p) => p.endsWith('.ts')).length).toBeGreaterThan(50);
+	expect(own).toContain('src/testkit.ts');
 	const read = (p: string) => readFileSync(join(dir, p), 'utf8');
 	expect(closureMisses(own, read, deps)).toStrictEqual([]);
 	// Обратный контроль: динамический импорт из start.mjs фильтр видит.

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 
 import { stringify } from 'yaml';
 
@@ -18,7 +18,14 @@ import { ownPackages } from './own-packages.ts';
 import type { PeersReader, PeersRun } from './peers.ts';
 import { peersBaselineFile } from './peers.ts';
 import type { Served } from './registry.ts';
-import { loadRepo, type Read, RENOVATE_CONFIGS, type Repo, repoFromSnapshot } from './repo.ts';
+import {
+	loadRepo,
+	type Read,
+	RENOVATE_CONFIGS,
+	type Repo,
+	repoFromSnapshot,
+	WORKSPACE_FILE,
+} from './repo.ts';
 import type { RepoRulesReader, RepoRulesRun } from './repo-rules.ts';
 import type { GroupContext } from './rule-group.ts';
 import {
@@ -62,8 +69,19 @@ export function fakeBin(scripts: Record<string, string>): { path: string; env: {
 	return { path, env: { PATH: `${path}:${process.env.PATH ?? ''}` } };
 }
 
-// The root of the stack repository: tests run proto and moon from it.
-export const ROOT = join(import.meta.dir, '..', '..', '..');
+/** The root of the repository under test. In the stack repository the engine's sources (`dir`) sit three levels below
+ *  it. Installed into node_modules they say nothing about the repository, so the root is then the nearest directory
+ *  from `cwd` upwards that has a pnpm-workspace.yaml. */
+export function repoRoot(dir: string, cwd: string): string {
+	if (!dir.split(sep).includes('node_modules')) return join(dir, '..', '..', '..');
+	for (let at = cwd; ; at = dirname(at)) {
+		if (existsSync(join(at, WORKSPACE_FILE))) return at;
+		if (dirname(at) === at) throw new Error(`testkit: no ${WORKSPACE_FILE} above ${cwd}`);
+	}
+}
+
+// Tests run proto and moon from this root and read its pins.
+export const ROOT: string = repoRoot(import.meta.dir, process.cwd());
 
 // The canon for rule tests. The pins deliberately differ from the real pins of the canon: otherwise a constant
 // hard-coded in a rule would go unnoticed (engines-node in deps.ts, packageManager in package-manager.ts).
