@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { expect } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
 import { ROOT } from '../packages/engine/src/testkit.ts';
@@ -207,4 +208,46 @@ export function permissionRequests(callee: string): Perms[] {
 	return [wf.permissions, ...Object.values(wf.jobs).map((j) => j.permissions)].filter(
 		(p) => p !== undefined,
 	);
+}
+
+// Вызов своего setup с registry без registry-token-var читает токен из переменной умолчания action: job обязан её
+// нести. Вызовы передаёт тест: свои — в workflow-calls, свои и канон-файлов — в cross-workflow-calls.
+export function expectRegistryTokenEnv(calls: readonly Call[]): void {
+	const action = parseYaml(readFileSync(join(ROOT, `${ACTIONS}setup/action.yml`), 'utf8')) as {
+		runs?: { steps?: { env?: Record<string, unknown> }[] };
+	};
+	const defaults = (action.runs?.steps ?? []).flatMap((s) =>
+		s.env?.DEFAULT_TOKEN_VAR === undefined ? [] : [s.env.DEFAULT_TOKEN_VAR],
+	);
+	// Умолчание задано в action.yml ровно одним шагом; тест не держит свою копию имени.
+	expect(defaults).toHaveLength(1);
+	const DEFAULT = defaults[0] as string;
+	const rows = calls.filter(
+		(c) =>
+			c.target === `${ACTIONS}setup/action.yml` &&
+			c.with.includes('registry') &&
+			!c.with.includes('registry-token-var'),
+	);
+	const froms = rows.map((c) => c.from);
+	expect(froms).toContain(`${WORKFLOWS}check.yml`);
+	expect(froms).toContain(`${WORKFLOWS}sync.yml`);
+	expect(froms).toContain(`${WORKFLOWS}gates.yml`);
+	expect(froms).toContain(`${WORKFLOWS}renovate-post-sync.yml`);
+	for (const c of rows) {
+		expect({ from: c.from, has: Object.hasOwn(c.env, DEFAULT) }).toStrictEqual({
+			from: c.from,
+			has: true,
+		});
+	}
+	// Умолчание получает секрет, который объявляет сам workflow.
+	for (const c of rows.filter((r) =>
+		['check.yml', 'sync.yml', 'gates.yml', 'renovate-post-sync.yml'].some(
+			(f) => r.from === `${WORKFLOWS}${f}`,
+		),
+	)) {
+		expect({ from: c.from, value: c.env[DEFAULT] }).toStrictEqual({
+			from: c.from,
+			value: '${{ secrets.registry-token }}',
+		});
+	}
 }

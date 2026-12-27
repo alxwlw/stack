@@ -1,18 +1,21 @@
 // Архивы пакетов канона: npm не правит их манифесты, и в них только то, что уезжает (почему проверяется именно
 // это — tests/publish-manifest.test.ts в репозитории движка).
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { releasePackages } from '@alxwlw/stack-engine/internal/release.ts';
-import { isTest, isTestkit, packedPaths } from '@alxwlw/stack-engine/internal/testkit-pack.ts';
+import {
+	isTest,
+	isTestkit,
+	manifestCorrections,
+	packageSides,
+	packedPaths,
+} from '@alxwlw/stack-engine/internal/testkit-pack.ts';
 import { expect, test } from 'bun:test';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
 
-// Derived, not listed (DP-027): every package of this repository but the two of the product, which tests/ gate.
-const PRODUCT_DIRS = ['engine', 'repo-rules'];
-const packages = releasePackages(ROOT).filter((p) => !PRODUCT_DIRS.includes(p.dir));
+// Derived, not listed (DP-027): every package that is not the product's, whose packages tests/ gate.
+const packages = packageSides(ROOT).canon;
 const packageDir = (name: string): string => join(ROOT, 'packages', name);
 
 test('the manifest gate finds the workspace packages', () => {
@@ -21,21 +24,7 @@ test('the manifest gate finds the workspace packages', () => {
 
 for (const pkg of packages) {
 	test(`npm не правит манифест ${pkg.name} при публикации`, () => {
-		const res = spawnSync('npm', ['publish', '--dry-run', '--provenance=false'], {
-			cwd: join(ROOT, 'packages', pkg.dir),
-			encoding: 'utf8',
-		});
-		const out = `${res.stdout}${res.stderr}`;
-		// `--dry-run` всё равно ходит в реестр, поэтому после релиза он отвечает «нельзя
-		// опубликовать поверх уже опубликованной версии». Это ожидаемое состояние всех версий
-		// между релизами, а не дефект манифеста: терпим ровно эту ошибку и никакую другую.
-		const alreadyPublished = out.includes('cannot publish over the previously published');
-		if (!alreadyPublished) expect(res.status).toBe(0);
-
-		const corrections = out
-			.split('\n')
-			.filter((l) => l.includes('auto-corrected') || l.includes('was invalid and removed'));
-		expect(corrections).toStrictEqual([]);
+		expect(manifestCorrections(packageDir(pkg.dir))).toStrictEqual([]);
 		// Таймаут 30 с: npm ходит в реестр, на CI-раннере это упирается в 5 с по умолчанию.
 	}, 30_000);
 }

@@ -1,7 +1,12 @@
 // Раскладка тестов по сторонам: канон (src/ пакета канона), продукт (tests/ и пакеты engine и repo-rules) и сверки
 // между ними (tests/cross-*). Канон уедет в свой репозиторий, поэтому ни одна сторона не читает файлы другой; сверкам
 // можно всё, они уедут или будут переписаны. Три правила — по одному `describe` ниже.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+//
+// Правила читают текст и импорты, не исполняя код. Не видны: путь, собранный из переменных без литерала каталога
+// (`join(base, name)`, где base и name приходят снаружи); корень под именем без ROOT; glob от ROOT с общим шаблоном
+// вроде `**/*`; чтение из запущенного процесса (git, bun, npm) и через чужой помощник; имя пакета другой стороны,
+// переданное не в packageDir. Последняя проверка на это — сборка двух деревьев по отдельности перед переездом.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
@@ -16,16 +21,21 @@ const sourcesUnder = (dir: string): string[] =>
 		.map((f) => join(dir, f));
 const read = (path: string): string => readFileSync(path, 'utf8');
 
-// Что файл импортирует. Транспайлер видит код, а не строки фикстур, но пропускает `import type`: статические
-// импорты добирает выражение по началу строки.
+// Что файл импортирует. Транспайлер видит код, а не строки фикстур, но выбрасывает импорты типов: слово `type`
+// перед этим снимается, и из `import type` остаётся обычный импорт.
 function specifiers(text: string): string[] {
-	const code = new Bun.Transpiler({ loader: 'ts' })
-		.scanImports(text.replace(/^#!.*\n/, ''))
-		.map((i) => i.path);
-	const statements = [
-		...text.matchAll(/^(?:import|export)\s(?:[^'";]*?\sfrom\s*)?(['"])([^'"\n]+)\1/gm),
-	].map((m) => m[2] ?? '');
-	return [...new Set([...code, ...statements])].toSorted();
+	const source = text
+		.replace(/^#!.*\n/, '')
+		.replace(/^(import|export) type (?=[{*]|\w+\s*(?:,|from\b))/gm, '$1 ')
+		.replace(
+			/^((?:import|export)\s*\{)([^}]*)\}/gm,
+			(_, head: string, names: string) =>
+				`${head}${names.replace(/\btype\s+(?!as\b)(?=\w)/g, '')}}`,
+		);
+	return new Bun.Transpiler({ loader: 'ts' })
+		.scanImports(source)
+		.map((i) => i.path)
+		.toSorted();
 }
 
 // Пакет канона — пакет с каталогом canon/: так его читает и движок. После переезда канона здесь не будет ни одного.
@@ -37,12 +47,32 @@ const canonPackages = readdirSync(PACKAGES)
 const REPOSITORY_PATH =
 	/\b(?:join|resolve)\(\s*(?:\w*ROOT\w*|import\.meta\.dir|OWNER_PACKAGE)\s*,((?:[^()]|\([^()]*\))*)\)/g;
 // Чего нет в репозитории канона: workflow и actions, документы, пакеты продукта.
-const PRODUCT_SEGMENT = /(['"`])(?:\.github|docs|engine|repo-rules)(?:\1|\/)/;
+const PRODUCT_SEGMENT = /(['"`])(?:\.\.\/)*(?:\.github|docs|engine|repo-rules)(?:\1|\/)/;
 const PRODUCT_PACKAGE = /(['"`])(?:\.\.\/)*packages\/(?:engine|repo-rules)\b[^'"`\n]*\1/g;
-const PRODUCT_CONSTANT = /\bconst (\w+)(?:: string)? =\s*(['"`])(?:\.github|docs)(?:\2|\/)/g;
+const PRODUCT_CONSTANT =
+	/\bconst (\w+)(?:: string)? =\s*(['"`])(?:\.\.\/)*(?:\.github|docs)(?:\2|\/)/g;
+// Обход от корня репозитория: шаблон glob сверяется так же, как аргументы join.
+const REPOSITORY_SCAN =
+	/new Bun\.Glob\(((?:[^()]|\([^()]*\))*)\)\s*\.scan(?:Sync)?\(\s*(?:\{\s*cwd:\s*)?\w*ROOT\w*\b[^)]*\)/g;
+// Имя пакета продукта там, где ждут каталог пакета.
+const PRODUCT_PACKAGE_DIR = /\bpackageDir\(\s*(['"`])(?:engine|repo-rules)\1\s*\)/g;
+// Строка — путь к workflow, action или документу; нарушение, когда такой файл здесь есть и это не dest канона.
+const PRODUCT_FILE = /(['"`])(?:\.\.\/)*((?:\.github|docs)\/[^'"`\n*$]+)\1/g;
+const isFile = (path: string): boolean => existsSync(path) && statSync(path).isFile();
+
+// Куда канон пишет файлы: эти пути он называет, а не читает.
+const canonDests = canonPackages.flatMap((dir) =>
+	(
+		JSON.parse(read(join(dir, 'canon', 'manifest.json'))) as { files: { dest: string }[] }
+	).files.map((f) => f.dest),
+);
 
 // Нарушения файла канона: «import: <спецификатор>», затем «path: <вызов или строка>».
-function canonViolations(text: string, deps: readonly string[]): string[] {
+function canonViolations(
+	text: string,
+	deps: readonly string[],
+	dests: readonly string[],
+): string[] {
 	const allowed = (spec: string): boolean => {
 		if (/^\.\/[^/]+$/.test(spec) || spec === 'bun:test') return true;
 		if (spec.startsWith('@alxwlw/') || spec.startsWith('node:')) return true;
@@ -50,19 +80,25 @@ function canonViolations(text: string, deps: readonly string[]): string[] {
 		return deps.includes(spec.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? spec));
 	};
 	const constants = [...text.matchAll(PRODUCT_CONSTANT)].map((m) => m[1] ?? '');
-	const reads = [...text.matchAll(REPOSITORY_PATH)].filter((m) => {
-		const args = m[1] ?? '';
-		return (
-			PRODUCT_SEGMENT.test(args) ||
-			constants.some((c) => new RegExp(String.raw`\b${c}\b`).test(args))
-		);
-	});
+	const reads = [...text.matchAll(REPOSITORY_PATH), ...text.matchAll(REPOSITORY_SCAN)].filter(
+		(m) => {
+			const args = m[1] ?? '';
+			return (
+				PRODUCT_SEGMENT.test(args) ||
+				constants.some((c) => new RegExp(String.raw`\b${c}\b`).test(args))
+			);
+		},
+	);
 	return [
 		...specifiers(text)
 			.filter((s) => !allowed(s))
 			.map((s) => `import: ${s}`),
 		...reads.map((m) => `path: ${m[0]}`),
 		...[...text.matchAll(PRODUCT_PACKAGE)].map((m) => `path: ${m[0]}`),
+		...[...text.matchAll(PRODUCT_PACKAGE_DIR)].map((m) => `path: ${m[0]}`),
+		...[...text.matchAll(PRODUCT_FILE)]
+			.filter((m) => !dests.includes(m[2] ?? '') && isFile(join(ROOT, m[2] ?? '')))
+			.map((m) => `path: ${m[0]}`),
 	];
 }
 
@@ -72,7 +108,9 @@ const CANON_PATH =
 const CANON_IMPORT = /^@alxwlw\/(?:stack|oxlint-config|tsconfig)(?:\/|$)/;
 // Пресеты Renovate и фикстуры: чтение, а не слово — `renovate/**` у веток и `renovate.yml` законны.
 const CANON_DIR_READ =
-	/\b(?:join|resolve)\(\s*(?:\w*ROOT\w*|import\.meta\.dir\s*,\s*(['"`])\.\.\1)\s*,\s*(['"`])(?:renovate|fixtures)(?:\2|\/)[^)]*\)|(['"`])(?:\.\.\/)*(?:renovate\/[\w.-]+\.json5|fixtures\/[^'"`\n]*)\3/g;
+	/\b(?:join|resolve)\(\s*(?:\w*ROOT\w*|import\.meta\.dir\s*,\s*(['"`])\.\.\1)\s*,\s*(['"`])(?:renovate|fixtures)(?:\2|\/)[^)]*\)|(['"`])(?:\.\.\/)*(?:renovate\/[\w.*-]+\.json5|fixtures\/[^'"`\n]*)\3/g;
+// Имя пакета канона там, где ждут каталог пакета.
+const CANON_PACKAGE_DIR = /\bpackageDir\(\s*(['"`])(?:stack|oxlint-config|tsconfig)\1\s*\)/g;
 
 // Нарушения файла продукта: «import: <спецификатор>», затем «text: <совпадение>».
 function productViolations(text: string): string[] {
@@ -82,6 +120,7 @@ function productViolations(text: string): string[] {
 			.map((s) => `import: ${s}`),
 		...[...text.matchAll(CANON_PATH)].map((m) => `text: ${m[0]}`),
 		...[...text.matchAll(CANON_DIR_READ)].map((m) => `text: ${m[0]}`),
+		...[...text.matchAll(CANON_PACKAGE_DIR)].map((m) => `text: ${m[0]}`),
 	];
 }
 
@@ -130,7 +169,7 @@ describe('канон не выходит за свой пакет', () => {
 	test('каждый файл src/ берёт только своё', () => {
 		const deps = new Map(sources.map((s) => [s.file, s.deps]));
 		expect(
-			dirty([...deps.keys()], (f) => canonViolations(read(f), deps.get(f) ?? [])),
+			dirty([...deps.keys()], (f) => canonViolations(read(f), deps.get(f) ?? [], canonDests)),
 		).toStrictEqual({});
 	});
 
@@ -143,7 +182,7 @@ describe('канон не выходит за свой пакет', () => {
 		["await import('left-pad')", ['import: left-pad']],
 		[
 			"readFileSync(join(ROOT, '.github/workflows/check.yml'))",
-			["path: join(ROOT, '.github/workflows/check.yml')"],
+			["path: join(ROOT, '.github/workflows/check.yml')", "path: '.github/workflows/check.yml'"],
 		],
 		[
 			"join(ROOT, '.github', 'workflows', name)",
@@ -159,15 +198,34 @@ describe('канон не выходит за свой пакет', () => {
 		],
 		[
 			"const RENOVATE = '.github/workflows/renovate.yml';\njoin(ROOT, RENOVATE)",
-			['path: join(ROOT, RENOVATE)'],
+			['path: join(ROOT, RENOVATE)', "path: '.github/workflows/renovate.yml'"],
 		],
 		["'packages/engine/src/main.ts'", ["path: 'packages/engine/src/main.ts'"]],
 		[
 			"join(ROOT, 'packages/repo-rules/package.json')",
 			["path: 'packages/repo-rules/package.json'"],
 		],
+		["import { type X } from '../../engine/src/x.ts';", ['import: ../../engine/src/x.ts']],
+		[
+			"const WORKFLOWS = '.github/workflows/';\n[...new Bun.Glob(`${WORKFLOWS}*.{yml,yaml}`).scanSync({ cwd: ROOT })]",
+			['path: new Bun.Glob(`${WORKFLOWS}*.{yml,yaml}`).scanSync({ cwd: ROOT })'],
+		],
+		[
+			"new Bun.Glob('.github/workflows/*.yml').scanSync(ROOT)",
+			["path: new Bun.Glob('.github/workflows/*.yml').scanSync(ROOT)"],
+		],
+		["packedPaths(packageDir('engine'))", ["path: packageDir('engine')"]],
+		["['README.md', 'docs/release.md']", ["path: 'docs/release.md'"]],
+		["['.github/workflows/gates.yml']", ["path: '.github/workflows/gates.yml'"]],
+		[
+			"join(import.meta.dir, '../../../docs/release.md')",
+			[
+				"path: join(import.meta.dir, '../../../docs/release.md')",
+				"path: '../../../docs/release.md'",
+			],
+		],
 	])('правило ловит: %s', (sample, expected) => {
-		expect(canonViolations(sample, [])).toStrictEqual(expected);
+		expect(canonViolations(sample, [], [])).toStrictEqual(expected);
 	});
 
 	test.each([
@@ -181,8 +239,11 @@ describe('канон не выходит за свой пакет', () => {
 		"'docs/superpowers/plans/**'",
 		"const files = [\n\t'import { api } from \\'../api/index.ts\\';',\n];",
 		`join(ROOT, 'packages', '${STACK}', 'canon')`,
+		"const f = `\nimport { a } from 'left-pad';\n`;",
+		"'.github/workflows/renovate.yml'",
+		`packedPaths(packageDir('${STACK}'))`,
 	])('правило пропускает: %s', (sample) => {
-		expect(canonViolations(sample, ['yaml'])).toStrictEqual([]);
+		expect(canonViolations(sample, ['yaml'], ['.github/workflows/renovate.yml'])).toStrictEqual([]);
 	});
 });
 
@@ -208,6 +269,8 @@ describe('продукт не читает канон', () => {
 			[`text: join(import.meta.dir, '..', '${PRESETS}', 'canon.json5')`],
 		],
 		[`read('${PRESETS}/automerge.json5')`, [`text: '${PRESETS}/automerge.json5'`]],
+		[`packedPaths(packageDir('${STACK}'))`, [`text: packageDir('${STACK}')`]],
+		[`new Bun.Glob('${PRESETS}/*.json5').scanSync({ cwd: ROOT })`, [`text: '${PRESETS}/*.json5'`]],
 	])('правило ловит: %s', (sample, expected) => {
 		expect(productViolations(sample)).toStrictEqual(expected);
 	});
@@ -221,6 +284,7 @@ describe('продукт не читает канон', () => {
 		"const BRANCH = 'renovate/dep-1.x';",
 		"join(ROOT, '.github/workflows/renovate.yml')",
 		'packages/stack-engine',
+		"packedPaths(packageDir('engine'))",
 	])('правило пропускает: %s', (sample) => {
 		expect(productViolations(sample)).toStrictEqual([]);
 	});

@@ -7,13 +7,13 @@ import { parse as parseYaml } from 'yaml';
 import { ROOT } from '../packages/engine/src/testkit.ts';
 import {
 	ACTION_USES,
-	ACTIONS,
 	type Call,
 	callProblems,
 	callsOf,
 	type Contract,
 	contractOf,
 	declaresWorkflowCall,
+	expectRegistryTokenEnv,
 	ownCalls,
 	ownWorkflows,
 	type Workflow,
@@ -58,43 +58,7 @@ test('reusable workflow стека зовёт свой action по alxwlw/stack/
 });
 
 test('свой setup с registry без registry-token-var: job несёт переменную умолчания action', () => {
-	const action = parseYaml(readFileSync(join(ROOT, `${ACTIONS}setup/action.yml`), 'utf8')) as {
-		runs?: { steps?: { env?: Record<string, unknown> }[] };
-	};
-	const defaults = (action.runs?.steps ?? []).flatMap((s) =>
-		s.env?.DEFAULT_TOKEN_VAR === undefined ? [] : [s.env.DEFAULT_TOKEN_VAR],
-	);
-	// Умолчание задано в action.yml ровно одним шагом; тест не держит свою копию имени.
-	expect(defaults).toHaveLength(1);
-	const DEFAULT = defaults[0] as string;
-	const rows = calls.filter(
-		(c) =>
-			c.target === `${ACTIONS}setup/action.yml` &&
-			c.with.includes('registry') &&
-			!c.with.includes('registry-token-var'),
-	);
-	const froms = rows.map((c) => c.from);
-	expect(froms).toContain(`${WORKFLOWS}check.yml`);
-	expect(froms).toContain(`${WORKFLOWS}sync.yml`);
-	expect(froms).toContain(`${WORKFLOWS}gates.yml`);
-	expect(froms).toContain(`${WORKFLOWS}renovate-post-sync.yml`);
-	for (const c of rows) {
-		expect({ from: c.from, has: Object.hasOwn(c.env, DEFAULT) }).toStrictEqual({
-			from: c.from,
-			has: true,
-		});
-	}
-	// Умолчание получает секрет, который объявляет сам workflow.
-	for (const c of rows.filter((r) =>
-		['check.yml', 'sync.yml', 'gates.yml', 'renovate-post-sync.yml'].some(
-			(f) => r.from === `${WORKFLOWS}${f}`,
-		),
-	)) {
-		expect({ from: c.from, value: c.env[DEFAULT] }).toStrictEqual({
-			from: c.from,
-			value: '${{ secrets.registry-token }}',
-		});
-	}
+	expectRegistryTokenEnv(calls);
 });
 
 test('проводка registry: свой setup в check.yml, sync.yml, gates.yml и renovate-post-sync.yml получает input registry самого workflow', () => {

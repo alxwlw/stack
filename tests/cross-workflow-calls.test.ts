@@ -15,6 +15,7 @@ import {
 	type Contract,
 	contractOf,
 	excess,
+	expectRegistryTokenEnv,
 	ownCalls,
 	ownWorkflow as ownWf,
 	ownWorkflows,
@@ -130,6 +131,10 @@ test('канон-файлы зовут reusable workflow стека на @v1', (
 	expect(canonCalls.length).toBeGreaterThan(0);
 	for (const c of canonCalls)
 		expect({ from: c.from, ref: c.ref }).toEqual({ from: c.from, ref: 'v1' });
+});
+
+test('свой setup с registry без registry-token-var: и у канон-файлов job несёт переменную умолчания action', () => {
+	expectRegistryTokenEnv(calls);
 });
 
 test('проводка канон-файлов: токен Renovate и базовая ветка sync', () => {

@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { cyrillicLines as findings } from '@alxwlw/stack-engine/internal/testkit-language.ts';
-import { packedPaths } from '@alxwlw/stack-engine/internal/testkit-pack.ts';
+import { packedPaths, PRODUCT_DIRS } from '@alxwlw/stack-engine/internal/testkit-pack.ts';
 import { beforeAll, expect, test } from 'bun:test';
 
 // Сторож языка пакетов канона: то, что уезжает пользователю в них и читается им, написано по-английски.
@@ -14,13 +14,18 @@ function guardedFiles(): string[] {
 		packedPaths(join(ROOT, 'packages', pkg)).map((p) => `packages/${pkg}/${p}`),
 	);
 	// Пакет stack берётся не из `npm pack`: CHANGELOG.md в архиве нет, а читают его в репозитории.
-	return [
+	// README всех пакетов канона: каждый пакет, кроме пакетов продукта. README пакета приходит и из `npm pack`.
+	const readmes = readdirSync(join(ROOT, 'packages'))
+		.filter((pkg) => !PRODUCT_DIRS.includes(pkg))
+		.map((pkg) => `packages/${pkg}/README.md`);
+	const all = [
 		...packed,
 		'packages/stack/src/cli.mjs',
 		'packages/stack/schema.json',
 		'packages/stack/CHANGELOG.md',
-		'packages/stack/README.md',
+		...readmes,
 	];
+	return [...new Set(all)];
 }
 
 let files: string[] = [];

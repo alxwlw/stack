@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
+import { cliLaunches } from './testkit-owner.ts';
+
 // Сторож стороны канона: имена и вход владельца знает только она (решение 5 плана фазы 4 разделения движка).
 // Код функции команды и боевых портов получает окружение, cwd и argv параметрами: прочитанное из процесса
 // делает тест в процессе зависимым от места запуска (в GitHub Actions GITHUB_ACTIONS=true меняет группы).
@@ -29,19 +31,12 @@ test('cli.mjs — вход в три строки: shebang node, импорт st
 
 // Строка 5 приёмки: сквозных запусков cli.mjs мало и они в двух файлах; остальное идёт в процессе. Тесты движка
 // запускают процесс входом acme (его считает сторож в source-guards.test.ts), здесь — запуски входа владельца.
+// Сверки tests/cross-* не запускают его вовсе (cross-cli-launches.test.ts), так что предел — общий.
 test('сквозных запусков cli.mjs — не больше пятнадцати, в двух файлах', () => {
-	const launches: Record<string, number> = {};
-	const aliased: string[] = [];
-	for (const f of new Bun.Glob('*.test.ts').scanSync(import.meta.dir)) {
-		if (f === 'owner-guards.test.ts') continue;
-		const text = readFileSync(join(import.meta.dir, f), 'utf8');
-		// Псевдоним при импорте прячет запуск от счёта: красный тест называет файл-нарушитель.
-		if (/\brunCli\s+as\b|\bCLI\s+as\b/.test(text)) aliased.push(f);
-		// Список импорта — не запуск. Запуск — вызов runCli или константа CLI среди аргументов.
-		const body = text.replace(/^import[\s\S]*?;\n/gm, '');
-		const n = body.match(/\brunCli\(|[,[(]\s*CLI\s*[,\])]/g)?.length ?? 0;
-		if (n > 0) launches[f] = n;
-	}
+	const files = [...new Bun.Glob('*.test.ts').scanSync(import.meta.dir)].filter(
+		(f) => f !== 'owner-guards.test.ts',
+	);
+	const { launches, aliased } = cliLaunches(import.meta.dir, files);
 	expect(aliased).toStrictEqual([]);
 	expect(Object.keys(launches).toSorted()).toStrictEqual([
 		'owner-cli-guardrails-gitleaks.test.ts',

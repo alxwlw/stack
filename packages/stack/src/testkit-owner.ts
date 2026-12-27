@@ -128,3 +128,22 @@ export async function runCli(args: string[], cwd: string, env: Record<string, st
 	]);
 	return { code: await proc.exited, out, err };
 }
+
+// Где среди файлов тестов запускают cli.mjs: вызовы runCli и константа CLI среди аргументов, по файлам; aliased —
+// файлы с псевдонимом при импорте, прячущим запуск от счёта.
+export function cliLaunches(
+	dir: string,
+	files: readonly string[],
+): { launches: Record<string, number>; aliased: string[] } {
+	const launches: Record<string, number> = {};
+	const aliased: string[] = [];
+	for (const f of files) {
+		const text = readFileSync(join(dir, f), 'utf8');
+		if (/\brunCli\s+as\b|\bCLI\s+as\b/.test(text)) aliased.push(f);
+		// Список импорта — не запуск.
+		const body = text.replace(/^import[\s\S]*?;\n/gm, '');
+		const n = body.match(/\brunCli\(|[,[(]\s*CLI\s*[,\])]/g)?.length ?? 0;
+		if (n > 0) launches[f] = n;
+	}
+	return { launches, aliased };
+}

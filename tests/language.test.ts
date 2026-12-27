@@ -5,7 +5,7 @@ import { beforeAll, expect, test } from 'bun:test';
 
 import { ROOT } from '../packages/engine/src/testkit.ts';
 import { cyrillicLines as findings } from '../packages/engine/src/testkit-language.ts';
-import { packedPaths } from '../packages/engine/src/testkit-pack.ts';
+import { packedPaths, PRODUCT_DIRS } from '../packages/engine/src/testkit-pack.ts';
 
 // Сторож языка: то, что уезжает пользователю (пакеты npm, reusable workflow, actions) и читается им
 // (документы и все workflow репозитория), написано по-английски. Находка — `файл:строка`, исключений нет. То, что
@@ -18,7 +18,7 @@ const filesUnder = (dir: string): string[] =>
 		.map((e) => relative(ROOT, join(e.parentPath, e.name)));
 
 function guardedFiles(): string[] {
-	const packed = ['engine', 'repo-rules'].flatMap((pkg) =>
+	const packed = PRODUCT_DIRS.flatMap((pkg) =>
 		packedPaths(join(ROOT, 'packages', pkg)).map((p) => `packages/${pkg}/${p}`),
 	);
 	const workflows = filesUnder('.github/workflows').filter((f) => /\.ya?ml$/.test(f));
@@ -30,7 +30,7 @@ function guardedFiles(): string[] {
 		'README.md',
 		'GLOSSARY.md',
 		...filesUnder('docs').filter((f) => f.endsWith('.md')),
-		...readdirSync(join(ROOT, 'packages')).map((pkg) => `packages/${pkg}/README.md`),
+		...PRODUCT_DIRS.map((pkg) => `packages/${pkg}/README.md`),
 	];
 	return [...new Set(all)];
 }
