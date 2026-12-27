@@ -5,7 +5,7 @@
 // Правила читают текст и импорты, не исполняя код. Не видны: путь, собранный из переменных без литерала каталога
 // (`join(base, name)`, где base и name приходят снаружи); корень под именем без ROOT; glob от ROOT с общим шаблоном
 // вроде `**/*`; чтение из запущенного процесса (git, bun, npm) и через чужой помощник; имя пакета другой стороны,
-// переданное не в packageDir. Последняя проверка на это — сборка двух деревьев по отдельности перед переездом.
+// переданное не в packageDir; каталог литералом, отданный своему помощнику (`filesUnder('docs')`). Последняя проверка на это — сборка двух деревьев по отдельности перед переездом.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 
@@ -22,7 +22,8 @@ const sourcesUnder = (dir: string): string[] =>
 const read = (path: string): string => readFileSync(path, 'utf8');
 
 // Что файл импортирует. Транспайлер видит код, а не строки фикстур, но выбрасывает импорты типов: слово `type`
-// перед этим снимается, и из `import type` остаётся обычный импорт.
+// перед этим снимается, и из `import type` остаётся обычный импорт. `typeof import('…')` в позиции типа транспайлер
+// выбрасывает без остатка: он ищется по тексту, фикстуры тоже.
 function specifiers(text: string): string[] {
 	const source = text
 		.replace(/^#!.*\n/, '')
@@ -32,10 +33,11 @@ function specifiers(text: string): string[] {
 			(_, head: string, names: string) =>
 				`${head}${names.replace(/\btype\s+(?!as\b)(?=\w)/g, '')}}`,
 		);
-	return new Bun.Transpiler({ loader: 'ts' })
-		.scanImports(source)
-		.map((i) => i.path)
-		.toSorted();
+	const imported = new Bun.Transpiler({ loader: 'ts' }).scanImports(source).map((i) => i.path);
+	const typed = [...text.matchAll(/\btypeof\s+import\(\s*(['"])([^'"\n]+)\1/g)].map(
+		(m) => m[2] ?? '',
+	);
+	return [...new Set([...imported, ...typed])].toSorted();
 }
 
 // Пакет канона — пакет с каталогом canon/: так его читает и движок. После переезда канона здесь не будет ни одного.
@@ -214,6 +216,8 @@ describe('канон не выходит за свой пакет', () => {
 			"new Bun.Glob('.github/workflows/*.yml').scanSync(ROOT)",
 			["path: new Bun.Glob('.github/workflows/*.yml').scanSync(ROOT)"],
 		],
+		["type X = typeof import('../../engine/src/x.ts');", ['import: ../../engine/src/x.ts']],
+		["const D = '../../../docs';\njoin(import.meta.dir, D)", ['path: join(import.meta.dir, D)']],
 		["packedPaths(packageDir('engine'))", ["path: packageDir('engine')"]],
 		["['README.md', 'docs/release.md']", ["path: 'docs/release.md'"]],
 		["['.github/workflows/gates.yml']", ["path: '.github/workflows/gates.yml'"]],
