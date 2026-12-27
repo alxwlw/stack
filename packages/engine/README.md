@@ -18,9 +18,10 @@ await start(new URL('..', import.meta.url));
 
 The argument of `start` is the root of the canon package: the directory with `canon/` and `package.json`.
 
-The command runs on [Bun](https://bun.sh). The package has two entry points: `@alxwlw/stack-engine/start` starts
-Bun from node (or says that Bun is missing) and calls the command, and `@alxwlw/stack-engine` exports `main`, the
-command itself, for code that already runs under Bun. The package shares its version with `@alxwlw/stack`.
+The command runs on [Bun](https://bun.sh). The package has two public entry points: `@alxwlw/stack-engine/start`
+starts Bun from node (or says that Bun is missing) and calls the command, and `@alxwlw/stack-engine` exports `main`,
+the command itself, for code that already runs under Bun. The `./internal/*` entry below is not one of them: it
+carries no promise. The package shares its version with `@alxwlw/stack`.
 
 ## Internal entry
 
