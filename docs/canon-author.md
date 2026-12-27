@@ -209,8 +209,9 @@ bunx @acme/canon check
 ## Moving your Renovate presets
 
 This applies to a canon that enables the `renovate-preset` rule. A connected repository names your preset by address in
-its own Renovate config, which by default the canon seeds once (`create-if-absent`) and does not overwrite (step 5 covers
-a canon that writes it whole). To move the presets to another repository:
+its Renovate config. With `"strategy": "create-if-absent"` on the manifest entry of that file, the canon seeds it once and
+does not overwrite it; without `strategy` (or with `verbatim`), `sync` writes the file whole. To move the presets to
+another repository:
 
 1. Put the preset files in the new repository and tag it.
 2. In `packages/canon/canon/settings.json` set `preset` to the new address and list each former address in `moved`, one
@@ -228,9 +229,13 @@ a canon that writes it whole). To move the presets to another repository:
 3. If the canon ships a Renovate config, name the new address there too.
 4. Keep each file at a former address and make it only forward: `{ extends: ['github>acme/renovate//canon.json5#v1'] }`.
    Move the tag that the former address names to that commit.
-5. Release the canon. In each connected repository `check` names the former addresses and `sync` replaces them in the
-   config, so the rollout pull request carries the change. When the canon writes the Renovate config whole (no
-   `create-if-absent`), `sync` rewrites the file from the canon, and there is no finding about a former address.
+5. Release the canon. What happens in each connected repository depends on the Renovate config:
+   - the repository's own file (seeded once, or the canon ships none): `check` names the former addresses and `sync`
+     replaces them in place;
+   - a file the canon writes whole: `sync` rewrites it from the canon, so the new address comes from step 3, and there is
+     no finding about a former address.
+
+   In both cases the rollout pull request carries the change.
 
 Remove the former files only after every connected repository has merged that pull request. A new address cannot itself
 be listed as a former one: after a second move, point every former address at the latest one.
