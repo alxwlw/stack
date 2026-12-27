@@ -39,6 +39,42 @@ test('deprecatedGroups: пустое имя группы — ошибка', () =
 	);
 });
 
+test('renovate-preset: moved возвращается как есть, без него ключа нет', () => {
+	const moved = { old: 'new', 'old-night': 'new-night' };
+	const raw = { 'renovate-preset': { preset: 'new', moved } };
+	expect(checkRules(raw)).toStrictEqual(raw);
+	expect(checkRules({ 'renovate-preset': { preset: 'new' } })).toStrictEqual({
+		'renovate-preset': { preset: 'new' },
+	});
+});
+
+const MOVED_SHAPE =
+	'"rules.renovate-preset.moved" must be a non-empty object of former address → new address';
+const MOVED_STRINGS = '"rules.renovate-preset.moved" must hold non-empty strings';
+
+test.each([
+	[[], MOVED_SHAPE],
+	['x', MOVED_SHAPE],
+	[null, MOVED_SHAPE],
+	[{}, MOVED_SHAPE],
+	[{ old: '' }, MOVED_STRINGS],
+	[{ '': 'new' }, MOVED_STRINGS],
+	[{ old: 1 }, MOVED_STRINGS],
+	[
+		{ new: 'x' },
+		'"rules.renovate-preset.moved" names the current preset "new" as a former address',
+	],
+	[
+		{ a: 'b', b: 'c' },
+		'"rules.renovate-preset.moved" entry "a" leads to another former address "b"',
+	],
+	[{ a: 'a' }, '"rules.renovate-preset.moved" entry "a" leads to another former address "a"'],
+])('renovate-preset: moved %j — ошибка пакета канона', (moved, text) => {
+	expect(() => checkRules({ 'renovate-preset': { preset: 'new', moved } })).toThrow(
+		`canon settings: ${text}`,
+	);
+});
+
 test('rules: включённые правила с параметрами как есть, пустой объект законен', () => {
 	const raw = { 'inline-version': {}, 'renovate-preset': { preset: 'github>acme/canon#v3' } };
 	expect(checkRules(raw)).toStrictEqual(raw);

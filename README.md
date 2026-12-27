@@ -489,6 +489,9 @@ installer are not something Renovate reads at all.
 `stack check` fails when the Renovate config (the first one found, in Renovate's own lookup order)
 doesn't extend the preset with exactly the `#v1` tag — no tag or `#main` would pull an unreleased
 canon — and when `.github/dependabot.yml` (or `.yaml`) exists. Neither can be held back by an exception.
+A canon that has moved its presets lists the former addresses in `rules.renovate-preset.moved` of its settings: `check`
+reports the ones still written in the Renovate config, and `sync` replaces them in place, keeping the comments, layout and
+quotes of the file. An address written with escapes, or with another tag, is not recognized.
 
 `stack check` also reports a `version` set in moon's toolchain config (in the `.moon` directory) for any tool the canon pins (`node: { version: … }`),
 even when it equals the `.prototools` pin: `.prototools` owns the version, so leave it unset (`node: {}`). `stack sync` does
@@ -738,7 +741,8 @@ for one file, one with `rule` and one without, both hold what they cover; the fi
 
 Not every `check` finding is suppressible this way: a `package.json#engines.node` range that the
 canon's node pin doesn't satisfy, a Renovate config whose `extends` lacks
-`github>alxwlw/stack//renovate/canon.json5#v1` (or no Renovate config at all), and a
+`github>alxwlw/stack//renovate/canon.json5#v1` (or no Renovate config at all), a former preset address in that config
+(`sync` replaces it), and a
 `.github/dependabot.yml` (or `.yaml`) — these always block; there's no exception shape for any of them. `check` prints every exception it actually
 suppressed as a warning, and fails on one that no longer suppresses anything — the canon moved on
 and the exception is now stale, so it gets deleted, not carried forward silently. The findings of

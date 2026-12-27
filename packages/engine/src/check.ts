@@ -20,6 +20,7 @@ import { planPackageManager } from './package-manager.ts';
 import { peersGroup } from './peers-rule.ts';
 import { prBase } from './pr-base.ts';
 import { checkReleaseAge, planReleaseAge, planReleaseAgeExcludes } from './release-age.ts';
+import { movesFor, planRenovateMoves } from './renovate-moves.ts';
 import { loadRepo, type Repo } from './repo.ts';
 import { repoRulesGroup } from './repo-rules-rule.ts';
 import { planRules, reportRules, type RuleTable } from './rule.ts';
@@ -45,7 +46,8 @@ export const RULE_MODULES = {
 	},
 	'engines-node': { report: (repo, canon) => checkEnginesNode(repo, canon) },
 	'renovate-preset': {
-		report: (repo, canon, params) => checkRenovatePreset(repo, canon, params.preset),
+		plan: (repo, canon, params) => planRenovateMoves(repo, movesFor(repo, canon, params.moved)),
+		report: (repo, canon, params) => checkRenovatePreset(repo, canon, params),
 	},
 	'dependabot-config': { report: (repo) => checkDependabot(repo) },
 	'canon-not-extended': {
@@ -67,18 +69,18 @@ export const RULE_MODULES = {
 } satisfies RuleTable;
 
 // The drift plan: everything sync can close — files, catalogs, then the edits of the enabled rules in RULE_NAMES order
-// (release-age, release-age-exclude, packageManager, moving references to the canon catalog, the moon default branch,
-// copies of toolchain pins, action inputs). Order does not affect the result: planCatalogs counts needed entries by the
-// references after the move, so a second sync changes nothing. Insertions of different rules into one file do not
-// depend on each other: sync merges them into one list by offsets and they do not overlap — the rules do not edit the
-// same value (input names in the canon settings do not coincide, and the action input rule does not replace a literal
-// under an anchor or behind a reference). The insertion rules do not read the files the canon writes whole, so a canon
-// write never collides with insertions. sync applies the edits the exceptions left; the edits of one catalog-source
-// pair share one exception address and are not held separately. Exceptions are needed by those whose plan depends on
-// what is held: catalogs (references of a held pair stay on the old catalog), moving references (a pair is not moved
-// onto a held canon entry), pin copies (a held .prototools changes which pins they are compared with) and
-// release-age-exclude entries (a held minimumReleaseAge key will not be written, so it needs no entries); resolve
-// suppresses the findings themselves.
+// (release-age, release-age-exclude, packageManager, moving references to the canon catalog, former addresses of the
+// Renovate presets, the moon default branch, copies of toolchain pins, action inputs). Order does not affect the
+// result: planCatalogs counts needed entries by the references after the move, so a second sync changes nothing.
+// Insertions of different rules into one file do not depend on each other: sync merges them into one list by offsets
+// and they do not overlap — the rules do not edit the same value (input names in the canon settings do not coincide,
+// and the action input rule does not replace a literal under an anchor or behind a reference). The insertion rules do
+// not edit the files the canon writes whole (for the Renovate config see movesFor), so a canon write never collides
+// with insertions. sync applies the edits the exceptions left; the edits of one catalog-source pair share one exception
+// address and are not held separately. Exceptions are needed by those whose plan depends on what is held: catalogs
+// (references of a held pair stay on the old catalog), moving references (a pair is not moved onto a held canon entry),
+// pin copies (a held .prototools changes which pins they are compared with) and release-age-exclude entries (a held
+// minimumReleaseAge key will not be written, so it needs no entries); resolve suppresses the findings themselves.
 export function plan(repo: Repo, canon: Canon, exceptions: readonly Exception[] = []): Drift[] {
 	return [
 		...planFiles(repo, canon),

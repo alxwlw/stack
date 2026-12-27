@@ -129,7 +129,8 @@ export interface RuleParams {
 	'inline-version': NoParams;
 	'catalog-source': NoParams;
 	'engines-node': NoParams;
-	'renovate-preset': { readonly preset: string };
+	// moved: former address of a preset → the address that replaced it.
+	'renovate-preset': { readonly preset: string; readonly moved?: Readonly<Record<string, string>> };
 	'dependabot-config': NoParams;
 	'canon-not-extended': { readonly seeds: Readonly<Record<string, SeedSpec>> };
 	'moon-toolchain-version': NoParams;
@@ -338,6 +339,30 @@ function rejectSharedInputs(rules: RuleSettings): void {
 	}
 }
 
+// A new address that is itself a former one would need a second sync, and a cycle would never settle.
+function checkMoved(raw: unknown, preset: string, at: string): Readonly<Record<string, string>> {
+	if (!isRecord(raw) || Object.keys(raw).length === 0) {
+		return bad(`"${at}" must be a non-empty object of former address → new address`);
+	}
+	const entries = Object.entries(raw).map(([former, next]) => {
+		if (former === '' || typeof next !== 'string' || next === '') {
+			return bad(`"${at}" must hold non-empty strings`);
+		}
+		return [former, next] as const;
+	});
+	if (Object.hasOwn(raw, preset)) {
+		bad(`"${at}" names the current preset ${JSON.stringify(preset)} as a former address`);
+	}
+	for (const [former, next] of entries) {
+		if (Object.hasOwn(raw, next)) {
+			bad(
+				`"${at}" entry ${JSON.stringify(former)} leads to another former address ${JSON.stringify(next)}`,
+			);
+		}
+	}
+	return Object.fromEntries(entries);
+}
+
 const PARAMS_CHECKS: {
 	[K in RuleName]: (raw: Record<string, unknown>, at: string) => RuleParams[K];
 } = {
@@ -355,12 +380,13 @@ const PARAMS_CHECKS: {
 	'catalog-source': noParams,
 	'engines-node': noParams,
 	'renovate-preset': (raw, at) => {
-		onlyKeys(raw, at, ['preset']);
+		onlyKeys(raw, at, ['preset', 'moved']);
 		const { preset } = raw;
 		if (typeof preset !== 'string' || preset === '') {
 			return bad(`"${at}.preset" must be a non-empty string`);
 		}
-		return { preset };
+		if (!Object.hasOwn(raw, 'moved')) return { preset };
+		return { preset, moved: checkMoved(raw.moved, preset, `${at}.moved`) };
 	},
 	'dependabot-config': noParams,
 	'canon-not-extended': (raw, at) => {

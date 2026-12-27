@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
 import { readCanonSource } from './canon.ts';
+import { readCanonPackage } from './canon-package.ts';
 import { COMMANDS, type ExitCode } from './command.ts';
 import type { PeersReader } from './peers.ts';
 import { peersBaseline } from './peers-baseline.ts';
@@ -19,8 +20,8 @@ import {
 	served,
 	testCanon,
 } from './testkit.ts';
-import { ACME_CANON, ACME_ROOT, ENGINE_VERSION, runAcme } from './testkit-acme.ts';
-import { ACME_FILES, ACME_SETTINGS } from './testkit-sources.ts';
+import { ACME_CANON, ACME_ROOT, ENGINE_VERSION, runAcme, writeAcmeCanon } from './testkit-acme.ts';
+import { ACME_FILES, ACME_SETTINGS, ACME_WITH_PRESET } from './testkit-sources.ts';
 
 const TOKEN_ENV = { GH_TOKEN: 'secret-token', STACK_APP_SLUG: 'acme-bot' };
 
@@ -170,6 +171,47 @@ test('канон acme: sync-pr, реестр не видит версию, по�
 	expect(err).toContain('(getaddrinfo ENOTFOUND registry.npmjs.org)');
 	expect(err).toContain('(not in the packument)');
 	expect(nonLatin([...r.out, ...r.err].join('\n'))).toStrictEqual([]);
+});
+
+test('канон acme: прежний адрес пресета — check показывает, sync заменяет, check зелёный', async () => {
+	const former = 'github>acme/old//renovate/canon.json5#v3';
+	const preset = 'github>acme/canon//renovate/canon.json5#v3';
+	// Тот же канон acme на диске, но с правилом renovate-preset и картой прежних адресов.
+	const root = repoDir({});
+	writeAcmeCanon(root);
+	writeFileSync(
+		join(root, 'canon', 'settings.json'),
+		JSON.stringify({
+			...ACME_WITH_PRESET,
+			rules: {
+				...ACME_WITH_PRESET.rules,
+				'renovate-preset': { preset, moved: { [former]: preset } },
+			},
+		}),
+	);
+	const canon = readCanonPackage(root);
+	const { dir } = gitRepo({ 'package.json': '{ "name": "app" }\n' });
+	const run = (...args: string[]) => runStack(args, dir, { canon });
+	const init = await run('init', '--profile', 'web');
+	expect(init.code, init.err).toBe(0);
+	const seeded = await run('sync');
+	expect(seeded.code, seeded.err).toBe(0);
+	writeFileSync(join(dir, 'renovate.json5'), `{ extends: ['${former}'] }\n`);
+
+	const drift = await run('check');
+	expect(drift.code).toBe(1);
+	expect(drift.err).toContain(`former address of a canon preset: "${former}" → "${preset}"`);
+	expect(drift.err).toContain('1 finding(s). Fix with: acme sync');
+	const sync = await run('sync');
+	expect(sync.code, sync.err).toBe(0);
+	expect(sync.out).toContain(`renovate.json5: ${former} → ${preset}`);
+	expect(readFileSync(join(dir, 'renovate.json5'), 'utf8')).toBe(`{ extends: ['${preset}'] }\n`);
+	const again = await run('sync');
+	expect(again.out).toContain('canon already up to date');
+	const clean = await run('check');
+	expect(clean.code, clean.err).toBe(0);
+	const texts = [drift, sync, again, clean].flatMap((r) => [r.out, r.err]).join('\n');
+	expect(nonLatin(texts)).toStrictEqual([]);
 });
 
 test('канон acme: справка и ошибки использования и конфига — английские', async () => {

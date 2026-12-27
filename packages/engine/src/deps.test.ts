@@ -283,3 +283,64 @@ test('renovate-preset: пресет берётся из параметра пр�
 	expect(owner).toHaveLength(1);
 	expect(owner[0]?.message).toContain(`"${ACME_PRESET}"`);
 });
+
+const FORMER = 'github>acme/old//renovate/canon.json5#v1';
+const FORMER_NIGHT = 'github>acme/old//renovate/night.json5#v1';
+const movedCanon = testCanon({
+	settings: {
+		...ACME_WITH_PRESET,
+		rules: {
+			...ACME_WITH_PRESET.rules,
+			'renovate-preset': {
+				preset: 'github>acme/canon//renovate/canon.json5#v3',
+				moved: {
+					[FORMER]: 'github>acme/canon//renovate/canon.json5#v3',
+					[FORMER_NIGHT]: 'github>acme/canon//renovate/night.json5#v3',
+				},
+			},
+		},
+	},
+});
+const movedFindings = (renovateText: string) =>
+	check(testRepo(movedCanon, { 'renovate.json5': renovateText }), movedCanon, [])
+		.filter((f) => f.code === 'renovate-preset')
+		.map((f) => ({
+			target: f.target,
+			message: f.message,
+			fix: 'fix' in f ? f.fix : undefined,
+		}));
+
+test('renovate-preset: прежние адреса — одна находка на файл с правкой, без "must include"', () => {
+	const night = 'github>acme/canon//renovate/night.json5#v3';
+	const preset = 'github>acme/canon//renovate/canon.json5#v3';
+	// Адрес повторён: в тексте находки он назван один раз.
+	expect(
+		movedFindings(`{ extends: ['${FORMER}', '${FORMER_NIGHT}'], ignorePresets: ['${FORMER}'] }\n`),
+	).toStrictEqual([
+		{
+			target: 'renovate.json5',
+			message: `former address of a canon preset: "${FORMER}" → "${preset}", "${FORMER_NIGHT}" → "${night}" — the files at the former address only forward`,
+			fix: `renovate.json5: ${FORMER} → ${preset}, ${FORMER_NIGHT} → ${night}`,
+		},
+	]);
+});
+
+test('renovate-preset: заменяется только другой прежний адрес — рядом остаётся "must include"', () => {
+	const found = movedFindings(`{ extends: ['${FORMER_NIGHT}'] }\n`);
+	expect(found.map((f) => [f.message.split(':')[0], f.fix === undefined])).toStrictEqual([
+		['former address of a canon preset', false],
+		[
+			'"extends" must include "github>acme/canon//renovate/canon.json5#v3" — without the canon preset the bot fights acme sync',
+			true,
+		],
+	]);
+});
+
+// Значение после разбора равно прежнему адресу, а в тексте он записан с экранированием: sync его не заменит.
+test('renovate-preset: прежний адрес с экранированием новым не считается', () => {
+	const escaped = FORMER.replace('/', '\\/');
+	const found = movedFindings(`{ extends: ["${escaped}"] }\n`);
+	expect(found).toHaveLength(1);
+	expect(found[0]?.message).toStartWith('"extends" must include');
+	expect(found[0]?.fix).toBeUndefined();
+});
