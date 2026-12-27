@@ -161,7 +161,11 @@ test('dispatchSync: POST в workflow с заданным именем с ref п�
 	const seen = await withFetch(
 		() => new Response(null, { status: 204 }),
 		async () => {
-			await dispatchSync({ repo: 'acme/app', ref: 'dev', token: 't' }, '1.2.3', WORKFLOW);
+			await dispatchSync(
+				{ repo: 'acme/app', ref: 'dev', installation: 7, token: 't' },
+				'1.2.3',
+				WORKFLOW,
+			);
 		},
 	);
 	expect(seen).toHaveLength(1);

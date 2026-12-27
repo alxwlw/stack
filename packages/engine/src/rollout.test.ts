@@ -26,8 +26,8 @@ test('discover: репозитории всех установок, ref — defa
 	const h = harness();
 	const found = await discover(h.github, 'jwt', WORKFLOW);
 	expect(found.consumers).toStrictEqual([
-		{ repo: 'acme/app', ref: 'main', token: 'token-1' },
-		{ repo: 'other-org/app', ref: 'dev', token: 'token-2' },
+		{ repo: 'acme/app', ref: 'main', installation: 1, token: 'token-1' },
+		{ repo: 'other-org/app', ref: 'dev', installation: 2, token: 'token-2' },
 	]);
 	expect(found.installations).toBe(2);
 	expect(found.failed).toBe(0);
@@ -121,8 +121,14 @@ test('runRollout: default-ветка dev — dispatch с ref dev', async () => {
 	const h = harness();
 	await runRollout({ VERSION: 'v1.2.3', ...SECRETS }, h.github, h.out, WORKFLOW);
 	expect(h.dispatched).toStrictEqual([
-		{ consumer: { repo: 'acme/app', ref: 'main', token: 'token-1' }, version: '1.2.3' },
-		{ consumer: { repo: 'other-org/app', ref: 'dev', token: 'token-2' }, version: '1.2.3' },
+		{
+			consumer: { repo: 'acme/app', ref: 'main', installation: 1, token: 'token-1' },
+			version: '1.2.3',
+		},
+		{
+			consumer: { repo: 'other-org/app', ref: 'dev', installation: 2, token: 'token-2' },
+			version: '1.2.3',
+		},
 	]);
 });
 
@@ -460,4 +466,84 @@ test('runRollout: неверный размер волны — ошибка до
 		),
 	).rejects.toThrow("ROLLOUT_WAVE_SIZE must be an integer >= 1, got 'four'");
 	expect(h.calls).toStrictEqual([]);
+});
+
+const HOUR = 3_600_000;
+
+// Часы двигает только пауза волн. JWT живёт 10 минут, токен установки — час, как у GitHub.
+function expiring(world: WorldInstallation[]) {
+	let now = 0;
+	const h = harness(world);
+	const age = (value: string) => now - Number(value.split('@')[1]);
+	const real = { ...h.github };
+	h.github.signAppJwt = (appId, key) => `${real.signAppJwt(appId, key)}@${now}`;
+	h.github.getInstallationToken = async (id, jwt) => {
+		if (age(jwt) >= 600_000) throw new Error('GitHub API: 401, the JWT has expired');
+		return `${await real.getInstallationToken(id, jwt)}@${now}`;
+	};
+	h.github.dispatchSync = async (consumer, version, workflow) => {
+		if (age(consumer.token) >= HOUR) throw new Error('GitHub API: 401, the token has expired');
+		await real.dispatchSync(consumer, version, workflow);
+	};
+	const wait = (ms: number) => {
+		now += ms;
+		h.calls.push(`wait:${ms}`);
+		return Promise.resolve();
+	};
+	return { h, wait };
+}
+
+const repos = (owner: string, count: number) =>
+	Array.from({ length: count }, (_, i) => ({ fullName: `${owner}/r${i}` }));
+
+test('runRollout: 32 потребителя по умолчанию — волны после часа идут со свежими JWT и токеном', async () => {
+	const { h, wait } = expiring([{ id: 1, repos: repos('acme', 32) }]);
+	const result = await runRollout(
+		{ VERSION: '1.2.3', ...SECRETS },
+		h.github,
+		h.out,
+		WORKFLOW,
+		wait,
+	);
+	expect(result).toStrictEqual({ installations: 1, consumers: 32, dispatched: 32, failed: 0 });
+	expect(h.calls.filter((c) => c.startsWith('wait'))).toHaveLength(7);
+});
+
+test('runRollout: новая волна берёт токен только своих установок, по одному на установку', async () => {
+	const { h, wait } = expiring([
+		{ id: 1, repos: repos('acme', 4) },
+		{ id: 2, repos: repos('other-org', 2) },
+	]);
+	await runRollout({ VERSION: '1.2.3', ...SECRETS }, h.github, h.out, WORKFLOW, wait);
+	expect(h.calls.slice(h.calls.indexOf('wait:900000'))).toStrictEqual([
+		'wait:900000',
+		'signAppJwt',
+		'getInstallationToken:2',
+		'dispatchSync:other-org/r0',
+		'dispatchSync:other-org/r1',
+	]);
+});
+
+test('runRollout: волна без токена установки — её потребители в failed, остальные вызваны, имён и текста ошибки нет', async () => {
+	const h = harness([
+		{ id: 1, repos: repos('acme', 4) },
+		{ id: 2, repos: repos('secret-owner', 2) },
+		{ id: 3, repos: repos('third', 1) },
+	]);
+	const real = h.github.getInstallationToken;
+	let walked = 0;
+	h.github.getInstallationToken = async (id, jwt) => {
+		walked += 1;
+		if (walked > 3 && id === 2) throw new Error('no token for secret-owner/r0');
+		return await real(id, jwt);
+	};
+	const env = { VERSION: '1.2.3', ROLLOUT_WAVE_PAUSE_MINUTES: '0', ...SECRETS };
+	const result = await runRollout(env, h.github, h.out, WORKFLOW);
+	expect(result).toStrictEqual({ installations: 3, consumers: 7, dispatched: 5, failed: 2 });
+	expect(h.dispatched.map((d) => d.consumer.repo).slice(4)).toStrictEqual(['third/r0']);
+	expect(h.logs).toStrictEqual([
+		'wave 1/2: dispatched 4, failed 0',
+		'wave 2/2: dispatched 1, failed 2',
+		'installations: 3, consumers: 7, dispatched: 5, failed: 2',
+	]);
 });

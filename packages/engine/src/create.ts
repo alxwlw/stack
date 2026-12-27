@@ -110,7 +110,7 @@ function valuesOf(o: CreateOptions): Record<string, string | undefined> {
 		prefix: secretPrefix(o.command),
 		repo: o.repo,
 		owner: ownerOf(o.repo),
-		registry: o.registry,
+		registry: o.registry === undefined ? undefined : lowerHost(o.registry),
 		engine: o.engine.name,
 		version: o.engine.version,
 	};
@@ -125,6 +125,10 @@ export function render(text: string, values: Record<string, string | undefined>)
 		return value;
 	});
 }
+
+// A host does not differ by case, and the key of its token in an npmrc does: npm looks for the lower-case one.
+const lowerHost = (registry: string): string =>
+	registry.replace(/^[^/]+/, (host) => host.toLowerCase());
 
 /** Path in the new repository → text. A name with a leading dot has `_` instead in the template: npm drops .gitignore. */
 function renderTemplate(o: CreateOptions): Map<string, string> {

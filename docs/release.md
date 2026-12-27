@@ -125,7 +125,8 @@ request, so a mistyped flag never starts a real rollout. A repository without a 
 them or with an unreadable `canon/settings.json` is refused before the first request too.
 
 The dispatches go out in waves: `ROLLOUT_WAVE_SIZE` consumers at a time (default 4), with a pause of
-`ROLLOUT_WAVE_PAUSE_MINUTES` between waves (default 15, `0` for none). Each dispatch opens a sync PR whose CI
+`ROLLOUT_WAVE_PAUSE_MINUTES` between waves (default 15, `0` for none). A token of an installation lives an hour,
+so every wave after the first takes new ones. Each dispatch opens a sync PR whose CI
 runs on the consumers' shared runners; all of them at once overloaded that machine, and tests with a time limit
 failed from load, not from the release. `rollout.yml` reads both values from repository variables, and an unset
 variable means the default; a value that is not a whole number (or a size below 1) stops the command before the
@@ -222,7 +223,7 @@ A new major gets its own floating tag (`v2`) and a new literal wherever `v1` is 
 with `git grep -n '@v1\|#v1'`: the Renovate preset in `packages/stack/canon/settings.json` (`rules.renovate-preset.preset`), the canon workflow files,
 the template of a canon repository (`packages/engine/template/`),
 `check.yml`, `gates.yml`, `sync.yml` and `renovate-post-sync.yml`, the Renovate seed, the root `renovate.json5`, the comments and rule descriptions of
-the presets in `renovate/`, the tests that pin the literal (and `TEST_RENOVATE_PRESET` in
+the presets in `renovate/`, `docs/canon-author.md`, the tests that pin the literal (and `TEST_RENOVATE_PRESET` in
 `packages/engine/src/testkit-sources.ts`), the README, `GLOSSARY.md` and this file. Move the literal and the tag
 in the same release.
 

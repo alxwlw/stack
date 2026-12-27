@@ -18,10 +18,11 @@ export interface Repository {
 	disabled: boolean;
 }
 
-/** A consumer: the repository, the branch of the dispatch and the token of its installation. The token is never printed. */
+/** A consumer: the repository, the branch of the dispatch, its installation and a token of it. The token is never printed. */
 export interface Consumer {
 	repo: string;
 	ref: string;
+	installation: number;
 	token: string;
 }
 
@@ -66,7 +67,12 @@ export async function discover(
 			if (repository.archived || repository.disabled) continue;
 			try {
 				if (await github.isSyncActive(repository.fullName, token, workflow)) {
-					consumers.push({ repo: repository.fullName, ref: repository.defaultBranch, token });
+					consumers.push({
+						repo: repository.fullName,
+						ref: repository.defaultBranch,
+						installation: installation.id,
+						token,
+					});
 				}
 			} catch {
 				failed += 1;
@@ -322,6 +328,32 @@ export function splitWaves<T>(items: readonly T[], size: number): T[][] {
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * A token of an installation lives an hour and the JWT ten minutes, and the pauses between waves outlast both: a
+ * later wave takes new ones, one token per installation it has. A consumer whose installation gave no token is left
+ * out; the text of the error may name a repository and is dropped.
+ */
+async function renewTokens(
+	github: GitHubApi,
+	jwt: string,
+	wave: readonly Consumer[],
+): Promise<Consumer[]> {
+	const tokens = new Map<number, string | undefined>();
+	const renewed: Consumer[] = [];
+	for (const consumer of wave) {
+		const { installation } = consumer;
+		if (!tokens.has(installation)) {
+			tokens.set(
+				installation,
+				await github.getInstallationToken(installation, jwt).catch(() => undefined),
+			);
+		}
+		const token = tokens.get(installation);
+		if (token !== undefined) renewed.push({ ...consumer, token });
+	}
+	return renewed;
+}
+
+/**
  * The rollout. The errors of `getInstallations` and of signing the JWT are thrown as they are (they name no
  * consumer); failures of the walk and of a dispatch are counted in `failed`, their text is not printed.
  *
@@ -350,9 +382,12 @@ export async function runRollout(
 			out.log(`pause ${plan.pauseMinutes} min before wave ${index + 1}/${waves.length}`);
 			await wait(plan.pauseMinutes * 60_000);
 		}
+		// The first wave follows the walk and goes with the tokens the walk took.
+		const ready =
+			index === 0 ? wave : await renewTokens(github, github.signAppJwt(appId, privateKey), wave);
 		let waveDispatched = 0;
-		let waveFailed = 0;
-		for (const consumer of wave) {
+		let waveFailed = wave.length - ready.length;
+		for (const consumer of ready) {
 			try {
 				await github.dispatchSync(consumer, version, workflow);
 				waveDispatched += 1;

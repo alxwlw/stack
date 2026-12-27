@@ -33,11 +33,12 @@ The command writes files into a new or empty directory. It installs, commits and
 - **Command.** Choose it once. The config file (`.<command>.jsonc`), the workflow files, the branches of the pull requests and
   the names of the secrets (`ACME_…`) come from it. It has at most 24 characters.
 - **Public or private.** A public canon goes to npm with provenance, a record of where the package was built. npm
-  makes it only for a public repository. A private canon needs `--registry` and a scoped package name.
-- **Scope of a private canon.** A registry line in `.npmrc` takes the whole scope. Every `@acme/…` package of a
-  connected repository then comes from that registry. GitHub Packages serves a scope only from repositories of the
-  account of that name. The scope `@alxwlw` is refused: the engine is on npm there.
-- **`publishConfig.registry`.** `create` writes it for a private canon. A public one does not need it.
+  makes it only for a public repository. A private canon needs `--registry` and a scoped package name; `create` then
+  writes `publishConfig.registry`.
+- **Scope.** All of `@acme/…` counts as your own: the sync waits for each such dependency of your canon package at the
+  version of the canon, so one from another repository blocks the sync. A registry line of a private canon in `.npmrc`
+  takes the whole scope too. GitHub Packages serves a scope only from repositories of the account of that name. The
+  scope `@alxwlw` is refused: the engine is on npm there.
 
 `schema.json` of your canon package is written by `stack-engine schema` and compared byte for byte in CI: keep it out of
 your formatter.
@@ -87,7 +88,8 @@ package name you add later needs the same steps.
 **Private registry.** Nothing to claim. The token of the run or `ACME_PUBLISH_TOKEN` publishes.
 
 A release that failed half way can be run again: versions the registry already has are skipped. The first rollout ends
-red with `consumers: 0`: no repository is connected yet.
+red with `consumers: 0`: no repository is connected yet. Prereleases (`0.2.0-rc.1`) do not work: npm refuses to publish
+one without `--tag`, and the release passes none.
 
 ## Connecting repositories
 
@@ -230,8 +232,7 @@ For full control, fork `alxwlw/stack`. The publish and rollout workflows then ta
 fork. In the fork, point the `setup@v1` lines of `check.yml` and `sync.yml` at a commit of the fork, and commit that.
 Then call the workflows and the setup action in your canon repository from the fork, at that new commit.
 
-With a pin, fixes in these workflows and in the engine code that publishes and rolls out no longer arrive by themselves.
-You move the SHA by hand or with a tool of your choice.
+With a pin, fixes in these workflows and in the engine code of publish and rollout no longer come by themselves.
 
 ## Updating the engine
 
@@ -244,6 +245,6 @@ pnpm install
 pnpm exec stack-engine schema
 ```
 
-Commit the result and release as usual. `stack-engine version` changes only the versions of your own packages, never the
+Commit the result and release as usual. `stack-engine version` changes the versions of your own packages, never the
 engine. Connected repositories get the new engine with your release. If some of them delay fresh versions, take an engine
 release older than their delay.

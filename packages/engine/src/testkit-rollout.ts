@@ -1,5 +1,6 @@
 // Фейковый GitHub рассылки: мир описан установками и их репозиториями, каждый вызов пишется в журнал, сеть не
-// трогается. Токен установки — `token-<id>`: видно, что репозиторий вызван токеном своей установки.
+// трогается. Токен установки — `token-<id>`: видно, что репозиторий вызван токеном своей установки. После `@` тест
+// может дописать своё (время выдачи): мир ищется по части до него.
 import type { Consumer, GitHubApi, RolloutOutput } from './rollout.ts';
 
 export const WORKFLOW = 'stack-sync.yml';
@@ -43,7 +44,7 @@ export function harness(
 	world: WorldInstallation[] = WORLD,
 	overrides: Partial<GitHubApi> = {},
 ): Harness {
-	const byToken = (token: string) => world.find((i) => `token-${i.id}` === token);
+	const byToken = (token: string) => world.find((i) => `token-${i.id}` === token.split('@')[0]);
 	const h: Harness = {
 		calls: [],
 		logs: [],

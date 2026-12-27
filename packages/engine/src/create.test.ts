@@ -297,6 +297,22 @@ describe.each<[string, string | undefined]>([
 	});
 });
 
+// Хост реестра не различает регистр, а ключ токена в npmrc различает: в файлы он идёт строчным, путь — как есть.
+test.each([
+	['NPM.pkg.GitHub.com', 'npm.pkg.github.com'],
+	['LocalHost:4873/Npm', 'localhost:4873/Npm'],
+])('--registry %s пишется в файлы как %s', async (registry, written) => {
+	const cwd = fresh();
+	const { code } = await run(cwd, 'new', ...argv({ registry }));
+	expect(code).toBe(0);
+	const dir = join(cwd, 'new');
+	expect(readJson(dir, 'packages/canon/package.json').publishConfig).toStrictEqual({
+		registry: `https://${written}`,
+	});
+	expect(read(dir, '.github/workflows/publish.yml')).toContain(`registry: '${written}'`);
+	expect(filesUnder(dir).filter((path) => read(dir, path).includes(registry))).toStrictEqual([]);
+});
+
 // Значения встают в текст как есть. Имена, которые YAML без кавычек прочёл бы не строкой, проверяют кавычки шаблона.
 test.each<[string, Flags]>([
 	['null', { command: 'null', package: '1.10' }],
