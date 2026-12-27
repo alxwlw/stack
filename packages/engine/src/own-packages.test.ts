@@ -6,15 +6,15 @@ import { ACME_MANIFEST, ACME_SETTINGS, TEST_SETTINGS } from './testkit-sources.t
 const manifest = {
 	name: '@test/stack',
 	version: '1.2.3',
-	dependencies: { '@test/repo-rules': '1.2.3', yaml: '^2.9.1' },
+	dependencies: { '@test/repo-rules': '1.0.7', yaml: '^2.9.1' },
 };
 
-test('ownPackages: записи @test/* каталога dev, затем зависимости @test/* пакета в его версии', () => {
+test('ownPackages: записи @test/* каталога dev, затем зависимости @test/* пакета в записанной там точной версии', () => {
 	const dev = { '@test/stack': '1.2.3', oxlint: '1.94.0', '@test/tsconfig': '1.2.3' };
 	expect(ownPackages(dev, manifest, TEST_SETTINGS.ownPackages)).toStrictEqual([
 		{ name: '@test/stack', version: '1.2.3' },
 		{ name: '@test/tsconfig', version: '1.2.3' },
-		{ name: '@test/repo-rules', version: '1.2.3' },
+		{ name: '@test/repo-rules', version: '1.0.7' },
 	]);
 });
 
@@ -64,7 +64,7 @@ test('ownPackages: нет каталога dev, нет dependencies', () => {
 		ownPackages(undefined, { name: '@test/stack', version: '1.2.3' }, TEST_SETTINGS.ownPackages),
 	).toStrictEqual([]);
 	expect(ownPackages(undefined, manifest, TEST_SETTINGS.ownPackages)).toStrictEqual([
-		{ name: '@test/repo-rules', version: '1.2.3' },
+		{ name: '@test/repo-rules', version: '1.0.7' },
 	]);
 });
 
