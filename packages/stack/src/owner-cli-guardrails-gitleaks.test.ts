@@ -5,43 +5,39 @@ import { parsePins } from '@alxwlw/stack-engine/internal/canon.ts';
 import {
 	git,
 	isolateGitConfig,
-	protoBin,
 	put,
 	ROOT,
 	shallowPrCheckout,
 } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { historyStep } from '../../../tests/testkit-history.ts';
 import { CLI } from './testkit-owner.ts';
-import { checkDir, guardRepos } from './testkit-owner-acceptance.ts';
+import {
+	checkDir,
+	finding,
+	gitleaksBins,
+	GUARD_TIMEOUT as TIMEOUT,
+	guardRepos,
+	IGNORES,
+	leakPrOrigin,
+	LINE,
+	LOCAL,
+	NO_DRIFT,
+	noValue,
+	PR,
+	PUSH,
+	violations,
+} from './testkit-owner-acceptance.ts';
 
 // Приёмка gitleaks группы guardrails на настоящих пиннутых бинарниках.
 describe('check с группой guardrails: gitleaks на настоящих инструментах', () => {
-	// 64 hex собираются во время выполнения; в имени нет слов key, secret, token (generic-api-key).
-	const HEX = '0123456789abcdef'.repeat(4);
-	const LINE = `ETH_PRIV=0x${HEX}\n`;
-	const RULE = 'eth-private-key-no-prefix';
-	const DESCRIPTION = 'Ethereum private key (32 bytes hex, with or without 0x prefix)';
-	const NO_DRIFT = 'canon: no drift\n';
-	const VIOLATION_LINE = 'guardrails-violation: ';
-	const LOCAL = { GITHUB_ACTIONS: '', GITHUB_EVENT_NAME: '', GITHUB_BASE_REF: '' };
-	const PR = { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'pull_request', GITHUB_BASE_REF: 'main' };
-	const PUSH = { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'push', GITHUB_BASE_REF: '' };
-	const TIMEOUT = 60_000;
 	const PINS = parsePins(readFileSync(join(ROOT, 'packages/stack/canon/files/prototools'), 'utf8'));
-	const ignores = '*.local\n.worktrees/\n';
 
 	let restore: () => void;
 	let tools: Record<string, string>;
 	beforeAll(() => {
 		restore = isolateGitConfig();
-		tools = {
-			ACTIONLINT_BIN: protoBin('actionlint'),
-			SHELLCHECK_BIN: protoBin('shellcheck'),
-			GITLEAKS_BIN: protoBin('gitleaks'),
-			UV_BIN: protoBin('uv'),
-		};
+		tools = gitleaksBins();
 	});
 	// Каталоги фикстур файла: убираются в afterAll, в том числе после упавшего теста.
 	const { guardRepo, clean } = guardRepos();
@@ -50,38 +46,7 @@ describe('check с группой guardrails: gitleaks на настоящих �
 		clean();
 	});
 
-	const violations = (err: string) => err.split('\n').filter((l) => l.startsWith(VIOLATION_LINE));
-	const noValue = (r: { out: string; err: string }) => {
-		for (const text of [r.out, r.err]) {
-			expect(text).not.toContain(HEX);
-			expect(text).not.toContain(HEX.slice(0, 16));
-		}
-	};
-	const finding = (path: string) =>
-		`guardrails-violation: ${path}:1 — gitleaks ${RULE}: ${DESCRIPTION}`;
-
-	// Ветка feature добавляет секрет коммитом и удаляет следующим; main ушёл вперёд; merge-коммит в refs/pull/1/merge.
-	// Возвращает sha добавившего коммита и путь bare-remote.
-	function prOrigin(): { added: string; remote: string; dir: string } {
-		const { dir, remote } = guardRepo({ '.gitignore': ignores });
-		git(dir, 'checkout', '-b', 'feature');
-		put(dir, 'leak.ts', LINE);
-		git(dir, 'add', 'leak.ts');
-		git(dir, 'commit', '-m', 'add leak');
-		const added = git(dir, 'rev-parse', 'HEAD').trim();
-		git(dir, 'rm', '-q', 'leak.ts');
-		git(dir, 'commit', '-m', 'remove leak');
-		git(dir, 'checkout', 'main');
-		put(dir, 'later.txt', 'main moved on\n');
-		git(dir, 'add', 'later.txt');
-		git(dir, 'commit', '-m', 'main moves on');
-		git(dir, 'push', 'origin', 'main');
-		git(dir, 'checkout', '--detach', 'main');
-		git(dir, 'merge', '--no-ff', 'feature', '-m', 'merge pr');
-		git(dir, 'push', 'origin', 'HEAD:refs/pull/1/merge');
-		git(remote, 'config', 'uploadpack.allowFilter', 'true');
-		return { added, remote, dir };
-	}
+	const prOrigin = () => leakPrOrigin(guardRepo);
 
 	test(
 		'приёмка 6: закоммиченный секрет — одна находка по файлу, значения в выводе нет',
@@ -102,7 +67,7 @@ describe('check с группой guardrails: gitleaks на настоящих �
 	test(
 		'приёмка 6 и 8: секрет вне отслеживаемых файлов (.env, игнорируемый, чужой worktree) не виден',
 		() => {
-			const { dir } = guardRepo({ '.gitignore': ignores });
+			const { dir } = guardRepo({ '.gitignore': IGNORES });
 			put(dir, '.env', LINE);
 			put(dir, 'x.local', LINE);
 			git(dir, 'worktree', 'add', '--detach', '.worktrees/wt');
@@ -110,24 +75,6 @@ describe('check с группой guardrails: gitleaks на настоящих �
 			const r = checkDir(dir, { env: { ...tools, ...LOCAL } });
 			expect(r.code).toBe(0);
 			expect(r.out).toBe(NO_DRIFT);
-			noValue(r);
-		},
-		TIMEOUT,
-	);
-
-	test(
-		'приёмка 6: PR-джоб — секрет, добавленный и удалённый в ветке, находится в коммите',
-		() => {
-			const { added, remote } = prOrigin();
-			const work = shallowPrCheckout(remote);
-			const s = historyStep(work);
-			expect(s.code).toBe(0);
-			const r = checkDir(work, { env: { ...tools, ...PR } });
-			expect(r.code).toBe(1);
-			expect(violations(r.err)).toStrictEqual([
-				`${finding('leak.ts')} (commit ${added.slice(0, 12)})`,
-			]);
-			expect(r.err).toMatch(/guardrails gitleaks commits [0-9a-f]{12}\.\.HEAD: 1 finding\(s\)/);
 			noValue(r);
 		},
 		TIMEOUT,
@@ -150,25 +97,9 @@ describe('check с группой guardrails: gitleaks на настоящих �
 	);
 
 	test(
-		'базы нет среди веток origin — guardrails-unavailable',
-		() => {
-			const { remote } = prOrigin();
-			const work = shallowPrCheckout(remote);
-			expect(historyStep(work).code).toBe(0);
-			const r = checkDir(work, { env: { ...tools, ...PR, GITHUB_BASE_REF: 'gone' } });
-			expect(r.code).toBe(1);
-			expect(r.err).toContain(
-				'guardrails-unavailable: gitleaks commits — git merge-base origin/gone HEAD: ',
-			);
-			expect(r.out).not.toContain('canon: no drift');
-		},
-		TIMEOUT,
-	);
-
-	test(
 		'приёмка 6: вне PR (push) — пропуск с пометкой, код 0',
 		() => {
-			const { dir } = guardRepo({ '.gitignore': ignores });
+			const { dir } = guardRepo({ '.gitignore': IGNORES });
 			const r = checkDir(dir, { env: { ...tools, ...PUSH } });
 			expect(r.code).toBe(0);
 			expect(r.out).toBe(NO_DRIFT);
@@ -180,7 +111,7 @@ describe('check с группой guardrails: gitleaks на настоящих �
 	test(
 		'--base локально: коммиты ветки от базы сканируются',
 		() => {
-			const { dir } = guardRepo({ '.gitignore': ignores });
+			const { dir } = guardRepo({ '.gitignore': IGNORES });
 			git(dir, 'checkout', '-b', 'feature');
 			put(dir, 'leak.ts', LINE);
 			git(dir, 'add', 'leak.ts');
@@ -201,7 +132,7 @@ describe('check с группой guardrails: gitleaks на настоящих �
 	test(
 		'--repo относительным путём: скан коммитов идёт от родительского каталога, как с абсолютным',
 		async () => {
-			const { dir } = guardRepo({ '.gitignore': ignores });
+			const { dir } = guardRepo({ '.gitignore': IGNORES });
 			git(dir, 'checkout', '-b', 'feature');
 			put(dir, 'a.txt', 'harmless\n');
 			git(dir, 'add', 'a.txt');
@@ -228,7 +159,7 @@ describe('check с группой guardrails: gitleaks на настоящих �
 		'сломанный конфиг gitleaks — guardrails-unavailable и canon-not-extended, не no drift',
 		() => {
 			const { dir } = guardRepo({
-				'.gitignore': ignores,
+				'.gitignore': IGNORES,
 				'.gitleaks.toml': '[extend\npath = ".gitleaks.canon.toml"\n',
 			});
 			const r = checkDir(dir, { env: { ...tools, ...LOCAL } });
@@ -246,7 +177,7 @@ describe('check с группой guardrails: gitleaks на настоящих �
 		'.gitleaks.toml без [extend] — canon-not-extended, gitleaks отработал',
 		() => {
 			const { dir } = guardRepo({
-				'.gitignore': ignores,
+				'.gitignore': IGNORES,
 				'.gitleaks.toml': 'title = "own"\n',
 			});
 			const r = checkDir(dir, { env: { ...tools, ...LOCAL } });
