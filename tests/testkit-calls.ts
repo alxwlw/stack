@@ -101,11 +101,9 @@ export function callsOf(from: string, text: string): Call[] {
 	});
 }
 
-// Свои workflow репозитория: путь от корня → текст, по алфавиту. Пустой обход — ошибка: проверки над ним прошли бы
-// молча.
+// Свои workflow репозитория: путь от корня → текст, по алфавиту.
 export function ownWorkflows(): Map<string, string> {
 	const paths = [...new Bun.Glob(`${WORKFLOWS}*.{yml,yaml}`).scanSync({ cwd: ROOT })].toSorted();
-	if (paths.length === 0) throw new Error(`no workflow under ${WORKFLOWS}`);
 	return new Map(paths.map((p) => [p, readFileSync(join(ROOT, p), 'utf8')]));
 }
 

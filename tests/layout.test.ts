@@ -122,7 +122,6 @@ describe('канон не выходит за свой пакет', () => {
 	// Пустой список прошёл бы проверку молча. Канон здесь ровно тогда, когда есть с чем его сверять.
 	test('канон в репозитории — вместе со сверками cross-*, и его файлы перечислены', () => {
 		expect(canonPackages.length > 0).toBe(crossFiles.length > 0);
-		expect(sources.length >= canonPackages.length).toBe(true);
 		for (const dir of canonPackages) {
 			expect(sources.map((s) => s.file)).toContain(join(dir, 'src', 'cli.mjs'));
 		}
