@@ -164,6 +164,8 @@ const TOOL_FRAGMENTS: Record<string, string[]> = {
 	'toolchain-pins.ts': PINS_TOOL_FRAGMENTS,
 	'rule-settings.ts': ["['node']"],
 	'deps.ts': ["pinOf(canon.pins, 'node')", "pinOf(canon.pins, 'node')"],
+	// Бинарником node запускается npm CLI при публикации.
+	'release.ts': ["spawnSync('node'"],
 };
 const readForProfiles = (file: string): string => {
 	let text = readFileSync(join(ENGINE_DIR, file), 'utf8');
@@ -233,7 +235,9 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 	],
 	// Текст пробного входа — как у пакета канона.
 	'start.test.ts': ["new URL('..', import.meta.url)"],
-	// Сторож исходников читает src/ движка; два фрагмента guardrails-markdownlint.ts, фрагмент main.ts
+	// Ожидаемый текст входа созданного пакета канона.
+	'create.test.ts': ["new URL('..', import.meta.url)"],
+	// Сторож исходников читает src/ движка; два фрагмента guardrails-markdownlint.ts, фрагменты main.ts и create.ts
 	// и пять образцов — его данные.
 	'source-guards.test.ts': [
 		'join(import.meta.dir, file)',
@@ -244,6 +248,9 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 		"new URL('./markdownlint-run.ts', import.meta.url)",
 		"new URL('./markdownlint-run.bunfig.toml', import.meta.url)",
 		"new URL('../package.json', import.meta.url)",
+		// То же место у author-main.ts — образец сторожа.
+		"new URL('../package.json', import.meta.url)",
+		"new URL('../template/', import.meta.url)",
 		'join(import.meta.dir, file)',
 		"join(dirname(fileURLToPath(import.meta.url)), '..', 'canon')",
 		"'import.meta.dir'",
@@ -266,6 +273,8 @@ const ENGINE_TOOL_FRAGMENTS: Readonly<Record<string, readonly string[]>> = {
 	],
 	// Бинарник node запускает вход канона.
 	'start.test.ts': ["spawnSync('node'", "join(dir, 'node')", "const TOOL = 'node'"],
+	// Бинарник node запускает вход stack-engine: под node и по ссылке без bun на PATH.
+	'author.test.ts': ["spawnSync('node'", "join(dir, 'node')"],
 	'deps.test.ts': ['"node": "^24"', '"node": "^25"', '"node": 20'],
 	'testkit.ts': ['"node": ">=26.8.1"'],
 	// Бинарник node запускает repo-rules как отдельную программу для сравнения с проводником.

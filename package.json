@@ -6,7 +6,7 @@
 		"test": "bun test",
 		"lint": "oxlint --type-aware",
 		"format": "oxfmt .",
-		"release:version": "changeset version && bun scripts/release.ts sync-version && pnpm install --lockfile-only"
+		"release:version": "changeset version && bun packages/engine/src/author-bin.mjs sync-version && pnpm install --lockfile-only"
 	},
 	"devDependencies": {
 		"@changesets/cli": "3.2.0",

@@ -111,7 +111,8 @@ test('нарушение package.json — обычная Error, не StackConfig
 	expect(caught).not.toBeInstanceOf(StackConfigError);
 });
 
-test.each(['toString', 'constructor'])(
+// `toString` отсекает проверка имени команды (canon-settings.test.ts): из унаследованных имя проходит `constructor`.
+test.each(['constructor'])(
 	'bin: команда %s не находится среди унаследованных свойств объекта',
 	(command) => {
 		expect(() => read(TEST_PACKAGE_JSON, { ...BASE, command })).toThrow(

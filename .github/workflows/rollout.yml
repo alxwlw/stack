@@ -3,32 +3,31 @@ on:
   workflow_run:
     workflows: [publish]
     types: [completed]
-# Токен берёт только actions/checkout — contents: read; рассылка идёт токенами приложения.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: released version to dispatch again, the name of its tag (v1.2.3)
+        type: string
+        required: true
+# The token is taken by actions/checkout only — contents: read; the dispatches go with the tokens of the App.
 permissions:
   contents: read
-# Группа на тег релиза: общая группа отменила бы ждущий rollout второго релиза при трёх быстрых подряд.
+# One group per released tag: a single group would cancel the waiting rollout of a second release when three come fast.
+# A manual run joins the group of its release only with the name of the tag: a bare 1.2.3 is a group of its own.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_branch }}
+  group: ${{ github.workflow }}-${{ inputs.version || github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 jobs:
   dispatch:
-    if: github.event.workflow_run.conclusion == 'success'
-    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
-    # Волны с паузой (scripts/rollout.ts, readWavePlan): по умолчанию 4 потребителя и 15 минут, то есть
-    # 15 мин на каждые 4 потребителя сверх первых четырёх. 120 минут — до восьми волн, 32 потребителей.
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-        with:
-          install: false
-      - env:
-          STACK_BOT_APP_ID: ${{ secrets.STACK_BOT_APP_ID }}
-          STACK_BOT_PRIVATE_KEY: ${{ secrets.STACK_BOT_PRIVATE_KEY }}
-          # Имя тега (`v1.2.3`), не голая версия: scripts/rollout.ts сам срезает префикс и
-          # валидирует semver — см. его stripTagPrefix и docs/release.md, «VERSION arrives with the tag prefix».
-          VERSION: ${{ github.event.workflow_run.head_branch }}
-          # Пусто (переменная не задана) — значения по умолчанию скрипта.
-          ROLLOUT_WAVE_SIZE: ${{ vars.ROLLOUT_WAVE_SIZE }}
-          ROLLOUT_WAVE_PAUSE_MINUTES: ${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}
-        run: bun scripts/rollout.ts
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    uses: ./.github/workflows/canon-rollout.yml
+    with:
+      # After a publish this is the NAME of the tag (v1.2.3), not the bare version: stack-engine rollout strips the
+      # prefix and refuses anything that is not a version (docs/release.md, «VERSION arrives with the tag prefix»).
+      version: ${{ inputs.version || github.event.workflow_run.head_branch }}
+      # An unset variable is empty: the default of the command.
+      wave-size: ${{ vars.ROLLOUT_WAVE_SIZE }}
+      wave-pause-minutes: ${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}
+    secrets:
+      app-id: ${{ secrets.STACK_BOT_APP_ID }}
+      app-private-key: ${{ secrets.STACK_BOT_PRIVATE_KEY }}

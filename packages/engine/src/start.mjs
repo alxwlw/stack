@@ -48,11 +48,14 @@ function isSameDir(entry, dir) {
 }
 
 /**
- * @param {URL} packageRoot the root of the canon package: the directory with `canon/` and `package.json`
+ * Under Bun calls `run`; under node starts Bun with the same entry and ends as it ends.
+ *
+ * @param {() => string} name the command, for the line that says why Bun did not start; read only then
+ * @param {() => Promise<unknown>} run
  */
-export async function start(packageRoot) {
+export async function underBun(name, run) {
 	if (process.versions.bun) {
-		await (await import('./main.ts')).main(packageRoot);
+		await run();
 		return;
 	}
 
@@ -80,16 +83,28 @@ export async function start(packageRoot) {
 			process.exitCode = end.code ?? 2;
 		}
 	} catch (error) {
-		/** @type {{ command: string }} */
-		const { command } = JSON.parse(
-			readFileSync(new URL('canon/settings.json', packageRoot), 'utf8'),
-		);
 		const { code } = /** @type {NodeJS.ErrnoException} */ (error);
 		process.stderr.write(
 			code === 'ENOENT'
-				? `${command} needs Bun on PATH, and it is not there. Install it: https://bun.sh/docs/installation\n`
-				: `${command} could not start Bun: ${code}\n`,
+				? `${name()} needs Bun on PATH, and it is not there. Install it: https://bun.sh/docs/installation\n`
+				: `${name()} could not start Bun: ${code}\n`,
 		);
 		process.exitCode = 2;
 	}
+}
+
+/**
+ * @param {URL} packageRoot the root of the canon package: the directory with `canon/` and `package.json`
+ */
+export async function start(packageRoot) {
+	await underBun(
+		() => {
+			/** @type {{ command: string }} */
+			const { command } = JSON.parse(
+				readFileSync(new URL('canon/settings.json', packageRoot), 'utf8'),
+			);
+			return command;
+		},
+		async () => (await import('./main.ts')).main(packageRoot),
+	);
 }

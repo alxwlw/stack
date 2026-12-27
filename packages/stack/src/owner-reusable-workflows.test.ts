@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
@@ -27,7 +28,7 @@ test('reusable check.yml: вход gitleaks выключен по умолчан
 	expect(checkout?.with?.['fetch-depth']).toBe("${{ inputs.gitleaks && '0' || '1' }}");
 });
 
-test('reusable check.yml: шаг history — только pull_request, между checkout и setup, входы прежние', () => {
+test('reusable check.yml: шаг history — только pull_request, между checkout и setup, входы — ровно эти', () => {
 	const wf = parseYaml(readFileSync(join(ROOT, '.github', 'workflows', 'check.yml'), 'utf8')) as {
 		on?: { workflow_call?: { inputs?: Record<string, unknown> } };
 		jobs?: Record<string, { steps?: { id?: string; uses?: string; if?: string; run?: string }[] }>;
@@ -37,6 +38,10 @@ test('reusable check.yml: шаг history — только pull_request, межд
 		'version',
 		'gitleaks',
 		'registry',
+		'package',
+		'command',
+		'config',
+		'registry-scope',
 	]);
 	const steps = Object.values(wf.jobs ?? {}).flatMap((j) => j.steps ?? []);
 	const history = steps.find((s) => s.id === 'history');
@@ -186,4 +191,117 @@ test('renovate.yml: host rule приватного реестра только �
 		{ matchHost: 'npm.example.com', hostType: 'npm', token: 't' },
 	]);
 	expect(rules).toMatch(/\|\| '\[\]' \}\}$/);
+});
+
+type CanonStep = {
+	name?: string;
+	uses?: string;
+	id?: string;
+	if?: string;
+	run?: string;
+	env?: Record<string, string>;
+	with?: Record<string, unknown>;
+};
+type CanonWf = {
+	on: { workflow_call: { inputs: Record<string, { type?: string; default?: unknown }> } };
+	jobs: Record<string, { steps: CanonStep[] }>;
+};
+const canonWf = (name: string) =>
+	parseYaml(readFileSync(join(ROOT, '.github', 'workflows', name), 'utf8')) as CanonWf;
+const checkSteps = () => Object.values(canonWf('check.yml').jobs).flatMap((j) => j.steps);
+
+test.each([
+	['check.yml', 'package', '@alxwlw/stack'],
+	['check.yml', 'command', 'stack'],
+	['check.yml', 'config', '.stack.jsonc'],
+	['check.yml', 'registry-scope', ''],
+	['sync.yml', 'package', '@alxwlw/stack'],
+	['sync.yml', 'registry-scope', ''],
+])('%s: вход %s — строка с умолчанием "%s"', (file, input, value) => {
+	const declared = canonWf(file).on.workflow_call.inputs[input];
+	expect(declared).toMatchObject({ type: 'string', default: value });
+	expect(declared).toHaveProperty('description');
+});
+
+test.each(['check.yml', 'sync.yml'])(
+	'%s: setup получает registry-scope самого workflow, в run нет выражений',
+	(file) => {
+		const steps = Object.values(canonWf(file).jobs).flatMap((j) => j.steps);
+		const setup = steps.filter((s) => s.uses?.startsWith('alxwlw/stack/.github/actions/setup@'));
+		expect(setup.map((s) => s.with?.['registry-scope'])).toStrictEqual([
+			'${{ inputs.registry-scope }}',
+		]);
+		for (const s of steps) expect(s.run ?? '').not.toContain('${{');
+	},
+);
+
+/** Шаг check с заглушками pnpm и bunx: что вызвано и с какими аргументами, по строке на аргумент. */
+function runCheck(cond: string, env: Record<string, string>): string[] {
+	const dir = mkdtempSync(join(tmpdir(), 'check-call-'));
+	const argsFile = join(dir, 'args');
+	for (const bin of ['pnpm', 'bunx']) {
+		writeFileSync(
+			join(dir, bin),
+			`#!/usr/bin/env bash\nprintf '%s\\n' ${bin} "$@" > '${argsFile}'\n`,
+		);
+		chmodSync(join(dir, bin), 0o755);
+	}
+	const res = runStep(
+		checkSteps().find((s) => s.if === cond),
+		{ cwd: dir, env: { PATH: `${dir}:${process.env.PATH}`, ...env } },
+	);
+	const args = existsSync(argsFile) ? readFileSync(argsFile, 'utf8').split('\n').slice(0, -1) : [];
+	const touched = existsSync(join(dir, 'x'));
+	rmSync(dir, { recursive: true, force: true });
+	expect({ status: res.status, touched }).toStrictEqual({ status: 0, touched: false });
+	return args;
+}
+
+test('check.yml: значения входов доходят до шагов проверки только через env', () => {
+	const env = (cond: string) => checkSteps().find((s) => s.if === cond)?.env;
+	expect(env('inputs.install')).toStrictEqual({ COMMAND: '${{ inputs.command }}' });
+	expect(env('${{ !inputs.install }}')).toStrictEqual({
+		PACKAGE: '${{ inputs.package }}',
+		VERSION: '${{ inputs.version }}',
+	});
+});
+
+test.each(['stack', 'acme', 'a b; touch x'])(
+	'check.yml: с pnpm — pnpm exec %s check',
+	(command) => {
+		expect(runCheck('inputs.install', { COMMAND: command })).toStrictEqual([
+			'pnpm',
+			'exec',
+			command,
+			'check',
+		]);
+	},
+);
+
+test.each(['@alxwlw/stack', '@acme/canon', '@a/b; touch x'])(
+	'check.yml: без pnpm — bunx %s@1.2.3 check, пакет одним аргументом',
+	(pkg) => {
+		expect(runCheck('${{ !inputs.install }}', { PACKAGE: pkg, VERSION: '1.2.3' })).toStrictEqual([
+			'bunx',
+			`${pkg}@1.2.3`,
+			'check',
+		]);
+	},
+);
+
+// Без name раннер называет шаг первой строкой run: у потребителя с умолчаниями имена шагов прежние.
+test('check.yml: имена шагов проверки и history при умолчаниях прежние', () => {
+	const inputs = canonWf('check.yml').on.workflow_call.inputs;
+	const shown = (s: CanonStep | undefined) =>
+		s?.name?.replace(/\$\{\{ inputs\.([\w-]+) \}\}/g, (_, n: string) => String(inputs[n]?.default));
+	const steps = checkSteps();
+	expect([
+		shown(steps.find((s) => s.id === 'history')),
+		shown(steps.find((s) => s.if === 'inputs.install')),
+		shown(steps.find((s) => s.if === '${{ !inputs.install }}')),
+	]).toStrictEqual([
+		`Run if grep -qE '"(repo-rules|guardrails)"' .stack.jsonc 2>/dev/null && [ "$(git rev-parse --is-shallow-repository)" = true ]; then`,
+		'Run pnpm exec stack check',
+		'Run bunx "@alxwlw/stack@$VERSION" check',
+	]);
 });

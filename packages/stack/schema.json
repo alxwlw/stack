@@ -3,10 +3,16 @@
 	"title": "stack config (.stack.jsonc)",
 	"type": "object",
 	"properties": {
-		"$schema": { "type": "string" },
+		"$schema": {
+			"type": "string"
+		},
 		"profile": {
 			"type": "string",
-			"enum": ["node", "contracts", "infra"],
+			"enum": [
+				"node",
+				"contracts",
+				"infra"
+			],
 			"description": "Repo profile: picks which canon verbatim files get synced."
 		},
 		"with": {
@@ -36,9 +42,18 @@
 				"type": "object",
 				"additionalProperties": false,
 				"properties": {
-					"file": { "type": "string", "minLength": 1 },
-					"catalog": { "type": "string", "minLength": 1 },
-					"name": { "type": "string", "minLength": 1 },
+					"file": {
+						"type": "string",
+						"minLength": 1
+					},
+					"catalog": {
+						"type": "string",
+						"minLength": 1
+					},
+					"name": {
+						"type": "string",
+						"minLength": 1
+					},
 					"rule": {
 						"enum": [
 							"file-drift",
@@ -59,22 +74,55 @@
 							"canon-not-extended"
 						]
 					},
-					"reason": { "type": "string", "minLength": 1 }
+					"reason": {
+						"type": "string",
+						"minLength": 1
+					}
 				},
-				"required": ["reason"],
+				"required": [
+					"reason"
+				],
 				"oneOf": [
 					{
-						"required": ["file"],
-						"not": { "anyOf": [{ "required": ["catalog"] }, { "required": ["name"] }] }
+						"required": [
+							"file"
+						],
+						"not": {
+							"anyOf": [
+								{
+									"required": [
+										"catalog"
+									]
+								},
+								{
+									"required": [
+										"name"
+									]
+								}
+							]
+						}
 					},
 					{
-						"required": ["catalog", "name"],
-						"not": { "anyOf": [{ "required": ["file"] }] }
+						"required": [
+							"catalog",
+							"name"
+						],
+						"not": {
+							"anyOf": [
+								{
+									"required": [
+										"file"
+									]
+								}
+							]
+						}
 					}
 				]
 			}
 		}
 	},
-	"required": ["profile"],
+	"required": [
+		"profile"
+	],
 	"additionalProperties": false
 }

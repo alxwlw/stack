@@ -1,6 +1,14 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { npmRegistryReader, type Registry, waitVisible } from './registry.ts';
+import { ROOT, testEnv } from './testkit.ts';
+import { ACME_ROOT } from './testkit-acme.ts';
+
+const npmjs = () => ({ url: 'https://registry.npmjs.org' });
 
 /**
  * Фейковый реестр: `served` читает множество пар имя и версия, `visibleAfter` — сколько опросов запись «не видна».
@@ -216,7 +224,7 @@ describe('npmRegistryReader.has', () => {
 		}) as typeof fetch;
 		return seen;
 	};
-	const reg = npmRegistryReader();
+	const reg = npmRegistryReader(npmjs);
 
 	test('200 с версией — true, 200 без версии — false, 404 — false, 500 — throw', async () => {
 		const doc = JSON.stringify({ versions: { '1.2.3': {} } });
@@ -244,7 +252,7 @@ describe('npmRegistryReader.has', () => {
 				init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
 				setTimeout(() => reject(new Error('сигнал не сработал')), 2000);
 			})) as typeof fetch;
-		const e = await npmRegistryReader(20)
+		const e = await npmRegistryReader(npmjs, 20)
 			.has('@test/stack', '1.2.3')
 			.then(
 				() => undefined,
@@ -312,7 +320,7 @@ describe('npmRegistryReader.served', () => {
 		}) as typeof fetch;
 		return log;
 	};
-	const reg = npmRegistryReader();
+	const reg = npmRegistryReader(npmjs);
 
 	test("версия в packument, tarball 200 — 'served'; HEAD уходит ровно на dist.tarball", async () => {
 		const log = stub({ tarball: new Response(null, { status: 200 }) });
@@ -374,12 +382,226 @@ describe('npmRegistryReader.served', () => {
 				setTimeout(() => reject(new Error('сигнал не сработал')), 2000);
 			});
 		}) as typeof fetch;
-		const e = await npmRegistryReader(50)
+		const e = await npmRegistryReader(npmjs, 50)
 			.served('@test/stack', '1.2.3')
 			.then(
 				() => undefined,
 				(x: unknown) => x,
 			);
 		expect(String(e)).toContain('@test/stack@1.2.3: the tarball is unreachable: aborted');
+	});
+});
+
+describe('npmRegistryReader: закрытый реестр', () => {
+	const realFetch = globalThis.fetch;
+	const servers: ReturnType<typeof Bun.serve>[] = [];
+	afterEach(async () => {
+		globalThis.fetch = realFetch;
+		await Promise.all(servers.splice(0).map((s) => s.stop(true)));
+	});
+
+	type Answer = (req: Request) => Response;
+	// Пути самих тестов. Посторонний локальный процесс может прислать `GET /` на новый порт: такой запрос получает
+	// 404 и в журнал не идёт.
+	const OWN_PATH = /^[/](?:@acme|t[.]tgz$|blob$)/;
+	const listen = (answer: Answer) => {
+		const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: answer });
+		servers.push(server);
+		return `http://127.0.0.1:${server.port}`;
+	};
+	/**
+	 * Реестр и второй сервер. Реестр требует `Bearer s` на packument; архив лежит по `tarball(свой, чужой)`.
+	 * `seen` — каждый запрос: сервер, метод, путь и Authorization.
+	 */
+	const registries = (
+		tarball: (own: string, other: string) => string,
+		opts: { own?: Answer; other?: Answer; open?: boolean } = {},
+	) => {
+		const seen: string[] = [];
+		const note = (who: string, req: Request) =>
+			seen.push(
+				`${who} ${req.method} ${new URL(req.url).pathname} ${req.headers.get('authorization') ?? '-'}`,
+			);
+		const stray = (req: Request) => !OWN_PATH.test(new URL(req.url).pathname);
+		const other = listen((req) => {
+			if (stray(req)) return new Response(null, { status: 404 });
+			note('other', req);
+			return opts.other?.(req) ?? new Response(null);
+		});
+		const own: string = listen((req) => {
+			if (stray(req)) return new Response(null, { status: 404 });
+			note('own', req);
+			if (new URL(req.url).pathname.startsWith('/@acme%2f')) {
+				if (!opts.open && req.headers.get('authorization') !== 'Bearer s') {
+					return new Response(null, { status: 401 });
+				}
+				return Response.json({ versions: { '1.0.0': { dist: { tarball: tarball(own, other) } } } });
+			}
+			return opts.own?.(req) ?? new Response(null);
+		});
+		return { own, other, seen };
+	};
+	const PACKUMENT = 'own GET /@acme%2fcanon Bearer s';
+	const reader = (url: string, token: string | null = 's') =>
+		npmRegistryReader(() => (token === null ? { url } : { url, token }), 2000);
+	const served = (url: string) => reader(url).served('@acme/canon', '1.0.0');
+
+	test('packument спрошен у реестра области с токеном, npmjs не спрошен ни разу', async () => {
+		const { own, seen } = registries((base) => `${base}/t.tgz`);
+		const outside: string[] = [];
+		globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+			if (!String(input).startsWith('http://127.0.0.1:')) outside.push(String(input));
+			return realFetch(input, init);
+		}) as typeof fetch;
+		const asked: string[] = [];
+		const reg = npmRegistryReader((name) => (asked.push(name), { url: own, token: 's' }));
+		expect(await reg.has('@acme/canon', '1.0.0')).toBe(true);
+		expect(await reg.served('@acme/canon', '1.0.0')).toBe('served');
+		expect(asked).toStrictEqual(['@acme/canon', '@acme/canon']);
+		expect(outside).toStrictEqual([]);
+		expect(seen[0]).toBe(PACKUMENT);
+	});
+
+	test('архив на том же origin — HEAD с токеном', async () => {
+		const { own, seen } = registries((base) => `${base}/t.tgz`);
+		expect(await served(own)).toBe('served');
+		expect(seen).toStrictEqual([PACKUMENT, 'own HEAD /t.tgz Bearer s']);
+	});
+
+	test('архив на другом origin — HEAD без токена', async () => {
+		const { own, seen } = registries((_, other) => `${other}/t.tgz`);
+		expect(await served(own)).toBe('served');
+		expect(seen).toStrictEqual([PACKUMENT, 'other HEAD /t.tgz -']);
+	});
+
+	test('302 на другой origin: первый запрос с токеном, второй без него', async () => {
+		let other = '';
+		const set = registries((base) => `${base}/t.tgz`, {
+			own: () => Response.redirect(`${other}/blob`, 302),
+		});
+		other = set.other;
+		expect(await served(set.own)).toBe('served');
+		expect(set.seen).toStrictEqual([PACKUMENT, 'own HEAD /t.tgz Bearer s', 'other HEAD /blob -']);
+	});
+
+	/** HEAD отвечает `head`, GET — `get`. */
+	const byMethod =
+		(head: number, get: () => Response): Answer =>
+		(req) =>
+			req.method === 'HEAD' ? new Response(null, { status: head }) : get();
+
+	test.each([403, 405])('HEAD %d при токене — GET, и его тело не вычитывается', async (status) => {
+		// Тело GET не кончается: вычитывающий его читатель упрётся в таймаут.
+		const endless = () =>
+			new Response(new ReadableStream({ start: (c) => c.enqueue(new Uint8Array(1024)) }));
+		const { own, seen } = registries((base) => `${base}/t.tgz`, {
+			own: byMethod(status, endless),
+		});
+		expect(await served(own)).toBe('served');
+		expect(seen).toStrictEqual([PACKUMENT, 'own HEAD /t.tgz Bearer s', 'own GET /t.tgz Bearer s']);
+	});
+
+	test('HEAD 403 на чужом origin при токене реестра — GET без токена', async () => {
+		const { own, seen } = registries((_, other) => `${other}/t.tgz`, {
+			other: byMethod(403, () => new Response('x')),
+		});
+		expect(await served(own)).toBe('served');
+		expect(seen).toStrictEqual([PACKUMENT, 'other HEAD /t.tgz -', 'other GET /t.tgz -']);
+	});
+
+	test("HEAD 403, GET 404 — 'no-tarball'", async () => {
+		const { own } = registries((base) => `${base}/t.tgz`, {
+			own: byMethod(403, () => new Response(null, { status: 404 })),
+		});
+		expect(await served(own)).toBe('no-tarball');
+	});
+
+	test('HEAD 403, GET 403 — ошибка с кодом; HEAD 500 — ошибка без GET', async () => {
+		const denied = registries((base) => `${base}/t.tgz`, {
+			own: byMethod(403, () => new Response(null, { status: 403 })),
+		});
+		await expect(served(denied.own)).rejects.toThrow(
+			'@acme/canon@1.0.0: the tarball URL answered 403',
+		);
+		const broken = registries((base) => `${base}/t.tgz`, {
+			own: byMethod(500, () => new Response('x')),
+		});
+		await expect(served(broken.own)).rejects.toThrow(
+			'@acme/canon@1.0.0: the tarball URL answered 500',
+		);
+		expect(broken.seen).toStrictEqual([PACKUMENT, 'own HEAD /t.tgz Bearer s']);
+	});
+
+	test('реестр без токена, HEAD 403 — ошибка, GET не идёт', async () => {
+		const { own, seen } = registries((base) => `${base}/t.tgz`, {
+			open: true,
+			own: byMethod(403, () => new Response('x')),
+		});
+		await expect(reader(own, null).served('@acme/canon', '1.0.0')).rejects.toThrow(
+			'@acme/canon@1.0.0: the tarball URL answered 403',
+		);
+		expect(seen).toStrictEqual(['own GET /@acme%2fcanon -', 'own HEAD /t.tgz -']);
+	});
+
+	test.each([401, 403])('packument %d — отказ называет пакет и что с токеном', async (status) => {
+		const url = listen(() => new Response(null, { status }));
+		await expect(reader(url).has('@acme/canon', '1.0.0')).rejects.toThrow(
+			new Error(`@acme/canon: the registry refused the token (${status})`),
+		);
+		await expect(reader(url, null).served('@acme/canon', '1.0.0')).rejects.toThrow(
+			new Error(`@acme/canon: the registry asks for a token (${status})`),
+		);
+	});
+
+	test('значение токена не попадает в ошибку, даже когда оно не годится в заголовок', async () => {
+		const { own } = registries((base) => `${base}/t.tgz`);
+		const error = await reader(own, 'top\nsecret')
+			.has('@acme/canon', '1.0.0')
+			.then(
+				() => '',
+				(e: unknown) => String(e),
+			);
+		expect(error).toContain('@acme/canon: the registry is unreachable');
+		expect(error).not.toContain('secret');
+	});
+
+	test('main.ts спрашивает реестр из npmrc джобы с его токеном', async () => {
+		const { own, seen } = registries((base) => `${base}/t.tgz`);
+		const dir = mkdtempSync(join(tmpdir(), 'main-registry-'));
+		try {
+			const npmrc = join(dir, 'npmrc');
+			writeFileSync(
+				npmrc,
+				`@acme:registry=${own}/\n${own.slice('http:'.length)}/:_authToken=\${T}\n`,
+			);
+			// Команда подменена на загрузке: вместо неё порт реестра, который собрал main, спрашивается один раз.
+			const probe = join(dir, 'probe.ts');
+			writeFileSync(
+				probe,
+				`import { plugin } from 'bun';
+plugin({
+	name: 'command',
+	setup(build) {
+		build.onLoad({ filter: /[/]src[/]command[.]ts$/ }, () => ({
+			loader: 'ts',
+			contents: "export const runCommand = async (_, ports) => ((await ports.registry.has('@acme/canon', '1.0.0')) ? 0 : 1);",
+		}));
+	},
+});
+const { main } = await import(${JSON.stringify(join(ROOT, 'packages', 'engine', 'src', 'main.ts'))});
+await main(new URL(${JSON.stringify(`file://${ACME_ROOT}/`)}));
+`,
+			);
+			const child = Bun.spawn([process.execPath, probe], {
+				env: { ...testEnv(), NPM_CONFIG_USERCONFIG: npmrc, T: 's' },
+				stdout: 'pipe',
+				stderr: 'pipe',
+			});
+			const [code, err] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+			expect({ code, err }).toStrictEqual({ code: 0, err: '' });
+			expect(seen).toStrictEqual([PACKUMENT]);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

@@ -1,0 +1,21 @@
+{
+	"profiles": ["node"],
+	"configFile": ".__COMMAND__.jsonc",
+	"command": "__COMMAND__",
+	"ownPackages": ["__OWN__"],
+	"groups": [],
+	"deprecatedGroups": {},
+	"rules": {
+		"release-age-exclude": {},
+		"package-manager": {},
+		"inline-version": {},
+		"catalog-source": {},
+		"engines-node": {}
+	},
+	"syncPr": {
+		"title": "chore(__COMMAND__): canon {version}",
+		"body": "`__PACKAGE__@{version}` is applied to this repository.\n\nChanged files:\n{files}\nThe canon at this version: https://github.com/__REPO__/tree/v{version}\n",
+		"closeComment": "Replaced by {url}: canon {version}.",
+		"upToDateComment": "Canon {version} is already in `{base}`: this pull request is out of date."
+	}
+}

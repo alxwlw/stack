@@ -1,0 +1,55 @@
+name: canon rollout
+# Dispatches the sync workflow of a canon, <command>-sync.yml, to every consumer of the App of its author, in waves. The
+# caller runs it after a successful publish. The job holds the App key and installs nothing, so no code of node_modules
+# runs in it.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: released version, 1.2.3 or the name of its tag, v1.2.3
+        type: string
+        required: true
+      wave-size:
+        description: consumers per wave; empty means the default of the command (4)
+        type: string
+        default: ''
+      wave-pause-minutes:
+        description: pause between waves; empty means the default of the command (15)
+        type: string
+        default: ''
+    secrets:
+      app-id:
+        description: ID of the GitHub App of the canon
+        required: true
+      app-private-key:
+        description: private key of that App
+        required: true
+# The token is taken by actions/checkout only; the dispatches go with the tokens of the App.
+permissions:
+  contents: read
+jobs:
+  rollout:
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    # Waves with a pause (packages/engine/src/rollout.ts, readWavePlan): by default 4 consumers and 15 minutes, that is
+    # 15 minutes for every 4 consumers above the first four. 120 minutes cover eight waves, 32 consumers.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      # The engine of the same commit as this workflow, not of a moving tag: the repository and the commit of the called
+      # workflow are in the `job` context. fromJSON(toJSON(…)) because actionlint does not know these two properties.
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          path: .canon-engine
+          persist-credentials: false
+      - uses: ./.canon-engine/.github/actions/setup
+        with:
+          install: false
+      - env:
+          VERSION: ${{ inputs.version }}
+          STACK_BOT_APP_ID: ${{ secrets.app-id }}
+          STACK_BOT_PRIVATE_KEY: ${{ secrets.app-private-key }}
+          ROLLOUT_WAVE_SIZE: ${{ inputs.wave-size }}
+          ROLLOUT_WAVE_PAUSE_MINUTES: ${{ inputs.wave-pause-minutes }}
+        run: bun "$GITHUB_WORKSPACE/.canon-engine/packages/engine/src/author-bin.mjs" rollout

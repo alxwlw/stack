@@ -69,11 +69,18 @@ test('README: таблица «Variables and secrets» называет ровн
 	expect(readmeSettings()).toStrictEqual(read);
 });
 
-test('обход видит пять reusable workflow', () => {
+test('обход видит восемь reusable workflow', () => {
 	expect(REUSABLE).toStrictEqual(
-		['check.yml', 'gates.yml', 'renovate-post-sync.yml', 'renovate.yml', 'sync.yml'].map(
-			(f) => `.github/workflows/${f}`,
-		),
+		[
+			'canon-publish-registry.yml',
+			'canon-publish.yml',
+			'canon-rollout.yml',
+			'check.yml',
+			'gates.yml',
+			'renovate-post-sync.yml',
+			'renovate.yml',
+			'sync.yml',
+		].map((f) => `.github/workflows/${f}`),
 	);
 });
 

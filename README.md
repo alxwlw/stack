@@ -40,13 +40,15 @@ Released in lockstep — all five always share one version number.
 | Package                 | What it ships                                                                                                                                                                                                                          |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@alxwlw/stack`         | The `stack` CLI (`init`, `sync`, `check`) and the canon file/catalog sources it syncs                                                                                                                                                  |
-| `@alxwlw/stack-engine`  | The engine of `stack`: rules, groups, readers and the command function. The canon package `@alxwlw/stack` depends on it; it is not installed directly                                                                                  |
+| `@alxwlw/stack-engine`  | The engine of `stack`: rules, groups, readers and the command function. The canon package `@alxwlw/stack` depends on it, so a consumer does not install it. Its command `stack-engine` creates and releases a canon of your own        |
 | `@alxwlw/oxlint-config` | oxlint presets — `base`, `node`, `nest`, `react`, `next`, plus the `library` overlay — plus an in-house `stack` JS plugin; an object entry with the same presets and two [rule layers](./packages/oxlint-config/README.md#rule-layers) |
 | `@alxwlw/tsconfig`      | TypeScript 7 `tsconfig` presets — `base`, `node`, `library`, `react`, `refs`, `nest`, `bun`                                                                                                                                            |
 | `@alxwlw/repo-rules`    | Whole-repo rules from the defect corpus — long files, unjustified suppressions, skipped tests, `Number(x) \|\| <default>`, removed assertions — with a shrink-only baseline; Node ≥ 20, no bun                                         |
 
 `@alxwlw/oxlint-config` and `@alxwlw/tsconfig` also work standalone — see each package's own README.
 `@alxwlw/stack` is what wires all of it into a repo and keeps it there.
+
+To make a canon of your own, read [Your own canon](docs/canon-author.md).
 
 ## Quick start
 
@@ -1214,18 +1216,26 @@ jobs:
 var `STACK_REGISTRY_TOKEN` (pnpm reads it), so the job only declares that variable; `registry-token-var` without
 `registry` fails the step.
 
+With `registry-scope: '@acme'` (it needs `registry`) the job's npmrc also gets
+`@acme:registry=https://<registry>/`, in place of the lines of that key in the previous config. `bunx` does not
+read the `.npmrc` of the repository: without this line in the job's npmrc it looks for `@acme` packages on
+npm, where anyone may take the name. The wait of `sync-pr` for a version asks the registry that the job's
+npmrc names, with its token.
+
 The project `.npmrc` must still map the scope to the registry (e.g.
-`@acme:registry=https://npm.pkg.github.com`); the action only adds the auth line.
+`@acme:registry=https://npm.pkg.github.com`) for an install on a developer's machine; the action writes only the
+npmrc of the job.
 
 The reusable workflows `check.yml`, `gates.yml`, `sync.yml`, `renovate.yml` and `renovate-post-sync.yml` pass this through: each takes an
 optional `registry` input (host without scheme, default empty) and an optional `registry-token`
-secret. With `registry` empty no npmrc is written. The canon files
+secret. With `registry` empty no npmrc is written. `check.yml` and `sync.yml` also take an
+optional `registry-scope` (with `registry`), which they hand to the setup action. The canon files
 synced into a consumer (all but the check workflow of the `infra` profile) wire them to the repository
 variable `STACK_REGISTRY` and the secret `STACK_REGISTRY_TOKEN`, so a repo opts in by setting those two (for `acme/app`: variable
 `STACK_REGISTRY=npm.pkg.github.com`, secret `STACK_REGISTRY_TOKEN`). No canon file calls `gates.yml`: your own caller passes
 `registry` and `registry-token` itself. `check.yml`, `gates.yml`, `sync.yml` and `renovate-post-sync.yml` call
-the action with `registry` only and set `STACK_REGISTRY_TOKEN` in the job env from the
-`registry-token` secret. `renovate.yml` also gives Renovate an npm host rule for that host and token.
+the action with `registry` (`check.yml` and `sync.yml` with `registry-scope` too) and set
+`STACK_REGISTRY_TOKEN` in the job env from the `registry-token` secret. `renovate.yml` also gives Renovate an npm host rule for that host and token.
 
 The five canon workflow files that `stack sync` writes into a consumer (two check variants, the sync, the
 renovate and, with its group, the post-sync workflow) declare `permissions: contents: read`; for the sync one that is a ceiling kept in reserve. The permissions of
@@ -1242,6 +1252,60 @@ behind the proto shims, which race each other when run in parallel — only for 
 repository-root `.prototools` pins them. It does not export `UV_BIN`: in CI `proto bin uv` passes the trust check.
 
 With the `guardrails` group, `stack check` takes the binaries from these variables and compares their version with the pin.
+
+### Another canon
+
+`check.yml`, `sync.yml` and `renovate-post-sync.yml` serve any canon package built on the engine. These inputs
+name it, and their defaults are
+the values of `@alxwlw/stack`. How to create and release such a canon: [Your own canon](docs/canon-author.md).
+
+| Input            | Workflow                              | Default         | What it is                                                                                                                                                        |
+| ---------------- | ------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package`        | `check.yml`, `sync.yml`               | `@alxwlw/stack` | the canon package `bunx` runs: `check` in a repository without pnpm, `sync-pr` in the sync                                                                        |
+| `command`        | `check.yml`, `renovate-post-sync.yml` | `stack`         | the command of the canon: run by `pnpm exec` in a repository with a pnpm workspace (`check.yml`); names the `<command>:post-sync` hook (`renovate-post-sync.yml`) |
+| `config`         | `check.yml`                           | `.stack.jsonc`  | the config file of the canon; its groups decide whether the history is fetched                                                                                    |
+| `registry-scope` | `check.yml`, `sync.yml`               | empty           | the scope of the canon package when it lives in the private registry; needed together with `registry`                                                             |
+
+For a canon published as `@acme/canon` with the command `acme` in GitHub Packages:
+
+```yaml
+jobs:
+  check:
+    uses: alxwlw/stack/.github/workflows/check.yml@v1
+    with:
+      package: '@acme/canon'
+      command: acme
+      config: .acme.jsonc
+      registry: npm.pkg.github.com
+      registry-scope: '@acme'
+    secrets:
+      registry-token: ${{ secrets.ACME_REGISTRY_TOKEN }}
+```
+
+The sync workflow of that canon, a file the rollout dispatches, is named after the command, `<command>-sync.yml`:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  sync:
+    uses: alxwlw/stack/.github/workflows/sync.yml@v1
+    with:
+      package: '@acme/canon'
+      version: ${{ inputs.version }}
+      registry: npm.pkg.github.com
+      registry-scope: '@acme'
+    secrets:
+      app-id: ${{ secrets.ACME_BOT_APP_ID }}
+      app-private-key: ${{ secrets.ACME_BOT_PRIVATE_KEY }}
+      registry-token: ${{ secrets.ACME_REGISTRY_TOKEN }}
+```
 
 ### Service containers
 
@@ -1407,7 +1471,7 @@ organization level. None of the variables is required.
 
 | Name                                          | Kind     | Read for                                                                                                                                                 | Without it                                                                |
 | --------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `RUNNER_LABEL`                                | variable | the `runs-on` label (one label) of the check, gates, sync and Renovate jobs and the `compute` job of the post-sync workflow                              | `ubuntu-latest`                                                           |
+| `RUNNER_LABEL`                                | variable | the `runs-on` label (one label) of the check, gates, sync, Renovate, registry publish and rollout jobs and the `compute` job of post-sync                | `ubuntu-latest`                                                           |
 | `STACK_REGISTRY`                              | variable | the host of a private npm registry, in the check, sync, Renovate and post-sync workflows                                                                 | no registry is set up                                                     |
 | `STACK_SYNC_BASE`                             | variable | the base branch of the sync PR                                                                                                                           | the default branch                                                        |
 | `STACK_REGISTRY_TOKEN`                        | secret   | the read token of that registry                                                                                                                          | needed only with `STACK_REGISTRY`                                         |
@@ -1483,16 +1547,16 @@ it with the next release. Renovate checks npm and PyPI versions this way, not th
 
 ### Rollout to consumers
 
-A release pushes itself out. When `publish` succeeds, the canon dispatches `stack-sync.yml` in every
+A release pushes itself out. When `publish` succeeds, the canon dispatches its sync workflow, `<command>-sync.yml` (`stack-sync` here), in every
 repository where the App is installed and the sync workflow is active; that workflow runs `stack sync-pr` for the new version
-(`bunx @alxwlw/stack@<version> sync-pr`) and, if anything changed, opens a PR on branch
-`stack/v<version>`. Re-dispatching the same version force-updates that
-branch and reuses the open PR instead of opening a second one. After a rollout the consumer is left with at most one sync-PR on its base,
+(`bunx @alxwlw/stack@<version> sync-pr`; `sync.yml` takes the package from its `package` input) and, if anything
+changed, opens a PR on branch `<command>/v<version>`, named after the command of the canon: `stack/v<version>` here.
+Re-dispatching the same version force-updates that branch and reuses the open PR instead of opening a second one. After a rollout the consumer is left with at most one sync-PR on its base,
 and re-dispatching an old version does not close the PR of a newer one.
 
-`sync.yml` keeps only the App token, the checkout, the setup action and the call; everything after that is
-`stack sync-pr`. It does not wait for the registry: `publish` turns green only when every package is listed
-there and its tarball is served. The call needs a version that has the command, 1.11.0 or later:
+`sync.yml` keeps only the App token, the checkout, the setup action and the call; everything after that is the canon's
+`sync-pr`. It does not wait for the registry: `publish` turns green only when every package is listed
+there and its tarball is served. The call needs a version that has the command (of `@alxwlw/stack`: 1.11.0 or later):
 re-dispatching an older version fails with a usage error (exit code 2).
 
 The work is done by the [`alxwlw-stack-bot`](https://github.com/apps/alxwlw-stack-bot) GitHub App,
@@ -1514,7 +1578,7 @@ registry wait, `proto install`, `pnpm install` and `pnpm dedupe`. A consumer's c
 the variable as the `install` input on its first sync (`false` becomes `--no-install`), and that sync PR
 replaces the copy. All the variables and secrets of a consumer: [Variables and secrets](#variables-and-secrets).
 
-A consumer can add a repo-owned finishing step: a `stack:post-sync` script in the root
+A consumer can add a repo-owned finishing step: a `<command>:post-sync` script (`stack:post-sync` here) in the root
 `package.json` (on Renovate branches the group `renovate-post-sync` runs it, see
 [Post-sync on Renovate branches](#post-sync-on-renovate-branches)). A repo with a `package.json` gets, in this order, `proto install` (the pins the sync
 just raised must be installed first), `pnpm install` and `pnpm dedupe` (unless `--no-install`) and then

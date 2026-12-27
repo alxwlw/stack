@@ -3,11 +3,11 @@ on:
   pull_request:
   push:
     branches: [main]
-# Токен берёт только actions/checkout — contents: read.
+# Only actions/checkout takes the token: contents: read.
 permissions:
   contents: read
-# PR отменяет свой прежний прогон, push в main не отменяется: группа с run_id уникальна (общая группа отменяла бы
-# и ждущий прогон даже при cancel-in-progress: false).
+# A PR cancels its previous run, a push to main is not cancelled: the group with run_id is unique (a shared group would
+# cancel a waiting run even with cancel-in-progress: false).
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -23,12 +23,13 @@ jobs:
       - run: pnpm exec oxfmt --check .
       - run: pnpm exec tsc --build
       - run: proto run actionlint -- -color
-      # Версия — вход renovate-version в renovate.yml: конфиги проверяет тот же мажор, который их читает у потребителей.
-      # --no-global: бот читает эти файлы как конфиги репозитория; без флага валидатор пропускает чисто глобальные опции.
-      - name: конфиги Renovate валидны
+      # The version is the input renovate-version of renovate.yml: the major that reads the configs at the consumers checks
+      # them. --no-global: the bot reads these files as repository configs; without the flag the validator lets options that
+      # are global only pass.
+      - name: Renovate configs are valid
         run: |
           version="$(awk -F"'" '/^ *renovate-version:/ { print $2 }' .github/workflows/renovate.yml)"
-          npx --yes --package "renovate@${version:?нет строки renovate-version: \'<мажор>\' в .github/workflows/renovate.yml}" -- renovate-config-validator --strict --no-global renovate.json5 renovate/canon.json5 renovate/automerge.json5 renovate/night.json5 packages/stack/canon/files/renovate.template.json5
+          npx --yes --package "renovate@${version:?no line renovate-version: \'<major>\' in .github/workflows/renovate.yml}" -- renovate-config-validator --strict --no-global renovate.json5 renovate/canon.json5 renovate/automerge.json5 renovate/night.json5 packages/stack/canon/files/renovate.template.json5
 
   setup-action:
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
@@ -37,17 +38,17 @@ jobs:
       TEST_TOKEN: not-a-real-token
       STACK_REGISTRY_TOKEN: not-a-real-token
     steps:
-      # submodules — только до setup с git-identity: после него такой checkout оставляет токен в файле джобы.
+      # submodules only before the setup with git-identity: after it such a checkout leaves the token in the file of the job.
       - uses: actions/checkout@v7
         with:
           submodules: true
-      - name: снимок общего ~/.npmrc до setup
+      - name: snapshot of the shared ~/.npmrc before setup
         run: |
           if [ -f "$HOME/.npmrc" ]; then sha256sum < "$HOME/.npmrc"; else echo absent; fi > "$RUNNER_TEMP/home-npmrc.before"
-      - name: снимок общего ~/.gitconfig до setup
+      - name: snapshot of the shared ~/.gitconfig before setup
         run: |
           if [ -f "$HOME/.gitconfig" ]; then sha256sum < "$HOME/.gitconfig"; else echo absent; fi > "$RUNNER_TEMP/home-gitconfig.before"
-      - name: прежний глобальный конфиг джобы — свой файл, ~/.gitconfig раннера не трогается
+      - name: the previous global config of the job is its own file, the runner's ~/.gitconfig is not touched
         run: |
           git config --file "$RUNNER_TEMP/previous.gitconfig" stack.probe previous
           echo "GIT_CONFIG_GLOBAL=$RUNNER_TEMP/previous.gitconfig" >> "$GITHUB_ENV"
@@ -57,31 +58,31 @@ jobs:
           registry: npm.pkg.github.com
           registry-token-var: TEST_TOKEN
           git-identity: 'true'
-      - name: в npmrc джоба ссылка на переменную, а не её значение
+      - name: the npmrc of the job holds a reference to the variable, not its value
         run: |
-          # Файл джоба лежит в RUNNER_TEMP, общий ~/.npmrc раннера не пишется.
+          # The file of the job is in RUNNER_TEMP, the shared ~/.npmrc of the runner is not written.
           case "$NPM_CONFIG_USERCONFIG" in "$RUNNER_TEMP"/*) ;; *) exit 1 ;; esac
-          # shellcheck disable=SC2016 # ${TEST_TOKEN} должен остаться литералом
+          # shellcheck disable=SC2016 # ${TEST_TOKEN} must stay a literal
           grep -qxF '//npm.pkg.github.com/:_authToken=${TEST_TOKEN}' "$NPM_CONFIG_USERCONFIG"
           if grep -qF 'not-a-real-token' "$NPM_CONFIG_USERCONFIG"; then exit 1; fi
-          # умолчание не вмешалось: строка с токеном одна
+          # the default did not step in: there is one token line
           test "$(grep -c '^//npm.pkg.github.com/:_authToken=' "$NPM_CONFIG_USERCONFIG")" = 1
-      - name: пути к бинарникам экспортированы
+      - name: the paths of the binaries are exported
         run: test -x "$ACTIONLINT_BIN" && test -x "$SHELLCHECK_BIN" && test -x "$GITLEAKS_BIN" && test -x "$HADOLINT_BIN"
-      - name: повторный вызов
+      - name: second call
         uses: ./.github/actions/setup
         with:
           install: false
           registry: npm.pkg.github.com
           registry-token-var: TEST_TOKEN
           git-identity: 'true'
-      - name: proto по пину .prototools
+      - name: proto at the pin of .prototools
         run: |
           pin="$(sed -n -E 's/^proto = "([^"]*)"$/\1/p' .prototools)"
           test -n "$pin"
-          # Вне репозитория: внутри него proto мог бы сам перейти на версию из .prototools.
+          # Outside the repository: inside it proto could switch to the version of .prototools by itself.
           test "$(cd "$RUNNER_TEMP" && "$HOME/.proto/bin/proto" --version)" = "proto $pin"
-      - name: git-identity — коммит проходит, ~/.gitconfig прежний
+      - name: git-identity lets a commit through, ~/.gitconfig is unchanged
         run: |
           test "$GIT_CONFIG_GLOBAL" = "$RUNNER_TEMP/stack-setup.gitconfig"
           repo="$(mktemp -d "$RUNNER_TEMP/identity.XXXXXX")"
@@ -89,27 +90,27 @@ jobs:
           git -C "$repo" commit -q --allow-empty -m x
           test "$(git -C "$repo" log -1 --format='%D %an %ae')" = 'HEAD -> main ci ci@example.invalid'
           if [ -f "$HOME/.gitconfig" ]; then sha256sum < "$HOME/.gitconfig"; else echo absent; fi | cmp - "$RUNNER_TEMP/home-gitconfig.before"
-      - name: строка не задублировалась
+      - name: the line is not duplicated
         run: |
           # shellcheck disable=SC2016
           test "$(grep -cxF '//npm.pkg.github.com/:_authToken=${TEST_TOKEN}' "$NPM_CONFIG_USERCONFIG")" = 1
-      - name: только registry — умолчание имени переменной
+      - name: registry only, the default name of the variable
         uses: ./.github/actions/setup
         with:
           install: false
           registry: npm.example.com
-      - name: повторный вызов только с registry
+      - name: second call with registry only
         uses: ./.github/actions/setup
         with:
           install: false
           registry: npm.example.com
-      - name: в npmrc джоба ссылка на STACK_REGISTRY_TOKEN, одна строка, значения нет; ~/.npmrc прежний
+      - name: the npmrc of the job holds one reference to STACK_REGISTRY_TOKEN and no value; ~/.npmrc is unchanged
         run: |
-          # shellcheck disable=SC2016 # ${STACK_REGISTRY_TOKEN} должен остаться литералом
+          # shellcheck disable=SC2016 # ${STACK_REGISTRY_TOKEN} must stay a literal
           grep -qxF '//npm.example.com/:_authToken=${STACK_REGISTRY_TOKEN}' "$NPM_CONFIG_USERCONFIG"
           # shellcheck disable=SC2016
           test "$(grep -cxF '//npm.example.com/:_authToken=${STACK_REGISTRY_TOKEN}' "$NPM_CONFIG_USERCONFIG")" = 1
-          # первый реестр пережил вызовы со вторым
+          # the first registry survived the calls with the second
           # shellcheck disable=SC2016
           test "$(grep -cxF '//npm.pkg.github.com/:_authToken=${TEST_TOKEN}' "$NPM_CONFIG_USERCONFIG")" = 1
           if grep -qF 'not-a-real-token' "$NPM_CONFIG_USERCONFIG"; then exit 1; fi
@@ -127,7 +128,7 @@ jobs:
         with:
           install: false
           registry-token-var: TEST_TOKEN
-      - name: неверные входы отклонены, инъекции не было
+      - name: wrong inputs are refused, nothing was injected
         env:
           BAD_VAR: ${{ steps.bad-var.outcome }}
           VAR_ONLY: ${{ steps.var-only.outcome }}
@@ -135,9 +136,9 @@ jobs:
           test "$BAD_VAR" = failure
           test "$VAR_ONLY" = failure
           test ! -e /tmp/pwned
-      # safe.directory и токен checkout пишет при действующем GIT_CONFIG_GLOBAL.
+      # checkout writes safe.directory and the token while GIT_CONFIG_GLOBAL is in effect.
       - uses: actions/checkout@v7
-      - name: после git-identity второй checkout прошёл, прежняя настройка и токен на месте, fetch проходит
+      - name: after git-identity a second checkout passes, the previous setting and the token are there, fetch works
         run: |
           test "$(git config --get stack.probe)" = previous
           test -n "$(git config --get http.https://github.com/.extraheader)"
@@ -148,16 +149,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: .prototools ещё не на каноне — без пинов guardrails
+      - name: a .prototools not yet on the canon, without the guardrails pins
         run: sed -i -E '/^(actionlint|shellcheck|gitleaks|hadolint)[[:space:]]*=/d' .prototools
       - uses: ./.github/actions/setup
         with:
           install: false
-      - name: action не упал и ничего не экспортировал
+      - name: the action did not fail and exported nothing
         run: test -z "${ACTIONLINT_BIN:-}" && test -z "${SHELLCHECK_BIN:-}" && test -z "${GITLEAKS_BIN:-}" && test -z "${HADOLINT_BIN:-}"
 
-  # Action sidecar на настоящем docker. runs-on без RUNNER_LABEL: джоба проверяет ветку «раннер на машине», а
-  # container: следующей на self-hosted раннере, который сам в контейнере, не работает.
+  # The sidecar action on a real docker. runs-on without RUNNER_LABEL: the job checks the "runner on a machine" branch,
+  # and container: of the next job does not work on a self-hosted runner that itself runs in a container.
   sidecar-action:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -176,15 +177,15 @@ jobs:
           options: --tmpfs /var/lib/postgresql:rw,size=1g
           args: -c fsync=off
           health-cmd: pg_isready -h 127.0.0.1 -U postgres
-      # Запрос сразу после шага: проба pg_isready без -h ответила бы ещё временному серверу образа.
-      - name: пароль дошёл дословно, args применены
+      # A query right after the step: a pg_isready probe without -h would answer for the image's temporary server too.
+      - name: the password arrived verbatim, args are applied
         env:
           PG_PASSWORD: p@ss = "q" $x
           PG_HOST: ${{ steps.pg.outputs.host }}
           PG_PORT: ${{ steps.pg.outputs.port }}
         run: |
           test "$PG_HOST" = 127.0.0.1
-          # shellcheck disable=SC2016 # ${...} в шаблоне JS должен остаться литералом
+          # shellcheck disable=SC2016 # ${...} in the JS template must stay a literal
           bun -e '
             const { PG_HOST: hostname, PG_PORT: port, PG_PASSWORD: password } = process.env;
             const sql = new Bun.SQL({ adapter: "postgres", hostname, port: Number(port), username: "postgres", password, database: "postgres" });
@@ -198,7 +199,7 @@ jobs:
           image: nginx:alpine
           port: '80'
           health-url: /
-      - name: nginx отвечает, порты на 127.0.0.1 разные
+      - name: nginx answers, the ports on 127.0.0.1 differ
         env:
           PG_PORT: ${{ steps.pg.outputs.port }}
           WEB_HOST: ${{ steps.web.outputs.host }}
@@ -214,7 +215,7 @@ jobs:
           image: postgres:18-alpine
           port: '5432'
           health-cmd: pg_isready -h 127.0.0.1 -U postgres
-      - name: Postgres без пароля не поднялся и не остался
+      - name: Postgres without a password did not come up and was not left behind
         env:
           BROKEN: ${{ steps.broken.outcome }}
         run: |
@@ -222,7 +223,8 @@ jobs:
           docker ps --all --filter label=stack.sidecar
           test "$(docker ps --all --quiet --filter label=stack.sidecar | wc -l)" -eq 2
 
-  # Ветка «раннер в контейнере», которой живут self-hosted раннеры: sidecar встаёт в сеть джобы и виден по имени.
+  # The "runner in a container" branch, how self-hosted runners live: the sidecar joins the network of the job and is
+  # reached by name.
   sidecar-action-container:
     runs-on: ubuntu-latest
     container: docker:29-cli
@@ -235,7 +237,7 @@ jobs:
           image: nginx:alpine
           port: '80'
           health-url: /
-      - name: sidecar виден по имени на порту контейнера
+      - name: the sidecar is reached by name on the container port
         env:
           WEB_HOST: ${{ steps.web.outputs.host }}
           WEB_PORT: ${{ steps.web.outputs.port }}

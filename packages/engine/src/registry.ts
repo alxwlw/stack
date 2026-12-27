@@ -1,9 +1,10 @@
-// Reading the npm registry and waiting until versions appear in it. Imports only `node:*` (here nothing): the
-// rollout job runs without installing dependencies (docs/release.md), and the release script and the package
-// command wait for the registry with the same code.
+// Reading a package registry and waiting until versions appear in it. Imports only `node:*` (here nothing but a
+// type): the rollout job runs without installing dependencies (docs/release.md), and the release script and the
+// package command wait for the registry with the same code.
+import type { RegistryTarget } from './npmrc.ts';
 
 /**
- * The reading port of the registry: npm in production, a fake in tests. Two methods for two questions.
+ * The reading port of the registry: a registry of the npm protocol in production, a fake in tests. Two methods for two questions.
  * `has` — "the version is already published" (the packument lists it): by it `publishAll` skips the package
  * on a rerun of the tag. `served` — "what is seen for the version", one of the three `Served` states; only
  * `'served'` can be installed (the packument lists it and the tarball is served): publishing is awaited by it.
@@ -16,9 +17,10 @@ export interface Registry {
 }
 
 /**
- * What is seen for a version. `'served'` — HEAD on the version's `dist.tarball` answered 2xx. `'unlisted'` — the
- * packument has no string `dist.tarball` for the version: no package (404), no version, or it has no `dist.tarball`.
- * `'no-tarball'` — the tarball URL is known, HEAD answered 404.
+ * What is seen for a version. `'served'` — the version's `dist.tarball` answered 2xx. `'unlisted'` — the packument
+ * has no string `dist.tarball` for the version: no package (404), no version, or it has no `dist.tarball`.
+ * `'no-tarball'` — the tarball URL is known and answered 404. The answer is that of HEAD; when a registry with a
+ * token answers HEAD 403 or 405, it is that of the GET that follows.
  */
 export type Served = 'served' | 'unlisted' | 'no-tarball';
 
@@ -40,12 +42,18 @@ interface Packument {
 	versions?: Record<string, { dist?: { tarball?: unknown } } | undefined>;
 }
 
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
 /** Reads the abbreviated packument; 404 is `undefined` (the package is not in the registry). */
-async function readPackument(name: string, timeoutMs: number): Promise<Packument | undefined> {
+async function readPackument(
+	name: string,
+	{ url, token }: RegistryTarget,
+	timeoutMs: number,
+): Promise<Packument | undefined> {
 	let res: Response;
 	try {
-		res = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`, {
-			headers: { Accept: ACCEPT },
+		res = await fetch(`${url}/${name.replace('/', '%2f')}`, {
+			headers: { Accept: ACCEPT, ...(token === undefined ? {} : bearer(token)) },
 			// Otherwise a hung connection holds the release job forever.
 			signal: AbortSignal.timeout(timeoutMs),
 		});
@@ -55,6 +63,11 @@ async function readPackument(name: string, timeoutMs: number): Promise<Packument
 		);
 	}
 	if (res.status === 404) return undefined;
+	// Not "not published yet": a version check that cannot read must not lead to a publication.
+	if (res.status === 401 || res.status === 403) {
+		const why = token === undefined ? 'asks for a token' : 'refused the token';
+		throw new Error(`${name}: the registry ${why} (${res.status})`);
+	}
 	if (!res.ok) throw new Error(`${name}: the registry answered ${res.status}`);
 	let body: unknown;
 	try {
@@ -73,28 +86,44 @@ async function readPackument(name: string, timeoutMs: number): Promise<Packument
 	return body;
 }
 
-export function npmRegistryReader(timeoutMs = 30_000): Registry {
+/** `target` names the registry of a package and its token: the npmrc of the job in production. */
+export function npmRegistryReader(
+	target: (name: string) => RegistryTarget,
+	timeoutMs = 30_000,
+): Registry {
 	return {
 		async has(name, version) {
-			const doc = await readPackument(name, timeoutMs);
+			const doc = await readPackument(name, target(name), timeoutMs);
 			return doc?.versions?.[version] !== undefined;
 		},
 		async served(name, version) {
-			const doc = await readPackument(name, timeoutMs);
+			const registry = target(name);
+			const doc = await readPackument(name, registry, timeoutMs);
 			const tarball = doc?.versions?.[version]?.dist?.tarball;
 			if (typeof tarball !== 'string') return 'unlisted';
-			let res: Response;
-			try {
-				// HEAD on the tarball is sent only once the packument already lists the version. A probe before publication
-				// could cache a 404 for the tarball URL in the CDN, and `npm install` after publication would get that
-				// 404.
-				// Exactly dist.tarball from the packument, no headers or query of ours: the probe must see what
-				// npm install sees.
-				res = await fetch(tarball, { method: 'HEAD', signal: AbortSignal.timeout(timeoutMs) });
-			} catch (e) {
-				throw new Error(
-					`${name}@${version}: the tarball is unreachable: ${e instanceof Error ? e.message : String(e)}`,
-				);
+			// Exactly dist.tarball from the packument and no query of ours: the probe must see what npm install sees.
+			// The token goes only to the origin of its registry; on a redirect to another origin fetch drops it.
+			const ask = async (method: 'HEAD' | 'GET'): Promise<Response> => {
+				try {
+					const own =
+						registry.token !== undefined && new URL(tarball).origin === new URL(registry.url).origin
+							? { headers: bearer(registry.token) }
+							: {};
+					return await fetch(tarball, { method, signal: AbortSignal.timeout(timeoutMs), ...own });
+				} catch (e) {
+					throw new Error(
+						`${name}@${version}: the tarball is unreachable: ${e instanceof Error ? e.message : String(e)}`,
+					);
+				}
+			};
+			// HEAD on the tarball is sent only once the packument already lists the version. A probe before publication
+			// could cache a 404 for the tarball URL in the CDN, and `npm install` after publication would get that 404.
+			let res = await ask('HEAD');
+			// A registry with a token may serve a tarball to GET only (a signed storage URL, for one). The body is
+			// not read.
+			if (registry.token !== undefined && (res.status === 403 || res.status === 405)) {
+				res = await ask('GET');
+				await res.body?.cancel();
 			}
 			if (res.status === 404) return 'no-tarball';
 			if (!res.ok) throw new Error(`${name}@${version}: the tarball URL answered ${res.status}`);

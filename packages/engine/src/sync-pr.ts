@@ -6,6 +6,7 @@ import { type Canon, canonFor, type CanonSource } from './canon.ts';
 import { syncPrText, type SyncPrTexts } from './canon-settings.ts';
 import { syncRepo } from './check.ts';
 import { readStackConfig, StackConfigError } from './config.ts';
+import { postSyncScript, syncBranch, syncBranchVersion } from './names.ts';
 import { type Print, printLines, syncOutput } from './output.ts';
 import type { PeersReader } from './peers.ts';
 import { peersBaseline } from './peers-baseline.ts';
@@ -41,6 +42,7 @@ export interface PublishOptions {
 	version: string;
 	base?: string;
 	appSlug: string;
+	command: string; // the canon command: the sync branch is named after it
 }
 
 // The PR body from the template of the canon settings; `{files}` is lines `- <path>\n` in a row, the engine sets the
@@ -99,21 +101,20 @@ function changedFiles(repoRoot: string): string[] {
 const message = (error: unknown): string =>
 	error instanceof Error ? error.message : String(error);
 
-const SYNC_BRANCH = /^stack\/v(\d+\.\d+\.\d+)$/;
-
-// The bot's PRs from `stack/v<X.Y.Z>` branches strictly older than version with the same base; input order is kept.
+// The bot's PRs from `<command>/v<X.Y.Z>` branches strictly older than version with the same base; input order is kept.
 // The branch is checked first: a PR with a foreign or broken branch is out of the rule, whatever the other fields say.
 export function stalePrs(
 	prs: readonly OpenPr[],
-	opts: { version: string; base: string; bot: string },
+	opts: { command: string; version: string; base: string; bot: string },
 ): OpenPr[] {
 	return prs.filter((pr) => {
-		const m = SYNC_BRANCH.exec(pr.head);
+		// gh may hand a PR without a branch name: such a PR is not ours.
+		const version = pr.head ? syncBranchVersion(opts.command, pr.head) : undefined;
 		return (
-			m !== null &&
+			version !== undefined &&
 			pr.author === opts.bot &&
 			pr.base === opts.base &&
-			Bun.semver.order(m[1] as string, opts.version) < 0
+			Bun.semver.order(version, opts.version) < 0
 		);
 	});
 }
@@ -161,8 +162,8 @@ export async function publishChanges(
 	github: GitHub,
 	print: Print,
 ): Promise<0 | 1> {
-	const { repoRoot, version, appSlug } = opts;
-	const branch = `stack/v${version}`;
+	const { repoRoot, version, appSlug, command } = opts;
+	const branch = syncBranch(command, version);
 	const title = syncPrText(texts, 'title', { version });
 	const bot = `${appSlug}[bot]`;
 
@@ -200,7 +201,7 @@ export async function publishChanges(
 			github,
 			print,
 			prs,
-			stalePrs(prs, { version, base, bot }),
+			stalePrs(prs, { command, version, base, bot }),
 			syncPrText(texts, 'upToDateComment', { version, base }),
 		);
 	}
@@ -264,7 +265,7 @@ export async function publishChanges(
 		github,
 		print,
 		prs,
-		stalePrs(prs, { version, base, bot }),
+		stalePrs(prs, { command, version, base, bot }),
 		syncPrText(texts, 'closeComment', { version, url }),
 	);
 }
@@ -276,7 +277,8 @@ export type RunProcess = (
 	opts: { cwd: string; env?: Readonly<Record<string, string>> },
 ) => number;
 
-export interface SyncPrOptions extends PublishOptions {
+// The command comes from the canon source, not from the caller.
+export interface SyncPrOptions extends Omit<PublishOptions, 'command'> {
 	install: boolean;
 	wait: WaitOptions;
 	source: CanonSource;
@@ -313,12 +315,15 @@ function dropFixedRepoRules(
 	for (const line of r.err) print('err', `sync-pr: repo-rules baseline: ${line}`);
 }
 
-// sync in process, waiting for the registry, proto install, pnpm install, dedupe, the stack:post-sync hook, the peers
+// sync in process, waiting for the registry, proto install, pnpm install, dedupe, the post-sync hook, the peers
 // and repo-rules baselines, then publishChanges. dedupe comes before the hook and the peers baseline: both read the
 // lockfile that is committed.
 export async function syncPr(opts: SyncPrOptions, ports: SyncPrPorts): Promise<0 | 1 | 2> {
 	const { repoRoot, version } = opts;
 	const { run, print } = ports;
+	const { command, syncPr: texts } = opts.source.settings;
+	const published: PublishOptions = { ...opts, command };
+	const postSync = postSyncScript(command);
 	try {
 		let canon: Canon;
 		try {
@@ -336,7 +341,7 @@ export async function syncPr(opts: SyncPrOptions, ports: SyncPrPorts): Promise<0
 		const pkgPath = join(repoRoot, 'package.json');
 		if (!existsSync(pkgPath)) {
 			dropFixedRepoRules(repoRoot, canon, ports.repoRules, print);
-			return await publishChanges(opts, opts.source.settings.syncPr, ports.github, print);
+			return await publishChanges(published, texts, ports.github, print);
 		}
 
 		let hook = false;
@@ -344,7 +349,7 @@ export async function syncPr(opts: SyncPrOptions, ports: SyncPrPorts): Promise<0
 			const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
 				scripts?: Record<string, unknown>;
 			} | null;
-			const script = pkg?.scripts?.['stack:post-sync'];
+			const script = pkg?.scripts?.[postSync];
 			hook = typeof script === 'string' && script !== '';
 		} catch (error) {
 			print('err', `sync-pr: package.json does not parse: ${message(error)}`);
@@ -364,7 +369,7 @@ export async function syncPr(opts: SyncPrOptions, ports: SyncPrPorts): Promise<0
 			step('pnpm', ['install', '--no-frozen-lockfile']);
 			step('pnpm', ['dedupe']);
 		}
-		if (hook) step('pnpm', ['run', 'stack:post-sync'], { VERSION: version });
+		if (hook) step('pnpm', ['run', postSync], { VERSION: version });
 
 		// A new lock may have fixed records of the peers group baseline: they go into the same commit, otherwise the CI
 		// of the sync PR would go red on stale-peer-baseline. No new records are added, and the code does not change the
@@ -375,7 +380,7 @@ export async function syncPr(opts: SyncPrOptions, ports: SyncPrPorts): Promise<0
 		for (const line of peers.err) print('err', `sync-pr: peers baseline: ${line}`);
 
 		dropFixedRepoRules(repoRoot, canon, ports.repoRules, print);
-		return await publishChanges(opts, opts.source.settings.syncPr, ports.github, print);
+		return await publishChanges(published, texts, ports.github, print);
 	} catch (error) {
 		print('err', `sync-pr: ${message(error)}`);
 		return 1;

@@ -1,2 +1,4 @@
 packages/oxlint-config/fixtures/tsdoc-config-broken/
 packages/oxlint-config/rules/vendor/
+# Written by `stack-engine schema`, which `--check` compares byte for byte.
+packages/*/schema.json

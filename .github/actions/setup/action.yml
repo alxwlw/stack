@@ -1,7 +1,7 @@
 name: setup
 description: >-
-  proto toolchain per .prototools; optionally the token of a private npm registry in the npmrc of the job
-  (NPM_CONFIG_USERCONFIG), a git identity and pnpm install; paths of the guardrails binaries
+  proto toolchain per .prototools; optionally the token and the scope of a private npm registry in the npmrc of
+  the job (NPM_CONFIG_USERCONFIG), a git identity and pnpm install; paths of the guardrails binaries
 inputs:
   install:
     description: whether to run pnpm install --frozen-lockfile
@@ -17,6 +17,9 @@ inputs:
       NAME of the env variable of the job that holds the registry token. Empty with a non-empty registry means
       STACK_REGISTRY_TOKEN; a value without registry is an error. The npmrc of the job gets the reference ${NAME}, not the
       value: pnpm >= 11.15 ignores env credentials in a committed project .npmrc.
+    default: ''
+  registry-scope:
+    description: scope whose packages live in that registry (@acme); without it bunx looks for them on npm
     default: ''
   git-identity:
     description: >-
@@ -62,13 +65,18 @@ runs:
         # per job.
         cache: ${{ runner.environment == 'github-hosted' }}
     - name: registry token in the npmrc of the job
-      if: inputs.registry != '' || inputs.registry-token-var != ''
+      if: inputs.registry != '' || inputs.registry-token-var != '' || inputs.registry-scope != ''
       shell: bash
       env:
         REGISTRY: ${{ inputs.registry }}
         TOKEN_VAR: ${{ inputs.registry-token-var }}
         DEFAULT_TOKEN_VAR: STACK_REGISTRY_TOKEN
+        SCOPE: ${{ inputs.registry-scope }}
       run: |
+        if [ -n "$SCOPE" ] && [ -z "$REGISTRY" ]; then
+          echo "::error::registry-scope needs registry"
+          exit 1
+        fi
         if [ -z "$REGISTRY" ]; then
           echo "::error::registry-token-var needs registry"
           exit 1
@@ -82,17 +90,26 @@ runs:
           echo "::error::registry must be a host without a scheme and a trailing /, got: $REGISTRY"
           exit 1
         fi
+        if [ -n "$SCOPE" ] && ! [[ "$SCOPE" =~ ^@[a-z0-9][a-z0-9._-]*$ ]]; then
+          echo "::error::registry-scope must be an npm scope such as @acme, got: $SCOPE"
+          exit 1
+        fi
         key="//${REGISTRY}/:_authToken="
+        scope_key="${SCOPE:+$SCOPE:registry=}"
         line="${key}\${${TOKEN_VAR}}"
         # The shared ~/.npmrc is left alone: on a self-hosted runner it lives between the jobs of all repositories, and
         # a line with the same key from another job would override this one — pnpm takes the last. Each job has its own
-        # file: the previous user-level config without the lines of this key, plus its own line.
+        # file: the previous user-level config without the lines of the keys it writes, plus its own lines. bunx reads
+        # this file and not the project's .npmrc, so the registry of a scope goes here too.
         base="${NPM_CONFIG_USERCONFIG:-$HOME/.npmrc}"
         own="${RUNNER_TEMP:?RUNNER_TEMP is not set}/stack-setup.npmrc"
         tmp="$(mktemp "$own.XXXXXX")"
         if [ -f "$base" ]; then
-          awk -v key="$key" '{ l = $0; gsub(/[ \t]/, "", l); if (index(l, key) != 1) print }' "$base" > "$tmp"
+          awk -v key="$key" -v scope="$scope_key" \
+            '{ l = $0; gsub(/[ \t]/, "", l); if (index(l, key) != 1 && (scope == "" || index(l, scope) != 1)) print }' \
+            "$base" > "$tmp"
         fi
+        if [ -n "$SCOPE" ]; then echo "${scope_key}https://${REGISTRY}/" >> "$tmp"; fi
         echo "$line" >> "$tmp"
         mv -f "$tmp" "$own"
         echo "NPM_CONFIG_USERCONFIG=$own" >> "$GITHUB_ENV"

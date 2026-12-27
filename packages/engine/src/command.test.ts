@@ -227,7 +227,8 @@ describe('runCommand', () => {
 	);
 
 	test('sync-pr: --base и --no-install доходят до syncPr, VERSION хука — версия пакета', async () => {
-		const { dir } = gitRepo({ '.acme.jsonc': WEB, 'package.json': NODE_PKG });
+		const ACME_PKG = JSON.stringify({ name: 'app', scripts: { 'acme:post-sync': 'true' } });
+		const { dir } = gitRepo({ '.acme.jsonc': WEB, 'package.json': ACME_PKG });
 		const r = await runStack(['sync-pr', '--base', 'staging', '--no-install'], dir, {
 			env: TOKEN_ENV,
 			canon: ACME_CANON,
@@ -235,7 +236,7 @@ describe('runCommand', () => {
 		expect(r.code, r.err).toBe(0);
 		expect(r.journal).toContain(`github ${dir}`);
 		expect(r.journal).toContain('proto install');
-		expect(r.journal).toContain('pnpm run stack:post-sync|VERSION=3.0.0');
+		expect(r.journal).toContain('pnpm run acme:post-sync|VERSION=3.0.0');
 		expect(
 			r.journal.filter((l) => l.startsWith('pnpm install') || l.startsWith('served ')),
 		).toStrictEqual([]);

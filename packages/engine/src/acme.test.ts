@@ -30,12 +30,10 @@ beforeAll(() => {
 });
 afterAll(() => restore());
 
-// Пути временных каталогов теста (repoDir даёт префикс stack-) заменяются до поиска; `stack/v<версия>` — имя
-// ветки sync-PR, его переименование — часть 3 программы.
+// Пути временных каталогов теста (repoDir даёт префикс stack-) заменяются до поиска.
 function ownerNames(text: string, dirs: string[]): string[] {
 	let t = text;
 	for (const d of [...dirs, ACME_ROOT]) t = t.replaceAll(d, '<tmp>');
-	t = t.replaceAll('pushed stack/v3.0.0', 'pushed <branch>');
 	return t.match(/alxwlw|\.stack\.jsonc|\bstack\b/g) ?? [];
 }
 
@@ -121,12 +119,19 @@ test('канон acme: --version через вход — версия канон
 test('канон acme: sync-pr на подставных портах — тексты и свои пакеты из канона acme', async () => {
 	const { dir } = gitRepo({
 		'.acme.jsonc': '{ "profile": "web" }\n',
-		'package.json': '{ "name": "app" }\n',
+		// Хук владельца лежит рядом и не запускается: имя скрипта идёт из команды канона.
+		'package.json':
+			'{ "name": "app", "scripts": { "acme:post-sync": "true", "stack:post-sync": "true" } }\n',
 	});
 	const r = await runStack(['sync-pr'], dir, { env: TOKEN_ENV, canon: ACME_CANON });
 	expect(r.code, r.err).toBe(0);
 	expect(r.github.created).toHaveLength(1);
 	const pr = r.github.created[0];
+	expect(pr?.head).toBe('acme/v3.0.0');
+	expect(r.out).toContain('pushed acme/v3.0.0\n');
+	expect(r.journal.filter((l) => l.startsWith('pnpm run '))).toStrictEqual([
+		'pnpm run acme:post-sync|VERSION=3.0.0',
+	]);
 	expect(pr?.title).toBe('chore: acme canon 3.0.0');
 	expect(pr?.body.startsWith('Canon 3.0.0 applied.\n')).toBe(true);
 	const polled = r.journal.filter((l) => l.startsWith('served '));

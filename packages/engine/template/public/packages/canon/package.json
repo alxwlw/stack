@@ -1,0 +1,26 @@
+{
+	"name": "__PACKAGE__",
+	"version": "0.1.0",
+	"description": "The __COMMAND__ canon: config files, CI workflows and versions shared by a family of repositories.",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/__REPO__.git",
+		"directory": "packages/canon"
+	},
+	"bin": {
+		"__COMMAND__": "src/cli.mjs"
+	},
+	"files": [
+		"src/cli.mjs",
+		"canon",
+		"schema.json"
+	],
+	"type": "module",
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
+	"dependencies": {
+		"__ENGINE__": "__VERSION__"
+	}
+}

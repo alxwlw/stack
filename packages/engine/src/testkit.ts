@@ -486,6 +486,7 @@ export const opts = (dir: string, over: Partial<PublishOptions> = {}): PublishOp
 	repoRoot: dir,
 	version: '1.2.3',
 	appSlug: 'acme-bot',
+	command: TEST_SETTINGS.command,
 	...over,
 });
 

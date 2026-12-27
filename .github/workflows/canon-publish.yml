@@ -1,0 +1,28 @@
+name: canon publish
+# Publishes the packages of a canon repository to npm through trusted publishing, on a version tag. npm trusts the file
+# name of the calling workflow. Tests of the author are a job of the caller, before this one.
+on:
+  workflow_call:
+# The caller has to grant both: a called workflow gets no more than its caller has.
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    # npm accepts trusted publishing from GitHub runners only, so RUNNER_LABEL is not read here.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # The engine of the same commit as this workflow, not of a moving tag: the repository and the commit of the called
+      # workflow are in the `job` context. fromJSON(toJSON(…)) because actionlint does not know these two properties.
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          path: .canon-engine
+          persist-credentials: false
+      - uses: ./.canon-engine/.github/actions/setup
+        with:
+          install: false
+      - uses: ./.canon-engine/.github/actions/canon-publish

@@ -1,0 +1,44 @@
+name: canon publish to a registry
+# Publishes the packages of a canon repository to the private registry of their publishConfig.registry, on a version tag.
+# A file of its own next to canon-publish.yml: one file would ask every caller for both permissions.
+on:
+  workflow_call:
+    inputs:
+      registry:
+        description: host of the registry without a scheme (npm.pkg.github.com)
+        type: string
+        required: true
+      registry-scope:
+        description: scope of the packages of the canon in that registry (@acme)
+        type: string
+        required: true
+    secrets:
+      registry-token:
+        description: token that writes to the registry; without it the token of the run, enough for GitHub Packages
+        required: false
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      # setup puts the reference ${STACK_REGISTRY_TOKEN} into the npmrc of the job, not the value.
+      STACK_REGISTRY_TOKEN: ${{ secrets.registry-token || github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      # The engine of the same commit as this workflow, not of a moving tag: the repository and the commit of the called
+      # workflow are in the `job` context. fromJSON(toJSON(…)) because actionlint does not know these two properties.
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          path: .canon-engine
+          persist-credentials: false
+      - uses: ./.canon-engine/.github/actions/setup
+        with:
+          install: false
+          registry: ${{ inputs.registry }}
+          registry-scope: ${{ inputs.registry-scope }}
+      - uses: ./.canon-engine/.github/actions/canon-publish

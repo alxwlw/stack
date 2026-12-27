@@ -19,4 +19,5 @@ The canon picks rules by name; the order of findings is set by the engine's tabl
 - The engine version rises also when only the owner's canon changed (lockstep, until part 3).
 - The first release of a new package name is a manual step of the owner (`docs/release.md`).
 - The name of the engine is a working one (part 5).
-- A canon of someone else brings its own canon package and no rule code.
+- A canon of someone else brings its own canon package and no rule code. `stack-engine create` writes that package and
+  its repository; [the author's guide](../canon-author.md) covers what comes after.

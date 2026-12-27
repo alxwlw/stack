@@ -16,6 +16,12 @@ const NO_PROCESS = [
 	'sync-pr-port.ts',
 	'guardrails-port.ts',
 	'canon-package.ts',
+	'args.ts',
+	'author.ts',
+	'create.ts',
+	'release.ts',
+	'rollout.ts',
+	'schema-file.ts',
 ];
 
 // Любое упоминание процесса: окружение, argv и выход, в том числе через Bun.env и деструктуризацию.
@@ -99,6 +105,10 @@ const OWN_PLACE =
 const OWN_FILE_FRAGMENTS: Record<string, string[]> = {
 	// package.json самого движка: его версию печатает --version.
 	'main.ts': ["new URL('../package.json', import.meta.url)"],
+	// То же у команды автора.
+	'author-main.ts': ["new URL('../package.json', import.meta.url)"],
+	// Шаблон репозитория канона — файлы пакета движка.
+	'create.ts': ["new URL('../template/', import.meta.url)"],
 	'guardrails-markdownlint.ts': [
 		"new URL('./markdownlint-run.ts', import.meta.url)",
 		"new URL('./markdownlint-run.bunfig.toml', import.meta.url)",
@@ -234,6 +244,20 @@ test.each(['rowKey(cmd, argv)', 'keyOf(c)', "['a', 'b'].join(' ')"])(
 	'сторож подставного порта не ловит: %s',
 	(sample) => {
 		expect(FAKE_PORT.test(sample)).toBe(false);
+	},
+);
+
+// Имена ветки и хука идут из команды канона (names.ts): литералов владельца в исходниках не остаётся.
+const OWNER_NAMES = /stack\/v|stack:post-sync/;
+
+test.each(ENGINE_SOURCES)('%s не пишет имя ветки и хука литералом', (file) => {
+	expect(readWithoutOwnFiles(file).match(new RegExp(OWNER_NAMES, 'g')) ?? []).toStrictEqual([]);
+});
+
+test.each(['const b = `stack/v${version}`;', "scripts?.['stack:post-sync']"])(
+	'сторож имён ветки и хука ловит: %s',
+	(sample) => {
+		expect(OWNER_NAMES.test(sample)).toBe(true);
 	},
 );
 

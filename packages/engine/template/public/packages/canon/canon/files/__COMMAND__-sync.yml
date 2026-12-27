@@ -1,0 +1,24 @@
+name: __COMMAND__ sync
+# Written by `__COMMAND__ sync`: change it in __REPO__, not here.
+# The rollout of a release starts it; it opens a pull request with the canon of that version.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: released version of the canon, 1.2.3
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  sync:
+    uses: alxwlw/stack/.github/workflows/sync.yml@v1
+    with:
+      version: ${{ inputs.version }}
+      package: '__PACKAGE__'
+    secrets:
+      app-id: ${{ secrets.__PREFIX___BOT_APP_ID }}
+      app-private-key: ${{ secrets.__PREFIX___BOT_PRIVATE_KEY }}

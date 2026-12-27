@@ -1,0 +1,185 @@
+// Сверка вызова reusable workflow или action с договором цели: входы и секреты (callProblems) и права (excess). Одна на
+// свои workflow, канон владельца и репозиторий, который пишет `stack-engine create`.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { parse as parseYaml } from 'yaml';
+
+import { ROOT } from '../../engine/src/testkit.ts';
+import { declaresWorkflowCall } from './testkit-owner.ts';
+
+export const WORKFLOWS = '.github/workflows/';
+export const ACTIONS = '.github/actions/';
+
+export type Call = {
+	/** Корневой файл — путь от корня репо; канон-файл — `canon:<src из манифеста>` (dest у двух stack-check общий). */
+	from: string;
+	job: string;
+	/** Индекс шага в `jobs.<job>.steps`; `null` у вызова reusable workflow. */
+	step: number | null;
+	/** Путь от корня репо к файлу контракта: `.github/workflows/<файл>.yml` или `.github/actions/<имя>/action.yml`. */
+	target: string;
+	/** `v1` у вызова по имени репо стека; `null` у локального `./`. */
+	ref: string | null;
+	with: string[];
+	secrets: string[] | 'inherit';
+	/** `jobs.<job>.env` job, в котором стоит вызов, или `{}`. */
+	env: Record<string, unknown>;
+};
+
+export type Contract = {
+	inputs: Record<string, { required?: boolean; default?: unknown }>;
+	secrets: Record<string, { required?: boolean }>;
+};
+
+type ActionManifest = { inputs?: Contract['inputs'] };
+
+export type Workflow = {
+	on?: string | string[] | { workflow_call?: Partial<Contract> | null } | null;
+	jobs?: Record<
+		string,
+		{
+			uses?: string;
+			with?: Record<string, unknown>;
+			env?: Record<string, unknown>;
+			secrets?: Record<string, unknown> | string;
+			steps?: { uses?: string; with?: Record<string, unknown> }[];
+		}
+	>;
+};
+
+const USES = /^(?:alxwlw\/stack\/|\.\/)\.github\/workflows\/([\w.-]+\.yml)(?:@(.+))?$/;
+// `.canon-engine/` — чекаут движка в общих workflow канона (owner-canon-workflows.test.ts держит их шаги).
+export const ACTION_USES =
+	/^(?:alxwlw\/stack\/|\.\/(?:\.canon-engine\/)?)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
+
+export function callsOf(from: string, text: string): Call[] {
+	const wf = parseYaml(text) as Workflow;
+	return Object.entries(wf.jobs ?? {}).flatMap(([job, j]) => {
+		const calls: Call[] = [];
+		const m = j.uses == null ? null : USES.exec(j.uses);
+		if (m?.[1] != null) {
+			calls.push({
+				from,
+				job,
+				step: null,
+				target: `${WORKFLOWS}${m[1]}`,
+				ref: m[2] ?? null,
+				with: Object.keys(j.with ?? {}),
+				secrets: typeof j.secrets === 'string' ? 'inherit' : Object.keys(j.secrets ?? {}),
+				env: j.env ?? {},
+			});
+		}
+		for (const [step, s] of (j.steps ?? []).entries()) {
+			const am = s.uses == null ? null : ACTION_USES.exec(s.uses);
+			if (am?.[1] == null) continue;
+			calls.push({
+				from,
+				job,
+				step,
+				target: `${ACTIONS}${am[1]}/action.yml`,
+				ref: am[2] ?? null,
+				with: Object.keys(s.with ?? {}),
+				secrets: [],
+				env: j.env ?? {},
+			});
+		}
+		return calls;
+	});
+}
+
+export function workflowCallOf(on: Workflow['on']): Partial<Contract> | null {
+	return on != null && typeof on === 'object' && !Array.isArray(on)
+		? (on.workflow_call ?? null)
+		: null;
+}
+
+export function contractOf(target: string): Contract {
+	const text = readFileSync(join(ROOT, target), 'utf8');
+	if (target.endsWith('/action.yml')) {
+		return { inputs: (parseYaml(text) as ActionManifest).inputs ?? {}, secrets: {} };
+	}
+	const on = (parseYaml(text) as Workflow).on;
+	// Цель без workflow_call нельзя звать вовсе: падаем, а не считаем контракт пустым.
+	if (!declaresWorkflowCall(on)) throw new Error(`${target}: нет on.workflow_call`);
+	const wc = workflowCallOf(on);
+	return { inputs: wc?.inputs ?? {}, secrets: wc?.secrets ?? {} };
+}
+
+export function callProblems(call: Call, contract: Contract): string[] {
+	const problems: string[] = [];
+	for (const k of call.with) {
+		if (!(k in contract.inputs)) problems.push(`with.${k}: у ${call.target} нет такого input`);
+	}
+	for (const [k, spec] of Object.entries(contract.inputs)) {
+		// Обязательный input с default GitHub подставит сам.
+		if (spec.required === true && spec.default === undefined && !call.with.includes(k)) {
+			problems.push(`with.${k}: обязательный input не передан`);
+		}
+	}
+	// `secrets: inherit` отдаёт все секреты вызывающего — сверять нечего.
+	if (call.secrets !== 'inherit') {
+		for (const k of call.secrets) {
+			if (!(k in contract.secrets))
+				problems.push(`secrets.${k}: у ${call.target} нет такого секрета`);
+		}
+		for (const [k, spec] of Object.entries(contract.secrets)) {
+			if (spec.required === true && !call.secrets.includes(k)) {
+				problems.push(`secrets.${k}: обязательный секрет не передан`);
+			}
+		}
+	}
+	return problems;
+}
+
+export type Perms = string | Record<string, string> | null | undefined;
+
+// Уровни права: none < read < write; read-all и write-all раскрываются по списку прав GITHUB_TOKEN.
+const LEVEL = { none: 0, read: 1, write: 2 } as const;
+const SCOPES = [
+	'actions',
+	'attestations',
+	'checks',
+	'contents',
+	'deployments',
+	'discussions',
+	'id-token',
+	'issues',
+	'models',
+	'packages',
+	'pages',
+	'pull-requests',
+	'security-events',
+	'statuses',
+];
+
+function levels(p: Perms): Record<string, number> {
+	if (p === 'read-all') return Object.fromEntries(SCOPES.map((s) => [s, LEVEL.read]));
+	if (p === 'write-all') return Object.fromEntries(SCOPES.map((s) => [s, LEVEL.write]));
+	if (p === null || p === undefined || typeof p === 'string') return {};
+	return Object.fromEntries(
+		Object.entries(p).map(([k, v]) => [
+			k,
+			Object.hasOwn(LEVEL, v) ? LEVEL[v as keyof typeof LEVEL] : Number.NaN,
+		]),
+	);
+}
+
+// Что вызываемый просит сверх потолка: по каждому праву запроса, у которого уровень выше.
+export function excess(ceiling: Perms, request: Perms): string[] {
+	const have = levels(ceiling);
+	return Object.entries(levels(request))
+		.filter(([scope, lvl]) => !(lvl <= (have[scope] ?? LEVEL.none)))
+		.map(([scope]) => scope);
+}
+
+// Запросы вызываемого: верхние permissions и permissions каждого джоба.
+export function permissionRequests(callee: string): Perms[] {
+	const wf = parseYaml(readFileSync(join(ROOT, WORKFLOWS, callee), 'utf8')) as {
+		permissions?: Perms;
+		jobs: Record<string, { permissions?: Perms }>;
+	};
+	return [wf.permissions, ...Object.values(wf.jobs).map((j) => j.permissions)].filter(
+		(p) => p !== undefined,
+	);
+}

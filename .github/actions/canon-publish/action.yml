@@ -1,0 +1,51 @@
+name: canon publish
+description: >-
+  releases the packages of a canon repository: an npm that can publish through OIDC, the tag against the version of every
+  package, then stack-engine publish. The working directory is the checkout of the canon repository, and the setup action
+  runs before it
+runs:
+  using: composite
+  steps:
+    - name: npm 11.5.1 or later
+      id: npm
+      shell: bash
+      run: |
+        # The runner brings npm 10.x with the node of its image, and proto pins node but does not shim npm. Installing a
+        # newer npm is not enough: `npm --version` after `npm i -g` keeps answering with the old one, because PATH does
+        # not point where the new package went. So the installed CLI is called by its absolute path, and it publishes
+        # too: PATH takes no part.
+        # OIDC trusted publishing needs npm 11.5.1 (docs.npmjs.com/trusted-publishers). One variable for the install,
+        # the comparison and the message; sort -V compares numbers: 11.10.0 is newer than 11.5.1.
+        min=11.5.1
+        npm i -g "npm@^$min"
+        NPM="$(npm root -g)/npm/bin/npm-cli.js"
+        [ -f "$NPM" ] || { echo "no npm CLI at $NPM"; exit 1; }
+
+        v=$(node "$NPM" --version)
+        # sort -V -C lets «abc» and «v11.6.0» through (letters sort after digits), so the form is checked first.
+        case "$v" in
+          [0-9]*.[0-9]*.[0-9]*) ;;
+          *) echo "npm --version printed \"$v\", not a version"; exit 1 ;;
+        esac
+        printf '%s\n' "$min" "$v" | sort -V -C || {
+          echo "npm $v < $min: OIDC trusted publishing will not work"
+          exit 1
+        }
+        echo "npm $v ok"
+        echo "cli=$NPM" >> "$GITHUB_OUTPUT"
+    # The engine is the one next to this action: the checkout of the commit of the reusable workflow that runs it
+    # (canon-publish.yml or canon-publish-registry.yml), not of the workflow of the author that calls that one.
+    - name: the tag matches the version of every package
+      shell: bash
+      env:
+        ENGINE: ${{ github.action_path }}/../../../packages/engine/src/author-bin.mjs
+      run: bun "$ENGINE" check-tag "$GITHUB_REF_NAME"
+    # Which packages go out, the skip of a version the registry already has and the wait for the registry live in the
+    # engine: no list in YAML. The step is green only when every version is listed and its tarball is served, so a
+    # rollout that follows this run can dispatch at once. A rerun is safe: what is published is skipped.
+    - name: publish and wait for the registry
+      shell: bash
+      env:
+        ENGINE: ${{ github.action_path }}/../../../packages/engine/src/author-bin.mjs
+        NPM: ${{ steps.npm.outputs.cli }}
+      run: bun "$ENGINE" publish

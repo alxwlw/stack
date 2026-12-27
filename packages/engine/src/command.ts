@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
-import { parseArgs, type ParseArgsConfig } from 'node:util';
+import type { parseArgs, ParseArgsConfig } from 'node:util';
 
+import { parseFlags, usage, UsageError } from './args.ts';
 import {
 	assertKnownGroups,
 	canonFor,
@@ -94,31 +95,6 @@ export interface Command {
 
 /** The command the entry point runs itself: it is not in the table, it comes last in the "Available" list. */
 export const PASS_THROUGH = 'repo-rules';
-
-// Usage error: a line to err and code 2, like StackConfigError.
-class UsageError extends Error {}
-
-function usage(message: string): never {
-	throw new UsageError(message);
-}
-
-// One parser for all: a parseArgs exception is a usage error with its text.
-function parse(
-	argv: readonly string[],
-	options: NonNullable<ParseArgsConfig['options']>,
-	seeHelp: string,
-) {
-	try {
-		return parseArgs({ args: [...argv], allowPositionals: true, options });
-	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		// Node's advice about positional arguments is dropped: no command takes any, so it misleads.
-		const reason = message
-			.replace(/\. To specify a positional argument.*$/s, '')
-			.replace(/\.$/, '');
-		return usage(`${reason}. See ${seeHelp}`);
-	}
-}
 
 const USAGE_EXIT = 'usage or configuration error';
 const PEERS_GROUP = 'peers';
@@ -307,7 +283,11 @@ export async function runCommand(input: CommandInput, ports: CommandPorts): Prom
 		const seeHelp = Object.hasOwn(COMMANDS, first)
 			? `${program} ${first} --help`
 			: `${program} --help`;
-		const { values: all, positionals } = parse(input.argv, { ...FLAGS, ...META_FLAGS }, seeHelp);
+		const { values: all, positionals } = parseFlags(
+			input.argv,
+			{ ...FLAGS, ...META_FLAGS },
+			seeHelp,
+		);
 		if (positionals.includes(PASS_THROUGH)) {
 			usage(
 				`${PASS_THROUGH} takes its own arguments and must come first: ${program} ${PASS_THROUGH} [-C <dir>] <command>`,
@@ -334,7 +314,7 @@ export async function runCommand(input: CommandInput, ports: CommandPorts): Prom
 		// The second parse accepts only --repo and the command's flags: a foreign flag is Unknown option with its name.
 		const own: NonNullable<ParseArgsConfig['options']> = { repo: FLAGS.repo };
 		for (const flag of Object.keys(command.flags) as FlagName[]) own[flag] = FLAGS[flag];
-		const { values } = parse(input.argv, own, seeHelp);
+		const { values } = parseFlags(input.argv, own, seeHelp);
 		const flags = values as CommandContext['flags'];
 		return await command.run({
 			repoRoot: flags.repo ?? input.cwd,

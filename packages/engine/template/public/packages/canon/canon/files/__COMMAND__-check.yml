@@ -1,0 +1,18 @@
+name: __COMMAND__ check
+# Written by `__COMMAND__ sync`: change it in __REPO__, not here.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  check:
+    uses: alxwlw/stack/.github/workflows/check.yml@v1
+    with:
+      package: '__PACKAGE__'
+      command: '__COMMAND__'
+      config: '.__COMMAND__.jsonc'

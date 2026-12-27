@@ -4,7 +4,7 @@ The engine behind [`@alxwlw/stack`](https://www.npmjs.com/package/@alxwlw/stack)
 `init`, `sync` and `check` commands.
 
 **You probably want `@alxwlw/stack`.** It depends on this package and brings the canon the engine works with.
-Installing the engine alone gives you no command and no canon.
+Installing the engine alone gives you no canon, only the command of a canon author.
 
 The engine knows mechanisms and holds no value of a canon. Files, versions, profiles and the enabled rules come
 from a canon package, whose command is one `.mjs` file of three lines:
@@ -21,6 +21,25 @@ The argument of `start` is the root of the canon package: the directory with `ca
 The command runs on [Bun](https://bun.sh). The package has two entry points: `@alxwlw/stack-engine/start` starts
 Bun from node (or says that Bun is missing) and calls the command, and `@alxwlw/stack-engine` exports `main`, the
 command itself, for code that already runs under Bun. The package shares its version with `@alxwlw/stack`.
+
+## `stack-engine`: a canon of your own
+
+`create` writes the repository of a new canon: a small canon package, its CI, release and rollout, and a README with the
+steps that are left. With `--registry <host>` the canon is private and lives in that npm registry.
+
+```bash
+bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme --repo acme/canon
+```
+
+The other commands of a canon author run from the root of that repository (packages under `packages/*`):
+`version <X.Y.Z>`, `sync-version`, `check-tag <tag>`, `publish`, `rollout` and `schema`. A package goes to npm with
+provenance, or to its `publishConfig.registry` with the token of the npmrc. `rollout` dispatches
+`<command>-sync.yml`, named after the command of the canon, in every repository of the App installations that has it
+active. `schema` writes the JSON schema of the canon's config file next to `canon/`. `stack-engine --help` describes
+them.
+
+The [author's guide](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md) covers the bot, the secrets, the
+first release, rollouts and pinning.
 
 More: the [repository guide](https://github.com/alxwlw/stack#readme) and the
 [decision on the split](https://github.com/alxwlw/stack/blob/main/docs/adr/0002-engine-knows-mechanisms-canon-knows-values.md).

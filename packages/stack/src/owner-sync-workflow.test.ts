@@ -29,7 +29,7 @@ const callStep = syncSteps?.[callIdx];
 
 /** Шаг вызова с заглушкой bunx: аргументы пишутся в файл по строке, код выхода — `exit`. */
 function runCall(
-	env: { INSTALL: string; BASE: string },
+	env: { INSTALL: string; BASE: string; PACKAGE?: string },
 	exit = 0,
 ): { status: number | null; args: string[] } {
 	const dir = mkdtempSync(join(tmpdir(), 'sync-call-'));
@@ -44,6 +44,7 @@ function runCall(
 			...process.env,
 			PATH: `${dir}:${process.env.PATH}`,
 			VERSION: '1.2.3',
+			PACKAGE: '@alxwlw/stack',
 			GH_TOKEN: 't',
 			STACK_APP_SLUG: 'app',
 			...env,
@@ -77,8 +78,9 @@ test('sync.yml: ни джоб, ни шаги не гасят ошибку — б
 	for (const s of syncSteps ?? []) expect(s).not.toHaveProperty('continue-on-error');
 });
 
-test('шаг вызова: окружение — версия, base, install, токен и slug приложения', () => {
+test('шаг вызова: окружение — пакет, версия, base, install, токен и slug приложения', () => {
 	expect(callStep?.env).toEqual({
+		PACKAGE: '${{ inputs.package }}',
 		VERSION: '${{ inputs.version }}',
 		BASE: '${{ inputs.base }}',
 		INSTALL: '${{ inputs.install }}',
@@ -98,6 +100,15 @@ test('шаг вызова: install false от старой копии канон
 	const r = runCall({ INSTALL: 'false', BASE: 'staging' });
 	expect(r.args).toEqual(['@alxwlw/stack@1.2.3', 'sync-pr', '--base=staging', '--no-install']);
 });
+
+test.each(['@acme/canon', '@a/b; touch x'])(
+	'шаг вызова: пакет %s — bunx зовёт его одним аргументом',
+	(pkg) => {
+		const r = runCall({ INSTALL: 'true', BASE: 'main', PACKAGE: pkg });
+		expect(r.status).toBe(0);
+		expect(r.args).toStrictEqual([`${pkg}@1.2.3`, 'sync-pr', '--base=main']);
+	},
+);
 
 test.each([1, 2])('шаг вызова: bunx вышел с %i — шаг вышел с тем же кодом', (code) => {
 	expect(runCall({ INSTALL: 'true', BASE: '' }, code).status).toBe(code);

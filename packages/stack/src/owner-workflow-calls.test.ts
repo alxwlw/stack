@@ -4,138 +4,29 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { DISPATCH_WORKFLOW, dispatchRequest } from '../../../scripts/rollout.ts';
 import { readCanonSource } from '../../engine/src/canon.ts';
+import { syncWorkflow } from '../../engine/src/names.ts';
+import { dispatchRequest } from '../../engine/src/rollout.ts';
+import { ROOT } from '../../engine/src/testkit.ts';
 import { canonFile, declaresWorkflowCall, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
+import {
+	ACTION_USES,
+	ACTIONS,
+	type Call,
+	callProblems,
+	callsOf,
+	type Contract,
+	contractOf,
+	type Workflow,
+	workflowCallOf,
+	WORKFLOWS,
+} from './testkit-owner-calls.ts';
 
 // Вызов reusable workflow стека должен укладываться в on.workflow_call цели: иначе у потребителя
 // workflow падает при запуске. Таблицу вызовов строит обход файлов (корень + канон-файлы), а не список
 // в тесте: новый `uses:` попадает под проверку сам. Таблица держит и вызовы своего action из шагов:
 // actionlint сверяет входы локального `./.github/actions/…`, но молчит на `alxwlw/stack/.github/actions/…@v1`,
 // а именно такой вызов исполняет потребитель.
-const ROOT = join(import.meta.dir, '..', '..', '..');
-const WORKFLOWS = '.github/workflows/';
-const ACTIONS = '.github/actions/';
-
-type Call = {
-	/** Корневой файл — путь от корня репо; канон-файл — `canon:<src из манифеста>` (dest у двух stack-check общий). */
-	from: string;
-	job: string;
-	/** Индекс шага в `jobs.<job>.steps`; `null` у вызова reusable workflow. */
-	step: number | null;
-	/** Путь от корня репо к файлу контракта: `.github/workflows/<файл>.yml` или `.github/actions/<имя>/action.yml`. */
-	target: string;
-	/** `v1` у вызова по имени репо стека; `null` у локального `./`. */
-	ref: string | null;
-	with: string[];
-	secrets: string[] | 'inherit';
-	/** `jobs.<job>.env` job, в котором стоит вызов, или `{}`. */
-	env: Record<string, unknown>;
-};
-
-type Contract = {
-	inputs: Record<string, { required?: boolean; default?: unknown }>;
-	secrets: Record<string, { required?: boolean }>;
-};
-
-type ActionManifest = { inputs?: Contract['inputs'] };
-
-type Workflow = {
-	on?: string | string[] | { workflow_call?: Partial<Contract> | null } | null;
-	jobs?: Record<
-		string,
-		{
-			uses?: string;
-			with?: Record<string, unknown>;
-			env?: Record<string, unknown>;
-			secrets?: Record<string, unknown> | string;
-			steps?: { uses?: string; with?: Record<string, unknown> }[];
-		}
-	>;
-};
-
-const USES = /^(?:alxwlw\/stack\/|\.\/)\.github\/workflows\/([\w.-]+\.yml)(?:@(.+))?$/;
-const ACTION_USES = /^(?:alxwlw\/stack\/|\.\/)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
-
-function callsOf(from: string, text: string): Call[] {
-	const wf = parseYaml(text) as Workflow;
-	return Object.entries(wf.jobs ?? {}).flatMap(([job, j]) => {
-		const calls: Call[] = [];
-		const m = j.uses == null ? null : USES.exec(j.uses);
-		if (m?.[1] != null) {
-			calls.push({
-				from,
-				job,
-				step: null,
-				target: `${WORKFLOWS}${m[1]}`,
-				ref: m[2] ?? null,
-				with: Object.keys(j.with ?? {}),
-				secrets: typeof j.secrets === 'string' ? 'inherit' : Object.keys(j.secrets ?? {}),
-				env: j.env ?? {},
-			});
-		}
-		for (const [step, s] of (j.steps ?? []).entries()) {
-			const am = s.uses == null ? null : ACTION_USES.exec(s.uses);
-			if (am?.[1] == null) continue;
-			calls.push({
-				from,
-				job,
-				step,
-				target: `${ACTIONS}${am[1]}/action.yml`,
-				ref: am[2] ?? null,
-				with: Object.keys(s.with ?? {}),
-				secrets: [],
-				env: j.env ?? {},
-			});
-		}
-		return calls;
-	});
-}
-
-function workflowCallOf(on: Workflow['on']): Partial<Contract> | null {
-	return on != null && typeof on === 'object' && !Array.isArray(on)
-		? (on.workflow_call ?? null)
-		: null;
-}
-
-function contractOf(target: string): Contract {
-	const text = readFileSync(join(ROOT, target), 'utf8');
-	if (target.endsWith('/action.yml')) {
-		return { inputs: (parseYaml(text) as ActionManifest).inputs ?? {}, secrets: {} };
-	}
-	const on = (parseYaml(text) as Workflow).on;
-	// Цель без workflow_call нельзя звать вовсе: падаем, а не считаем контракт пустым.
-	if (!declaresWorkflowCall(on)) throw new Error(`${target}: нет on.workflow_call`);
-	const wc = workflowCallOf(on);
-	return { inputs: wc?.inputs ?? {}, secrets: wc?.secrets ?? {} };
-}
-
-function callProblems(call: Call, contract: Contract): string[] {
-	const problems: string[] = [];
-	for (const k of call.with) {
-		if (!(k in contract.inputs)) problems.push(`with.${k}: у ${call.target} нет такого input`);
-	}
-	for (const [k, spec] of Object.entries(contract.inputs)) {
-		// Обязательный input с default GitHub подставит сам.
-		if (spec.required === true && spec.default === undefined && !call.with.includes(k)) {
-			problems.push(`with.${k}: обязательный input не передан`);
-		}
-	}
-	// `secrets: inherit` отдаёт все секреты вызывающего — сверять нечего.
-	if (call.secrets !== 'inherit') {
-		for (const k of call.secrets) {
-			if (!(k in contract.secrets))
-				problems.push(`secrets.${k}: у ${call.target} нет такого секрета`);
-		}
-		for (const [k, spec] of Object.entries(contract.secrets)) {
-			if (spec.required === true && !call.secrets.includes(k)) {
-				problems.push(`secrets.${k}: обязательный секрет не передан`);
-			}
-		}
-	}
-	return problems;
-}
-
 const rootFiles = [...new Bun.Glob(`${WORKFLOWS}*.yml`).scanSync({ cwd: ROOT })].toSorted();
 const rootCalls = rootFiles.flatMap((f) => callsOf(f, readFileSync(join(ROOT, f), 'utf8')));
 const canonEntries = readCanonSource(OWNER_CANON).entries.filter((e) =>
@@ -160,12 +51,19 @@ test('обход находит вызовы reusable workflow и своего a
 		['.github/workflows/gates.yml', '.github/actions/setup/action.yml'],
 		['.github/workflows/ci.yml', '.github/actions/setup/action.yml'],
 		['.github/workflows/publish.yml', '.github/actions/setup/action.yml'],
-		['.github/workflows/rollout.yml', '.github/actions/setup/action.yml'],
+		['.github/workflows/publish.yml', '.github/workflows/canon-publish.yml'],
+		['.github/workflows/rollout.yml', '.github/workflows/canon-rollout.yml'],
+		['.github/workflows/canon-publish.yml', '.github/actions/setup/action.yml'],
+		['.github/workflows/canon-publish.yml', '.github/actions/canon-publish/action.yml'],
+		['.github/workflows/canon-publish-registry.yml', '.github/actions/setup/action.yml'],
+		['.github/workflows/canon-publish-registry.yml', '.github/actions/canon-publish/action.yml'],
+		['.github/workflows/canon-rollout.yml', '.github/actions/setup/action.yml'],
 	]) {
 		expect(pairs).toContainEqual(pair);
 	}
-	// Пол: вызовы setup, что уже стояли в корне (check 1, ci 6, gates 1, publish 2, renovate-post-sync 1, rollout 1, sync 1); новые его только поднимают.
-	expect(calls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(13);
+	// Пол: вызовы своих action из шагов, что уже стоят (ci 13, три canon-* 5, check, gates, publish, renovate-post-sync и
+	// sync по одному); новые его только поднимают.
+	expect(calls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(23);
 });
 
 describe('вызовы в рамках контракта цели', () => {
@@ -190,7 +88,14 @@ test('reusable workflow стека зовёт свой action по alxwlw/stack/
 		declaresWorkflowCall((parseYaml(readFileSync(join(ROOT, f), 'utf8')) as Workflow).on),
 	);
 	expect(reusable.length).toBeGreaterThan(0);
-	const stepCalls = rootCalls.filter((c) => c.step !== null && reusable.includes(c.from));
+	// Эти три берут action из чекаута своего же коммита, а не с v1; их шаги держит owner-canon-workflows.test.ts. По
+	// именам, а не по приставке canon-: новый файл с `./.github/actions/…` исключением не становится.
+	const ownCheckout = ['canon-publish.yml', 'canon-publish-registry.yml', 'canon-rollout.yml'].map(
+		(f) => `${WORKFLOWS}${f}`,
+	);
+	const stepCalls = rootCalls.filter(
+		(c) => c.step !== null && reusable.includes(c.from) && !ownCheckout.includes(c.from),
+	);
 	expect(stepCalls.length).toBeGreaterThan(0);
 	for (const c of stepCalls)
 		expect({ from: c.from, ref: c.ref }).toEqual({ from: c.from, ref: 'v1' });
@@ -291,9 +196,9 @@ test('проводка registry: свой setup в check.yml, sync.yml, gates.ym
 
 // rollout шлёт workflow_dispatch каждому потребителю, какой бы у него ни был Profile: канон-файл с этим именем
 // есть в каждом Profile, и тело dispatch укладывается в его on.workflow_dispatch.inputs — иначе GitHub отвечает 422.
-describe('dispatch из scripts/rollout.ts в рамках workflow_dispatch канон-файла', () => {
+describe('dispatch из packages/engine/src/rollout.ts в рамках workflow_dispatch канон-файла', () => {
 	test.each([...OWNER_SOURCE.settings.profiles])('%s', (profile) => {
-		const dest = `${WORKFLOWS}${DISPATCH_WORKFLOW}`;
+		const dest = `${WORKFLOWS}${syncWorkflow(OWNER_SOURCE.settings.command)}`;
 		const text = canonFile(dest, profile);
 		const wd = (
 			parseYaml(text) as {
@@ -303,7 +208,7 @@ describe('dispatch из scripts/rollout.ts в рамках workflow_dispatch к�
 		if (wd == null) throw new Error(`${dest} (${profile}): нет on.workflow_dispatch`);
 		const contract: Contract = { inputs: wd.inputs ?? {}, secrets: {} };
 		const call: Call = {
-			from: 'scripts/rollout.ts',
+			from: 'packages/engine/src/rollout.ts',
 			job: 'dispatch',
 			step: null,
 			target: dest,
@@ -316,11 +221,16 @@ describe('dispatch из scripts/rollout.ts в рамках workflow_dispatch к�
 	});
 });
 
-test('rollout.yml: шаг рассылки передаёт ровно VERSION, ключи приложения и параметры волн', () => {
-	const wf = parseYaml(readFileSync(join(ROOT, '.github/workflows/rollout.yml'), 'utf8')) as {
-		jobs?: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }>;
+test('рассылка: параметры волн идут из переменных репозитория через входы canon-rollout.yml в окружение шага', () => {
+	const caller = parseYaml(readFileSync(join(ROOT, '.github/workflows/rollout.yml'), 'utf8')) as {
+		jobs?: Record<string, { with?: Record<string, string> }>;
 	};
-	const step = wf.jobs?.dispatch?.steps?.find((st) => st.run === 'bun scripts/rollout.ts');
+	const called = parseYaml(
+		readFileSync(join(ROOT, '.github/workflows/canon-rollout.yml'), 'utf8'),
+	) as { jobs?: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }> };
+	const step = called.jobs?.rollout?.steps?.find((st) =>
+		st.run?.endsWith('packages/engine/src/author-bin.mjs" rollout'),
+	);
 	expect(Object.keys(step?.env ?? {}).sort()).toStrictEqual([
 		'ROLLOUT_WAVE_PAUSE_MINUTES',
 		'ROLLOUT_WAVE_SIZE',
@@ -329,8 +239,12 @@ test('rollout.yml: шаг рассылки передаёт ровно VERSION, 
 		'VERSION',
 	]);
 	// Параметры волн — переменные репозитория, не секреты: их значение видно в логе и в настройках.
-	expect(step?.env?.ROLLOUT_WAVE_SIZE).toBe('${{ vars.ROLLOUT_WAVE_SIZE }}');
-	expect(step?.env?.ROLLOUT_WAVE_PAUSE_MINUTES).toBe('${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}');
+	expect(step?.env?.ROLLOUT_WAVE_SIZE).toBe('${{ inputs.wave-size }}');
+	expect(step?.env?.ROLLOUT_WAVE_PAUSE_MINUTES).toBe('${{ inputs.wave-pause-minutes }}');
+	expect(caller.jobs?.dispatch?.with?.['wave-size']).toBe('${{ vars.ROLLOUT_WAVE_SIZE }}');
+	expect(caller.jobs?.dispatch?.with?.['wave-pause-minutes']).toBe(
+		'${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}',
+	);
 });
 
 test('sync.yml: вход install объявлен — его передают копии канон-файла до 1.12.0', () => {
@@ -419,6 +333,19 @@ describe('callProblems', () => {
 });
 
 describe('callsOf', () => {
+	test('action из чекаута движка — тот же action репозитория', () => {
+		const text = 'jobs:\n  a:\n    steps:\n      - uses: ./.canon-engine/.github/actions/setup\n';
+		expect(callsOf('f', text).map((c) => [c.target, c.ref])).toStrictEqual([
+			['.github/actions/setup/action.yml', null],
+		]);
+	});
+
+	test('workflow без jobs — вызовов нет, джоб без env — пустое окружение', () => {
+		expect(callsOf('f', 'name: x\n')).toStrictEqual([]);
+		const text = 'jobs:\n  a:\n    steps:\n      - uses: ./.github/actions/setup\n';
+		expect(callsOf('f', text).map((c) => c.env)).toStrictEqual([{}]);
+	});
+
 	test('находит jobs.*.uses и steps.*.uses своего репо обоих видов, сторонние пропускает', () => {
 		const text = [
 			'jobs:',
@@ -494,10 +421,25 @@ describe('contractOf', () => {
 			'git-identity',
 			'install',
 			'registry',
+			'registry-scope',
 			'registry-token-var',
 			'working-directory',
 		]);
 		expect(c.secrets).toStrictEqual({});
+	});
+
+	test('workflow без workflow_call — ошибка с путём, а не пустой контракт', () => {
+		expect(() => contractOf('.github/workflows/ci.yml')).toThrow(
+			'.github/workflows/ci.yml: нет on.workflow_call',
+		);
+	});
+
+	test.each<[string, Workflow['on']]>([
+		['пустой on:', null],
+		['on без workflow_call', {}],
+		['on строкой', 'workflow_call'],
+	])('workflowCallOf: %s — null', (_name, on) => {
+		expect(workflowCallOf(on)).toBeNull();
 	});
 
 	test('action, которого нет, — ошибка с путём, а не пустой контракт', () => {

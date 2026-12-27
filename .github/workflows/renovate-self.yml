@@ -8,11 +8,12 @@ on:
         type: choice
         options: [info, debug]
         default: info
-# GITHUB_TOKEN не нужен (Renovate идёт под токеном GitHub App), но renovate.yml просит contents: read, а права
-# вызывающего — потолок вызываемого: с меньшими workflow недействителен.
+# GITHUB_TOKEN is not needed (Renovate runs under the token of the GitHub App), but renovate.yml asks for contents: read,
+# and the caller's permissions are the ceiling of the called one: with less the workflow is invalid.
 permissions:
   contents: read
-# Группа уникальна на прогон: очередь держит джоб вызываемого (renovate-<репозиторий>); та же группа дала бы тупик.
+# The group is unique per run: the job of the called workflow holds the queue (renovate-<repository>); the same group
+# would deadlock.
 concurrency:
   group: ${{ github.workflow }}-${{ github.run_id }}
   cancel-in-progress: false
