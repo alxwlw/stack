@@ -1,19 +1,19 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 
-import { parsePins } from '@alxwlw/stack-engine/internal/canon.ts';
-import { PROTO_GUARDRAIL_TOOLS } from '@alxwlw/stack-engine/internal/guardrails-port.ts';
+import { describe, expect, test } from 'bun:test';
+import JSON5 from 'json5';
+
+import { parsePins } from '../packages/engine/src/canon.ts';
+import { PROTO_GUARDRAIL_TOOLS } from '../packages/engine/src/guardrails-port.ts';
 import {
 	PATHSPEC_VERSION,
 	PYYAML_VERSION,
 	YAMLLINT_VERSION,
-} from '@alxwlw/stack-engine/internal/guardrails-yamllint.ts';
-import { describe, expect, test } from 'bun:test';
-import JSON5 from 'json5';
+} from '../packages/engine/src/guardrails-yamllint.ts';
+import { canonBundles } from '../packages/stack/src/testkit-owner.ts';
 
-import { canonBundles } from './testkit-owner.ts';
-
-const ROOT = join(import.meta.dir, '..', '..', '..');
+const ROOT = join(import.meta.dir, '..');
 const AUTOMERGE_PRESET = 'github>alxwlw/stack//renovate/automerge.json5#v1';
 
 // Renovate самого стека двигает пины канона. Пресет канона он подключать не должен: тот выключает

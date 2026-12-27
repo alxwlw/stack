@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ROOT } from '@alxwlw/stack-engine/internal/testkit.ts';
-import { WORKFLOW_FILE } from '@alxwlw/stack-engine/internal/toolchain-pins.ts';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { declaresWorkflowCall } from '../../../tests/testkit-calls.ts';
-import { OWNER_SOURCE } from './testkit-owner.ts';
+import { ROOT } from '../packages/engine/src/testkit.ts';
+import { WORKFLOW_FILE } from '../packages/engine/src/toolchain-pins.ts';
+import { OWNER_SOURCE } from '../packages/stack/src/testkit-owner.ts';
+import { declaresWorkflowCall } from './testkit-calls.ts';
 
 // Настройка потребителя — `vars.*` и `secrets.*` канонных workflow и reusable workflow стека: их зовут не
 // только канон-файлы, но и свой вызов потребителя. Таблица README перечисляет их руками, поэтому сверяется в
