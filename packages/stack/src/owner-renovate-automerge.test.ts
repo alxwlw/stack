@@ -117,10 +117,10 @@ test('automerge: выдержка — только с timestamp-optional', () =>
 	expect(checked).toBeGreaterThan(0);
 });
 
-test('CI: шаг «конфиги Renovate валидны» называет каждый renovate/*.json5', () => {
+test('CI: шаг «Renovate configs are valid» называет каждый renovate/*.json5', () => {
 	const ci = parseYaml(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8'));
 	const step = (ci.jobs.ci.steps as { name?: string; run?: string }[]).find(
-		(s) => s.name === 'конфиги Renovate валидны',
+		(s) => s.name === 'Renovate configs are valid',
 	);
 	expect(step?.run).toBeDefined();
 	const files = readdirSync(join(ROOT, 'renovate')).filter((f) => f.endsWith('.json5'));
@@ -137,7 +137,7 @@ describe('CI: валидатор — той версии Renovate, котору�
 	const runValidator = (renovateYml: string) => {
 		const ci = parseYaml(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8'));
 		const step = (ci.jobs.ci.steps as { name?: string; run?: string }[]).find(
-			(s) => s.name === 'конфиги Renovate валидны',
+			(s) => s.name === 'Renovate configs are valid',
 		);
 		return runStep(step, {
 			cwd: repoDir({ [RENOVATE]: renovateYml }),
@@ -177,7 +177,7 @@ describe('CI: валидатор — той версии Renovate, котору�
 		const r = runValidator(changed);
 		expect(r.status).not.toBe(0);
 		expect(r.stdout).toBe('');
-		expect(r.stderr).toContain("renovate-version: '<мажор>'");
+		expect(r.stderr).toContain("renovate-version: '<major>'");
 	});
 });
 

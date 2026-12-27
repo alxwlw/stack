@@ -2,13 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { beforeAll, expect, test } from 'bun:test';
-import { parse as parseYaml } from 'yaml';
 
 import { ROOT } from '../../engine/src/testkit.ts';
 import { packedPaths } from './testkit-owner-pack.ts';
 
 // Сторож языка: то, что уезжает пользователю (пакеты npm, reusable workflow, actions) и читается им
-// (документы), написано по-английски. Находка — `файл:строка`, исключений нет.
+// (документы и все workflow репозитория), написано по-английски. Находка — `файл:строка`, исключений нет.
 const CYRILLIC = /\p{Script=Cyrillic}/u;
 
 const findings = (file: string, text: string): string[] =>
@@ -20,15 +19,6 @@ const filesUnder = (dir: string): string[] =>
 		.filter((e) => e.isFile())
 		.map((e) => relative(ROOT, join(e.parentPath, e.name)));
 
-// Reusable — тот, у кого в `on` есть workflow_call: ключом, строкой или элементом списка.
-const callsWorkflow = (on: unknown): boolean => {
-	if (typeof on === 'string') return on === 'workflow_call';
-	if (Array.isArray(on)) return on.includes('workflow_call');
-	return typeof on === 'object' && on !== null && 'workflow_call' in on;
-};
-const isReusable = (file: string): boolean =>
-	callsWorkflow((parseYaml(read(file)) as { on?: unknown }).on);
-
 function guardedFiles(): string[] {
 	const packed = ['engine', 'repo-rules', 'oxlint-config', 'tsconfig'].flatMap((pkg) =>
 		packedPaths(pkg).map((p) => `packages/${pkg}/${p}`),
@@ -37,12 +27,13 @@ function guardedFiles(): string[] {
 	// README пакета приходит и из `npm pack`: без повторов.
 	const all = [
 		...packed,
-		'packages/stack/src/cli.mjs',
 		// Уезжают в пакете stack, которого нет среди четырёх `npm pack`.
-		'packages/stack/CHANGELOG.md',
+		'packages/stack/src/cli.mjs',
 		'packages/stack/schema.json',
+		// В `npm pack` его нет: файл читают в репозитории.
+		'packages/stack/CHANGELOG.md',
 		...filesUnder('.github/actions'),
-		...workflows.filter(isReusable),
+		...workflows,
 		'README.md',
 		'GLOSSARY.md',
 		...filesUnder('docs').filter((f) => f.endsWith('.md')),
@@ -57,8 +48,8 @@ beforeAll(() => {
 	files = guardedFiles();
 }, 30_000);
 
-// Список не должен молча опустеть: по файлу из каждого источника и все reusable workflow и actions.
-test('сторож видит пакеты, вход канона, actions, reusable workflow и документы', () => {
+// Список не должен молча опустеть: по файлу из каждого источника, все workflow и actions.
+test('сторож видит пакеты, вход канона, actions, все workflow и документы', () => {
 	for (const want of [
 		'packages/engine/src/main.ts',
 		'packages/engine/src/start.mjs',
@@ -80,6 +71,12 @@ test('сторож видит пакеты, вход канона, actions, reus
 		'.github/workflows/sync.yml',
 		'.github/workflows/renovate.yml',
 		'.github/workflows/renovate-post-sync.yml',
+		// Свои workflow репозитория, без workflow_call.
+		'.github/workflows/ci.yml',
+		'.github/workflows/publish.yml',
+		'.github/workflows/renovate-self.yml',
+		'.github/workflows/rollout.yml',
+		'.github/workflows/site-docs.yml',
 		'README.md',
 		'GLOSSARY.md',
 		'docs/adr/0002-engine-knows-mechanisms-canon-knows-values.md',
@@ -88,17 +85,7 @@ test('сторож видит пакеты, вход канона, actions, reus
 	]) {
 		expect(files).toContain(want);
 	}
-	// Свои workflow репозитория без workflow_call остаются по-русски и под сторожа не попадают.
-	expect(files).not.toContain('.github/workflows/ci.yml');
 	expect(files.filter((f, i) => files.indexOf(f) !== i)).toStrictEqual([]);
-});
-
-test.each<[string, unknown]>([
-	['ключом', { workflow_call: null, push: null }],
-	['строкой', 'workflow_call'],
-	['элементом списка', ['push', 'workflow_call']],
-])('reusable workflow узнаётся по `on`: workflow_call %s', (_name, on) => {
-	expect(callsWorkflow(on)).toBe(true);
 });
 
 test('сторож находит кириллицу в дописанной строке копии файла и называет её номер', () => {
