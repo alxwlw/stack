@@ -69,6 +69,7 @@ test.each([
 	[{ old: 'a\nb' }, MOVED_UNSAFE],
 	// Порядок проверок: негодный адрес называется раньше текущего пресета среди прежних и раньше цепочки.
 	[{ old: "a'b", new: 'x' }, MOVED_UNSAFE],
+	[{ other: 'old', old: "a'b" }, MOVED_UNSAFE],
 	[
 		{ new: 'x' },
 		'"rules.renovate-preset.moved" names the current preset "new" as a former address',

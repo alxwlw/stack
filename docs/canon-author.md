@@ -209,7 +209,8 @@ bunx @acme/canon check
 ## Moving your Renovate presets
 
 This applies to a canon that enables the `renovate-preset` rule. A connected repository names your preset by address in
-its own Renovate config, which the canon seeds once and does not overwrite. To move the presets to another repository:
+its own Renovate config, which by default the canon seeds once (`create-if-absent`) and does not overwrite (step 5 covers
+a canon that writes it whole). To move the presets to another repository:
 
 1. Put the preset files in the new repository and tag it.
 2. In `packages/canon/canon/settings.json` set `preset` to the new address and list each former address in `moved`, one
