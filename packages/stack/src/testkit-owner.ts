@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import {
 	type Canon,
@@ -16,6 +16,11 @@ import type { Profile, StackConfig } from '@alxwlw/stack-engine/internal/config.
 // Канон владельца как пакет: корень packages/stack, откуда читаются canon/ и package.json.
 export const OWNER_PACKAGE: string = join(import.meta.dir, '..');
 export const OWNER_CANON: CanonPackage = readCanonPackage(OWNER_PACKAGE);
+
+// Пакет движка, который стоит у канона: его package.json читают тесты, сверяющие пины с зависимостями движка.
+export const ENGINE_PACKAGE: string = dirname(
+	Bun.resolveSync('@alxwlw/stack-engine/package.json', OWNER_PACKAGE),
+);
 
 // Канон владельца под конфигурацию потребителя: чтение пакета и чистый выбор canonFor.
 export function loadCanon(cfg: StackConfig): Canon {

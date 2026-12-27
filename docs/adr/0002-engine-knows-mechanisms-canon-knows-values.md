@@ -8,11 +8,19 @@ The engine is meant to serve many canons, not only the owner's (the engine-split
 
 ## Decision
 
-The engine (`@alxwlw/stack-engine`, `packages/engine`) knows mechanisms: the tables of rules and rule groups under tsc, the readers, the command function, the process wrapper (`main`) and the node entry (`start`), kept so by the guards in `packages/stack/src/owner-guards.test.ts`. It holds no value of a canon.
+The engine (`@alxwlw/stack-engine`, `packages/engine`) knows mechanisms: the tables of rules and rule groups under tsc, the readers, the command function, the process wrapper (`main`) and the node entry (`start`), kept so by the guards in `tests/engine-guards.test.ts`. It holds no value of a canon.
 
 The canon knows values: the names of profiles, of the settings file and of the command, the patterns of its own packages, the enabled rules and the groups it offers, the deprecated group names, the address of the Renovate preset, the checks of the seeds, the texts of the sync-PR, the pins, the files, the catalogs and the bundles.
 
-The canon picks rules by name; the order of findings is set by the engine's table. A typo in the settings is an error of the canon package at read time. The tests of the engine run on stand-in canons; the tests of the canon live in the canon package. Own packages are read one level deep, so the canon package holds the engine and `@alxwlw/repo-rules` as direct dependencies at an exact version.
+The canon picks rules by name; the order of findings is set by the engine's table. A typo in the settings is an error of the canon package at read time. The tests of the engine run on stand-in canons. Own packages are read one level deep, so the canon package holds the engine and `@alxwlw/repo-rules` as direct dependencies at an exact version.
+
+Every test file belongs to one side, so that the owner's canon can move to a repository of its own:
+
+- The canon: `packages/stack/src/owner-*`, with its helpers `testkit-owner*.ts`. It imports its siblings, `@alxwlw/*`, `node:*`, `bun:test` and its own dependencies, and reads no workflow, action, document or product package of this repository. Its guards keep the entry `cli.mjs`, the number of end-to-end runs and the layout of `src/`.
+- The product: the packages `engine` and `repo-rules`, and `tests/`. It neither names nor reads the canon packages, the Renovate presets or the fixtures. Its guards keep the engine free of the owner's names (`tests/engine-guards.test.ts`).
+- A comparison of both: `tests/cross-*`. These files are deleted or rewritten when the canon moves.
+
+`tests/layout.test.ts` keeps the three rules: the canon stays inside its package, the product does not read the canon, and the product packages do not import `tests/`.
 
 ## Consequences
 

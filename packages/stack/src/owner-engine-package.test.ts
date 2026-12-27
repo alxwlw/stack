@@ -3,12 +3,12 @@
  * движок не зависит от канона, — в tests/.
  */
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import { isOwnPackage } from '@alxwlw/stack-engine/internal/own-packages.ts';
 import { expect, test } from 'bun:test';
 
-import { OWNER_PACKAGE, OWNER_SOURCE } from './testkit-owner.ts';
+import { ENGINE_PACKAGE, OWNER_PACKAGE, OWNER_SOURCE } from './testkit-owner.ts';
 
 type Manifest = {
 	name: string;
@@ -22,7 +22,7 @@ type Manifest = {
 const read = (dir: string): Manifest =>
 	JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as Manifest;
 
-const ENGINE = read(dirname(Bun.resolveSync('@alxwlw/stack-engine/package.json', OWNER_PACKAGE)));
+const ENGINE = read(ENGINE_PACKAGE);
 const CANON = read(OWNER_PACKAGE);
 
 test('каждая зависимость scope у движка — прямая зависимость пакета канона той же версии', () => {

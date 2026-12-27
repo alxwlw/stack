@@ -21,6 +21,7 @@ import {
 } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
+import { ENGINE_PACKAGE } from './testkit-owner.ts';
 import { checkDir, guardRepos } from './testkit-owner-acceptance.ts';
 
 // Приёмка группы guardrails на всех шести настоящих инструментах.
@@ -40,9 +41,9 @@ describe('check с группой guardrails: на всех шести наст�
 		'yamllint',
 	];
 	const PINS = parsePins(readFileSync(join(ROOT, 'packages/stack/canon/files/prototools'), 'utf8'));
-	const OWN_PACKAGE = JSON.parse(
-		readFileSync(join(ROOT, 'packages/engine/package.json'), 'utf8'),
-	) as { dependencies: Record<string, string> };
+	const OWN_PACKAGE = JSON.parse(readFileSync(join(ENGINE_PACKAGE, 'package.json'), 'utf8')) as {
+		dependencies: Record<string, string>;
+	};
 	const MARKDOWNLINT_VERSION = OWN_PACKAGE.dependencies['markdownlint-cli2'];
 
 	const BAD_RUN = '      - run: echo "${{ github.event.foo( }}"\n';
