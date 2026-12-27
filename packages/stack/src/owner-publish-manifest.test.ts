@@ -184,6 +184,22 @@ for (const pkg of packages) {
 	}, 30_000);
 }
 
+// Типы входа из JavaScript в node_modules TypeScript не выводит: без объявления у канона с checkJs — TS7016.
+test.each([
+	['engine', './start', './src/start-exports.d.mts'],
+	['repo-rules', '.', './src/main-exports.d.mts'],
+])(
+	'%s: вход %s объявляет типы файлом из тарболла',
+	(dir, entry, types) => {
+		const manifest = JSON.parse(
+			readFileSync(join(ROOT, 'packages', dir, 'package.json'), 'utf8'),
+		) as { exports: Record<string, { types?: string }> };
+		expect(manifest.exports[entry]?.types).toBe(types);
+		expect(packedPaths(dir)).toContain(normalize(types));
+	},
+	30_000,
+);
+
 test('движок: в тарболле весь testkit с диска', () => {
 	const onDisk = readdirSync(join(ROOT, 'packages', 'engine', 'src'))
 		.map((f) => `src/${f}`)
