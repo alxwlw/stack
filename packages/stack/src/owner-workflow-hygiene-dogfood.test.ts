@@ -1,87 +1,25 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
+import { readCanonSource } from '@alxwlw/stack-engine/internal/canon.ts';
+import { protoBin, runTool } from '@alxwlw/stack-engine/internal/testkit.ts';
+import { PR_CANCEL_CONCURRENCY as EXPECTED } from '@alxwlw/stack-engine/internal/testkit-step.ts';
+import { WORKFLOW_FILE } from '@alxwlw/stack-engine/internal/toolchain-pins.ts';
+import { checkWorkflowHygiene } from '@alxwlw/stack-engine/internal/workflow-hygiene.ts';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { readCanonSource } from '../../engine/src/canon.ts';
-import { protoBin, ROOT, runTool } from '../../engine/src/testkit.ts';
-import { WORKFLOW_FILE } from '../../engine/src/toolchain-pins.ts';
-import { checkWorkflowHygiene } from '../../engine/src/workflow-hygiene.ts';
 import { OWNER_CANON } from './testkit-owner.ts';
-import { excess, permissionRequests, type Perms } from './testkit-owner-calls.ts';
 
-// Правило гигиены (permissions, concurrency, timeout-minutes) видит один файл. Согласованность вызывающего
-// и вызываемого reusable не видит ни оно, ни actionlint: право, которого вызывающий не даёт, делает workflow
-// недействительным целиком («Error calling workflow … is requesting …»), а равные группы concurrency —
-// тупик или отмену вызывающего. Эти проверки держит файл ниже (probe-4, §1, §2).
+// Гигиена канон-файлов workflow (permissions, concurrency, timeout-minutes) и то, что их принимает actionlint.
+// Согласованность их вызовов с reusable workflow стека — в tests/.
 
 const WORKFLOWS = '.github/workflows/';
 
-type Job = {
-	uses?: string;
-	permissions?: Perms;
-	concurrency?: unknown;
-	'timeout-minutes'?: unknown;
-};
-type Workflow = { permissions?: Perms; concurrency?: unknown; jobs?: Record<string, Job> };
+type Workflow = { permissions?: unknown; concurrency?: unknown };
 
-const own = new Map(
-	[...new Bun.Glob(`${WORKFLOWS}*.{yml,yaml}`).scanSync({ cwd: ROOT })]
-		.toSorted()
-		.map((p) => [p, readFileSync(join(ROOT, p), 'utf8')] as const),
-);
 const canonEntries = readCanonSource(OWNER_CANON).entries.filter((e) => WORKFLOW_FILE.test(e.dest));
-const ownWf = (name: string): Workflow =>
-	parseYaml(own.get(`${WORKFLOWS}${name}`) ?? '') as Workflow;
-
-const CALL = /^(?:alxwlw\/stack\/|\.\/)\.github\/workflows\/([\w.-]+\.yml)(?:@.+)?$/;
-
-type Call = { from: string; job: string; callee: string; ceiling: Perms; callerGroups: string[] };
-
-function groupOf(c: unknown): string[] {
-	if (typeof c === 'string') return [c];
-	if (typeof c === 'object' && c !== null && 'group' in c && typeof c.group === 'string')
-		return [c.group];
-	return [];
-}
-
-function callsOf(from: string, text: string): Call[] {
-	const wf = parseYaml(text) as Workflow;
-	return Object.entries(wf.jobs ?? {}).flatMap(([job, j]) => {
-		const m = j.uses === undefined ? null : CALL.exec(j.uses);
-		if (m?.[1] === undefined) return [];
-		return [
-			{
-				from,
-				job,
-				callee: m[1],
-				// Потолок вызываемого — permissions джоба с `uses:`, иначе верхние вызывающего.
-				ceiling: j.permissions ?? wf.permissions,
-				callerGroups: [...groupOf(wf.concurrency), ...groupOf(j.concurrency)],
-			},
-		];
-	});
-}
-
-const calls = [
-	...[...own].flatMap(([p, t]) => callsOf(p, t)),
-	...canonEntries.flatMap((e) => callsOf(`canon:${e.src}`, e.content)),
-];
-
-function calleeGroups(callee: string): string[] {
-	const wf = ownWf(callee);
-	return [
-		...groupOf(wf.concurrency),
-		...Object.values(wf.jobs ?? {}).flatMap((j) => groupOf(j.concurrency)),
-	];
-}
-
-test('workflow самого stack проходят гигиену', () => {
-	expect(own.size).toBeGreaterThanOrEqual(7);
-	expect(checkWorkflowHygiene(own)).toEqual([]);
-});
 
 describe('канонные workflow проходят гигиену', () => {
 	test('их пять', () => {
@@ -111,107 +49,13 @@ test('все пять канонных workflow объявляют permissions �
 	}
 });
 
-describe('права вызываемого reusable не шире прав вызывающего', () => {
-	test('вызовов не меньше шести: пять канонных и renovate-self.yml', () => {
-		expect(calls.length).toBeGreaterThanOrEqual(6);
-		expect(
-			calls.map((c) => `${c.from} → ${c.callee}`).filter((s) => s.includes('renovate-self.yml')),
-		).toEqual(['.github/workflows/renovate-self.yml → renovate.yml']);
-	});
-	test.each(calls.map((c) => [`${c.from}#${c.job} → ${c.callee}`, c] as const))(
-		'%s',
-		(_name, call) => {
-			// Без потолка (нет ни прав джоба, ни верхних) тест не проверяет ничего.
-			expect(call.ceiling).not.toBeUndefined();
-			for (const request of permissionRequests(call.callee)) {
-				expect(excess(call.ceiling, request)).toEqual([]);
-			}
-		},
-	);
-});
-
-describe('excess: уровни прав', () => {
-	test('{} — none, read-all — read, write-all — write', () => {
-		expect(excess({}, { contents: 'read' })).toEqual(['contents']);
-		expect(excess('read-all', { contents: 'read' })).toEqual([]);
-		expect(excess('read-all', { contents: 'write' })).toEqual(['contents']);
-		expect(excess('write-all', { 'id-token': 'write', contents: 'read' })).toEqual([]);
-		expect(excess('write-all', 'read-all')).toEqual([]);
-		expect(excess({ contents: 'write' }, 'read-all')).toContain('actions');
-		expect(excess({ contents: 'read' }, 'write-all')).toContain('contents');
-		expect(excess({ contents: 'read' }, { contents: 'none' })).toEqual([]);
-	});
-
-	test('пустые permissions: у вызывающего нет ничего, в read-all — все четырнадцать прав', () => {
-		expect(excess(null, { contents: 'read' })).toStrictEqual(['contents']);
-		expect(excess({}, 'read-all')).toHaveLength(14);
-		// none не просит ничего.
-		expect(excess({}, { packages: 'none' })).toStrictEqual([]);
-	});
-});
-
-test('permissionRequests: верхние permissions workflow; джобы без своих прав в список не входят', () => {
-	expect(permissionRequests('canon-publish.yml')).toStrictEqual([
-		{ contents: 'read', 'id-token': 'write' },
-	]);
-	// Права джоба идут за верхними.
-	expect(permissionRequests('publish.yml')).toStrictEqual([
-		{ contents: 'read' },
-		{ contents: 'read', 'id-token': 'write' },
-	]);
-});
-
-test.each(['check.yml', 'sync.yml', 'renovate.yml', 'gates.yml', 'renovate-post-sync.yml'])(
-	'права %s — в пределах ограниченной политики по умолчанию',
-	(callee) => {
-		// Копия канона без `permissions` у потребителя, пока sync-PR не смержен, а `v1` уже перенесён,
-		// получает политику по умолчанию: contents: read и packages: read.
-		const policy = { contents: 'read', packages: 'read' };
-		const reqs = permissionRequests(callee);
-		expect(reqs.length).toBeGreaterThan(0);
-		for (const request of reqs) expect(excess(policy, request)).toEqual([]);
-	},
-);
-
-test.each(calls.map((c) => [`${c.from}#${c.job} → ${c.callee}`, c] as const))(
-	'группа concurrency вызывающего не совпадает с группами вызываемого: %s',
-	(_name, call) => {
-		const callee = calleeGroups(call.callee).map((g) => g.toLowerCase());
-		expect(call.callerGroups.length).toBeGreaterThan(0);
-		for (const g of call.callerGroups) expect(callee).not.toContain(g.toLowerCase());
-	},
-);
-
 describe('stack-check и ci.yml: PR отменяет, push — нет', () => {
-	const EXPECTED = {
-		group:
-			"${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}",
-		'cancel-in-progress': "${{ github.event_name == 'pull_request' }}",
-	};
 	test.each(
 		canonEntries
 			.filter((e) => e.dest === `${WORKFLOWS}stack-check.yml`)
 			.map((e) => [e.src, e.content] as const),
 	)('%s', (_src, content) => {
 		expect((parseYaml(content) as Workflow).concurrency).toStrictEqual(EXPECTED);
-	});
-	test('ci.yml', () => {
-		expect(ownWf('ci.yml').concurrency).toStrictEqual(EXPECTED);
-	});
-});
-
-describe('у джоба с uses: нет timeout-minutes', () => {
-	const files = [...own, ...canonEntries.map((e) => [`canon:${e.src}`, e.content] as const)];
-	test('есть что проверять', () => {
-		const usesJobs = files.flatMap(([, text]) =>
-			Object.values((parseYaml(text) as Workflow).jobs ?? {}).filter((j) => j.uses !== undefined),
-		);
-		expect(usesJobs.length).toBeGreaterThanOrEqual(6);
-	});
-	test.each(files.map(([p, t]) => [p, t] as const))('%s', (_p, text) => {
-		for (const j of Object.values((parseYaml(text) as Workflow).jobs ?? {})) {
-			if (j.uses !== undefined) expect(j['timeout-minutes']).toBeUndefined();
-		}
 	});
 });
 

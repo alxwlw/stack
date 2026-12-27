@@ -224,6 +224,9 @@ importers:
       dependency-cruiser:
         specifier: catalog:dev
         version: 18.9.1
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       knip:
         specifier: catalog:dev
         version: 6.58.0
@@ -239,6 +242,9 @@ importers:
       typescript:
         specifier: catalog:dev
         version: 7.1.2
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
 
   packages/engine:
     dependencies:
@@ -270,6 +276,9 @@ importers:
         specifier: ^3.3.1
         version: 3.3.1
     devDependencies:
+      '@alxwlw/stack-engine':
+        specifier: 1.27.0
+        version: link:../engine
       oxlint:
         specifier: catalog:dev
         version: 1.99.0(oxlint-tsgolint@7.1.2000)
@@ -303,6 +312,9 @@ importers:
 
   packages/tsconfig:
     devDependencies:
+      '@alxwlw/stack-engine':
+        specifier: 1.27.0
+        version: link:../engine
       '@types/bun':
         specifier: catalog:dev
         version: 1.5.0

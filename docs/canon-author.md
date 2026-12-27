@@ -36,7 +36,8 @@ The command writes files into a new or empty directory. It installs, commits and
   makes it only for a public repository. A private canon needs `--registry` and a scoped package name; `create` then
   writes `publishConfig.registry`.
 - **Scope.** All of `@acme/…` counts as your own: the sync waits for each such dependency of your canon package at the
-  version of the canon. For one from another repository, put its own version into the `dev` catalog, or the sync blocks.
+  exact version written there, or at the version of the canon when the entry is not exact (a range, `workspace:`). For one
+  from another repository, write its exact version there or put it into the `dev` catalog, or the sync blocks.
 - **Scope of a private canon.** Its registry line in `.npmrc` takes the whole scope. GitHub Packages serves a scope only
   from repositories of the account of that name. `@alxwlw` is refused with `--registry`: the engine is on npm there.
 
@@ -204,6 +205,40 @@ bunx @acme/canon check
 @acme:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=<token>
 ```
+
+## Moving your Renovate presets
+
+This applies to a canon that enables the `renovate-preset` rule. A connected repository names your preset by address in
+its Renovate config. With `"strategy": "create-if-absent"` on the manifest entry of that file, the canon seeds it once and
+does not overwrite it; without `strategy` (or with `verbatim`), `sync` writes the file whole. To move the presets to
+another repository:
+
+1. Put the preset files in the new repository and tag it.
+2. In `packages/canon/canon/settings.json` set `preset` to the new address and list each former address in `moved`, one
+   entry per file and tag that a repository may still name:
+
+   ```json
+   "renovate-preset": {
+   	"preset": "github>acme/renovate//canon.json5#v1",
+   	"moved": {
+   		"github>acme/canon//renovate/canon.json5#v1": "github>acme/renovate//canon.json5#v1"
+   	}
+   }
+   ```
+
+3. If the canon ships a Renovate config, name the new address there too.
+4. Keep each file at a former address and make it only forward: `{ extends: ['github>acme/renovate//canon.json5#v1'] }`.
+   Move the tag that the former address names to that commit.
+5. Release the canon. What happens in each connected repository depends on the Renovate config:
+   - the repository's own file (seeded once, or the canon ships none): `check` names the former addresses and `sync`
+     replaces them in place;
+   - a file the canon writes whole: `sync` rewrites it from the canon, so the new address comes from step 3, and there is
+     no finding about a former address.
+
+   In both cases the rollout pull request carries the change.
+
+Remove the former files only after every connected repository has merged that pull request. A new address cannot itself
+be listed as a former one: after a second move, point every former address at the latest one.
 
 ## Pinning a commit instead of `@v1`
 

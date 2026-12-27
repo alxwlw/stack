@@ -1,4 +1,4 @@
 {
 	"extends": "./tsconfig.options.json",
-	"include": ["packages/*/src", "scripts", ".github/actions"]
+	"include": ["packages/*/src", "scripts", ".github/actions", "tests"]
 }

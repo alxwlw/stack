@@ -1,13 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { BARE, repoDir, spawnIn } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { expect, test } from 'bun:test';
 
-import { BARE, repoDir, spawnIn } from '../../engine/src/testkit.ts';
 import { CLI, OWNER_SOURCE, runCli } from './testkit-owner.ts';
-
-// Исходники движка — соседний пакет (решение 4 плана фазы 5).
-const ENGINE_DIR = join(import.meta.dir, '..', '..', 'engine', 'src');
 
 test('вход: argv доходит до функции команды, код возвращается, каналы не перепутаны', async () => {
 	const dir = repoDir(BARE);
@@ -52,12 +48,4 @@ test('версия проводника — версия stack, даже ког�
 	});
 	const r = await spawnIn(['bun', CLI, 'repo-rules', '--version'], dir);
 	expect(r).toStrictEqual({ code: 0, out: `${OWNER_SOURCE.manifest.version}\n`, err: '' });
-});
-
-test('main.ts берёт repo-rules по имени пакета, не по пути в соседний каталог', () => {
-	const imports = new Bun.Transpiler({ loader: 'ts' })
-		.scanImports(readFileSync(join(ENGINE_DIR, 'main.ts'), 'utf8').replace(/^#!.*\n/, ''))
-		.map((i) => i.path);
-	expect(imports).toContain('@alxwlw/repo-rules');
-	expect(imports.filter((p) => p.includes('repo-rules/'))).toStrictEqual([]);
 });

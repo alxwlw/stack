@@ -5,8 +5,8 @@ import { type Exception, isHeld, resolve } from './exceptions.ts';
 import { WORKSPACE_FILE } from './repo.ts';
 import { testRepo } from './testkit.ts';
 
-// sync на значениях: план (с исключениями репозитория) → удержание → итоговый текст pnpm-workspace.yaml;
-// диск не участвует.
+// sync on values: the plan (with the repository's exceptions) → holding → the resulting text of pnpm-workspace.yaml;
+// the disk takes no part.
 export function renderedWorkspace(text: string, c: Canon, exceptions: Exception[] = []): string {
 	const repo = testRepo(c, { [WORKSPACE_FILE]: text });
 	const applied = resolve(plan(repo, c, exceptions), exceptions).findings.filter((d) => !isHeld(d));

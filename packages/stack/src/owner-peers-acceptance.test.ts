@@ -2,9 +2,15 @@ import { existsSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import {
+	BARE,
+	fakeBin,
+	protoBin,
+	repoDir,
+	UNMET_PEER_LOCK,
+} from '@alxwlw/stack-engine/internal/testkit.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { BARE, fakeBin, protoBin, repoDir, UNMET_PEER_LOCK } from '../../engine/src/testkit.ts';
 import { baselineDir, checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 
 // Приёмка группы peers на боевом adapter: pnpmPeers получает testEnv(env), pnpm — настоящий из пина

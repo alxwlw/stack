@@ -21,7 +21,10 @@
 		"repo-rules": "src/cli.mjs"
 	},
 	"exports": {
-		".": "./src/main.mjs",
+		".": {
+			"types": "./src/main-exports.d.mts",
+			"default": "./src/main.mjs"
+		},
 		"./package.json": "./package.json"
 	},
 	"files": [

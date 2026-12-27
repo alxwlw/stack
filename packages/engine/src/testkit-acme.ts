@@ -1,4 +1,4 @@
-// Канон acme на диске: пакет, в котором живёт свой вход из двух операторов. Построен при загрузке модуля.
+// The acme canon on disk: a package with its own entry of two statements. Built when the module loads.
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -22,28 +22,28 @@ export function writeAcmeCanon(root: string): void {
 	);
 	put('canon/catalogs.json', json({ dev: {} }));
 	for (const file of ACME_FILES) put(join('canon', file.src), file.content);
-	// Вход — как у владельца, но импорт указывает на start.mjs по абсолютному пути.
+	// The entry is like the owner's, but the import points at start.mjs by an absolute path.
 	put(
 		'src/cli.mjs',
 		`#!/usr/bin/env node\nimport { start } from '${join(import.meta.dir, 'start.mjs')}';\n\nawait start(new URL('..', import.meta.url));\n`,
 	);
 }
 
-// Версия из package.json самого движка: её печатает --version.
+// The version from the package.json of the engine itself: --version prints it.
 export const ENGINE_VERSION: string = (
 	JSON.parse(readFileSync(join(import.meta.dir, '..', 'package.json'), 'utf8')) as {
 		version: string;
 	}
 ).version;
 
-// Убирать за собой не нужно: каталог живёт под корнем прогона (testkit-preload.ts).
+// No cleanup is needed: the directory lives under the root of the run (testkit-preload.ts).
 export const ACME_ROOT: string = mkdtempSync(join(tmpdir(), 'acme-canon-'));
 writeAcmeCanon(ACME_ROOT);
 export const ACME_CANON: CanonPackage = readCanonPackage(ACME_ROOT);
 export const ACME_ENTRY: string = join(ACME_ROOT, 'src', 'cli.mjs');
 
-// Запуск входа acme процессом; репозиторий — cwd, без --repo (флаг добавляет вызывающий). env — к окружению теста.
-// code — null, если процесс убит сигналом: такой прогон не равен ни одному ожидаемому коду.
+// A run of the acme entry as a process; the repository is the cwd, without --repo (the caller adds the flag). env adds to the test environment.
+// code is null if a signal killed the process: such a run equals none of the expected codes.
 export function runAcme(
 	args: string[],
 	cwd: string,

@@ -1,17 +1,8 @@
-import {
-	chmodSync,
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	writeFileSync,
-} from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-
-import { type NewPr, prBody, SYNC_PR_WAIT } from '../../engine/src/sync-pr.ts';
+import { type NewPr, prBody } from '@alxwlw/stack-engine/internal/sync-pr.ts';
 import {
 	fakeGitHub,
 	git,
@@ -21,7 +12,9 @@ import {
 	opts,
 	PR_URL,
 	put,
-} from '../../engine/src/testkit.ts';
+} from '@alxwlw/stack-engine/internal/testkit.ts';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+
 import { OWNER_SOURCE } from './testkit-owner.ts';
 import { publishOwner, runOwnerSyncPr } from './testkit-owner-acceptance.ts';
 
@@ -99,19 +92,6 @@ describe('publishChanges', () => {
 });
 
 describe('syncPr', () => {
-	test('SYNC_PR_WAIT совпадает с docs/release.md', () => {
-		const docs = readFileSync(
-			join(import.meta.dir, '..', '..', '..', 'docs', 'release.md'),
-			'utf8',
-		);
-		const m = /`stack sync-pr` waits \((\d+) attempts, (\d+) s apart\)/.exec(docs);
-		expect(m).not.toBeNull();
-		expect(SYNC_PR_WAIT).toEqual({
-			attempts: Number(m?.[1]),
-			intervalMs: Number(m?.[2]) * 1000,
-		});
-	});
-
 	test('реестр не показал транзитивный свой пакет — код 1, пакет назван, процессов нет', async () => {
 		const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "node" }', 'package.json': NODE_PKG });
 		const r = await runOwnerSyncPr(

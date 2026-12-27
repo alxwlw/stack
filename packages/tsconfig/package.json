@@ -26,6 +26,7 @@
 		"provenance": true
 	},
 	"devDependencies": {
+		"@alxwlw/stack-engine": "1.27.0",
 		"@types/bun": "catalog:dev",
 		"@types/node": "catalog:dev",
 		"typescript": "catalog:dev"

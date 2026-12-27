@@ -2,15 +2,15 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { markdownlintTool } from '@alxwlw/stack-engine/internal/guardrails-markdownlint.ts';
+import { gitRepo, isolateGitConfig } from '@alxwlw/stack-engine/internal/testkit.ts';
+import { parts, walkReal } from '@alxwlw/stack-engine/internal/testkit-walk.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { markdownlintTool } from '../../engine/src/guardrails-markdownlint.ts';
-import { gitRepo, isolateGitConfig } from '../../engine/src/testkit.ts';
-import { parts, walkReal } from '../../engine/src/testkit-walk.ts';
-import { canonFile } from './testkit-owner.ts';
+import { canonFile, ENGINE_PACKAGE } from './testkit-owner.ts';
 
 const DEPENDENCY = (
-	JSON.parse(readFileSync(join(import.meta.dir, '..', '..', 'engine', 'package.json'), 'utf8')) as {
+	JSON.parse(readFileSync(join(ENGINE_PACKAGE, 'package.json'), 'utf8')) as {
 		dependencies: Record<string, string>;
 	}
 ).dependencies['markdownlint-cli2'];

@@ -1,7 +1,7 @@
 packages:
   - packages/*
 
-# Три связи workspace на точной версии (stack → engine, stack → repo-rules, engine → repo-rules): без этого pnpm берёт их из реестра, что падает на ветке релиза.
+# Пакеты репозитория зависят друг от друга по точной версии: без этой настройки pnpm берёт их из реестра, что падает на ветке релиза. Сами связи держит «связность релиза» в tests/cross-release.test.ts.
 linkWorkspacePackages: true
 
 catalogs:

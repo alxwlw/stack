@@ -577,3 +577,14 @@ test('syncPr ждёт в реестре свои пакеты канона из 
 		'served @test/probe@7.7.7',
 	]);
 });
+
+test('syncPr ждёт в реестре зависимость канона в точной версии, а не в версии канона', async () => {
+	const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "app" }', 'package.json': NODE_PKG });
+	const source = testSource({
+		manifest: { name: '@test/stack', version: '1.2.3', dependencies: { '@test/engine': '1.0.7' } },
+	});
+	const { journal } = await runSyncPr(dir, { source });
+	expect(journal.filter((l) => l.startsWith('served '))).toStrictEqual([
+		'served @test/engine@1.0.7',
+	]);
+});

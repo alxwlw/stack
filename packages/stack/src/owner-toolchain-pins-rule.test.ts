@@ -1,6 +1,6 @@
+import { pinCopies, pinSiteKind } from '@alxwlw/stack-engine/internal/toolchain-pins.ts';
 import { expect, test } from 'bun:test';
 
-import { pinCopies, pinSiteKind } from '../../engine/src/toolchain-pins.ts';
 import { loadCanon, OWNER_SOURCE } from './testkit-owner.ts';
 
 // Канон-файлы workflow ни в одну группу не входят, поэтому with пуст.

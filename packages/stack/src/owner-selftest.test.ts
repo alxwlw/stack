@@ -2,13 +2,13 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { readCanonSource, selectEntries } from '@alxwlw/stack-engine/internal/canon.ts';
+import { checkRepo, syncRepo, type SyncResult } from '@alxwlw/stack-engine/internal/check.ts';
+import { readStackConfig, type StackConfig } from '@alxwlw/stack-engine/internal/config.ts';
+import { planRepo } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { readCanonSource, selectEntries } from '../../engine/src/canon.ts';
-import { checkRepo, syncRepo, type SyncResult } from '../../engine/src/check.ts';
-import { readStackConfig, type StackConfig } from '../../engine/src/config.ts';
-import { planRepo } from '../../engine/src/testkit.ts';
 import { loadCanon, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 const FIXTURES = join(import.meta.dir, '..', '..', '..', 'fixtures');

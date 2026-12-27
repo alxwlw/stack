@@ -6,11 +6,12 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	utimesSync,
 	writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
 
@@ -284,13 +285,18 @@ test('каждый каталог, откуда запускают bun test, п�
 		.filter((path) => path.startsWith('packages/'))
 		.map((path) => path.split('/').slice(0, 2).join('/'));
 	const dirs = [...new Set(['.', ...packages])];
-	expect(dirs.length).toBeGreaterThanOrEqual(6);
+	expect(dirs).toEqual(expect.arrayContaining(['.', 'packages/engine', 'packages/repo-rules']));
 	for (const dir of dirs) {
 		const file = join(ROOT, dir, 'bunfig.toml');
 		const config = (existsSync(file) ? Bun.TOML.parse(readFileSync(file, 'utf8')) : {}) as {
 			test?: { preload?: string | string[] };
 		};
-		const preload = [config.test?.preload ?? []].flat().map((path) => resolve(ROOT, dir, path));
-		expect(preload, dir).toStrictEqual([join(ROOT, 'packages/engine/src/testkit-preload.ts')]);
+		// Значение — путь или имя пакета: разрешается, как его разрешает bun из этого каталога.
+		const preload = [config.test?.preload ?? []]
+			.flat()
+			.map((path) => realpathSync(Bun.resolveSync(path, join(ROOT, dir))));
+		expect(preload, dir).toStrictEqual([
+			realpathSync(join(ROOT, 'packages/engine/src/testkit-preload.ts')),
+		]);
 	}
 });

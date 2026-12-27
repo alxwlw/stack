@@ -18,9 +18,19 @@ await start(new URL('..', import.meta.url));
 
 The argument of `start` is the root of the canon package: the directory with `canon/` and `package.json`.
 
-The command runs on [Bun](https://bun.sh). The package has two entry points: `@alxwlw/stack-engine/start` starts
-Bun from node (or says that Bun is missing) and calls the command, and `@alxwlw/stack-engine` exports `main`, the
-command itself, for code that already runs under Bun. The package shares its version with `@alxwlw/stack`.
+The command runs on [Bun](https://bun.sh). The package has two public entry points: `@alxwlw/stack-engine/start`
+starts Bun from node (or says that Bun is missing) and calls the command, and `@alxwlw/stack-engine` exports `main`,
+the command itself, for code that already runs under Bun. The `./internal/*` entry below is not one of them: it
+carries no promise. The package shares its version with `@alxwlw/stack`.
+
+## Internal entry
+
+`@alxwlw/stack-engine/internal/<file>.ts` is the engine's own sources, test helpers included, for the tests of a canon
+by the same author as the engine. Nothing there is promised to stay compatible: any release may change or remove it,
+so depend on the engine in an exact version. The test helpers run under Bun only. Installed from the registry,
+`testkit.ts` takes the repository under test to be the nearest directory with a `pnpm-workspace.yaml` from the one the
+tests run in upwards. `testkit-preload.ts` goes into `preload` of `bunfig.toml`: it gives a test run one temporary
+root and removes it afterwards.
 
 ## `stack-engine`: a canon of your own
 

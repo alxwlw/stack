@@ -1,9 +1,9 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { repoDir, runTool, toolJson } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { expect, test } from 'bun:test';
 
-import { repoDir, runTool, toolJson } from '../../engine/src/testkit.ts';
 import { canonFile } from './testkit-owner.ts';
 
 const ROOT = join(import.meta.dir, '..', '..', '..');
@@ -55,7 +55,7 @@ const TREE: Record<string, string> = {
 // apps и packages: not-to-unresolvable (несуществующий файл), not-to-dev-dep (devDependency в рабочем
 // коде), no-non-package-json (пакет есть в node_modules, но не в package.json) и no-deprecated-core
 // (punycode). Вторые работают, только пока такие цели остаются в графе: с includeOnly на apps и
-// packages их не ловит ни одно правило, а deps.ts становится орфаном (DX-207). Сравнивается полный
+// packages их не ловит ни одно правило, а deps.ts становится орфаном. Сравнивается полный
 // отсортированный список нарушений: лишняя запись про своё app или e2e краснит тест так же, как
 // пропавшая.
 test('канон dependency-cruiser: границы, цикл, спек, орфан, неразрешённый импорт, devDependency, фантомный пакет и устаревший core ловятся; своё app и e2e — нет', () => {

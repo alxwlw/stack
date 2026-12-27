@@ -24,8 +24,8 @@ import {
 	withTmpRoot,
 } from './testkit.ts';
 
-// Общее для тестов обхода guardrails: подставные записи и порт-таблица (`walk`), настоящие бинарники
-// пинов корня (`walkReal`).
+// Shared by the tests of the guardrails walk: fake entries and a table port (`walk`), the real binaries of the pins of
+// the root (`walkReal`).
 
 export const made: string[] = [];
 export function cleanMade(): void {
@@ -41,8 +41,8 @@ interface Finding {
 	message: string;
 }
 
-// Подставная запись: бинарник — пин proto под своим именем, файлы — по расширению `.<name>`,
-// argv — набор как есть, разбор — JSON-массив находок.
+// A fake entry: the binary is the proto pin under its own name, the files are picked by the extension `.<name>`,
+// argv is the set as it is, parsing reads a JSON array of findings.
 export function fakeTool(
 	name: string,
 	over: Partial<GuardrailToolModule<string>> = {},
@@ -59,7 +59,7 @@ export function fakeTool(
 	};
 }
 
-// Вывод `shellcheck -f json1`: по одному warning SC2086 в a.sh на каждую строку, код 1 при находках.
+// The output of `shellcheck -f json1`: one SC2086 warning in the script `a` (.sh) for each line number given, code 1 when there are findings.
 export const shellcheckJson = (...lines: number[]): GuardrailRun => ({
 	code: lines.length > 0 ? 1 : 0,
 	err: '',
@@ -88,25 +88,25 @@ export const names = (...tools: string[]): string => tools.map((t) => `${t} = "1
 export interface Setup {
 	files: Record<string, string>;
 	tools: GuardrailToolModule<string>[];
-	pins?: string[]; // имена пинов; по умолчанию пины всех proto-записей
-	prototools?: string; // .prototools целиком; по умолчанию — пины pins версии 1.2.3
-	// Строки таблицы; функция получает каталог репозитория, который `walk` создаёт сам (argv `gitleaks git` держит корень).
+	pins?: string[]; // pin names; by default the pins of all proto entries
+	prototools?: string; // the whole .prototools; by default — the pins of `pins` at version 1.2.3
+	// Table rows; the function gets the repository directory that `walk` creates itself (the argv of `gitleaks git` holds the root).
 	rows?: Record<string, GuardrailRow> | ((dir: string) => Record<string, GuardrailRow>);
 	env?: NodeJS.ProcessEnv;
 	prBase?: PrBase;
-	// Вывод пробы версии по имени пина; по умолчанию '1.2.3\n'.
+	// The output of the version probe by pin name; '1.2.3\n' by default.
 	probes?: Record<string, string>;
 }
 
-// Ключ строки таблицы подставного порта: команда и argv через пробел. Тесты строят ключи только им.
+// The row key of the fake port table: the command and argv joined by spaces. Tests build keys with it only.
 export const rowKey = (cmd: string, argv: readonly string[]): string => [cmd, ...argv].join(' ');
 
 function protoOf(tool: GuardrailToolModule<string>): ProtoBinary | undefined {
 	return 'proto' in tool.binary ? tool.binary : undefined;
 }
 
-// Прогон обхода в приватном временном корне: TMPDIR — корень, остальное окружение — по желанию теста.
-// Проба версии пина — с versionArgv записи, чей бинарник этот пин (записи нет — `--version`).
+// A run of the walk in a private temporary root: TMPDIR is the root, the rest of the environment is up to the test.
+// The version probe of a pin uses the versionArgv of the entry whose binary this pin is (no entry — `--version`).
 export function walk(
 	o: Setup,
 	check: (r: {
@@ -148,10 +148,10 @@ export const keyOf = (c: GuardrailCall): string => rowKey(c.cmd, c.argv);
 
 const ROOT_PROTOTOOLS = readFileSync(join(ROOT, '.prototools'), 'utf8');
 
-// Пины корня репозитория stack: по ним protoBin находит бинарники, их же ждёт обход на них.
+// The pins of the root of the stack repository: protoBin finds the binaries by them, and the walk on them expects them.
 export const ROOT_PINS: Record<string, string> = parsePins(ROOT_PROTOTOOLS);
 
-// protoBin — процесс proto на каждый вызов: путь пина читается один раз за процесс тестов.
+// protoBin is a proto process per call: the path of a pin is read once per test process.
 const bins = new Map<string, string>();
 function rootBin(proto: string): string {
 	let bin = bins.get(proto);
@@ -162,7 +162,7 @@ function rootBin(proto: string): string {
 	return bin;
 }
 
-// Запуск порта, как его увидел процесс: код, stdout и stderr, которых исход обхода не показывает.
+// A run of the port as the process saw it: code, stdout and stderr, which the outcome of the walk does not show.
 export interface RealRun {
 	cmd: string;
 	argv: string[];
@@ -171,12 +171,12 @@ export interface RealRun {
 	err: string;
 }
 
-// Обход на настоящих бинарниках в репозитории dir (git, файлы закоммичены): порт — spawnRunner(dir),
-// пины — .prototools корня stack (или o.prototools), окружение — testEnv() + TMPDIR приватного корня
-// + <NAME>_BIN = protoBin(proto) каждой proto-записи списка + o.env поверх. Временный репозиторий
-// пинов корня через proto bin не находит (без .prototools у proto нет вендорных плагинов, с его копией
-// плагины недоверенные), поэтому путь — из переменной, а проба версии — обхода.
-// leftovers — содержимое приватного корня после обхода (ожидается []); runs — запуски порта по порядку.
+// A walk on the real binaries in the repository dir (git, the files are committed): the port is spawnRunner(dir), the
+// pins are the .prototools of the stack root (or o.prototools), the environment is testEnv() + the TMPDIR of a private
+// root + <NAME>_BIN = protoBin(proto) of every proto entry of the list + o.env on top. A temporary repository does not
+// find the root pins through proto bin (without .prototools proto has no vendored plugins, with a copy of it the
+// plugins are untrusted), so the path comes from a variable, and the version probe is the walk's.
+// leftovers — the content of the private root after the walk (expected []); runs — the runs of the port in order.
 export function walkReal<N extends string>(
 	tools: readonly GuardrailToolModule<N>[],
 	dir: string,

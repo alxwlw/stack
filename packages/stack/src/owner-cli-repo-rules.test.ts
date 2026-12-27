@@ -1,11 +1,6 @@
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-
-import { inProcessRepoRules } from '../../engine/src/repo-rules-port.ts';
 import {
 	BARE,
 	git,
@@ -13,47 +8,34 @@ import {
 	isolateGitConfig,
 	repoDir,
 	shallowPrCheckout,
-	testEnv,
-} from '../../engine/src/testkit.ts';
-import { historyStep as step } from './testkit-owner.ts';
-import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
+} from '@alxwlw/stack-engine/internal/testkit.ts';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+
+import {
+	checkDir,
+	initRepo,
+	LOCAL,
+	NO_DRIFT,
+	PR,
+	PUSH,
+	REMOVED_LINE,
+	rulesPrOrigin as prOrigin,
+	rulesRepo,
+	syncDir,
+	TWO_EXPECTS,
+} from './testkit-owner-acceptance.ts';
 
 describe('check с группой repo-rules на настоящем repo-rules', () => {
-	const LOCAL = { GITHUB_ACTIONS: '', GITHUB_EVENT_NAME: '', GITHUB_BASE_REF: '' };
-	const PR = { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'pull_request', GITHUB_BASE_REF: 'main' };
-	const PUSH = { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'push', GITHUB_BASE_REF: '' };
 	const ONLY = "test.only('x', () => {});\n";
-	const TWO_EXPECTS = 'expect(1).toBe(1);\nexpect(2).toBe(2);\n';
 	const TWO_DISABLES =
 		'// eslint-disable-next-line\nexport const a = 1;\n// eslint-disable-next-line\nexport const b = 2;\n';
 	const BASELINE = '.repo-rules-baseline.json';
-	const NO_DRIFT = 'canon: no drift\n';
-	const REMOVED_LINE = 'repo-rules-violation: a.test.ts — removed-assertions: -1 / +0 assertions';
 
 	let restore: () => void;
 	beforeAll(() => {
 		restore = isolateGitConfig();
 	});
 	afterAll(() => restore());
-
-	// Репозиторий под git: init (с группой или без), sync, по желанию baseline repo-rules; всё закоммичено и
-	// отправлено в origin/main. Пакета @alxwlw/repo-rules в манифестах нет.
-	function rulesRepo(
-		files: Record<string, string>,
-		opts: { group?: boolean; baseline?: boolean } = {},
-	): string {
-		const { dir } = gitRepo({ ...BARE, ...files });
-		initRepo(dir, { with: opts.group === false ? [] : ['repo-rules'] });
-		syncDir(dir);
-		git(dir, 'add', '-A');
-		if (opts.baseline !== false) {
-			expect(inProcessRepoRules(['-C', dir, 'baseline', '--init'], testEnv()).code).toBe(0);
-			git(dir, 'add', '-A');
-		}
-		git(dir, 'commit', '-m', 'canon');
-		git(dir, 'push', 'origin', 'main');
-		return dir;
-	}
 
 	// Ветка PR: удалена одна из двух проверок, коммит не отправлен.
 	function removedAssertion(): string {
@@ -179,93 +161,11 @@ describe('check с группой repo-rules на настоящем repo-rules'
 	});
 
 	describe('check.yml: история для diff группы repo-rules', () => {
-		const probe = (cwd: string, ...args: string[]) => {
-			const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
-			return { code: r.status, out: r.stdout.trim() };
-		};
-
-		// origin с PR: feature убирает одну проверку из тестового файла фикстуры, main после ответвления ушёл на коммит вперёд,
-		// merge-коммит лежит в refs/pull/1/merge, как у GitHub. Возвращает путь bare-remote.
-		function prOrigin(opts: { group?: boolean; baseline?: boolean } = {}): string {
-			const dir = rulesRepo({ 'a.test.ts': TWO_EXPECTS }, opts);
-			git(dir, 'checkout', '-b', 'feature');
-			writeFileSync(join(dir, 'a.test.ts'), 'expect(1).toBe(1);\n');
-			git(dir, 'commit', '-am', 'drop a check');
-			git(dir, 'checkout', 'main');
-			writeFileSync(join(dir, 'later.txt'), 'main moved on\n');
-			git(dir, 'add', 'later.txt');
-			git(dir, 'commit', '-m', 'main moves on');
-			git(dir, 'push', 'origin', 'main');
-			git(dir, 'checkout', '--detach', 'main');
-			git(dir, 'merge', '--no-ff', 'feature', '-m', 'merge pr');
-			git(dir, 'push', 'origin', 'HEAD:refs/pull/1/merge');
-			const remote = git(dir, 'remote', 'get-url', 'origin').trim();
-			git(remote, 'config', 'uploadpack.allowFilter', 'true');
-			return remote;
-		}
-
-		test('группа включена: после шага stack check видит удалённую проверку', () => {
-			const work = shallowPrCheckout(prOrigin());
-			expect(probe(work, 'rev-parse', '--is-shallow-repository').out).toBe('true');
-			const s = step(work);
-			expect(s.code).toBe(0);
-			expect(probe(work, 'rev-parse', '--is-shallow-repository').out).toBe('false');
-			expect(probe(work, 'merge-base', 'origin/main', 'HEAD').code).toBe(0);
-			// --filter=blob:none оставляет origin промисорным: полный fetch не качает содержимое файлов.
-			expect(probe(work, 'config', '--get', 'remote.origin.promisor').out).toBe('true');
-			const r = checkDir(work, { env: PR });
-			expect(r.code).toBe(1);
-			expect(r.err).toContain(REMOVED_LINE);
-		});
-
 		test('контроль: без шага тот же checkout — repo-rules-unavailable', () => {
 			const work = shallowPrCheckout(prOrigin());
 			const r = checkDir(work, { env: PR });
 			expect(r.code).toBe(1);
 			expect(r.err).toContain('repo-rules-unavailable: repo-rules diff — git merge-base failed');
-		});
-
-		test('группа выключена: шаг ничего не скачивает', () => {
-			const work = shallowPrCheckout(prOrigin({ group: false, baseline: false }));
-			expect(step(work).code).toBe(0);
-			expect(probe(work, 'rev-parse', '--is-shallow-repository').out).toBe('true');
-			expect(probe(work, 'rev-parse', '--verify', '-q', 'origin/main').code).toBe(1);
-		});
-
-		test('нет .stack.jsonc: шаг проходит и ничего не скачивает', () => {
-			const work = shallowPrCheckout(prOrigin({ group: false, baseline: false }));
-			rmSync(join(work, '.stack.jsonc'));
-			expect(step(work).code).toBe(0);
-			expect(probe(work, 'rev-parse', '--is-shallow-repository').out).toBe('true');
-		});
-
-		test('слово repo-rules только в комментарии: лишний fetch, падения нет', () => {
-			const work = shallowPrCheckout(prOrigin({ group: false, baseline: false }));
-			const cfg = join(work, '.stack.jsonc');
-			writeFileSync(cfg, `// "repo-rules" later\n${readFileSync(cfg, 'utf8')}`);
-			expect(step(work).code).toBe(0);
-			expect(probe(work, 'rev-parse', '--is-shallow-repository').out).toBe('false');
-			const r = checkDir(work, { env: PR });
-			expect(r.code).toBe(0);
-			expect(r.out).toBe(NO_DRIFT);
-		});
-
-		test('полный клон: шаг не зовёт --unshallow', () => {
-			const remote = prOrigin();
-			const work = mkdtempSync(join(tmpdir(), 'stack-full-'));
-			git(work, 'clone', `file://${remote}`, '.');
-			git(work, 'fetch', 'origin', '+refs/pull/1/merge:refs/remotes/pull/1/merge');
-			git(work, 'checkout', '--force', 'refs/remotes/pull/1/merge');
-			const s = step(work);
-			expect(s.code).toBe(0);
-			expect(s.err).toBe('');
-		});
-
-		test('базовой ветки нет на origin: шаг падает', () => {
-			const work = shallowPrCheckout(prOrigin());
-			const s = step(work, 'gone');
-			expect(s.code).not.toBe(0);
-			expect(s.err).toContain("couldn't find remote ref");
 		});
 	});
 });

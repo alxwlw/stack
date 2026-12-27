@@ -2,17 +2,23 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-
-import { spawnRunner } from '../../engine/src/guardrails-port.ts';
-import { launchEnvironment } from '../../engine/src/guardrails-walk.ts';
+import { spawnRunner } from '@alxwlw/stack-engine/internal/guardrails-port.ts';
+import { launchEnvironment } from '@alxwlw/stack-engine/internal/guardrails-walk.ts';
 import {
 	YAMLLINT_VERSION,
 	yamllintArgv,
 	yamllintTool,
-} from '../../engine/src/guardrails-yamllint.ts';
-import { gitRepo, isolateGitConfig, protoBin, repoDir, testEnv } from '../../engine/src/testkit.ts';
-import { parts, walkReal } from '../../engine/src/testkit-walk.ts';
+} from '@alxwlw/stack-engine/internal/guardrails-yamllint.ts';
+import {
+	gitRepo,
+	isolateGitConfig,
+	protoBin,
+	repoDir,
+	testEnv,
+} from '@alxwlw/stack-engine/internal/testkit.ts';
+import { parts, walkReal } from '@alxwlw/stack-engine/internal/testkit-walk.ts';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+
 import { canonFile } from './testkit-owner.ts';
 
 describe('настоящий uv и yamllint', () => {

@@ -1,7 +1,9 @@
 import { type Canon, pinOf } from './canon.ts';
 import { canonGroups, orList } from './catalog-refs.ts';
 import type { Finding } from './findings.ts';
+import { formerLiterals, movesFor } from './renovate-moves.ts';
 import { DEPENDABOT_CONFIGS, type Repo, WORKSPACE_FILE } from './repo.ts';
+import type { RuleParams } from './rule-settings.ts';
 
 // Only with pnpm-workspace.yaml: without it there are no catalogs, and an inline version is the only way.
 export function checkInlineVersions(repo: Repo, canon: Canon): Finding[] {
@@ -47,8 +49,12 @@ export function checkEnginesNode(repo: Repo, canon: Canon): Finding[] {
 
 // The canon preset disables Renovate for everything sync moves — without it the bot and rollout pull the same
 // versions in opposite directions. The rule's parameter gives the entry for "extends"; the canon sets it. The profile
-// does not matter.
-export function checkRenovatePreset(repo: Repo, canon: Canon, preset: string): Finding[] {
+// does not matter. A former address that sync is going to replace already counts as the new one.
+export function checkRenovatePreset(
+	repo: Repo,
+	canon: Canon,
+	{ preset, moved }: RuleParams['renovate-preset'],
+): Finding[] {
 	const { renovate } = repo;
 	const { command } = canon.settings;
 	if (!renovate) {
@@ -67,7 +73,9 @@ export function checkRenovatePreset(repo: Repo, canon: Canon, preset: string): F
 		typeof config === 'object' && config !== null && 'extends' in config
 			? config.extends
 			: undefined;
-	return Array.isArray(ext) && ext.includes(preset)
+	const moves = movesFor(repo, canon, moved);
+	const planned = new Set<unknown>(formerLiterals(repo, moves).map((l) => l.raw));
+	return Array.isArray(ext) && ext.some((e) => (planned.has(e) ? moves[e as string] : e) === preset)
 		? []
 		: [
 				{

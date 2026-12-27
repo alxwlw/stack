@@ -87,7 +87,8 @@ from that point on). The oxlint seed is not written when the repo already has th
 Anything held by an exception (see [Exceptions](#exceptions)) is left as it is: `sync` prints it
 as `allowed (<reason>): …` and moves on, and `check` reports the same item as allowed — `sync`
 never turns a held item into a stale exception. (Among `check`'s report-only rules — `engines.node`,
-a Renovate config without the canon preset, a leftover Dependabot config, inline versions, a seed that no longer
+a Renovate config without the canon preset (`sync` only replaces the former addresses of a moved preset
+there), a leftover Dependabot config, inline versions, a seed that no longer
 extends the canon, a needed entry of a catalog that is a YAML alias — none is something `sync` fixes. A package of the
 canon taken from another catalog (`catalog-source`) is fixed or only reported, depending on the entry.)
 
@@ -489,6 +490,11 @@ installer are not something Renovate reads at all.
 `stack check` fails when the Renovate config (the first one found, in Renovate's own lookup order)
 doesn't extend the preset with exactly the `#v1` tag — no tag or `#main` would pull an unreleased
 canon — and when `.github/dependabot.yml` (or `.yaml`) exists. Neither can be held back by an exception.
+A canon that has moved its presets lists the former addresses in `rules.renovate-preset.moved` of its settings: `check`
+reports the ones still written in the Renovate config, and `sync` replaces them in place, keeping the comments, layout and
+quotes of the file. An address written with escapes, or with another tag, is not recognized. When the canon writes the
+Renovate config whole (no `create-if-absent`), `sync` rewrites the file from the canon, and there is no finding about a
+former address.
 
 `stack check` also reports a `version` set in moon's toolchain config (in the `.moon` directory) for any tool the canon pins (`node: { version: … }`),
 even when it equals the `.prototools` pin: `.prototools` owns the version, so leave it unset (`node: {}`). `stack sync` does
@@ -738,7 +744,8 @@ for one file, one with `rule` and one without, both hold what they cover; the fi
 
 Not every `check` finding is suppressible this way: a `package.json#engines.node` range that the
 canon's node pin doesn't satisfy, a Renovate config whose `extends` lacks
-`github>alxwlw/stack//renovate/canon.json5#v1` (or no Renovate config at all), and a
+`github>alxwlw/stack//renovate/canon.json5#v1` (or no Renovate config at all), a former preset address in that config
+(`sync` replaces it), and a
 `.github/dependabot.yml` (or `.yaml`) — these always block; there's no exception shape for any of them. `check` prints every exception it actually
 suppressed as a warning, and fails on one that no longer suppresses anything — the canon moved on
 and the exception is now stale, so it gets deleted, not carried forward silently. The findings of
@@ -1228,13 +1235,13 @@ npmrc of the job.
 
 The reusable workflows `check.yml`, `gates.yml`, `sync.yml`, `renovate.yml` and `renovate-post-sync.yml` pass this through: each takes an
 optional `registry` input (host without scheme, default empty) and an optional `registry-token`
-secret. With `registry` empty no npmrc is written. `check.yml` and `sync.yml` also take an
+secret. With `registry` empty no npmrc is written. `check.yml`, `sync.yml` and `renovate-post-sync.yml` also take an
 optional `registry-scope` (with `registry`), which they hand to the setup action. The canon files
 synced into a consumer (all but the check workflow of the `infra` profile) wire them to the repository
 variable `STACK_REGISTRY` and the secret `STACK_REGISTRY_TOKEN`, so a repo opts in by setting those two (for `acme/app`: variable
 `STACK_REGISTRY=npm.pkg.github.com`, secret `STACK_REGISTRY_TOKEN`). No canon file calls `gates.yml`: your own caller passes
 `registry` and `registry-token` itself. `check.yml`, `gates.yml`, `sync.yml` and `renovate-post-sync.yml` call
-the action with `registry` (`check.yml` and `sync.yml` with `registry-scope` too) and set
+the action with `registry` (all but `gates.yml` with `registry-scope` too) and set
 `STACK_REGISTRY_TOKEN` in the job env from the `registry-token` secret. `renovate.yml` also gives Renovate an npm host rule for that host and token.
 
 The five canon workflow files that `stack sync` writes into a consumer (two check variants, the sync, the
@@ -1259,12 +1266,12 @@ With the `guardrails` group, `stack check` takes the binaries from these variabl
 name it, and their defaults are
 the values of `@alxwlw/stack`. How to create and release such a canon: [Your own canon](docs/canon-author.md).
 
-| Input            | Workflow                              | Default         | What it is                                                                                                                                                        |
-| ---------------- | ------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `package`        | `check.yml`, `sync.yml`               | `@alxwlw/stack` | the canon package `bunx` runs: `check` in a repository without pnpm, `sync-pr` in the sync                                                                        |
-| `command`        | `check.yml`, `renovate-post-sync.yml` | `stack`         | the command of the canon: run by `pnpm exec` in a repository with a pnpm workspace (`check.yml`); names the `<command>:post-sync` hook (`renovate-post-sync.yml`) |
-| `config`         | `check.yml`                           | `.stack.jsonc`  | the config file of the canon; its groups decide whether the history is fetched                                                                                    |
-| `registry-scope` | `check.yml`, `sync.yml`               | empty           | the scope of the canon package when it lives in the private registry; needed together with `registry`                                                             |
+| Input            | Workflow                                          | Default         | What it is                                                                                                                                                        |
+| ---------------- | ------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package`        | `check.yml`, `sync.yml`                           | `@alxwlw/stack` | the canon package `bunx` runs: `check` in a repository without pnpm, `sync-pr` in the sync                                                                        |
+| `command`        | `check.yml`, `renovate-post-sync.yml`             | `stack`         | the command of the canon: run by `pnpm exec` in a repository with a pnpm workspace (`check.yml`); names the `<command>:post-sync` hook (`renovate-post-sync.yml`) |
+| `config`         | `check.yml`                                       | `.stack.jsonc`  | the config file of the canon; its groups decide whether the history is fetched                                                                                    |
+| `registry-scope` | `check.yml`, `sync.yml`, `renovate-post-sync.yml` | empty           | the scope of the canon package when it lives in the private registry; needed together with `registry`                                                             |
 
 For a canon published as `@acme/canon` with the command `acme` in GitHub Packages:
 

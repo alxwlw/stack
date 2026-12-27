@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { BARE, catalogRefsFiles, put, repoDir } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { expect, test } from 'bun:test';
 
-import { BARE, catalogRefsFiles, put, repoDir } from '../../engine/src/testkit.ts';
 import { loadCanon, OWNER_SOURCE } from './testkit-owner.ts';
 import { checkDir, initRepo, syncDir } from './testkit-owner-acceptance.ts';
 

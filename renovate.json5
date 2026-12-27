@@ -110,7 +110,7 @@
 			datasourceTemplate: 'pypi',
 		},
 		// Версия foundry в блоке pin правила action-input-pin настроек канона (в `pins` ключ action стоит раньше version).
-		// Сверяет packages/stack/src/owner-renovate-self.test.ts.
+		// Сверяет tests/cross-renovate-self.test.ts.
 		{
 			customType: 'regex',
 			description: 'Версия foundry в настройках канона: релизы foundry-rs/foundry на GitHub',
@@ -152,7 +152,7 @@
 				'packages/engine/template/common/packages/canon/canon/files/prototools',
 			],
 		},
-		// Связки — packages/stack/canon/bundles.json: groupName правила — 'bundle <имя записи>', matchPackageNames — её match; сверяет packages/stack/src/owner-renovate-self.test.ts.
+		// Связки — packages/stack/canon/bundles.json: groupName правила — 'bundle <имя записи>', matchPackageNames — её match; сверяет tests/cross-renovate-self.test.ts.
 		{
 			description: 'Связка OpenTelemetry: пакеты пинят друг друга точно, мажор и минор идут одной веткой — иначе у потребителя две копии',
 			matchPackageNames: ['@opentelemetry/**'],

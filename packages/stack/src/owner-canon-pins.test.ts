@@ -1,7 +1,7 @@
+import { canonFor } from '@alxwlw/stack-engine/internal/canon.ts';
+import type { StackConfig } from '@alxwlw/stack-engine/internal/config.ts';
 import { expect, test } from 'bun:test';
 
-import { canonFor } from '../../engine/src/canon.ts';
-import type { StackConfig } from '../../engine/src/config.ts';
 import { OWNER_SOURCE } from './testkit-owner.ts';
 
 const cfg = (profile: StackConfig['profile'] = 'node'): StackConfig => ({

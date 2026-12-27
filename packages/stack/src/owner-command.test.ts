@@ -1,5 +1,3 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-
 import {
 	BARE,
 	gitRepo,
@@ -8,7 +6,9 @@ import {
 	repoDir,
 	repoRulesRun,
 	UNMET_PEER_LOCK,
-} from '../../engine/src/testkit.ts';
+} from '@alxwlw/stack-engine/internal/testkit.ts';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+
 import { runOwnerStack } from './testkit-owner-acceptance.ts';
 
 // Функция команды на каноне владельца: то, чего у «acme» нет — группы peers и guardrails с их портами.

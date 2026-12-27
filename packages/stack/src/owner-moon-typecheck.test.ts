@@ -12,13 +12,19 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { syncRepo } from '@alxwlw/stack-engine/internal/check.ts';
+import { readStackConfig } from '@alxwlw/stack-engine/internal/config.ts';
+import { initConfig } from '@alxwlw/stack-engine/internal/init.ts';
+import { MOON_WORKSPACE } from '@alxwlw/stack-engine/internal/repo.ts';
+import {
+	git,
+	isolateGitConfig,
+	protoBin,
+	ROOT,
+	runTool,
+} from '@alxwlw/stack-engine/internal/testkit.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
-import { syncRepo } from '../../engine/src/check.ts';
-import { readStackConfig } from '../../engine/src/config.ts';
-import { initConfig } from '../../engine/src/init.ts';
-import { MOON_WORKSPACE } from '../../engine/src/repo.ts';
-import { git, isolateGitConfig, protoBin, ROOT, runTool } from '../../engine/src/testkit.ts';
 import { loadCanon, OWNER_SOURCE } from './testkit-owner.ts';
 
 let restore: () => void;

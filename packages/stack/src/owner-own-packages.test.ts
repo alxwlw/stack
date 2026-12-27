@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { readCanonSource } from '@alxwlw/stack-engine/internal/canon.ts';
+import { isOwnPackage } from '@alxwlw/stack-engine/internal/own-packages.ts';
+import { served } from '@alxwlw/stack-engine/internal/testkit.ts';
 import { expect, test } from 'bun:test';
 
-import { readCanonSource } from '../../engine/src/canon.ts';
-import { isOwnPackage } from '../../engine/src/own-packages.ts';
-import { served } from '../../engine/src/testkit.ts';
 import { loadCanon, OWNER_CANON, OWNER_SOURCE } from './testkit-owner.ts';
 
 test('настоящий канон: repo-rules среди своих пакетов, все они в версии stack', () => {
