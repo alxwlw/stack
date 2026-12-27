@@ -22,8 +22,8 @@ const sourcesUnder = (dir: string): string[] =>
 const read = (path: string): string => readFileSync(path, 'utf8');
 
 // Что файл импортирует. Транспайлер видит код, а не строки фикстур, но выбрасывает импорты типов: слово `type`
-// перед этим снимается, и из `import type` остаётся обычный импорт. `typeof import('…')` в позиции типа транспайлер
-// выбрасывает без остатка: он ищется по тексту, фикстуры тоже.
+// перед этим снимается, и из `import type` остаётся обычный импорт. `import('…')` в позиции типа транспайлер
+// выбрасывает без остатка: любой `import('…')` ищется ещё и по тексту, в фикстурах и комментариях тоже.
 function specifiers(text: string): string[] {
 	const source = text
 		.replace(/^#!.*\n/, '')
@@ -34,10 +34,8 @@ function specifiers(text: string): string[] {
 				`${head}${names.replace(/\btype\s+(?!as\b)(?=\w)/g, '')}}`,
 		);
 	const imported = new Bun.Transpiler({ loader: 'ts' }).scanImports(source).map((i) => i.path);
-	const typed = [...text.matchAll(/\btypeof\s+import\(\s*(['"])([^'"\n]+)\1/g)].map(
-		(m) => m[2] ?? '',
-	);
-	return [...new Set([...imported, ...typed])].toSorted();
+	const called = [...text.matchAll(/\bimport\(\s*(['"])([^'"\n]+)\1/g)].map((m) => m[2] ?? '');
+	return [...new Set([...imported, ...called])].toSorted();
 }
 
 // Пакет канона — пакет с каталогом canon/: так его читает и движок. После переезда канона здесь не будет ни одного.
@@ -217,6 +215,7 @@ describe('канон не выходит за свой пакет', () => {
 			["path: new Bun.Glob('.github/workflows/*.yml').scanSync(ROOT)"],
 		],
 		["type X = typeof import('../../engine/src/x.ts');", ['import: ../../engine/src/x.ts']],
+		["let m: import('../../engine/src/x.ts').A;", ['import: ../../engine/src/x.ts']],
 		["const D = '../../../docs';\njoin(import.meta.dir, D)", ['path: join(import.meta.dir, D)']],
 		["packedPaths(packageDir('engine'))", ["path: packageDir('engine')"]],
 		["['README.md', 'docs/release.md']", ["path: 'docs/release.md'"]],
