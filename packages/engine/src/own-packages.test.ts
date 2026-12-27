@@ -18,7 +18,7 @@ test('ownPackages: записи @test/* каталога dev, затем зав�
 	]);
 });
 
-test('ownPackages: версия зависимости — версия пакета, а не строка из dependencies', () => {
+test('ownPackages: не точная строка из dependencies — версия пакета', () => {
 	const m = {
 		name: '@test/stack',
 		version: '1.2.3',
@@ -29,9 +29,33 @@ test('ownPackages: версия зависимости — версия паке
 	]);
 });
 
+const depending = (spec: string) => ({
+	name: '@test/stack',
+	version: '1.2.3',
+	dependencies: { '@test/repo-rules': spec },
+});
+
+test.each(['1.0.7', '1.0.7-rc.1'])(
+	'ownPackages: точная версия %p в dependencies — версия своего пакета',
+	(spec) => {
+		expect(ownPackages({}, depending(spec), TEST_SETTINGS.ownPackages)).toStrictEqual([
+			{ name: '@test/repo-rules', version: spec },
+		]);
+	},
+);
+
+test.each(['^1.0.7', '~1.0.7', '1.x', 'workspace:*', 'workspace:1.0.7', 'catalog:dev', ''])(
+	'ownPackages: %p в dependencies не точная версия — берётся версия пакета',
+	(spec) => {
+		expect(ownPackages({}, depending(spec), TEST_SETTINGS.ownPackages)).toStrictEqual([
+			{ name: '@test/repo-rules', version: '1.2.3' },
+		]);
+	},
+);
+
 test('ownPackages: имя и в каталоге, и в зависимостях — одна запись с версией каталога', () => {
 	expect(
-		ownPackages({ '@test/repo-rules': '1.0.0' }, manifest, TEST_SETTINGS.ownPackages),
+		ownPackages({ '@test/repo-rules': '1.0.0' }, depending('1.0.7'), TEST_SETTINGS.ownPackages),
 	).toStrictEqual([{ name: '@test/repo-rules', version: '1.0.0' }]);
 });
 

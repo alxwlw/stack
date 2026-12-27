@@ -4,14 +4,14 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { isSeq, parseDocument } from 'yaml';
 
-import type { Canon } from './canon.ts';
+import { type Canon, canonFor } from './canon.ts';
 import { check, plan, syncRepo } from './check.ts';
 import type { Exception } from './exceptions.ts';
 import type { Change } from './findings.ts';
 import { WORKSPACE_FILE } from './repo.ts';
 import { catalogRefsFiles, repoDir, testCanon, testRepo } from './testkit.ts';
 import { renderedWorkspace } from './testkit-render.ts';
-import { ACME_SETTINGS, rulesWithout, TEST_SETTINGS } from './testkit-sources.ts';
+import { ACME_SETTINGS, rulesWithout, TEST_SETTINGS, testSource } from './testkit-sources.ts';
 
 const KEY = 'minimumReleaseAgeExclude';
 
@@ -370,6 +370,16 @@ test.each(['@test/*', '@test/repo-rules'])(
 		expect(drift(text, transitive)).toStrictEqual([]);
 	},
 );
+
+test('точная зависимость канона получает запись в своей версии, а не в версии канона', () => {
+	const source = testSource({
+		manifest: { name: '@test/stack', version: '1.2.3', dependencies: { '@test/engine': '1.0.7' } },
+	});
+	const exact = canonFor(source, { profile: 'app', with: [], exceptions: [] });
+	expect(list(rendered(`packages:\n  - packages/*\n${AGE}`, exact))).toStrictEqual([
+		'@test/engine@1.0.7',
+	]);
+});
 
 test('находку для пакета вне каталога удерживает исключение catalog+name', () => {
 	const text = wsTransitive(AGE);

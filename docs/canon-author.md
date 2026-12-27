@@ -36,7 +36,8 @@ The command writes files into a new or empty directory. It installs, commits and
   makes it only for a public repository. A private canon needs `--registry` and a scoped package name; `create` then
   writes `publishConfig.registry`.
 - **Scope.** All of `@acme/…` counts as your own: the sync waits for each such dependency of your canon package at the
-  version of the canon. For one from another repository, put its own version into the `dev` catalog, or the sync blocks.
+  exact version written there, or at the version of the canon when the entry is not exact (a range, `workspace:`). For one
+  from another repository, write its exact version there or put it into the `dev` catalog, or the sync blocks.
 - **Scope of a private canon.** Its registry line in `.npmrc` takes the whole scope. GitHub Packages serves a scope only
   from repositories of the account of that name. `@alxwlw` is refused with `--registry`: the engine is on npm there.
 
