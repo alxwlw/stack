@@ -4,7 +4,15 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-import { fakeGuardrailRunner, put, repoRoot, ROOT, testEnv, withTmpRoot } from './testkit.ts';
+import {
+	fakeGuardrailRunner,
+	put,
+	repoRoot,
+	ROOT,
+	testEnv,
+	toolJson,
+	withTmpRoot,
+} from './testkit.ts';
 
 test('fakeGuardrailRunner: строка-функция получает cwd и env, журнал держит cwd и env, чужой вызов бросает', () => {
 	const seen: unknown[] = [];
@@ -52,6 +60,11 @@ test('testEnv: ключи GITHUB_* окружения процесса отбр�
 		if (prior === undefined) Reflect.deleteProperty(process.env, 'GITHUB_ACTIONS');
 		else process.env.GITHUB_ACTIONS = prior;
 	}
+});
+
+test('toolJson: stdout не JSON — ошибка с текстом разбора и контекстом запуска', () => {
+	const run = { status: 1, stdout: 'nope', stderr: '', ctx: 'run-context' };
+	expect(() => toolJson(run)).toThrow(/^stdout is not JSON: JSON Parse error[^\n]*\nrun-context$/);
 });
 
 describe('repoRoot', () => {
