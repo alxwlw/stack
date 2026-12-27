@@ -5,17 +5,21 @@ import { checkRepo, RULE_MODULES, syncRepo } from './check.ts';
 import type { RuleTable } from './rule.ts';
 import { RULE_NAMES, type RuleName, type RuleSettings } from './rule-settings.ts';
 import { catalogRefsFiles, repoDir, testCanon } from './testkit.ts';
-import { rulesOnly, rulesWithout, TEST_SETTINGS } from './testkit-sources.ts';
+import { rulesOnly, rulesWithout, TEST_RENOVATE_PRESET, TEST_SETTINGS } from './testkit-sources.ts';
 
 interface Sample {
 	/** Файлы репозитория, на которых правило даёт находку. */
 	files: Record<string, string>;
 	/** Поля канона сверх testCanon(), без которых правило молчит (каталоги, свои пакеты). */
 	canon?: Partial<Omit<Canon, 'settings'>>;
+	/** Параметры включённого правила сверх TEST_RULES: то, чего в каноне владельца нет. */
+	params?: RuleSettings;
 }
 
 const WORKSPACE_DEV = (catalog: string) =>
 	`packages:\n  - packages/*\n\ncatalogs:\n  dev:\n${catalog}`;
+
+const FORMER_PRESET = 'github>test/old//renovate/canon.json5#v1';
 
 // Record<RuleName, …>: имя правила без образца не компилируется.
 const SAMPLES: Record<RuleName, Sample> = {
@@ -44,7 +48,15 @@ const SAMPLES: Record<RuleName, Sample> = {
 		canon: { catalogs: { dev: { oxlint: '1.83.0' } } },
 	},
 	'engines-node': { files: { 'package.json': '{ "engines": { "node": "^24" } }' } },
-	'renovate-preset': { files: {} },
+	'renovate-preset': {
+		files: { 'renovate.json5': `{ extends: ['${FORMER_PRESET}'] }\n` },
+		params: {
+			'renovate-preset': {
+				preset: TEST_RENOVATE_PRESET,
+				moved: { [FORMER_PRESET]: TEST_RENOVATE_PRESET },
+			},
+		},
+	},
 	'dependabot-config': { files: { '.github/dependabot.yml': 'version: 2\n' } },
 	'canon-not-extended': {
 		files: { '.oxlintrc.json': '{}' },
@@ -71,7 +83,9 @@ const SAMPLES: Record<RuleName, Sample> = {
 
 function run(name: RuleName, rules: RuleSettings) {
 	const s = SAMPLES[name];
-	const canon = testCanon({ ...s.canon, settings: { ...TEST_SETTINGS, rules } });
+	const own = name in rules ? s.params : undefined;
+	const settings = { ...TEST_SETTINGS, rules: { ...rules, ...own } };
+	const canon = testCanon({ ...s.canon, settings });
 	return { dir: repoDir({ ...catalogRefsFiles(canon), ...s.files }), canon };
 }
 
@@ -90,12 +104,13 @@ test.each(RULE_NAMES)('%s: выключено — находок с его ко�
 // `satisfies` оставляет у записей свои типы: у записи без плана нет ключа `plan`, отсюда `in`.
 const PLANNED = RULE_NAMES.filter((n) => 'plan' in RULE_MODULES[n]);
 
-test('правила с планом — release-age, release-age-exclude, package-manager, catalog-source, moon-default-branch, toolchain-pin, action-input-pin', () => {
+test('правила с планом — release-age, release-age-exclude, package-manager, catalog-source, renovate-preset, moon-default-branch, toolchain-pin, action-input-pin', () => {
 	expect(PLANNED).toStrictEqual([
 		'release-age',
 		'release-age-exclude',
 		'package-manager',
 		'catalog-source',
+		'renovate-preset',
 		'moon-default-branch',
 		'toolchain-pin',
 		'action-input-pin',
