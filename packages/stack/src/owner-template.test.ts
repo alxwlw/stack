@@ -9,6 +9,7 @@ import {
 	readdirSync,
 	readFileSync,
 	symlinkSync,
+	writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
@@ -71,12 +72,21 @@ function snapshot(dir: string): Record<string, string> {
 }
 
 type Job = {
+	needs?: string;
+	if?: string;
 	uses?: string;
 	permissions?: Perms;
 	with?: Record<string, unknown>;
+	secrets?: Record<string, unknown>;
 	steps?: (WorkflowStep & { uses?: string; name?: string })[];
 };
-type Workflow = { permissions?: Perms; jobs: Record<string, Job> };
+type Workflow = {
+	name?: string;
+	on?: unknown;
+	permissions?: Perms;
+	concurrency?: unknown;
+	jobs: Record<string, Job>;
+};
 
 describe.each<['public' | 'closed', string | undefined]>([
 	['public', undefined],
@@ -214,16 +224,174 @@ describe.each<['public' | 'closed', string | undefined]>([
 		}
 	});
 
-	test('право публикации — только у джоба публикации, проверки стоят до него', () => {
-		const { permissions, jobs } = workflow('.github/workflows/publish.yml');
-		expect(permissions).toStrictEqual({ contents: 'read' });
-		expect(jobs['checks']).toStrictEqual({ uses: './.github/workflows/ci.yml' });
-		expect(jobs['publish']).toMatchObject({
-			needs: 'checks',
-			permissions:
-				kind === 'public'
-					? { contents: 'read', 'id-token': 'write' }
-					: { contents: 'read', packages: 'write' },
+	test('право публикации — только у джоба публикации, остальным — чтение', () => {
+		const rights = Object.fromEntries(
+			workflows.map((path) => {
+				const { permissions, jobs } = workflow(path);
+				const own = Object.entries(jobs).map(([name, job]) => [name, job.permissions]);
+				return [path, { top: permissions, jobs: Object.fromEntries(own) as unknown }];
+			}),
+		);
+		const top = { contents: 'read' };
+		const publish =
+			kind === 'public'
+				? { contents: 'read', 'id-token': 'write' }
+				: { contents: 'read', packages: 'write' };
+		expect(rights).toStrictEqual({
+			'.github/workflows/ci.yml': { top, jobs: { ci: undefined } },
+			'.github/workflows/publish.yml': { top, jobs: { checks: undefined, publish } },
+			'.github/workflows/rollout.yml': { top, jobs: { dispatch: undefined } },
+			[`${CANON_FILES}acme-check.yml`]: { top, jobs: { check: undefined } },
+			[`${CANON_FILES}acme-sync.yml`]: { top, jobs: { sync: undefined } },
+		});
+	});
+
+	// Договор вызова сверяет имена входов и секретов; когда workflow запускается и что в них передаёт — здесь, целиком.
+	describe('проводка workflow', () => {
+		const wiring = (path: string) => {
+			const { on, concurrency, jobs } = workflow(path);
+			return { on, concurrency, jobs };
+		};
+		const PRODUCT = 'alxwlw/stack/.github/workflows';
+		const closed = registry === undefined ? {} : { registry, 'registry-scope': '@acme' };
+		const readToken =
+			registry === undefined ? {} : { 'registry-token': '${{ secrets.ACME_REGISTRY_TOKEN }}' };
+		const bot = {
+			'app-id': '${{ secrets.ACME_BOT_APP_ID }}',
+			'app-private-key': '${{ secrets.ACME_BOT_PRIVATE_KEY }}',
+		};
+		// PR отменяет свой прежний прогон, push — нет.
+		const perRun = {
+			group:
+				"${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}",
+			'cancel-in-progress': "${{ github.event_name == 'pull_request' }}",
+		};
+
+		test('ci.yml: PR, push в main и вызов из publish.yml; шаг проверяет канон на пустом репозитории', () => {
+			const { on, concurrency, jobs } = wiring('.github/workflows/ci.yml');
+			expect(on).toStrictEqual({
+				pull_request: null,
+				push: { branches: ['main'] },
+				workflow_call: null,
+			});
+			expect(concurrency).toStrictEqual(perRun);
+			expect(jobs['ci']?.steps?.map((s) => s.run)).toStrictEqual([
+				undefined,
+				undefined,
+				'pnpm exec stack-engine schema --check',
+				[
+					'repo="$(mktemp -d)"',
+					`echo '{ "name": "consumer", "private": true }' > "$repo/package.json"`,
+					'bun packages/canon/src/cli.mjs init --profile node --repo "$repo"',
+					'bun packages/canon/src/cli.mjs sync --repo "$repo"',
+					'bun packages/canon/src/cli.mjs check --repo "$repo"',
+					'',
+				].join('\n'),
+			]);
+		});
+
+		test('publish.yml: по тегу версии, после проверок', () => {
+			expect(wiring('.github/workflows/publish.yml')).toStrictEqual({
+				on: { push: { tags: ['v[0-9]*.[0-9]*.[0-9]*'] } },
+				concurrency: {
+					group: '${{ github.workflow }}-${{ github.ref }}',
+					'cancel-in-progress': false,
+				},
+				jobs: {
+					checks: { uses: './.github/workflows/ci.yml' },
+					publish:
+						registry === undefined
+							? {
+									needs: 'checks',
+									permissions: { contents: 'read', 'id-token': 'write' },
+									uses: `${PRODUCT}/canon-publish.yml@v1`,
+								}
+							: {
+									needs: 'checks',
+									permissions: { contents: 'read', packages: 'write' },
+									uses: `${PRODUCT}/canon-publish-registry.yml@v1`,
+									with: closed,
+									secrets: { 'registry-token': '${{ secrets.ACME_PUBLISH_TOKEN }}' },
+								},
+				},
+			});
+		});
+
+		test('rollout.yml: после удачного publish и руками, версия из входа или из имени тега', () => {
+			const version = '${{ inputs.version || github.event.workflow_run.head_branch }}';
+			expect(wiring('.github/workflows/rollout.yml')).toStrictEqual({
+				on: {
+					workflow_run: { workflows: ['publish'], types: ['completed'] },
+					workflow_dispatch: {
+						inputs: {
+							version: {
+								description: 'released version to send again, the name of its tag (v1.2.3)',
+								type: 'string',
+								required: true,
+							},
+						},
+					},
+				},
+				concurrency: {
+					group: `\${{ github.workflow }}-${version}`,
+					'cancel-in-progress': false,
+				},
+				jobs: {
+					dispatch: {
+						if: "github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'",
+						uses: `${PRODUCT}/canon-rollout.yml@v1`,
+						with: {
+							version,
+							'wave-size': '${{ vars.ROLLOUT_WAVE_SIZE }}',
+							'wave-pause-minutes': '${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}',
+						},
+						secrets: bot,
+					},
+				},
+			});
+			// workflow_run узнаёт publish.yml по имени.
+			expect(workflow('.github/workflows/publish.yml').name).toBe('publish');
+		});
+
+		test('check у потребителя: пакет, команда и файл настроек канона; закрытый — с реестром и токеном чтения', () => {
+			expect(wiring(`${CANON_FILES}acme-check.yml`)).toStrictEqual({
+				on: { pull_request: null, push: { branches: ['main'] } },
+				concurrency: perRun,
+				jobs: {
+					check: {
+						uses: `${PRODUCT}/check.yml@v1`,
+						with: { package: '@acme/canon', command: 'acme', config: '.acme.jsonc', ...closed },
+						...(registry === undefined ? {} : { secrets: readToken }),
+					},
+				},
+			});
+		});
+
+		test('sync у потребителя: версия из запуска, ключи бота; закрытый — с реестром и токеном чтения', () => {
+			expect(wiring(`${CANON_FILES}acme-sync.yml`)).toStrictEqual({
+				on: {
+					workflow_dispatch: {
+						inputs: {
+							version: {
+								description: 'released version of the canon, 1.2.3',
+								type: 'string',
+								required: true,
+							},
+						},
+					},
+				},
+				concurrency: {
+					group: '${{ github.workflow }}-${{ github.run_id }}',
+					'cancel-in-progress': false,
+				},
+				jobs: {
+					sync: {
+						uses: `${PRODUCT}/sync.yml@v1`,
+						with: { version: '${{ inputs.version }}', package: '@acme/canon', ...closed },
+						secrets: { ...bot, ...readToken },
+					},
+				},
+			});
 		});
 	});
 
@@ -286,6 +454,37 @@ describe.each<['public' | 'closed', string | undefined]>([
 			const consumers = used('acme');
 			expect(new Set(consumers)).toStrictEqual(new Set(['sync', 'check', 'init']));
 			expect(consumers.filter((name) => !Object.hasOwn(COMMANDS, name))).toStrictEqual([]);
+		});
+
+		// Без каталога `pnpm add` пишет диапазон, и первый же check красный (inline-version).
+		test('подключение: пакет встаёт в каталог dev, оба условия названы до команды', () => {
+			const add = '\npnpm add -D --save-catalog-name=dev @acme/canon\n';
+			expect(readme).toContain(add);
+			const before = readme.slice(readme.indexOf('Connect a repository'), readme.indexOf(add));
+			expect(before).toContain('pnpm 10.12.1 or later');
+			// Свежий выпуск pnpm не ставит: своё правило репозитория или переход с pnpm 10 на пин канона.
+			const words = before.replaceAll('\n', ' ');
+			expect(words).toContain('sets `minimumReleaseAge`, or it is still on pnpm 10,');
+			expect(words).toContain("add `'@acme/canon'` to `minimumReleaseAgeExclude`");
+		});
+
+		test.each([
+			['без перевода строки в конце', 'engine-strict=true'],
+			['с переводом строки', 'engine-strict=true\n'],
+			['пустой', ''],
+		])('подключение: область встаёт в .npmrc своей строкой, файл %s', (_name, before) => {
+			const commands = readme.split('\n').filter((line) => line.endsWith('>> .npmrc'));
+			expect(commands).toHaveLength(registry === undefined ? 0 : 1);
+			if (registry === undefined) return;
+			const dir = mkdtempSync(join(tmpdir(), 'stack-template-npmrc-'));
+			writeFileSync(join(dir, '.npmrc'), before);
+			expect(runStep({ run: commands[0] ?? '' }, { env: testEnv(), cwd: dir }).status).toBe(0);
+			const npmrc = readFileSync(join(dir, '.npmrc'), 'utf8');
+			expect(npmrc.split('\n').filter((line) => line !== '')).toStrictEqual([
+				...before.split('\n').filter((line) => line !== ''),
+				`@acme:registry=https://${registry}`,
+			]);
+			expect(parseNpmrc(npmrc, {}).scopeRegistry('@acme/canon')).toBe(`https://${registry}`);
 		});
 
 		test('назван каждый секрет, который читают workflow', () => {

@@ -25,7 +25,10 @@ export interface CreateOptions {
 const TEMPLATE = fileURLToPath(new URL('../template/', import.meta.url));
 const CANON = 'packages/canon';
 
-const REPO_NAME = /^[A-Za-z0-9][\w-]*\/(?!\.{1,2}$)[\w.-]+$/;
+// Not the address of a clone: gh cuts `.git` off, `repository.url` of the package would keep it, and npm compares them.
+const REPO_NAME = /^[a-z0-9][\w-]*\/(?!\.{1,2}$)[\w.-]+(?<!\.git)$/i;
+// The README fills in `<command>-canon-bot` as the name of the App, and GitHub allows it 34 characters.
+const MAX_COMMAND = 34 - '-canon-bot'.length;
 // What the setup action accepts as its input `registry`.
 const REGISTRY = /^[A-Za-z0-9.-]+(:[0-9]+)?(\/[A-Za-z0-9._~-]+)*$/;
 const GITHUB_PACKAGES = 'npm.pkg.github.com';
@@ -49,6 +52,13 @@ export function checkCreateOptions(o: CreateOptions): void {
 			o.command,
 		);
 	}
+	if (o.command.length > MAX_COMMAND) {
+		refuse(
+			'command',
+			`at most ${MAX_COMMAND} characters (GitHub allows 34 in the name of the App, <command>-canon-bot)`,
+			o.command,
+		);
+	}
 	if (`${secretPrefix(o.command)}_`.startsWith('GITHUB_')) {
 		refuse(
 			'command',
@@ -57,7 +67,7 @@ export function checkCreateOptions(o: CreateOptions): void {
 		);
 	}
 	if (!REPO_NAME.test(o.repo)) {
-		refuse('repo', 'a GitHub repository such as acme/canon', o.repo);
+		refuse('repo', 'a GitHub repository such as acme/canon, without .git at the end', o.repo);
 	}
 	if (o.registry === undefined) return;
 	if (!REGISTRY.test(o.registry)) {
@@ -69,6 +79,12 @@ export function checkCreateOptions(o: CreateOptions): void {
 	}
 	const scope = scopeOf(o.package);
 	if (scope === undefined) usage('--registry needs a scoped package name such as @acme/canon');
+	// The registry of a scope serves all of it, and the engine is not there.
+	if (scope === scopeOf(o.engine.name)) {
+		usage(
+			`--registry cannot take ${scope}: the engine of the canon, ${o.engine.name}, is on npm in that scope, and consumers would look for it in ${o.registry}`,
+		);
+	}
 	const [host = ''] = o.registry.toLowerCase().split(/[:/]/);
 	if (host === GITHUB_PACKAGES && `@${ownerOf(o.repo).toLowerCase()}` !== scope) {
 		usage(

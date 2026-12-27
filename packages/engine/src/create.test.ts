@@ -19,7 +19,8 @@ import { createCanon, render } from './create.ts';
 import { npmRegistry } from './release.ts';
 import { githubApi } from './rollout.ts';
 
-const ENGINE = { name: '@acme/engine', version: '7.8.9' };
+// Область движка — не область канона: закрытый канон в области движка не создаётся.
+const ENGINE = { name: '@tools/engine', version: '7.8.9' };
 
 async function run(cwd: string, ...argv: string[]) {
 	const out: string[] = [];
@@ -72,7 +73,9 @@ describe('отказ: код 2, одна строка, каталог не со�
 	const PACKAGE = 'an npm package name such as @acme/canon';
 	const COMMAND = 'lower-case letters, digits and single hyphens, starting with a letter';
 	const SECRET = 'a name GitHub allows in secrets (they cannot start with GITHUB_)';
-	const REPO = 'a GitHub repository such as acme/canon';
+	const LENGTH =
+		'at most 24 characters (GitHub allows 34 in the name of the App, <command>-canon-bot)';
+	const REPO = 'a GitHub repository such as acme/canon, without .git at the end';
 	const REGISTRY = 'a host without a scheme and a trailing /, such as npm.pkg.github.com';
 	test.each<[Flags, string, string]>([
 		[{ package: '@acme/' }, 'package', PACKAGE],
@@ -81,6 +84,8 @@ describe('отказ: код 2, одна строка, каталог не со�
 		[{ package: 'canon\nx' }, 'package', PACKAGE],
 		[{ command: 'Acme' }, 'command', COMMAND],
 		[{ command: "a'b" }, 'command', COMMAND],
+		[{ command: 'a'.repeat(25) }, 'command', LENGTH],
+		[{ command: 'a'.repeat(300) }, 'command', LENGTH],
 		[{ command: 'github' }, 'command', SECRET],
 		[{ command: 'github-canon' }, 'command', SECRET],
 		[{ repo: 'acme' }, 'repo', REPO],
@@ -89,6 +94,9 @@ describe('отказ: код 2, одна строка, каталог не со�
 		[{ repo: 'acme/.' }, 'repo', REPO],
 		[{ repo: '_acme/canon' }, 'repo', REPO],
 		[{ repo: 'acme/ca"non' }, 'repo', REPO],
+		// Адрес клона: gh отбросил бы `.git`, а repository.url пакета — нет, и npm отверг бы выпуск.
+		[{ repo: 'acme/canon.git' }, 'repo', REPO],
+		[{ repo: 'acme/canon.GIT' }, 'repo', REPO],
 		[{ registry: 'https://x' }, 'registry', REGISTRY],
 		[{ registry: 'x/' }, 'registry', REGISTRY],
 		[{ registry: "x' y" }, 'registry', REGISTRY],
@@ -113,6 +121,13 @@ describe('отказ: код 2, одна строка, каталог не со�
 			);
 		},
 	);
+
+	test('--registry и пакет в области движка: потребитель искал бы движок в закрытом реестре', async () => {
+		const args = argv({ package: '@tools/canon', registry: 'npm.example.com' });
+		expect(await refusal(...args)).toBe(
+			'--registry cannot take @tools: the engine of the canon, @tools/engine, is on npm in that scope, and consumers would look for it in npm.example.com',
+		);
+	});
 
 	test('каталог непустой или не каталог: назван путь, содержимое прежнее', async () => {
 		const cwd = fresh();
@@ -152,6 +167,9 @@ describe('принимается', () => {
 		['команда, которая только начинается с github', { command: 'githubber' }],
 		['имя пакета без области', { package: 'acme-canon' }],
 		['репозиторий .github', { repo: 'acme/.github' }],
+		['.git внутри имени репозитория', { repo: 'acme/canon.git-mirror' }],
+		['команда из 24 букв', { command: 'a'.repeat(24) }],
+		['публичный канон в области движка', { package: '@tools/canon' }],
 	])('%s', async (_name, flags) => {
 		const cwd = fresh();
 		const { code, err } = await run(cwd, 'new', ...argv(flags));
@@ -251,7 +269,7 @@ describe.each<[string, string | undefined]>([
 			},
 		});
 		const { dependencies, publishConfig } = readJson(dir, 'packages/canon/package.json');
-		expect(dependencies).toStrictEqual({ '@acme/engine': '7.8.9' });
+		expect(dependencies).toStrictEqual({ '@tools/engine': '7.8.9' });
 		expect(publishConfig).toStrictEqual(
 			registry === undefined
 				? { access: 'public', provenance: true }
@@ -259,10 +277,10 @@ describe.each<[string, string | undefined]>([
 		);
 		expect(readJson(dir, 'package.json')).toMatchObject({
 			private: true,
-			devDependencies: { '@acme/engine': '7.8.9' },
+			devDependencies: { '@tools/engine': '7.8.9' },
 		});
 		expect(read(dir, 'packages/canon/src/cli.mjs')).toBe(
-			"#!/usr/bin/env node\nimport { start } from '@acme/engine/start';\n\nawait start(new URL('..', import.meta.url));\n",
+			"#!/usr/bin/env node\nimport { start } from '@tools/engine/start';\n\nawait start(new URL('..', import.meta.url));\n",
 		);
 	});
 

@@ -62,8 +62,8 @@ For a later release run `pnpm exec stack-engine version 0.2.0`, commit and push 
 
 ## 4. Connect a repository
 
-A repository of `__OWNER__` with a `package.json` and pnpm; below it is `__OWNER__/app`. Install the bot on it (**Install
-App** on the page of the App) and give it the secrets, still from this directory:
+A repository of `__OWNER__` with a `package.json` and pnpm 10.12.1 or later; below it is `__OWNER__/app`. Install the bot
+on it (**Install App** on the page of the App) and give it the secrets, still from this directory:
 
 ```bash
 gh secret set __PREFIX___BOT_APP_ID --repo __OWNER__/app
@@ -79,10 +79,12 @@ can read `__REPO__`. Your own machine needs one too, as a line of `~/.npmrc`:
 //__REGISTRY__/:_authToken=<token>
 ```
 
-Then, in the root of `__OWNER__/app`:
+The release is minutes old. If `pnpm-workspace.yaml` of `__OWNER__/app` sets `minimumReleaseAge`, or it is still on pnpm
+10, first add `'__PACKAGE__'` to `minimumReleaseAgeExclude` in that file: pnpm refuses the package otherwise. Then, in the
+root of `__OWNER__/app`:
 
 ```bash
-echo '__SCOPE__:registry=https://__REGISTRY__' >> .npmrc
+printf '\n__SCOPE__:registry=https://__REGISTRY__\n' >> .npmrc
 pnpm add -D --save-catalog-name=dev __PACKAGE__
 pnpm exec __COMMAND__ init --profile node
 pnpm exec __COMMAND__ sync

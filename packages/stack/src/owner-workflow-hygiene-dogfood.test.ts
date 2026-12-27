@@ -145,11 +145,18 @@ describe('excess: уровни прав', () => {
 	test('пустые permissions: у вызывающего нет ничего, в read-all — все четырнадцать прав', () => {
 		expect(excess(null, { contents: 'read' })).toStrictEqual(['contents']);
 		expect(excess({}, 'read-all')).toHaveLength(14);
+		// none не просит ничего.
+		expect(excess({}, { packages: 'none' })).toStrictEqual([]);
 	});
 });
 
 test('permissionRequests: верхние permissions workflow; джобы без своих прав в список не входят', () => {
 	expect(permissionRequests('canon-publish.yml')).toStrictEqual([
+		{ contents: 'read', 'id-token': 'write' },
+	]);
+	// Права джоба идут за верхними.
+	expect(permissionRequests('publish.yml')).toStrictEqual([
+		{ contents: 'read' },
 		{ contents: 'read', 'id-token': 'write' },
 	]);
 });
