@@ -4,7 +4,8 @@ A canon is a set of config files, CI workflows and pinned versions that a family
 `stack-engine create` writes a repository for your canon. Its `README.md` lists the steps up to the first connected
 repository. This guide does not repeat them. It explains the choices behind them and covers what comes later.
 
-The examples use the package `@acme/canon`, the command `acme` and the repository `acme/canon`.
+The examples use the package `@acme/canon`, the command `acme` and the repository `acme/canon`. In file names, `<command>`
+stands for your command.
 
 ## What you get
 
@@ -35,7 +36,7 @@ bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme
 
 The command writes files into a new or empty directory. It installs, commits and sends nothing.
 
-- **Command.** Choose it once. The config file (`.acme.jsonc`), the workflow files, the branches of the pull requests and
+- **Command.** Choose it once. The config file (`.<command>.jsonc`), the workflow files, the branches of the pull requests and
   the names of the secrets (`ACME_…`) come from it. It has at most 23 characters.
 - **Public or private.** A public canon goes to npm with provenance, a record of where the package was built. npm
   makes it only for a public repository. A private canon needs `--registry` and a scoped package name.
@@ -45,7 +46,7 @@ The command writes files into a new or empty directory. It installs, commits and
 - **`publishConfig.registry`.** `create` writes it for a private canon only. Never add it to a public one, not even with
   the address of npm: the release then publishes without provenance and without public access.
 
-`packages/canon/schema.json` is written by `stack-engine schema` and compared byte for byte in CI: keep it out of your formatter.
+`schema.json` of your canon package is written by `stack-engine schema` and compared byte for byte in CI: keep it out of your formatter.
 
 ## The bot
 
@@ -53,14 +54,14 @@ The pull requests come from a GitHub App of your own. It needs write access to:
 
 | Permission    | What it is used for                              |
 | ------------- | ------------------------------------------------ |
-| Actions       | the rollout starts `acme-sync.yml`               |
+| Actions       | the rollout starts `<command>-sync.yml`          |
 | Contents      | the sync pushes its branch                       |
 | Pull requests | the sync opens the new one and closes older ones |
 | Workflows     | the canon ships workflow files                   |
 
 **One account or several.** An App that is not public can be installed only on the account that owns it. If your
 repositories live in several organizations, set `public=true` in the link of the README, or make the App public in its
-settings later. Then anyone can install it. A rollout still calls only repositories where `acme-sync.yml` is active.
+settings later. Then anyone can install it. A rollout still calls only repositories where `<command>-sync.yml` is active.
 
 **Where the key is.** The private key is a secret of the canon repository (for the rollout) and of every connected
 repository (for the sync). Whoever can push a workflow to one of them can read it. With the key they can act as the bot
@@ -103,7 +104,7 @@ Follow the README. Two points behind its commands:
   machine, so that it is not committed.
 - `--save-catalog-name=dev` puts the version into the catalog. A plain range would turn the first check red.
 
-A repository takes part in rollouts when the bot is installed on it and `acme-sync.yml` is on its default branch. Its
+A repository takes part in rollouts when the bot is installed on it and `<command>-sync.yml` is on its default branch. Its
 secrets must be set, or the sync run fails.
 
 To finish something after a version change, such as regenerating a file, add a script `acme:post-sync` to the root
@@ -123,7 +124,7 @@ minimumReleaseAgeExclude:
 
 ## Rollouts
 
-The `rollout` workflow starts `acme-sync.yml` in the connected repositories in waves: 4 at a time, 15 minutes apart.
+The `rollout` workflow starts `<command>-sync.yml` in the connected repositories in waves: 4 at a time, 15 minutes apart.
 Change that with repository variables of the canon:
 
 ```bash
@@ -166,8 +167,8 @@ add a second profile. Here it is called `infra`.
 
 1. In `packages/canon/canon/settings.json` set `"profiles": ["node", "infra"]`.
 2. In `manifest.json` add `"infra"` to `appliesTo` of `files/editorconfig`, `files/prototools` and
-   `files/acme-sync.yml`. Keep the Node and pnpm pins in `prototools`: the rules of your canon need them in every profile.
-3. Copy `files/acme-check.yml` to `files/acme-check-infra.yml` and add one input to the copy:
+   `files/<command>-sync.yml`. Keep the Node and pnpm pins in `prototools`: the rules of your canon need them in every profile.
+3. Copy `files/<command>-check.yml` to `files/<command>-check-infra.yml` and add one input to the copy:
 
    ```yaml
    with:
@@ -178,8 +179,8 @@ add a second profile. Here it is called `infra`.
 
    ```json
    {
-   	"src": "files/acme-check-infra.yml",
-   	"dest": ".github/workflows/acme-check.yml",
+   	"src": "files/<command>-check-infra.yml",
+   	"dest": ".github/workflows/<command>-check.yml",
    	"appliesTo": ["infra"]
    }
    ```
@@ -222,7 +223,7 @@ git grep -n 'alxwlw/stack/.github/.*@v1'
 ```
 
 They are in `.github/workflows` (`ci.yml`, `publish.yml`, `rollout.yml`) and in `packages/canon/canon/files`
-(`acme-check.yml`, `acme-sync.yml`). The second group reaches connected repositories with your next release.
+(`<command>-check.yml`, `<command>-sync.yml`). The second group reaches connected repositories with your next release.
 
 What the pin does not cover: `check.yml` and `sync.yml` call the setup action of `alxwlw/stack` at `@v1` themselves. In
 `sync.yml` that step runs in the job that holds the token of the bot. The publish and rollout workflows take their
