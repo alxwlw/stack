@@ -268,6 +268,7 @@ describe('джобы reusable workflow', () => {
 			'${{ secrets.registry-token }}',
 			'${{ steps.diff.outputs.changed }}',
 			'${{ inputs.registry }}',
+			'${{ inputs.registry-scope }}',
 			'${{ inputs.command }}',
 			'${{ inputs.command }}',
 			'${{ runner.temp }}',
@@ -286,7 +287,10 @@ describe('джобы reusable workflow', () => {
 			'collect what the hook changed',
 			'actions/upload-artifact@v7',
 		]);
-		expect(compute.steps[1]?.with).toStrictEqual({ registry: '${{ inputs.registry }}' });
+		expect(compute.steps[1]?.with).toStrictEqual({
+			registry: '${{ inputs.registry }}',
+			'registry-scope': '${{ inputs.registry-scope }}',
+		});
 		expect(diffStep.id).toBe('diff');
 		expect(compute.outputs).toStrictEqual({ changed: '${{ steps.diff.outputs.changed }}' });
 		const upload = compute.steps[4];

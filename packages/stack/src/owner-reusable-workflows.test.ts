@@ -217,13 +217,14 @@ test.each([
 	['check.yml', 'registry-scope', ''],
 	['sync.yml', 'package', '@alxwlw/stack'],
 	['sync.yml', 'registry-scope', ''],
+	['renovate-post-sync.yml', 'registry-scope', ''],
 ])('%s: вход %s — строка с умолчанием "%s"', (file, input, value) => {
 	const declared = canonWf(file).on.workflow_call.inputs[input];
 	expect(declared).toMatchObject({ type: 'string', default: value });
 	expect(declared).toHaveProperty('description');
 });
 
-test.each(['check.yml', 'sync.yml'])(
+test.each(['check.yml', 'sync.yml', 'renovate-post-sync.yml'])(
 	'%s: setup получает registry-scope самого workflow, в run нет выражений',
 	(file) => {
 		const steps = Object.values(canonWf(file).jobs).flatMap((j) => j.steps);

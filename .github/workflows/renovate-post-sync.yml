@@ -10,6 +10,10 @@ on:
         description: command of the canon; the hook is the root package.json script <command>:post-sync
         type: string
         default: stack
+      registry-scope:
+        description: scope whose packages live in the private registry (@acme); needed together with the registry input
+        type: string
+        default: ''
     secrets:
       app-id:
         description: ID of the GitHub App in whose name the hook's commit is pushed; without it the push fails
@@ -46,6 +50,7 @@ jobs:
       - uses: alxwlw/stack/.github/actions/setup@v1
         with:
           registry: ${{ inputs.registry }}
+          registry-scope: ${{ inputs.registry-scope }}
       - name: run the ${{ inputs.command }}:post-sync hook
         env:
           HOOK: ${{ inputs.command }}:post-sync

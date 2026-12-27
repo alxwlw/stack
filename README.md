@@ -1235,13 +1235,13 @@ npmrc of the job.
 
 The reusable workflows `check.yml`, `gates.yml`, `sync.yml`, `renovate.yml` and `renovate-post-sync.yml` pass this through: each takes an
 optional `registry` input (host without scheme, default empty) and an optional `registry-token`
-secret. With `registry` empty no npmrc is written. `check.yml` and `sync.yml` also take an
+secret. With `registry` empty no npmrc is written. `check.yml`, `sync.yml` and `renovate-post-sync.yml` also take an
 optional `registry-scope` (with `registry`), which they hand to the setup action. The canon files
 synced into a consumer (all but the check workflow of the `infra` profile) wire them to the repository
 variable `STACK_REGISTRY` and the secret `STACK_REGISTRY_TOKEN`, so a repo opts in by setting those two (for `acme/app`: variable
 `STACK_REGISTRY=npm.pkg.github.com`, secret `STACK_REGISTRY_TOKEN`). No canon file calls `gates.yml`: your own caller passes
 `registry` and `registry-token` itself. `check.yml`, `gates.yml`, `sync.yml` and `renovate-post-sync.yml` call
-the action with `registry` (`check.yml` and `sync.yml` with `registry-scope` too) and set
+the action with `registry` (all but `gates.yml` with `registry-scope` too) and set
 `STACK_REGISTRY_TOKEN` in the job env from the `registry-token` secret. `renovate.yml` also gives Renovate an npm host rule for that host and token.
 
 The five canon workflow files that `stack sync` writes into a consumer (two check variants, the sync, the
@@ -1266,12 +1266,12 @@ With the `guardrails` group, `stack check` takes the binaries from these variabl
 name it, and their defaults are
 the values of `@alxwlw/stack`. How to create and release such a canon: [Your own canon](docs/canon-author.md).
 
-| Input            | Workflow                              | Default         | What it is                                                                                                                                                        |
-| ---------------- | ------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `package`        | `check.yml`, `sync.yml`               | `@alxwlw/stack` | the canon package `bunx` runs: `check` in a repository without pnpm, `sync-pr` in the sync                                                                        |
-| `command`        | `check.yml`, `renovate-post-sync.yml` | `stack`         | the command of the canon: run by `pnpm exec` in a repository with a pnpm workspace (`check.yml`); names the `<command>:post-sync` hook (`renovate-post-sync.yml`) |
-| `config`         | `check.yml`                           | `.stack.jsonc`  | the config file of the canon; its groups decide whether the history is fetched                                                                                    |
-| `registry-scope` | `check.yml`, `sync.yml`               | empty           | the scope of the canon package when it lives in the private registry; needed together with `registry`                                                             |
+| Input            | Workflow                                          | Default         | What it is                                                                                                                                                        |
+| ---------------- | ------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package`        | `check.yml`, `sync.yml`                           | `@alxwlw/stack` | the canon package `bunx` runs: `check` in a repository without pnpm, `sync-pr` in the sync                                                                        |
+| `command`        | `check.yml`, `renovate-post-sync.yml`             | `stack`         | the command of the canon: run by `pnpm exec` in a repository with a pnpm workspace (`check.yml`); names the `<command>:post-sync` hook (`renovate-post-sync.yml`) |
+| `config`         | `check.yml`                                       | `.stack.jsonc`  | the config file of the canon; its groups decide whether the history is fetched                                                                                    |
+| `registry-scope` | `check.yml`, `sync.yml`, `renovate-post-sync.yml` | empty           | the scope of the canon package when it lives in the private registry; needed together with `registry`                                                             |
 
 For a canon published as `@acme/canon` with the command `acme` in GitHub Packages:
 
