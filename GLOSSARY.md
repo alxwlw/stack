@@ -18,6 +18,10 @@ _Avoid_: core, runtime, framework
 The package that carries a canon: `canon/` (files, catalogs, bundles, the manifest, the **Canon settings**), `schema.json` and the entry of the command, which calls the engine's `start` with its own directory (`packages/stack/src/cli.mjs`). `@alxwlw/stack` is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
 _Avoid_: preset package, config package
 
+**Canon repository**:
+The repository a canon is developed and released from: its **Canon package** under `packages/*` and the workflows that check, publish and roll it out. `stack-engine create` writes one (`packages/engine/src/create.ts`, `packages/engine/template/`); the owner's is this repository. [The author's guide](docs/canon-author.md) covers it.
+_Avoid_: canon (the files themselves), fork
+
 **Consumer**:
 A repository that adopts the canon and is kept in line with it by `stack sync` and `stack check` (for example `acme/app`). It states how in its `.stack.jsonc` (`readStackConfig`, `packages/engine/src/config.ts`). Loaded once per command as a value by `loadRepo` (`packages/engine/src/repo.ts`): the content of the files it could read, and which paths exist. An unreadable or unparsable `package.json` (root or nested), `pnpm-workspace.yaml`, Renovate config, moon's toolchain or workspace config, or **Peer baseline** becomes exactly one `unreadable-file` finding; the rules are pure functions of that value and the canon. The shape of that file is declared once, by `CONFIG_KEYS`, the profiles of the canon's settings, `EXCEPTION_SHAPES` and the canon's group names (`knownGroups`): `readStackConfig` rejects any other key or shape, `canonFor` rejects an unknown group, and `packages/stack/schema.json` must equal what `stackConfigSchema` builds from them.
 _Avoid_: client, downstream, target repo
@@ -151,7 +155,7 @@ The single version number shared by the five packages (`@alxwlw/stack`, `@alxwlw
 _Avoid_: unified version, monorepo version
 
 **Floating major tag**:
-The git tag `v1`, moved to the latest `v1.x.y` release so consumers can pin the reusable workflows, the setup action, the sidecar action and the Renovate presets to a major. Referenced as `@v1` by the canon workflow files (which call `check.yml`, `sync.yml`, `renovate.yml` and `renovate-post-sync.yml`), by the workflow of a consumer that calls `gates.yml` or the sidecar action, and by `check.yml`, `gates.yml`, `sync.yml` and `renovate-post-sync.yml` themselves (which call the setup action), and as `#v1` in the paths of the Renovate presets.
+The git tag `v1`, moved to the latest `v1.x.y` release so consumers can pin the reusable workflows, the setup action, the sidecar action and the Renovate presets to a major. Referenced as `@v1` by the canon workflow files (which call `check.yml`, `sync.yml`, `renovate.yml` and `renovate-post-sync.yml`), by the workflow of a consumer that calls `gates.yml` or the sidecar action, by a **Canon repository** written by `stack-engine create` (its `ci.yml`, `publish.yml` and `rollout.yml` call the setup action, `canon-publish.yml` or `canon-publish-registry.yml`, and `canon-rollout.yml`; the check and sync files of its canon call `check.yml` and `sync.yml`), and by `check.yml`, `gates.yml`, `sync.yml` and `renovate-post-sync.yml` themselves (which call the setup action), and as `#v1` in the paths of the Renovate presets.
 _Avoid_: latest tag, alias tag
 
 **Rollout**:

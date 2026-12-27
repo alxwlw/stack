@@ -48,6 +48,8 @@ Released in lockstep — all five always share one version number.
 `@alxwlw/oxlint-config` and `@alxwlw/tsconfig` also work standalone — see each package's own README.
 `@alxwlw/stack` is what wires all of it into a repo and keeps it there.
 
+To make a canon of your own, read [Your own canon](docs/canon-author.md).
+
 ## Quick start
 
 ```bash
@@ -1255,7 +1257,7 @@ With the `guardrails` group, `stack check` takes the binaries from these variabl
 
 `check.yml`, `sync.yml` and `renovate-post-sync.yml` serve any canon package built on the engine. These inputs
 name it, and their defaults are
-the values of `@alxwlw/stack`:
+the values of `@alxwlw/stack`. How to create and release such a canon: [Your own canon](docs/canon-author.md).
 
 | Input            | Workflow                              | Default         | What it is                                                                                                                                                        |
 | ---------------- | ------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

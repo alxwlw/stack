@@ -96,3 +96,6 @@ In the root of a pnpm workspace `pnpm add` also takes `-w`. Commit the result an
 then on `__COMMAND__-check.yml` guards the repository, and the next release opens a pull request in it.
 
 Delete `bot.pem` when you are done. GitHub makes another key when the next repository needs one.
+
+The [author's guide](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md) explains these choices and what
+comes later: rollouts, repositories without `package.json`, pinning and engine updates.

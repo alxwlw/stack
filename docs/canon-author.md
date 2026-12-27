@@ -1,0 +1,249 @@
+# Your own canon
+
+A canon is a set of config files, CI workflows and pinned versions that a family of repositories shares.
+`stack-engine create` writes a repository for your canon. Its `README.md` lists the steps up to the first connected
+repository. This guide does not repeat them. It explains the choices behind them and covers what comes later.
+
+The examples use the package `@acme/canon`, the command `acme` and the repository `acme/canon`.
+
+## What you get
+
+- A canon repository of yours. The canon is data in `packages/canon/canon`: files, a manifest, catalogs and settings.
+- A command of your own, `acme`, with `init`, `sync` and `check`. The code behind it is the engine,
+  `@alxwlw/stack-engine`, a dependency of your package.
+- A release on a version tag, and a rollout that opens a pull request in every connected repository.
+
+The workflows that do this live in `alxwlw/stack`. Your files call them at `@v1`, a tag that moves with each release of
+major 1. So fixes reach you without a change on your side. It also means you trust that tag: see
+[Pinning a commit instead of `@v1`](#pinning-a-commit-instead-of-v1).
+
+For rules, groups, exceptions and workflow inputs see the [README of the product](../README.md).
+
+## Create the repository
+
+Public canon, published to npm:
+
+```bash
+bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme --repo acme/canon
+```
+
+Canon in a private registry, here GitHub Packages:
+
+```bash
+bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme --repo acme/canon --registry npm.pkg.github.com
+```
+
+The command writes files into a new or empty directory. It installs, commits and sends nothing.
+
+- **Command.** Choose it once. The config file (`.acme.jsonc`), the workflow files, the branches of the pull requests and
+  the names of the secrets (`ACME_…`) come from it. It has at most 23 characters.
+- **Public or private.** A public canon goes to npm with provenance, a record of where the package was built. npm
+  makes it only for a public repository. A private canon needs `--registry` and a scoped package name.
+- **Scope of a private canon.** A registry line in `.npmrc` takes the whole scope. Every `@acme/…` package of a
+  connected repository then comes from that registry. GitHub Packages serves a scope only from repositories of the
+  account of that name. The scope `@alxwlw` is refused: the engine is on npm there.
+- **`publishConfig.registry`.** `create` writes it for a private canon only. Never add it to a public one, not even with
+  the address of npm: the release then publishes without provenance and without public access.
+
+`packages/canon/schema.json` is written by `stack-engine schema` and compared byte for byte in CI: keep it out of your formatter.
+
+## The bot
+
+The pull requests come from a GitHub App of your own. It needs write access to:
+
+| Permission    | What it is used for                              |
+| ------------- | ------------------------------------------------ |
+| Actions       | the rollout starts `acme-sync.yml`               |
+| Contents      | the sync pushes its branch                       |
+| Pull requests | the sync opens the new one and closes older ones |
+| Workflows     | the canon ships workflow files                   |
+
+**One account or several.** An App that is not public can be installed only on the account that owns it. If your
+repositories live in several organizations, set `public=true` in the link of the README, or make the App public in its
+settings later. Then anyone can install it. A rollout still calls only repositories where `acme-sync.yml` is active.
+
+**Where the key is.** The private key is a secret of the canon repository (for the rollout) and of every connected
+repository (for the sync). Whoever can push a workflow to one of them can read it. With the key they can act as the bot
+in every repository it is installed on. Install the bot only where you trust the writers that far. In an organization, an
+organization secret can hold the key for many repositories instead of a copy in each; check what your plan allows.
+
+**One bot per canon or a shared one.** Two canons can use one App: their secrets and sync files have different names, and
+each rollout finds only its own repositories. But they then share one key, one set of installations and one rotation.
+Take one bot per canon unless that is a problem.
+
+## Secrets
+
+| Secret                 | Where                      | What it is                                   |
+| ---------------------- | -------------------------- | -------------------------------------------- |
+| `ACME_BOT_APP_ID`      | canon and every consumer   | App ID of the bot                            |
+| `ACME_BOT_PRIVATE_KEY` | canon and every consumer   | private key of the bot                       |
+| `ACME_REGISTRY_TOKEN`  | every consumer, private    | token that reads packages from your registry |
+| `ACME_PUBLISH_TOKEN`   | canon, private, not GitHub | token that publishes to your registry        |
+
+A registry other than GitHub Packages **must** have `ACME_PUBLISH_TOKEN`. Set it before the first tag. Without it the
+release sends the GitHub token of the workflow run to that host.
+
+## The first release
+
+**npm.** A release publishes without a token: npm trusts the file name `publish.yml` of your repository. Rename the file
+and you set the trust up again. A trust can be added only to a package that exists, so the README publishes a stub by
+hand first. Tag the first release within two days: npm drops a trust that no release has used in that time. Every new
+package name you add later needs the same steps.
+
+**Private registry.** Nothing to claim. The token of the run or `ACME_PUBLISH_TOKEN` publishes.
+
+A release that failed half way can be run again: versions the registry already has are skipped. The first rollout ends
+red with `consumers: 0`. This is expected: no repository is connected yet.
+
+## Connecting repositories
+
+Follow the README. Two points behind its commands:
+
+- The scope line goes into the `.npmrc` of the repository and is committed. The token goes into `~/.npmrc` of your
+  machine, so that it is not committed.
+- `--save-catalog-name=dev` puts the version into the catalog. A plain range would turn the first check red.
+
+A repository takes part in rollouts when the bot is installed on it and `acme-sync.yml` is on its default branch. Its
+secrets must be set, or the sync run fails.
+
+To finish something after a version change, such as regenerating a file, add a script `acme:post-sync` to the root
+`package.json` of that repository. The sync runs it before it commits.
+
+### A delay on fresh versions
+
+`minimumReleaseAge` in `pnpm-workspace.yaml` makes pnpm refuse versions younger than the given number of minutes.
+`acme sync` keeps your own packages (`@acme/…`) in `minimumReleaseAgeExclude`. It does not list the engine. If the
+release of the engine your canon uses is less than a day old, either wait a day, or add these two entries by hand:
+
+```yaml
+minimumReleaseAgeExclude:
+  - '@alxwlw/stack-engine'
+  - '@alxwlw/repo-rules'
+```
+
+## Rollouts
+
+The `rollout` workflow starts `acme-sync.yml` in the connected repositories in waves: 4 at a time, 15 minutes apart.
+Change that with repository variables of the canon:
+
+```bash
+gh variable set ROLLOUT_WAVE_SIZE --body 8 --repo acme/canon
+gh variable set ROLLOUT_WAVE_PAUSE_MINUTES --body 5 --repo acme/canon
+```
+
+The job stops after 120 minutes. With the defaults that is room for 32 repositories.
+
+The log shows counters only, never repository names. The run is red when a repository was not reached or when there is
+none. To send a released version again:
+
+```bash
+gh workflow run rollout.yml -f version=v0.2.0 --repo acme/canon
+```
+
+Give the name of the tag. The run then waits for the automatic rollout of that release if it is still going. `0.2.0` is
+accepted too, but does not wait. A second dispatch updates the open pull request instead of opening another one.
+
+For one repository, give the version without `v`:
+
+```bash
+gh workflow run acme-sync.yml -f version=0.2.0 -R acme/app
+```
+
+To see which repositories the next rollout would reach, run this in the canon repository on your machine. It needs the
+App ID and a key of the bot, dispatches nothing and refuses to run in GitHub Actions, because it prints names:
+
+```bash
+STACK_BOT_APP_ID=123456 STACK_BOT_PRIVATE_KEY="$(cat bot.pem)" pnpm exec stack-engine rollout --list
+```
+
+The `check`, `sync` and private publish and rollout jobs run on `ubuntu-latest`. A repository variable `RUNNER_LABEL` moves
+them to your own runners. Publishing to npm always runs on a GitHub runner.
+
+## Repositories without `package.json`
+
+The canon from `create` has one profile, `node`, for repositories with `package.json` and pnpm. For other repositories
+add a second profile. Here it is called `infra`.
+
+1. In `packages/canon/canon/settings.json` set `"profiles": ["node", "infra"]`.
+2. In `manifest.json` add `"infra"` to `appliesTo` of `files/editorconfig`, `files/prototools` and
+   `files/acme-sync.yml`. Keep the Node and pnpm pins in `prototools`: the rules of your canon need them in every profile.
+3. Copy `files/acme-check.yml` to `files/acme-check-infra.yml` and add one input to the copy:
+
+   ```yaml
+   with:
+     install: false
+   ```
+
+4. Add the new file to `manifest.json`, with the same destination:
+
+   ```json
+   {
+   	"src": "files/acme-check-infra.yml",
+   	"dest": ".github/workflows/acme-check.yml",
+   	"appliesTo": ["infra"]
+   }
+   ```
+
+5. Run `pnpm exec stack-engine schema`. In `.github/workflows/ci.yml` you can repeat the `init`, `sync` and `check`
+   lines for `--profile infra` in an empty directory.
+
+With `install: false` the check does not install anything. It runs your package through `bunx`, at the version given in the input
+`version`, `latest` by default. So after a release the check of such a repository can be red until its pull request is
+merged. A fixed number in that input is not updated by a release, so leave the default.
+
+To connect such a repository, run this in its root:
+
+```bash
+bunx @acme/canon init --profile infra
+bunx @acme/canon sync
+bunx @acme/canon check
+```
+
+`bunx` does not read the `.npmrc` of the repository. For a private canon put both lines into `~/.npmrc` first:
+
+```ini
+@acme:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=<token>
+```
+
+## Pinning a commit instead of `@v1`
+
+The key of your bot passes through workflows of `alxwlw/stack` that you call at `@v1`. A moved tag changes what runs with
+that key. To decide yourself when it changes, replace `@v1` with a commit SHA. This prints the commit behind `v1`:
+
+```bash
+git ls-remote https://github.com/alxwlw/stack 'refs/tags/v1^{}'
+```
+
+And this lists every place in your canon repository:
+
+```bash
+git grep -n 'alxwlw/stack/.github/.*@v1'
+```
+
+They are in `.github/workflows` (`ci.yml`, `publish.yml`, `rollout.yml`) and in `packages/canon/canon/files`
+(`acme-check.yml`, `acme-sync.yml`). The second group reaches connected repositories with your next release.
+
+What the pin does not cover: `check.yml` and `sync.yml` call the setup action of `alxwlw/stack` at `@v1` themselves. In
+`sync.yml` that step runs in the job that holds the token of the bot. The publish and rollout workflows take their
+actions and engine from their own
+commit, so a pin holds all their parts from `alxwlw/stack`. Actions of others, such as `actions/checkout`, are still
+called by their tags. If this is not enough, keep copies of the workflows and the setup action in a repository of yours.
+
+What no longer arrives by itself: fixes in the pinned workflows and their actions, and the engine code that publishes and
+rolls out. You move the SHA by hand or with a tool of your choice.
+
+## Updating the engine
+
+Your canon pins one exact version of the engine, in two places: `dependencies` of `packages/canon/package.json` and
+`devDependencies` of the root `package.json`. Read the
+[changelog](https://github.com/alxwlw/stack/blob/main/packages/engine/CHANGELOG.md), set the new version in both, then:
+
+```bash
+pnpm install
+pnpm exec stack-engine schema
+```
+
+Commit the result and release as usual. `stack-engine version` changes only the versions of your own packages, never the
+engine. Connected repositories get the new engine with your release. If some of them delay fresh versions, take an engine
+release that is at least a day old.

@@ -28,6 +28,8 @@ repository has to keep different is held by an exception with its reason.
 
 - [Full guide](https://github.com/alxwlw/stack#readme): profiles, groups, exceptions, CI and the rollout of a
   new version.
+- [Your own canon](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md): the same tools with your files
+  and your command.
 - [Site](https://alxwlw.com/docs/stack): the same documents as pages.
 
 ## Related packages

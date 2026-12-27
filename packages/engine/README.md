@@ -38,6 +38,9 @@ provenance, or to its `publishConfig.registry` with the token of the npmrc. `rol
 active. `schema` writes the JSON schema of the canon's config file next to `canon/`. `stack-engine --help` describes
 them.
 
+The [author's guide](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md) covers the bot, the secrets, the
+first release, rollouts and pinning.
+
 More: the [repository guide](https://github.com/alxwlw/stack#readme) and the
 [decision on the split](https://github.com/alxwlw/stack/blob/main/docs/adr/0002-engine-knows-mechanisms-canon-knows-values.md).
 
