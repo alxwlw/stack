@@ -268,7 +268,7 @@ const OWNER_IMPORT_OK = /from '@alxwlw\/repo-rules'|import\('@alxwlw\/repo-rules
 const ENGINE_FILES = readdirSync(ENGINE_DIR).toSorted();
 
 // Выход движка к пакету канона. Относительный выход из packages/engine/src закрыт целиком: рядом с движком
-// не лежит ничего, что ему нужно, а чужой канон лежит рядом с ним же. Путь `../../repo-rules/…` в тексте
+// не лежит ничего, что ему нужно: канон, и владельца, и чужой, живёт в своём репозитории. Путь `../../repo-rules/…` в тексте
 // разрешён: repo-rules — пакет продукта на стороне движка (решение 7 спеки), его эта проверка не трогает.
 const PACKAGE_IMPORT = /\b(?:from|import|require)\s*\(?\s*(['"`])(\.\.\/[^'"`]*)\1/g;
 const PACKAGE_TEXT = /packages\/stack|\.\.\/stack\/|(['"`])(?:\.\.|packages)\1\s*,\s*\1stack\1/g;

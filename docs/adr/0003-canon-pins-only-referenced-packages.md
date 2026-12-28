@@ -8,7 +8,7 @@ The canon wrote the whole `dev` catalog into every consumer, and the whole `libs
 
 ## Decision
 
-A catalog entry of the canon is required and written only while a `catalog:<name>` reference to it exists. `sync` deletes the others (`catalog-unused`), except one that an exception holds or that sits under a YAML anchor or alias or is not a one-line value, and none while a `package.json` does not parse. It moves a canon package from a catalog of the repository to the canon's only within the same major, and under the further conditions the README lists. Entries the canon does not know are left alone.
+A catalog entry of the canon is required and written only while a `catalog:<name>` reference to it exists. `sync` deletes the others (`catalog-unused`), except one that an exception holds or that sits under a YAML anchor or alias or is not a one-line value, and none while a `package.json` does not parse. It moves a canon package from a catalog of the repository to the canon's only within the same major, and under the further conditions the README of `alxwlw/canon` lists. Entries the canon does not know are left alone.
 
 Rejected:
 
