@@ -21,7 +21,8 @@ The argument of `start` is the root of the canon package: the directory with `ca
 The command runs on [Bun](https://bun.sh). The package has two public entry points: `@alxwlw/stack-engine/start`
 starts Bun from node (or says that Bun is missing) and calls the command, and `@alxwlw/stack-engine` exports `main`,
 the command itself, for code that already runs under Bun. The `./internal/*` entry below is not one of them: it
-carries no promise. The package shares its version with `@alxwlw/stack`.
+carries no promise. The package has a
+version row of its own; a canon pins it exactly.
 
 ## Internal entry
 
@@ -51,7 +52,8 @@ them.
 The [author's guide](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md) covers the bot, the secrets, the
 first release, rollouts and pinning.
 
-More: the [repository guide](https://github.com/alxwlw/stack#readme) and the
+More: the [guide of `@alxwlw/stack`](https://github.com/alxwlw/canon#readme), this
+[repository](https://github.com/alxwlw/stack#readme) and the
 [decision on the split](https://github.com/alxwlw/stack/blob/main/docs/adr/0002-engine-knows-mechanisms-canon-knows-values.md).
 
 ## License

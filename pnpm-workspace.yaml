@@ -1,13 +1,11 @@
 packages:
   - packages/*
 
-# Пакеты репозитория зависят друг от друга по точной версии: без этой настройки pnpm берёт их из реестра, что падает на ветке релиза. Сами связи держит «связность релиза» в tests/cross-release.test.ts.
+# Пакеты репозитория зависят друг от друга по точной версии: без этой настройки pnpm берёт их из реестра, что падает на ветке релиза. Сами связи держит «связность релиза» в tests/release.test.ts.
 linkWorkspacePackages: true
 
 catalogs:
   dev:
-    dependency-cruiser: 18.9.1
-    knip: 6.58.0
     typescript: 7.1.2
     oxlint: 1.99.0
     oxlint-tsgolint: 7.1.2000

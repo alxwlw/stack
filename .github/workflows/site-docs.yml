@@ -13,9 +13,7 @@ on:
       - 'README.md'
       - 'GLOSSARY.md'
       - 'docs/release.md'
-      - 'packages/oxlint-config/README.md'
       - 'packages/repo-rules/README.md'
-      - 'packages/tsconfig/README.md'
       - '.github/workflows/site-docs.yml'
 # The check job gets no secrets, contents: read is enough for its token; rebuild needs no token at all.
 permissions:

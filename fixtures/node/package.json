@@ -1,7 +1,0 @@
-{
-	"name": "node-fixture",
-	"private": true,
-	"engines": {
-		"node": ">=26.8.1"
-	}
-}

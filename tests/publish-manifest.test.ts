@@ -31,7 +31,7 @@ const packages = packageSides(ROOT).product;
 const packageDir = (name: string): string => join(ROOT, 'packages', name);
 
 test('the manifest gate finds the workspace packages', () => {
-	// Список стороны продукта назван здесь: пакет, выпавший из него, ушёл бы на сторону канона, а канон уедет.
+	// Список стороны продукта назван здесь: пакет, выпавший из него, ушёл бы на сторону канона и выпал из этой проверки: пакетов канона в репозитории нет.
 	expect(packages.map((p) => p.dir)).toStrictEqual(['engine', 'repo-rules']);
 });
 

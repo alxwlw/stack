@@ -172,7 +172,7 @@ export const AUTHOR_COMMANDS: Record<string, AuthorCommand> = {
 		flags: {},
 		summary: 'publish the packages and wait for the registry',
 		about: [
-			'Publishes every package of packages/* that is not private, in the order of their directories, skips a version the registry already has, and waits until each version can be installed.',
+			'Publishes every package of packages/* that is not private, a package after the packages of the repository it needs, otherwise in the order of their directories; skips a version the registry already has, and waits until each version can be installed.',
 			'A package goes to its "publishConfig.registry" with the token of the npmrc of the job; without one it goes to npm with provenance, through trusted publishing.',
 			'Needs NPM in the environment: the absolute path to the npm CLI (npm-cli.js), 11.5.1 or later.',
 		],

@@ -63,9 +63,10 @@ export type Workflow = {
 };
 
 const USES = /^(?:alxwlw\/stack\/|\.\/)\.github\/workflows\/([\w.-]+\.yml)(?:@(.+))?$/;
-// `.canon-engine/` — чекаут движка в общих workflow канона (canon-workflows.test.ts держит их шаги).
+// `.canon-engine/` — чекаут движка в общих workflow канона (canon-workflows.test.ts держит их шаги), `.product/` —
+// чекаут этого репозитория в джобе canon-contract (ci-contract.test.ts).
 export const ACTION_USES =
-	/^(?:alxwlw\/stack\/|\.\/(?:\.canon-engine\/)?)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
+	/^(?:alxwlw\/stack\/|\.\/(?:\.(?:canon-engine|product)\/)?)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
 
 export function callsOf(from: string, text: string): Call[] {
 	const wf = parseYaml(text) as Workflow;
@@ -210,8 +211,48 @@ export function permissionRequests(callee: string): Perms[] {
 	);
 }
 
+export type CeilingCall = {
+	from: string;
+	job: string;
+	callee: string;
+	ceiling: Perms;
+	callerGroups: string[];
+};
+
+// Имя группы concurrency: строка или поле group.
+export function groupOf(concurrency: unknown): string[] {
+	if (typeof concurrency === 'string') return [concurrency];
+	if (
+		typeof concurrency === 'object' &&
+		concurrency !== null &&
+		'group' in concurrency &&
+		typeof concurrency.group === 'string'
+	)
+		return [concurrency.group];
+	return [];
+}
+
+// Джобы с `uses:` своего reusable workflow: потолок прав и группы concurrency вызывающего.
+export function ceilingCallsOf(from: string, text: string): CeilingCall[] {
+	const wf = parseYaml(text) as Workflow;
+	return Object.entries(wf.jobs ?? {}).flatMap(([job, j]) => {
+		const m = j.uses === undefined ? null : USES.exec(j.uses);
+		if (m?.[1] === undefined) return [];
+		return [
+			{
+				from,
+				job,
+				callee: m[1],
+				// Потолок вызываемого — permissions джоба с `uses:`, иначе верхние вызывающего.
+				ceiling: j.permissions ?? wf.permissions,
+				callerGroups: [...groupOf(wf.concurrency), ...groupOf(j.concurrency)],
+			},
+		];
+	});
+}
+
 // Вызов своего setup с registry без registry-token-var читает токен из переменной умолчания action: job обязан её
-// нести. Вызовы передаёт тест: свои — в workflow-calls, свои и канон-файлов — в cross-workflow-calls.
+// нести. Вызовы передаёт тест workflow-calls; канон-файлы проверяет репозиторий канона.
 export function expectRegistryTokenEnv(calls: readonly Call[]): void {
 	const action = parseYaml(readFileSync(join(ROOT, `${ACTIONS}setup/action.yml`), 'utf8')) as {
 		runs?: { steps?: { env?: Record<string, unknown> }[] };

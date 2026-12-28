@@ -7,7 +7,7 @@ The vocabulary of the toolchain canon and its `stack` CLI: what a repo adopts, w
 ### Canon and consumers
 
 **Canon**:
-The one shared set of toolchain files and pinned dependency versions, shipped by a **Canon package** (`@alxwlw/stack`). Read from disk once per run, in `runCommand` (`packages/engine/src/command.ts`), by `readCanonSource` (`packages/engine/src/canon.ts`) from the canon package the command input carries (`readCanonPackage`, `packages/engine/src/canon-package.ts`: the package's `canon/` directory and its `package.json`); each command then narrows that value per repo with `canonFor`, the pure step of profile and `with` selection, group check and pins; its sources are `packages/stack/canon/`.
+The one shared set of toolchain files and pinned dependency versions, shipped by a **Canon package** (`@alxwlw/stack`). Read from disk once per run, in `runCommand` (`packages/engine/src/command.ts`), by `readCanonSource` (`packages/engine/src/canon.ts`) from the canon package the command input carries (`readCanonPackage`, `packages/engine/src/canon-package.ts`: the package's `canon/` directory and its `package.json`); each command then narrows that value per repo with `canonFor`, the pure step of profile and `with` selection, group check and pins; its sources are the `canon/` directory of that package; the owner's canon package is in `alxwlw/canon`.
 _Avoid_: template, boilerplate, preset
 
 **Engine**:
@@ -15,15 +15,15 @@ The package `@alxwlw/stack-engine` (`packages/engine`, a working name): the rule
 _Avoid_: core, runtime, framework
 
 **Canon package**:
-The package that carries a canon: `canon/` (files, catalogs, bundles, the manifest, the **Canon settings**), `schema.json` and the entry of the command, which calls the engine's `start` with its own directory (`packages/stack/src/cli.mjs`). `@alxwlw/stack` is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
+The package that carries a canon: `canon/` (files, catalogs, bundles, the manifest, the **Canon settings**), the config schema and the entry of the command, a short `.mjs` file that calls the engine's `start` with the directory of the package. `@alxwlw/stack`, released from `alxwlw/canon`, is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
 _Avoid_: preset package, config package
 
 **Canon repository**:
-The repository a canon is developed and released from: its **Canon package** under `packages/*` and the workflows that check, publish and roll it out. `stack-engine create` writes one (`packages/engine/src/create.ts`, `packages/engine/template/`); the owner's is this repository. [The author's guide](docs/canon-author.md) covers it.
+The repository a canon is developed and released from: its **Canon package** under `packages/*` and the workflows that check, publish and roll it out. `stack-engine create` writes one (`packages/engine/src/create.ts`, `packages/engine/template/`); the owner's is `alxwlw/canon`. [The author's guide](docs/canon-author.md) covers it.
 _Avoid_: canon (the files themselves), fork
 
 **Consumer**:
-A repository that adopts the canon and is kept in line with it by `stack sync` and `stack check` (for example `acme/app`). It states how in its `.stack.jsonc` (`readStackConfig`, `packages/engine/src/config.ts`). Loaded once per command as a value by `loadRepo` (`packages/engine/src/repo.ts`): the content of the files it could read, and which paths exist. An unreadable or unparsable `package.json` (root or nested), `pnpm-workspace.yaml`, Renovate config, moon's toolchain or workspace config, or **Peer baseline** becomes exactly one `unreadable-file` finding; the rules are pure functions of that value and the canon. The shape of that file is declared once, by `CONFIG_KEYS`, the profiles of the canon's settings, `EXCEPTION_SHAPES` and the canon's group names (`knownGroups`): `readStackConfig` rejects any other key or shape, `canonFor` rejects an unknown group, and `packages/stack/schema.json` must equal what `stackConfigSchema` builds from them.
+A repository that adopts the canon and is kept in line with it by `stack sync` and `stack check` (for example `acme/app`). It states how in its config file, named by the canon, .stack.jsonc for the owner's (`readStackConfig`, `packages/engine/src/config.ts`). Loaded once per command as a value by `loadRepo` (`packages/engine/src/repo.ts`): the content of the files it could read, and which paths exist. An unreadable or unparsable `package.json` (root or nested), `pnpm-workspace.yaml`, Renovate config, moon's toolchain or workspace config, or **Peer baseline** becomes exactly one `unreadable-file` finding; the rules are pure functions of that value and the canon. The shape of that file is declared once, by `CONFIG_KEYS`, the profiles of the canon's settings, `EXCEPTION_SHAPES` and the canon's group names (`knownGroups`): `readStackConfig` rejects any other key or shape, `canonFor` rejects an unknown group, and the schema file of the canon package must equal what `stackConfigSchema` builds from them.
 _Avoid_: client, downstream, target repo
 
 **Profile**:
@@ -49,11 +49,11 @@ A file the canon places at a path (`dest`) in a consumer, listed in `canon/manif
 _Avoid_: template (for a verbatim file), config file
 
 **Environment branch**:
-`env/production` or `env/staging`, the branch that points at the commit deployed to that environment, while the floating tag of each image points at the image of that commit; the tags are moved first and the branch is pushed after them. The **Canon file** that moves both is `packages/stack/canon/files/scripts/ci/deploy-env.sh` (group `deploy`).
+`env/production` or `env/staging`, the branch that points at the commit deployed to that environment, while the floating tag of each image points at the image of that commit; the tags are moved first and the branch is pushed after them. The **Canon file** that moves both is the deploy script of the owner's canon (group `deploy`), in `alxwlw/canon`.
 _Avoid_: deploy branch, release branch
 
 **Readiness key**:
-`sg:service:healthy:<name>`, the Redis key that says a service is ready while it exists; the service writes it with an expiry, and the container healthcheck only asks for it. The **Canon file** that asks is `packages/stack/canon/files/scripts/healthcheck.mjs` (group `healthcheck`).
+`sg:service:healthy:<name>`, the Redis key that says a service is ready while it exists; the service writes it with an expiry, and the container healthcheck only asks for it. The **Canon file** that asks is the healthcheck script of the owner's canon (group `healthcheck`), in `alxwlw/canon`.
 _Avoid_: heartbeat, health key
 
 **Catalog**:
@@ -73,7 +73,7 @@ Where a repository takes a package of the Canon from: the catalog a `catalog:` r
 _Avoid_: catalog origin
 
 **Bundle**:
-A set of catalog entries that pin each other exactly and must move together: this repository's Renovate bumps them in one branch, major and minor alike, and inside each version group they share one version within each catalog. A bundle is a record of `packages/stack/canon/bundles.json`: `match` (glob patterns of Renovate's `matchPackageNames`, no negation or regex), `required` (names every catalog holding the bundle must have) and `sameVersion` (groups of patterns with one version). Only tests read it, against `canon/catalogs.json` and the root `renovate.json5`; it is not part of `Canon`. `canonBundles` in `packages/stack/src/testkit-owner.ts`.
+A set of catalog entries that pin each other exactly and must move together: the Renovate of the canon repository bumps them in one branch, major and minor alike, and inside each version group they share one version within each catalog. A bundle is a record of the bundle list in the canon package of `alxwlw/canon`: the glob patterns it matches (as in Renovate's `matchPackageNames`, no negation or regex), the names every catalog holding the bundle must have, and the groups of patterns with one version. Only the tests of the canon read it, against its catalogs and the Renovate config of its repository; it is not part of `Canon`.
 _Avoid_: group (a **Group** is a slice switched on through `with`), package family
 
 **Pin**:
@@ -107,7 +107,7 @@ A finding that `stack sync` can close, because it carries a `Change` (an edit of
 _Avoid_: diff, mismatch
 
 **Exception**:
-A recorded reason, in `.stack.jsonc`, why a consumer deliberately differs from the canon. It names an **address** (a `file`, or a `catalog` plus `name`) and covers the findings at that address; a covered finding is **held** (reported as suppressed, and left unapplied by `sync`). A **narrowed exception** also carries `rule`, the code of one finding, and covers only the findings of that code at its address (any other finding there stays open); `SUPPRESSIBLE` lists the codes an exception can hold, and `holdsItem` tells whether a set of exceptions holds a file or a catalog entry itself, which the pin-copy rule asks before it compares with the repo's own pins or with the canon's. An exception that covers nothing any more is itself a `stale-exception` finding. An exception on a `catalog` plus `name` also holds the `inline-version` finding of the same package in any `package.json` (the knip case in `fixtures/node`). `Exception`, `EXCEPTION_SHAPES`, `EXCEPTION_KEYS`, `exceptionProblem`, `exceptionSchema`, `covers`, `resolve`, `SUPPRESSIBLE`, `holdsItem` in `packages/engine/src/exceptions.ts`; `held` in `SyncResult`, `packages/engine/src/check.ts`.
+A recorded reason, in the config file of the canon, why a consumer deliberately differs from the canon. It names an **address** (a `file`, or a `catalog` plus `name`) and covers the findings at that address; a covered finding is **held** (reported as suppressed, and left unapplied by `sync`). A **narrowed exception** also carries `rule`, the code of one finding, and covers only the findings of that code at its address (any other finding there stays open); `SUPPRESSIBLE` lists the codes an exception can hold, and `holdsItem` tells whether a set of exceptions holds a file or a catalog entry itself, which the pin-copy rule asks before it compares with the repo's own pins or with the canon's. An exception that covers nothing any more is itself a `stale-exception` finding. An exception on a `catalog` plus `name` also holds the `inline-version` finding of the same package in any `package.json`. `Exception`, `EXCEPTION_SHAPES`, `EXCEPTION_KEYS`, `exceptionProblem`, `exceptionSchema`, `covers`, `resolve`, `SUPPRESSIBLE`, `holdsItem` in `packages/engine/src/exceptions.ts`; `held` in `SyncResult`, `packages/engine/src/check.ts`.
 _Avoid_: ignore, override, waiver
 
 **Peer baseline**:
@@ -151,15 +151,15 @@ _Avoid_: regenerate, refresh
 ### Releasing
 
 **Lockstep version**:
-The single version number shared by the five packages (`@alxwlw/stack`, `@alxwlw/stack-engine`, `@alxwlw/oxlint-config`, `@alxwlw/tsconfig`, `@alxwlw/repo-rules`) and by the `@alxwlw/*` entries of the dev catalog (`setVersion` writes into every catalog entry of the canon package that names a package of the repository); a dependency of one package on another carries the same exact version. `setVersion` in `packages/engine/src/release.ts`.
+The one version number that all published packages of a repository share, a row of its own per repository: here `@alxwlw/stack-engine` and `@alxwlw/repo-rules`, in `alxwlw/canon` the canon package and its presets. A dependency of one package on another of the same repository carries the same exact version; in a repository with a canon package, `setVersion` also writes it into every catalog entry of that package that names a package of the repository. `setVersion` in `packages/engine/src/release.ts`.
 _Avoid_: unified version, monorepo version
 
 **Floating major tag**:
-The git tag `v1`, moved to the latest `v1.x.y` release so consumers can pin the reusable workflows, the setup action, the sidecar action and the Renovate presets to a major. Referenced as `@v1` by the canon workflow files (which call `check.yml`, `sync.yml`, `renovate.yml` and `renovate-post-sync.yml`), by the workflow of a consumer that calls `gates.yml` or the sidecar action, by a **Canon repository** written by `stack-engine create` (its `ci.yml`, `publish.yml` and `rollout.yml` call the setup action, `canon-publish.yml` or `canon-publish-registry.yml`, and `canon-rollout.yml`; the check and sync files of its canon call `check.yml` and `sync.yml`), and by `check.yml`, `gates.yml`, `sync.yml` and `renovate-post-sync.yml` themselves (which call the setup action), and as `#v1` in the paths of the Renovate presets.
+The git tag `v1`, moved to the latest `v1.x.y` release so others can pin a major. In `alxwlw/stack` it holds the reusable workflows, the setup action, the sidecar action and the files that forward the former addresses of the Renovate presets to `alxwlw/canon`, whose own `v1` holds the presets themselves. The workflows and actions are referenced as `@v1` by the canon workflow files of the owner's canon (which call `check.yml`, `sync.yml`, `renovate.yml` and `renovate-post-sync.yml`), by the workflow of a consumer that calls `gates.yml` or the sidecar action, by a **Canon repository** written by `stack-engine create` (its `ci.yml`, `publish.yml` and `rollout.yml` call the setup action, `canon-publish.yml` or `canon-publish-registry.yml`, and `canon-rollout.yml`; the check and sync files of its canon call `check.yml` and `sync.yml`), and by `check.yml`, `gates.yml`, `sync.yml` and `renovate-post-sync.yml` themselves (which call the setup action). The presets are referenced as `#v1` in their paths.
 _Avoid_: latest tag, alias tag
 
 **Rollout**:
-The push of a release out to consumers: after publish, `stack-engine rollout` dispatches the sync workflow of the canon, `<command>-sync.yml`, in each consumer (a repository of an App installation with that workflow active), which runs `stack sync` and opens a PR. The consumer half ships in the package as `stack sync-pr` and closes the sync-PRs of older versions (`packages/engine/src/sync-pr.ts`); the sync workflow only calls that version of the package. `packages/engine/src/rollout.ts`, `.github/workflows/rollout.yml`.
+The push of a release of a canon out to its consumers: after its publish, `stack-engine rollout`, run by the reusable `canon-rollout.yml`, dispatches the sync workflow of the canon, `<command>-sync.yml`, in each consumer (a repository of an App installation with that workflow active), which runs `stack sync` and opens a PR. The consumer half ships in the package as `stack sync-pr` and closes the sync-PRs of older versions (`packages/engine/src/sync-pr.ts`); the sync workflow only calls that version of the package. A release of the engine rolls out nothing. `packages/engine/src/rollout.ts`, `.github/workflows/canon-rollout.yml`.
 _Avoid_: deploy, propagation
 
 **Post-sync hook**:
@@ -169,9 +169,9 @@ _Avoid_: postinstall, post-upgrade task
 ### Tests of the canon
 
 **Fixture**:
-A minimal consumer under `fixtures/<profile>/` holding only its seed, which contains no canon file at all, seed-strategy ones included (typically `.stack.jsonc`, a `package.json` and a workspace file without catalogs). Tests copy it and run `syncRepo` to obtain what a real consumer would have (`syncedFixture` in `packages/stack/src/owner-selftest.test.ts`).
+A term of the tests of the owner's canon, which live in `alxwlw/canon`: a minimal consumer holding only its seed, which contains no canon file at all, seed-strategy ones included (typically a config file, a `package.json` and a workspace file without catalogs). Tests copy it and run a sync to obtain what a real consumer would have.
 _Avoid_: snapshot, example repo
 
 **Dogfood test**:
-A test asserting that this repository's own root files stay equal to the canon's, because the repo does not run `stack sync` on itself. `packages/stack/src/owner-dogfood.test.ts`.
+A term of the tests of the owner's canon: a test asserting that the root files of `alxwlw/canon` stay equal to the canon's, because that repository does not run `stack sync` on itself.
 _Avoid_: self-check

@@ -1,4 +1,0 @@
-{
-	"extends": "./base.json",
-	"compilerOptions": { "lib": ["ES2026"], "types": ["node"] }
-}

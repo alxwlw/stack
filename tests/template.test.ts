@@ -317,7 +317,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			});
 		});
 
-		test('rollout.yml: после удачного publish и руками, версия из входа или из имени тега', () => {
+		test('rollout.yml: после publish по тегу и руками, версия из входа или из имени тега', () => {
 			const version = '${{ inputs.version || github.event.workflow_run.head_branch }}';
 			expect(wiring('.github/workflows/rollout.yml')).toStrictEqual({
 				on: {
@@ -338,7 +338,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 				},
 				jobs: {
 					dispatch: {
-						if: "github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'",
+						if: "github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')",
 						uses: `${PRODUCT}/canon-rollout.yml@v1`,
 						with: {
 							version,
@@ -543,4 +543,20 @@ describe.each<['public' | 'closed', string | undefined]>([
 		expect(used.length).toBeGreaterThan(0);
 		expect(used.filter((uses) => !here.has(uses))).toStrictEqual([]);
 	});
+});
+
+test('руководство «A canon created earlier»: фрагмент — YAML с тем же if, что в шаблоне rollout.yml', () => {
+	type Rollout = { jobs: { dispatch: { if: string } } };
+	const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+	const section =
+		read('docs/canon-author.md').split('\n### A canon created earlier\n')[1]?.split('\n## ')[0] ??
+		'';
+	const blocks = [...section.matchAll(/^```yaml\n([\s\S]*?)^```$/gm)].map((m) => m[1] ?? '');
+	expect(blocks).toHaveLength(1);
+	const template = parseYaml(
+		read('packages/engine/template/common/_github/workflows/rollout.yml'),
+	) as Rollout;
+	expect((parseYaml(blocks[0] ?? '') as Rollout).jobs?.dispatch?.if).toBe(
+		template.jobs.dispatch.if,
+	);
 });

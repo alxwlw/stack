@@ -211,6 +211,7 @@ const canonWf = (name: string) =>
 	parseYaml(readFileSync(join(ROOT, '.github', 'workflows', name), 'utf8')) as CanonWf;
 const checkSteps = () => Object.values(canonWf('check.yml').jobs).flatMap((j) => j.steps);
 
+// Копии файлов канона до 1.29.0 package, command и config не передают: умолчания владельца живут до v2.
 test.each([
 	['check.yml', 'package', '@alxwlw/stack'],
 	['check.yml', 'command', 'stack'],
@@ -218,6 +219,7 @@ test.each([
 	['check.yml', 'registry-scope', ''],
 	['sync.yml', 'package', '@alxwlw/stack'],
 	['sync.yml', 'registry-scope', ''],
+	['renovate-post-sync.yml', 'command', 'stack'],
 	['renovate-post-sync.yml', 'registry-scope', ''],
 ])('%s: вход %s — строка с умолчанием "%s"', (file, input, value) => {
 	const declared = canonWf(file).on.workflow_call.inputs[input];

@@ -1,6 +1,8 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
-	"extends": ["./packages/oxlint-config/node.jsonc", "./packages/oxlint-config/library.jsonc"],
-	"options": { "typeAware": true },
-	"ignorePatterns": ["packages/oxlint-config/fixtures/**", "packages/oxlint-config/rules/vendor/**"]
+	"extends": [
+		"./node_modules/@alxwlw/oxlint-config/node.jsonc",
+		"./node_modules/@alxwlw/oxlint-config/library.jsonc"
+	],
+	"options": { "typeAware": true }
 }

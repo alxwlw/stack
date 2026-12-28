@@ -5,7 +5,7 @@ import { checkWorkflowHygiene } from '../packages/engine/src/workflow-hygiene.ts
 import { excess, ownWorkflow as ownWf, ownWorkflows, permissionRequests } from './testkit-calls.ts';
 
 // Гигиена своих workflow (permissions, concurrency, timeout-minutes) и права reusable workflow. Права вызываемого
-// против прав вызывающего — в cross-workflow-calls.test.ts.
+// против прав вызывающего — в workflow-calls.test.ts.
 
 const own = ownWorkflows();
 

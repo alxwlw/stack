@@ -63,7 +63,6 @@ test('сторож видит пакеты, вход канона, actions, вс
 		'.github/workflows/ci.yml',
 		'.github/workflows/publish.yml',
 		'.github/workflows/renovate-self.yml',
-		'.github/workflows/rollout.yml',
 		'.github/workflows/site-docs.yml',
 		'README.md',
 		'GLOSSARY.md',

@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Applies to `alxwlw/canon` since 1.29.0: the fixtures live there.
+
 ## Context
 
 Each `fixtures/<profile>/` is a stand-in consumer for the tests. It used to hold a full copy of what a consumer gets after a sync: across the three fixtures 61 of 70 files were byte-for-byte copies of `packages/stack/canon/files/*`, plus the pnpm catalogs. So every change to a canon file had to be repeated by hand in the fixtures. Up to 2026-10-10 that happened 34 times in 7 commits (files under `fixtures/` touched per commit: `bf7ff95` 6, `8a4e6a5` 8, `65effe5` 4, `56a343e` 6, `8a8a4bf` 6, `be11a18` 3, `91fc3c3` 1), and afterwards once more (`14bb474`, the pnpm pin in three `.prototools`). Releases refreshed the catalogs in the fixtures through a script, `resyncFixtures`, which applied only the catalog plan with its own loop and so ignored the exceptions a fixture declares: it could write what a real `stack sync` would hold back. Renovate moved the pins in `fixtures/**` itself, through the `canon pins` group.
