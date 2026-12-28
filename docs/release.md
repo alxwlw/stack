@@ -177,13 +177,17 @@ Do it only when `publish` is green and `npm view <package>@X.Y.Z version` answer
 by `create` of the new version calls these workflows at `v1`.
 
 Before the move, run the tests of the canon of the author against the release. It calls what is about to move, and
-`v1` moves for its consumers at once. In a clone of `alxwlw/canon` at its own `v1`:
+`v1` moves for its consumers at once. Run them in a clone of `alxwlw/canon` at its own `v1`, outside this repository,
+with `STACK_PRODUCT_DIR` set to the absolute path of a tree of this repository at the release commit:
 
 ```bash
-git clone --branch v1 https://github.com/alxwlw/canon canon-v1
-cd canon-v1
-pnpm install --frozen-lockfile
-STACK_PRODUCT_DIR=<tree of this repository at the release commit> bun test
+canon="$(mktemp -d)"
+git clone --branch v1 https://github.com/alxwlw/canon "$canon"
+(
+  cd "$canon" &&
+    export PROTO_TRUSTED_PATHS="$canon" STACK_PRODUCT_DIR=/path/to/stack &&
+    proto install && pnpm install --frozen-lockfile && bun test
+)
 ```
 
 - A red `product-calls` or `product-history` test: do not move the tag. A consumer of the canon would break.
