@@ -192,6 +192,8 @@ describe('версии инструментов guardrails', () => {
 			expect(covers(c, '.prototools')).toBe(true);
 			const pin = parsePins(read('.prototools'))[tool];
 			expect(pin).toBeDefined();
+			// Якоря обязательны: без них версия вырезается из середины чужого тега.
+			expect(c?.extractVersionTemplate).toMatch(/^\^v\(\?<version>.+\)\$$/);
 			const tag = new RegExp(c?.extractVersionTemplate ?? '(?!)').exec(`v${pin}`);
 			expect(tag?.groups?.version).toBe(pin);
 			expect(valuesIn(c, '.prototools')).toStrictEqual([pin]);
@@ -215,6 +217,7 @@ test('typescript не поднимается на ночные сборки', ()
 	const rule = rules.find(
 		(r) => JSON.stringify(r.matchPackageNames) === JSON.stringify(['typescript']),
 	);
+	expect(rule?.allowedVersions).toBeDefined();
 	// allowedVersions вида '!/regex/': версия, подходящая под regex, отвергается.
 	const m = /^!\/(.*)\/$/.exec(rule?.allowedVersions ?? '');
 	expect(m).not.toBeNull();
