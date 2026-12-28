@@ -10,7 +10,7 @@ import { ROOT } from '../packages/engine/src/testkit.ts';
 
 const ci = parseYaml(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')) as {
 	on: Record<string, unknown>;
-	jobs: Record<string, unknown>;
+	jobs: Record<string, { steps: { uses?: string }[] }>;
 };
 
 test('ci.yml идёт на каждом pull request, без фильтров', () => {
@@ -21,20 +21,26 @@ test('ci.yml идёт на каждом pull request, без фильтров', 
 // Весь джоб целиком: порядок чекаутов (чекаут в корень очищает каталог), отсутствие if и continue-on-error и есть
 // договор. Канон ставится в корень, этот коммит — в .product.
 test('джоб canon-contract: канон на v1 в корне, этот коммит в .product, тесты вызовов канона', () => {
+	// Версию checkout двигает бот: она сверяется с джобом ci, а не записана здесь числом.
+	const checkout = ci.jobs.ci?.steps.find((s) => s.uses?.startsWith('actions/checkout@'))?.uses;
+	expect(checkout).toBeDefined();
+	// По файлу на шаг: имена — фильтры, и при двух пропавший файл молча не идёт.
+	const call = (file: string) => ({
+		run: `bun test tests/${file}`,
+		env: { STACK_PRODUCT_DIR: '${{ github.workspace }}/.product' },
+	});
 	expect(ci.jobs['canon-contract']).toStrictEqual({
 		'runs-on': "${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}",
 		'timeout-minutes': 15,
 		steps: [
 			{
-				uses: 'actions/checkout@v7',
+				uses: checkout,
 				with: { repository: 'alxwlw/canon', ref: 'v1', 'persist-credentials': false },
 			},
-			{ uses: 'actions/checkout@v7', with: { path: '.product', 'persist-credentials': false } },
+			{ uses: checkout, with: { path: '.product', 'persist-credentials': false } },
 			{ uses: './.product/.github/actions/setup' },
-			{
-				run: 'bun test tests/product-calls.test.ts tests/product-history.test.ts',
-				env: { STACK_PRODUCT_DIR: '${{ github.workspace }}/.product' },
-			},
+			call('product-calls.test.ts'),
+			call('product-history.test.ts'),
 		],
 	});
 });

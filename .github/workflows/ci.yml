@@ -48,7 +48,12 @@ jobs:
           persist-credentials: false
       # Runs in the root: the tools and the dependencies of the canon are installed, this commit gives the action.
       - uses: ./.product/.github/actions/setup
-      - run: bun test tests/product-calls.test.ts tests/product-history.test.ts
+      # One step per file: the names are filters, and with two of them a file the canon no longer has is skipped in
+      # silence while the other one keeps the run green. A single filter that matches nothing fails.
+      - run: bun test tests/product-calls.test.ts
+        env:
+          STACK_PRODUCT_DIR: ${{ github.workspace }}/.product
+      - run: bun test tests/product-history.test.ts
         env:
           STACK_PRODUCT_DIR: ${{ github.workspace }}/.product
 
