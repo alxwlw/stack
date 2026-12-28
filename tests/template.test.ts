@@ -317,7 +317,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			});
 		});
 
-		test('rollout.yml: после удачного publish и руками, версия из входа или из имени тега', () => {
+		test('rollout.yml: после publish по тегу и руками, версия из входа или из имени тега', () => {
 			const version = '${{ inputs.version || github.event.workflow_run.head_branch }}';
 			expect(wiring('.github/workflows/rollout.yml')).toStrictEqual({
 				on: {
@@ -338,7 +338,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 				},
 				jobs: {
 					dispatch: {
-						if: "github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'",
+						if: "github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')",
 						uses: `${PRODUCT}/canon-rollout.yml@v1`,
 						with: {
 							version,
