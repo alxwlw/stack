@@ -11,8 +11,4 @@
 
 	// По умолчанию true: переупорядочил бы ключи каждого package.json.
 	"sortPackageJson": false,
-
-	// TOML — конфиги gitleaks и uv, а не этого форматтера: regex-литералы в ''' переписывать нечем. Baseline'ы пишут
-	// свои инструменты в своей раскладке. Lock-файлы oxfmt пропускает сам.
-	"ignorePatterns": ["**/*.toml", ".repo-rules-baseline.json", ".stack-peers-baseline.json"],
 }
