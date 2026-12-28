@@ -109,8 +109,9 @@ Publishing the engine starts no rollout: this repository holds no canon.
 The code of a rollout lives here, in the reusable workflows every canon repository calls after its own `publish`. The
 canon of the author is released from [`alxwlw/canon`](https://github.com/alxwlw/canon), and so is its rollout.
 
-`canon-rollout.yml` takes the version, the App credentials and the wave variables and runs `stack-engine rollout` with
-the engine of its own commit. The command reads the command of the canon from its canon package and signs a JWT for the
+`canon-rollout.yml` takes the version, the App credentials and the inputs `wave-size` and `wave-pause-minutes`, which the
+caller fills from its repository variables `ROLLOUT_WAVE_SIZE` and `ROLLOUT_WAVE_PAUSE_MINUTES`. It runs
+`stack-engine rollout` with the engine of its own commit. The command reads the command of the canon from its canon package and signs a JWT for the
 GitHub App, walks its installations with their installation tokens, and dispatches `<command>-sync.yml` with the version
 as input, on the default branch of every consumer. A consumer is a repository of an installation that is not archived,
 not disabled and has this workflow active, so each canon reaches its own consumers only; there is no list to join. An
@@ -169,9 +170,9 @@ graph closed, and one in `tests/release.test.ts` keeps `rollout.ts` on it.
 The `v1` tag of this repository moves what others take from it: the reusable workflows `check.yml`, `gates.yml`,
 `sync.yml`, `renovate.yml` and `renovate-post-sync.yml` (`@v1`), `canon-publish.yml`, `canon-publish-registry.yml` and
 `canon-rollout.yml`, which canon repositories call the same way (each takes the engine and its actions from its own
-commit, and this repository calls them by local path, so its own release does not wait for the tag), the setup action,
-the sidecar action, and the files in `renovate/`, which forward to the presets of `alxwlw/canon` for the repositories
-that still name the former address. After a release within major 1 the tag has to move to it.
+commit), the setup action, the sidecar action, and the files in `renovate/`, which forward to the presets of `alxwlw/canon` for the repositories
+that still name the former address. This repository calls `canon-publish.yml` and `renovate.yml` by local path, so its
+own release and bot do not wait for the tag. After a release within major 1 the tag has to move to it.
 
 Do it only when `publish` is green and `npm view <package>@X.Y.Z version` answers for **both** packages: a canon written
 by `create` of the new version calls these workflows at `v1`.
@@ -188,6 +189,7 @@ git clone --branch v1 https://github.com/alxwlw/canon "$canon"
     export PROTO_TRUSTED_PATHS="$canon" STACK_PRODUCT_DIR=/path/to/stack &&
     proto install && pnpm install --frozen-lockfile && bun test
 )
+rm -rf "$canon"
 ```
 
 - A red `product-calls` or `product-history` test: do not move the tag. A consumer of the canon would break.

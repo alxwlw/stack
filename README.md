@@ -12,7 +12,9 @@ holds what works on a canon:
 - **reusable workflows** and **actions** that check the repositories, release a canon and open a pull request in every
   repository it serves.
 
-It holds no value of a canon: no files, no versions, no rule settings. Those come from a canon package.
+The files, pinned versions and rule settings that the rules of the engine hold a repository to come from a canon package.
+The defaults of the inputs `package`, `command` and `config` of the workflows name the author's canon, so another canon
+passes its own.
 
 ## Packages
 
