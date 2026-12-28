@@ -1,11 +1,11 @@
-// Renovate самого alxwlw/stack: свои зависимости и пины канона. Пресет канона здесь не подключён —
-// он выключает ровно то, что этот репо двигает; пресет automerge подключён, как у потребителей. Обновления пинов → merge → тег → publish → rollout.
+// Renovate самого alxwlw/stack: свои зависимости и пины тулчейна, в корне и в шаблоне репозитория канона. Пресет
+// канона здесь не подключён — он выключает ровно то, что этот репо двигает; пресет automerge подключён, как у
+// потребителей канона. Обновления → merge → тег → publish.
 {
 	$schema: 'https://docs.renovatebot.com/renovate-schema.json',
-	extends: ['config:recommended', 'github>alxwlw/stack//renovate/automerge.json5#v1'],
+	extends: ['config:recommended', 'github>alxwlw/canon//renovate/automerge.json5#v1'],
 	// Заменяет, а не дополняет ignorePaths из config:recommended.
-	// fixtures/ — семя для тестов, версии в нём не двигаются.
-	ignorePaths: ['**/node_modules/**', 'fixtures/**'],
+	ignorePaths: ['**/node_modules/**'],
 	// pnpm 12 по умолчанию отвергает версии моложе суток (minimumReleaseAge 1440): без этой границы бот
 	// предлагает свежий релиз, и `pnpm install` в CI его PR падает (#54: oxfmt 0.79.0 через 3 ч после публикации).
 	minimumReleaseAge: '1 day',
@@ -13,42 +13,30 @@
 	// это давало 403, и Renovate бросал весь прогон («Repository has changed during renovation»).
 	// Отбор версий по возрасту от статуса не зависит (internalChecksFilter strict по умолчанию).
 	statusCheckNames: { minimumReleaseAge: null },
-	// Уязвимости из osv.dev, как в пресете канона (он здесь не подключён). Каталоги канона у потребителей выключены:
-	// исправление закреплённой каноном версии приходит только отсюда, с релизом.
+	// Уязвимости из osv.dev: пресет канона, который их включает, здесь не подключён.
 	osvVulnerabilityAlerts: true,
 	proto: {
-		// Дополняет '**/.prototools' по умолчанию: канон-файл назван без точки. То же у двух файлов шаблона
-		// репозитория канона (packages/engine/template).
+		// Дополняет '**/.prototools' по умолчанию: у файлов шаблона репозитория канона (packages/engine/template) имена без
+		// точки.
 		managerFilePatterns: [
-			'/^packages/stack/canon/files/prototools$/',
 			'/^packages/engine/template/common/_prototools$/',
 			'/^packages/engine/template/common/packages/canon/canon/files/prototools$/',
 		],
 	},
 	'github-actions': {
-		// Дополняет '.github/workflows' по умолчанию: в шаблоне каталог назван с подчёркиванием. В группу canon pins эти
+		// Дополняет '.github/workflows' по умолчанию: в шаблоне каталог назван с подчёркиванием. В группу toolchain pins эти
 		// файлы не входят: версию action они поднимают одной веткой с .github/workflows, где группы нет, а тест держит их
 		// равными.
 		managerFilePatterns: ['/^packages/engine/template/[^/]+/_github/workflows/[^/]+\\.yml$/'],
 	},
 	customManagers: [
-		{
-			customType: 'jsonata',
-			description: 'Каталоги канона: { <каталог>: { <пакет>: <точная версия> } }',
-			fileFormat: 'json',
-			managerFilePatterns: ['/^packages/stack/canon/catalogs\\.json$/'],
-			matchStrings: ['*.$each(function($v, $k) { { "depName": $k, "currentValue": $v } })'],
-			datasourceTemplate: 'npm',
-			versioningTemplate: 'npm',
-		},
 		// Пины инструментов группы guardrails. Менеджер proto их не видит: инструменты из [plugins] он пропускает
-		// как unsupported-datasource (документация менеджера, «Limitations»). Комментарии `# renovate:` в prototools
-		// не подходят: канонный файл уходит потребителям, и их Renovate их бы увидел. Значение — только с цифры:
-		// строки [plugins] с file:// в то же имя не попадают.
+		// как unsupported-datasource (документация менеджера, «Limitations»). Значение — только с цифры: строки
+		// [plugins] с file:// в то же имя не попадают.
 		{
 			customType: 'regex',
-			description: 'Пин actionlint в prototools: релизы rhysd/actionlint на GitHub',
-			managerFilePatterns: ['/^packages/stack/canon/files/prototools$/', '/^\\.prototools$/'],
+			description: 'Пин actionlint в .prototools: релизы rhysd/actionlint на GitHub',
+			managerFilePatterns: ['/^\\.prototools$/'],
 			matchStrings: ['(?:^|\\n)actionlint\\s*=\\s*"(?<currentValue>\\d[^"]*)"'],
 			depNameTemplate: 'actionlint',
 			datasourceTemplate: 'github-releases',
@@ -57,8 +45,8 @@
 		},
 		{
 			customType: 'regex',
-			description: 'Пин shellcheck в prototools: релизы koalaman/shellcheck на GitHub',
-			managerFilePatterns: ['/^packages/stack/canon/files/prototools$/', '/^\\.prototools$/'],
+			description: 'Пин shellcheck в .prototools: релизы koalaman/shellcheck на GitHub',
+			managerFilePatterns: ['/^\\.prototools$/'],
 			matchStrings: ['(?:^|\\n)shellcheck\\s*=\\s*"(?<currentValue>\\d[^"]*)"'],
 			depNameTemplate: 'shellcheck',
 			datasourceTemplate: 'github-releases',
@@ -67,8 +55,8 @@
 		},
 		{
 			customType: 'regex',
-			description: 'Пин gitleaks в prototools: релизы gitleaks/gitleaks на GitHub',
-			managerFilePatterns: ['/^packages/stack/canon/files/prototools$/', '/^\\.prototools$/'],
+			description: 'Пин gitleaks в .prototools: релизы gitleaks/gitleaks на GitHub',
+			managerFilePatterns: ['/^\\.prototools$/'],
 			matchStrings: ['(?:^|\\n)gitleaks\\s*=\\s*"(?<currentValue>\\d[^"]*)"'],
 			depNameTemplate: 'gitleaks',
 			datasourceTemplate: 'github-releases',
@@ -77,8 +65,8 @@
 		},
 		{
 			customType: 'regex',
-			description: 'Пин hadolint в prototools: релизы hadolint/hadolint на GitHub',
-			managerFilePatterns: ['/^packages/stack/canon/files/prototools$/', '/^\\.prototools$/'],
+			description: 'Пин hadolint в .prototools: релизы hadolint/hadolint на GitHub',
+			managerFilePatterns: ['/^\\.prototools$/'],
 			matchStrings: ['(?:^|\\n)hadolint\\s*=\\s*"(?<currentValue>\\d[^"]*)"'],
 			depNameTemplate: 'hadolint',
 			datasourceTemplate: 'github-releases',
@@ -109,20 +97,6 @@
 			depNameTemplate: 'pathspec',
 			datasourceTemplate: 'pypi',
 		},
-		// Версия foundry в блоке pin правила action-input-pin настроек канона (в `pins` ключ action стоит раньше version).
-		// Сверяет tests/cross-renovate-self.test.ts.
-		{
-			customType: 'regex',
-			description: 'Версия foundry в настройках канона: релизы foundry-rs/foundry на GitHub',
-			managerFilePatterns: ['/^packages/stack/canon/settings\\.json$/'],
-			matchStrings: [
-				'"foundry-rs/foundry-toolchain"[^{}]*"version":\\s*"(?<currentValue>\\d+\\.\\d+\\.\\d+)"',
-			],
-			depNameTemplate: 'foundry',
-			datasourceTemplate: 'github-releases',
-			packageNameTemplate: 'foundry-rs/foundry',
-			extractVersionTemplate: '^v(?<version>\\d+\\.\\d+\\.\\d+)$',
-		},
 	],
 	packageRules: [
 		{
@@ -131,56 +105,28 @@
 			allowedVersions: '!/-dev\\./',
 		},
 		{
-			description: 'Свои пакеты и ссылки на себя: версии ставит packages/engine/src/release.ts, v1 двигает релиз',
-			matchPackageNames: ['@alxwlw/**', 'alxwlw/stack'],
+			description: 'Свои пакеты и ссылки на себя и на канон: версии пакетов ставит релиз (packages/engine/src/release.ts), v1 двигают релизы этого репозитория и канона',
+			matchPackageNames: [
+				'@alxwlw/stack-engine',
+				'@alxwlw/repo-rules',
+				'alxwlw/stack',
+				'alxwlw/canon',
+			],
 			enabled: false,
 		},
 		{
-			description: 'Одна группа на класс обновления: minor/patch и major идут отдельными ветками, каждая сдвигает зависимость во всех местах сразу — dogfood требует, чтобы канон и корень совпадали',
-			groupName: 'canon pins',
+			description: 'Одна группа на класс обновления: minor/patch и major идут отдельными ветками, каждая сдвигает зависимость сразу в корне и в шаблоне репозитория канона — tests/template.test.ts держит их равными',
+			groupName: 'toolchain pins',
 			matchFileNames: [
-				'packages/stack/canon/files/prototools',
-				'packages/stack/canon/catalogs.json',
 				'.prototools',
 				'pnpm-workspace.yaml',
 				'package.json',
-				'packages/stack/package.json',
 				'packages/engine/package.json',
 				'packages/engine/src/guardrails-yamllint.ts',
 				'packages/engine/template/common/_prototools',
 				'packages/engine/template/common/package.json',
 				'packages/engine/template/common/packages/canon/canon/files/prototools',
 			],
-		},
-		// Связки — packages/stack/canon/bundles.json: groupName правила — 'bundle <имя записи>', matchPackageNames — её match; сверяет tests/cross-renovate-self.test.ts.
-		{
-			description: 'Связка OpenTelemetry: пакеты пинят друг друга точно, мажор и минор идут одной веткой — иначе у потребителя две копии',
-			matchPackageNames: ['@opentelemetry/**'],
-			groupName: 'bundle opentelemetry',
-			separateMajorMinor: false,
-		},
-		{
-			description: 'Связка NATS: transport-node пинит nats-core точно',
-			matchPackageNames: ['@nats-io/**'],
-			groupName: 'bundle nats',
-			separateMajorMinor: false,
-		},
-		{
-			description: 'Связка Prisma: client, cli и adapter-pg выходят одной версией',
-			matchPackageNames: ['@prisma/**', 'prisma'],
-			groupName: 'bundle prisma',
-			separateMajorMinor: false,
-		},
-		{
-			description: 'Связка Playwright: @playwright/test пинит playwright точно, при разных версиях в локе потребителя две копии и его тесты не находятся',
-			matchPackageNames: ['@playwright/test', 'playwright'],
-			groupName: 'bundle playwright',
-			separateMajorMinor: false,
-		},
-		{
-			description: 'Подъём foundry красит тесты контрактов у потребителей: его смотрит человек, автослияния нет',
-			matchPackageNames: ['foundry-rs/foundry'],
-			automerge: false,
 		},
 		{
 			description: 'Мажор Renovate во входе renovate-version: ghcr.io не отдаёт время релиза, и при minimumReleaseAge обновление навсегда ждало бы его без PR',
