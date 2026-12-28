@@ -168,11 +168,13 @@ replace its triggers. The run of the changed file then starts `rollout`, which h
 takes the version from the branch of that run, a name the author of the pull request chose. GitHub may hold the first run
 of a new contributor until a maintainer approves it.
 
-Replace the line with:
+Replace the `if:` line of the job `dispatch` with the one below. The lines above it show where it stands:
 
 ```yaml
-# Only a publish started by the push of a tag is a release.
-if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+jobs:
+  dispatch:
+    # Only a publish started by the push of a tag is a release.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
 ```
 
 ## Repositories without `package.json`

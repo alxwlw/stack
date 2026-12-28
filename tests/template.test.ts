@@ -544,3 +544,19 @@ describe.each<['public' | 'closed', string | undefined]>([
 		expect(used.filter((uses) => !here.has(uses))).toStrictEqual([]);
 	});
 });
+
+test('руководство «A canon created earlier»: фрагмент — YAML с тем же if, что в шаблоне rollout.yml', () => {
+	type Rollout = { jobs: { dispatch: { if: string } } };
+	const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+	const section =
+		read('docs/canon-author.md').split('\n### A canon created earlier\n')[1]?.split('\n## ')[0] ??
+		'';
+	const blocks = [...section.matchAll(/^```yaml\n([\s\S]*?)^```$/gm)].map((m) => m[1] ?? '');
+	expect(blocks).toHaveLength(1);
+	const template = parseYaml(
+		read('packages/engine/template/common/_github/workflows/rollout.yml'),
+	) as Rollout;
+	expect((parseYaml(blocks[0] ?? '') as Rollout).jobs?.dispatch?.if).toBe(
+		template.jobs.dispatch.if,
+	);
+});
