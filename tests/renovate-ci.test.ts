@@ -1,12 +1,12 @@
 // Пресеты Renovate этого репозитория против его CI: шаг проверяет каждый renovate/*.json5 валидатором той версии,
 // которую запускает renovate.yml.
-import { readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { fakeBin, git, repoDir, ROOT } from '../packages/engine/src/testkit.ts';
+import { fakeBin, repoDir, ROOT } from '../packages/engine/src/testkit.ts';
 import { runStep } from '../packages/engine/src/testkit-step.ts';
 
 const RENOVATE = '.github/workflows/renovate.yml';
@@ -22,11 +22,9 @@ function validatorStep(): { name?: string; run?: string } | undefined {
 test('CI: шаг «Renovate configs are valid» называет каждый renovate/*.json5', () => {
 	const run = validatorStep()?.run;
 	expect(run).toBeDefined();
-	const files = git(ROOT, 'ls-files', '--', 'renovate')
-		.split('\n')
-		.filter((f) => f.endsWith('.json5'));
-	expect(files.map((f) => basename(f))).toContain('automerge.json5');
-	for (const f of files) expect(run?.split(/\s+/)).toContain(f);
+	const files = readdirSync(join(ROOT, 'renovate')).filter((f) => f.endsWith('.json5'));
+	expect(files).toContain('automerge.json5');
+	for (const f of files) expect(run?.split(/\s+/)).toContain(`renovate/${f}`);
 });
 
 // Мажор Renovate записан один раз — во входе action; шаг CI берёт его оттуда.

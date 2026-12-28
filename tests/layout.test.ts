@@ -45,9 +45,9 @@ const canonPackages = (): string[] =>
 const CANON_PATH =
 	/packages\/(?:stack|oxlint-config|tsconfig)(?![\w-])|(['"`])packages\1\s*,\s*(['"`])(?:stack|oxlint-config|tsconfig)\2/g;
 const CANON_IMPORT = /^@alxwlw\/(?:stack|oxlint-config|tsconfig)(?:\/|$)/;
-// Пресеты Renovate и фикстуры: чтение, а не слово — `renovate/**` у веток и `renovate.yml` законны.
+// Фикстуры канона: чтение, а не слово. Каталог renovate/ свой: в нём переадресации прежних адресов пресетов.
 const CANON_DIR_READ =
-	/\b(?:join|resolve)\(\s*(?:\w*ROOT\w*|import\.meta\.dir\s*,\s*(['"`])\.\.\1)\s*,\s*(['"`])(?:renovate|fixtures)(?:\2|\/)[^)]*\)|(['"`])(?:\.\.\/)*(?:renovate\/[\w.*-]+\.json5|fixtures\/[^'"`\n]*)\3/g;
+	/\b(?:join|resolve)\(\s*(?:\w*ROOT\w*|import\.meta\.dir\s*,\s*(['"`])\.\.\1)\s*,\s*(['"`])fixtures(?:\2|\/)[^)]*\)|(['"`])(?:\.\.\/)*fixtures\/[^'"`\n]*\3/g;
 // Имя пакета канона там, где ждут каталог пакета.
 const CANON_PACKAGE_DIR = /\bpackageDir\(\s*(['"`])(?:stack|oxlint-config|tsconfig)\1\s*\)/g;
 
@@ -109,12 +109,11 @@ describe('продукт не читает канон', () => {
 		[`import x from '@alxwlw/${STACK}';`, [`import: @alxwlw/${STACK}`]],
 		[`join(ROOT, '${FIXTURES}', name)`, [`text: join(ROOT, '${FIXTURES}', name)`]],
 		[
-			`join(import.meta.dir, '..', '${PRESETS}', 'canon.json5')`,
-			[`text: join(import.meta.dir, '..', '${PRESETS}', 'canon.json5')`],
+			`join(import.meta.dir, '..', '${FIXTURES}', 'node')`,
+			[`text: join(import.meta.dir, '..', '${FIXTURES}', 'node')`],
 		],
-		[`read('${PRESETS}/automerge.json5')`, [`text: '${PRESETS}/automerge.json5'`]],
+		[`read('${FIXTURES}/node/package.json')`, [`text: '${FIXTURES}/node/package.json'`]],
 		[`packedPaths(packageDir('${STACK}'))`, [`text: packageDir('${STACK}')`]],
-		[`new Bun.Glob('${PRESETS}/*.json5').scanSync({ cwd: ROOT })`, [`text: '${PRESETS}/*.json5'`]],
 	])('правило ловит: %s', (sample, expected) => {
 		expect(productViolations(sample)).toStrictEqual(expected);
 	});
@@ -129,6 +128,8 @@ describe('продукт не читает канон', () => {
 		"join(ROOT, '.github/workflows/renovate.yml')",
 		'packages/stack-engine',
 		"packedPaths(packageDir('engine'))",
+		`readdirSync(join(ROOT, '${PRESETS}'))`,
+		`read('${PRESETS}/automerge.json5')`,
 	])('правило пропускает: %s', (sample) => {
 		expect(productViolations(sample)).toStrictEqual([]);
 	});
