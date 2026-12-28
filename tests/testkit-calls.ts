@@ -251,7 +251,7 @@ export function ceilingCallsOf(from: string, text: string): CeilingCall[] {
 }
 
 // Вызов своего setup с registry без registry-token-var читает токен из переменной умолчания action: job обязан её
-// нести. Вызовы передаёт тест: свои — в workflow-calls, свои и канон-файлов — в cross-workflow-calls.
+// нести. Вызовы передаёт тест workflow-calls; канон-файлы проверяет репозиторий канона.
 export function expectRegistryTokenEnv(calls: readonly Call[]): void {
 	const action = parseYaml(readFileSync(join(ROOT, `${ACTIONS}setup/action.yml`), 'utf8')) as {
 		runs?: { steps?: { env?: Record<string, unknown> }[] };

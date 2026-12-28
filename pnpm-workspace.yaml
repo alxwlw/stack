@@ -1,7 +1,7 @@
 packages:
   - packages/*
 
-# Пакеты репозитория зависят друг от друга по точной версии: без этой настройки pnpm берёт их из реестра, что падает на ветке релиза. Сами связи держит «связность релиза» в tests/cross-release.test.ts.
+# Пакеты репозитория зависят друг от друга по точной версии: без этой настройки pnpm берёт их из реестра, что падает на ветке релиза. Сами связи держит «связность релиза» в tests/release.test.ts.
 linkWorkspacePackages: true
 
 catalogs:
@@ -14,3 +14,7 @@ catalogs:
     oxfmt: 0.84.0
     '@types/bun': 1.5.0
     '@types/node': 26.6.12
+
+minimumReleaseAgeExclude:
+  - '@alxwlw/oxlint-config@1.29.0'
+  - '@alxwlw/tsconfig@1.29.0'

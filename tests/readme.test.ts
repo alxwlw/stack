@@ -27,10 +27,9 @@ function tables(): Record<string, string[]> {
 const quoted = (names: string[]): string[] => names.map((name) => `\`${name}\``).toSorted();
 
 test('README называет каждый пакет, каждый reusable workflow и каждый action, и ничего лишнего', () => {
-	// Пакеты канона ещё лежат рядом и в таблицу не входят.
-	const packages = releasePackages(ROOT)
-		.filter((p) => p.published && ['engine', 'repo-rules'].includes(p.dir))
-		.map((p) => p.name);
+	const published = releasePackages(ROOT).filter((p) => p.published);
+	expect(published.map((p) => p.dir)).toStrictEqual(['engine', 'repo-rules']);
+	const packages = published.map((p) => p.name);
 	const workflows = readdirSync(join(ROOT, WORKFLOWS)).filter((file) =>
 		declaresWorkflowCall(
 			(parseYaml(readFileSync(join(ROOT, WORKFLOWS, file), 'utf8')) as { on?: unknown }).on,

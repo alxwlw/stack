@@ -1,9 +1,0 @@
-{
-	"extends": "./base.json",
-	"compilerOptions": {
-		"lib": ["ES2026", "DOM", "DOM.Iterable"],
-		"jsx": "react-jsx",
-		"moduleResolution": "bundler",
-		"module": "esnext"
-	}
-}

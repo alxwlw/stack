@@ -74,18 +74,17 @@ describe('связность релиза', () => {
 	});
 });
 
+test('пакеты репозитория — engine и repo-rules, engine публикуется первым', () => {
+	expect(releasePackages(ROOT).map((p) => p.dir)).toStrictEqual(['engine', 'repo-rules']);
+});
+
 // releasePackages идёт по алфавиту каталогов, а не по зависимостям: engine публикуется РАНЬШЕ repo-rules, от
 // которого зависит точной версией. Щель: пока repo-rules не опубликован (между двумя публикациями или после падения
 // второй), engine этой версии уже лежит в реестре, а поставить его нельзя — нужной версии repo-rules там нет.
 // Закрывается она тем, что джоба красная и повтор того же тега пропускает выложенное и довыкладывает остальное; пакет
 // канона называет движок точной версией и переходит на новую своим выпуском. Сам порядок публикации щель не убирает.
 describe('порядок публикации', () => {
-	const product = () =>
-		releasePackages(ROOT).filter((p) => p.dir === 'engine' || p.dir === 'repo-rules');
-
-	test('engine публикуется раньше repo-rules', () => {
-		expect(product().map((p) => p.dir)).toStrictEqual(['engine', 'repo-rules']);
-	});
+	const product = () => releasePackages(ROOT);
 
 	test('падение между ними: движок уже в реестре, повтор тега довыкладывает repo-rules', async () => {
 		const present = new Set<string>();

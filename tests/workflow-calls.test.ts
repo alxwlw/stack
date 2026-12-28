@@ -51,7 +51,6 @@ test('обход находит свои вызовы', () => {
 		`${W}publish.yml → ${W}canon-publish.yml`,
 		`${W}renovate-post-sync.yml → ${action('setup')}`,
 		`${W}renovate-self.yml → ${W}renovate.yml`,
-		`${W}rollout.yml → ${W}canon-rollout.yml`,
 		`${W}sync.yml → ${action('setup')}`,
 	]);
 	// Пол: вызовы своих action из шагов, что уже стоят, — ci.yml 13, canon-publish.yml и canon-publish-registry.yml по
@@ -112,10 +111,7 @@ test('renovate-self.yml: в renovate.yml уходят ровно app-id и app-p
 	});
 });
 
-test('рассылка: параметры волн идут из переменных репозитория через входы canon-rollout.yml в окружение шага', () => {
-	const caller = parseYaml(readFileSync(join(ROOT, '.github/workflows/rollout.yml'), 'utf8')) as {
-		jobs?: Record<string, { with?: Record<string, string> }>;
-	};
+test('рассылка: параметры волн идут из входов canon-rollout.yml в окружение шага', () => {
 	const called = parseYaml(
 		readFileSync(join(ROOT, '.github/workflows/canon-rollout.yml'), 'utf8'),
 	) as { jobs?: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }> };
@@ -132,10 +128,6 @@ test('рассылка: параметры волн идут из перемен
 	// Параметры волн — переменные репозитория, не секреты: их значение видно в логе и в настройках.
 	expect(step?.env?.ROLLOUT_WAVE_SIZE).toBe('${{ inputs.wave-size }}');
 	expect(step?.env?.ROLLOUT_WAVE_PAUSE_MINUTES).toBe('${{ inputs.wave-pause-minutes }}');
-	expect(caller.jobs?.dispatch?.with?.['wave-size']).toBe('${{ vars.ROLLOUT_WAVE_SIZE }}');
-	expect(caller.jobs?.dispatch?.with?.['wave-pause-minutes']).toBe(
-		'${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}',
-	);
 });
 
 test('sync.yml: вход install объявлен — его передают копии канон-файла до 1.12.0', () => {

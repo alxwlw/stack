@@ -1,2 +1,0 @@
-[test]
-preload = "@alxwlw/stack-engine/internal/testkit-preload.ts"

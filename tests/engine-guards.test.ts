@@ -3,12 +3,13 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { PROFILES } from './testkit-profiles.ts';
-
 // Сторожа движка: имена и вход владельца знает только сторона канона. Имя каталога пакета канона в образцах собрано из
 // частей: этот файл сам не называет канон (layout.test.ts).
 const ENGINE_DIR = join(import.meta.dir, '..', 'packages', 'engine', 'src');
 const STACK = 'st' + 'ack';
+// Профили канона владельца: движку они не положены, а сторожам надо знать, что искать. Канон живёт в другом
+// репозитории, и равенство этого списка его профилям никто не сверяет.
+const PROFILES: readonly string[] = ['node', 'contracts', 'infra'];
 
 // Имена канона владельца живут в его настройках, не в исходниках движка (спецификация, «Чего нельзя допустить»).
 const ENGINE_SOURCES = readdirSync(ENGINE_DIR).filter(

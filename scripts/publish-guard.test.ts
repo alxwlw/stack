@@ -7,7 +7,7 @@
  * for the org and consumer-repo names that must never appear in what ships.
  *
  * Scope is deliberately broader than "the three package.json `files` arrays": it also covers
- * `fixtures/**`, `.github/**` and every root config, because those are public the moment this
+ * the engine's template, `.github/**` and every root config, because those are public the moment this
  * repo gets a remote (Task 14), not only the npm tarballs. `git ls-files` already gives exactly
  * that surface (tracked, respects .gitignore) minus the two excluded prefixes.
  *

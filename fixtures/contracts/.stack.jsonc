@@ -1,5 +1,0 @@
-{
-	"profile": "contracts",
-	"with": ["moon-tasks", "depcruise"],
-	"exceptions": [],
-}

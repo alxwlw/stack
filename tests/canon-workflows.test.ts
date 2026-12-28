@@ -367,35 +367,4 @@ describe('вызывающие workflow этого репозитория', () =
 			uses: './.github/workflows/canon-publish.yml',
 		});
 	});
-
-	test('rollout.yml: после publish и руками, версия из входа или из имени тега', () => {
-		const wf = workflow('rollout.yml');
-		expect(wf.name).toBe('rollout');
-		expect(Object.keys(wf.on ?? {})).toStrictEqual(['workflow_run', 'workflow_dispatch']);
-		expect(wf.on?.workflow_run).toStrictEqual({ workflows: ['publish'], types: ['completed'] });
-		const manual = wf.on?.workflow_dispatch as { inputs: Record<string, Input> };
-		expect(Object.keys(manual.inputs)).toStrictEqual(['version']);
-		expect(manual.inputs.version).toMatchObject({ type: 'string', required: true });
-		expect(wf.permissions).toStrictEqual({ contents: 'read' });
-		const version = '${{ inputs.version || github.event.workflow_run.head_branch }}';
-		expect(wf.concurrency).toStrictEqual({
-			group: `\${{ github.workflow }}-${version}`,
-			'cancel-in-progress': false,
-		});
-		expect(wf.jobs).toStrictEqual({
-			dispatch: {
-				if: "github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'",
-				uses: './.github/workflows/canon-rollout.yml',
-				with: {
-					version,
-					'wave-size': '${{ vars.ROLLOUT_WAVE_SIZE }}',
-					'wave-pause-minutes': '${{ vars.ROLLOUT_WAVE_PAUSE_MINUTES }}',
-				},
-				secrets: {
-					'app-id': '${{ secrets.STACK_BOT_APP_ID }}',
-					'app-private-key': '${{ secrets.STACK_BOT_PRIVATE_KEY }}',
-				},
-			},
-		});
-	});
 });
