@@ -35,6 +35,7 @@ function tree(): string {
 		'packages/canon/canon/settings.json': json({ command: 'acme' }),
 		'packages/canon/canon/catalogs.json': json({
 			dev: { '@acme/canon': '1.0.0', '@acme/other': '1.0.0', oxlint: '1.5.0' },
+			libs: { '@acme/rules': '1.0.0', zod: '3.0.0' },
 		}),
 	});
 }
@@ -70,6 +71,7 @@ describe('setVersion', () => {
 		expect(Object.keys(deps)).toStrictEqual(['yaml', '@acme/rules', 'zod']);
 		expect(catalogs(root)).toStrictEqual({
 			dev: { '@acme/canon': '1.2.3', '@acme/other': '1.0.0', oxlint: '1.5.0' },
+			libs: { '@acme/rules': '1.2.3', zod: '3.0.0' },
 		});
 	});
 
