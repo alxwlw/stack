@@ -1,10 +1,11 @@
 // Выпуск этого репозитория, только продукт: пакеты engine и repo-rules, publish.yml, action canon-publish и
 // docs/release.md. Команды релиза на временных деревьях — в packages/engine/src (release, set-version, author).
-import { readFileSync } from 'node:fs';
+import { generateKeyPairSync } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
-import { parseAllDocuments } from 'yaml';
+import { parse, parseAllDocuments } from 'yaml';
 
 import {
 	DEP_FIELDS,
@@ -13,7 +14,8 @@ import {
 	releasePackages,
 	WAIT_BUDGET,
 } from '../packages/engine/src/release.ts';
-import { ROOT } from '../packages/engine/src/testkit.ts';
+import { repoDir, ROOT } from '../packages/engine/src/testkit.ts';
+import { callsOf, ownWorkflows, WORKFLOWS } from './testkit-calls.ts';
 
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 
@@ -142,4 +144,64 @@ test('rollout.ts тянет только node:* и release.ts движка', () 
 		.map((i) => i.path)
 		.filter((p) => !p.startsWith('node:'));
 	expect(imports).toStrictEqual(['./release.ts']);
+});
+
+// Канона здесь нет, значит выпуск этого репозитория никого не рассылает.
+describe('выпуск никого не рассылает', () => {
+	const own = [...ownWorkflows()];
+
+	test('ни один свой workflow не запускается по workflow_run', () => {
+		expect(own.map(([path]) => path)).toContain(`${WORKFLOWS}publish.yml`);
+		const after = own.filter(([, text]) => {
+			const { on } = parse(text) as { on?: unknown };
+			if (typeof on === 'string') return on === 'workflow_run';
+			if (Array.isArray(on)) return on.includes('workflow_run');
+			return typeof on === 'object' && on !== null && Object.hasOwn(on, 'workflow_run');
+		});
+		expect(after.map(([path]) => path)).toStrictEqual([]);
+	});
+
+	test('ни один свой workflow не зовёт canon-rollout.yml', () => {
+		const calls = own.flatMap(([path, text]) => callsOf(path, text));
+		expect(calls.map((c) => c.target)).toContain(`${WORKFLOWS}canon-publish.yml`);
+		expect(
+			calls.filter((c) => c.target === `${WORKFLOWS}canon-rollout.yml`).map((c) => c.from),
+		).toStrictEqual([]);
+	});
+
+	test('stack-engine rollout в корне репозитория отказывает до первого запроса: пакета канона нет', () => {
+		// Подменённый fetch оставляет след: рассылка, дошедшая до запроса, видна и без сети.
+		const dir = repoDir({
+			'fetch.ts': `import { writeFileSync } from 'node:fs';
+globalThis.fetch = (async (input: string | URL | Request) => {
+	writeFileSync(process.env['REQUESTED'] ?? '', String(input));
+	return new Response('[]', { status: 200 });
+}) as typeof fetch;
+`,
+		});
+		const requested = join(dir, 'requested');
+		const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+		const bin = join(ROOT, 'packages', 'engine', 'src', 'author-bin.mjs');
+		const res = Bun.spawnSync(
+			[process.execPath, '--preload', join(dir, 'fetch.ts'), bin, 'rollout'],
+			{
+				cwd: ROOT,
+				env: {
+					PATH: process.env.PATH ?? '',
+					REQUESTED: requested,
+					VERSION: 'v1.2.3',
+					STACK_BOT_APP_ID: '42',
+					STACK_BOT_PRIVATE_KEY: privateKey.export({ type: 'pkcs1', format: 'pem' }).toString(),
+				},
+				stdout: 'pipe',
+				stderr: 'pipe',
+			},
+		);
+		expect(res.stderr.toString()).toContain(
+			'no canon package: packages/*/canon/settings.json not found',
+		);
+		expect(res.exitCode).toBe(1);
+		expect(res.stdout.toString()).toBe('');
+		expect(existsSync(requested)).toBe(false);
+	});
 });
