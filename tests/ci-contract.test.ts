@@ -10,7 +10,10 @@ import { ROOT } from '../packages/engine/src/testkit.ts';
 
 const ci = parseYaml(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')) as {
 	on: Record<string, unknown>;
-	jobs: Record<string, { steps: { uses?: string }[] }>;
+	jobs: Record<
+		string,
+		{ [key: string]: unknown; steps: { uses?: string; [key: string]: unknown }[] }
+	>;
 };
 
 test('ci.yml идёт на каждом pull request, без фильтров', () => {
