@@ -171,8 +171,8 @@ of a new contributor until a maintainer approves it.
 Replace the line with:
 
 ```yaml
-    # Only a publish started by the push of a tag is a release.
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+# Only a publish started by the push of a tag is a release.
+if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
 ```
 
 ## Repositories without `package.json`
