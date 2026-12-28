@@ -11,6 +11,7 @@ import {
 	DEP_FIELDS,
 	publishAll,
 	type Publisher,
+	publishOrder,
 	releasePackages,
 	WAIT_BUDGET,
 } from '../packages/engine/src/release.ts';
@@ -76,36 +77,36 @@ describe('связность релиза', () => {
 	});
 });
 
-test('пакеты репозитория — engine и repo-rules, engine публикуется первым', () => {
-	expect(releasePackages(ROOT).map((p) => p.dir)).toStrictEqual(['engine', 'repo-rules']);
+test('пакеты репозитория — engine и repo-rules, repo-rules публикуется раньше движка', () => {
+	expect(publishOrder(releasePackages(ROOT)).map((p) => p.dir)).toStrictEqual([
+		'repo-rules',
+		'engine',
+	]);
 });
 
-// releasePackages идёт по алфавиту каталогов, а не по зависимостям: engine публикуется РАНЬШЕ repo-rules, от
-// которого зависит точной версией. Щель: пока repo-rules не опубликован (между двумя публикациями или после падения
-// второй), engine этой версии уже лежит в реестре, а поставить его нельзя — нужной версии repo-rules там нет.
-// Закрывается она тем, что джоба красная и повтор того же тега пропускает выложенное и довыкладывает остальное; пакет
-// канона называет движок точной версией и переходит на новую своим выпуском. Сам порядок публикации щель не убирает.
+// Движок зависит от repo-rules точной версией, поэтому repo-rules выходит первым: прерванная публикация не оставляет
+// в реестре версию движка, которую нельзя поставить. Довыкладывает остальное повтор того же тега.
 describe('порядок публикации', () => {
 	const product = () => releasePackages(ROOT);
 
-	test('падение между ними: движок уже в реестре, повтор тега довыкладывает repo-rules', async () => {
+	test('падение между ними: repo-rules уже в реестре, повтор тега довыкладывает движок', async () => {
 		const present = new Set<string>();
 		let failing = true;
 		const registry: Publisher = {
 			has: (name) => Promise.resolve(present.has(name)),
 			served: () => Promise.resolve('served'),
 			publish(pkg) {
-				if (failing && pkg.dir === 'repo-rules') return Promise.reject(new Error('npm failed'));
+				if (failing && pkg.dir === 'engine') return Promise.reject(new Error('npm failed'));
 				present.add(pkg.name);
 				return Promise.resolve();
 			},
 		};
 		await expect(publishAll(product(), registry)).rejects.toThrow('npm failed');
-		expect([...present]).toStrictEqual([ENGINE.name]);
+		expect([...present]).toStrictEqual([RULES.name]);
 		failing = false;
 		expect(await publishAll(product(), registry)).toStrictEqual({
-			published: [RULES.name],
-			skipped: [ENGINE.name],
+			published: [ENGINE.name],
+			skipped: [RULES.name],
 		});
 	});
 });

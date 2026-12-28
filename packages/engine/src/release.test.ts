@@ -8,6 +8,7 @@ import { describe, expect, test } from 'bun:test';
 import {
 	publishAll,
 	type Publisher,
+	publishOrder,
 	type ReleasePackage,
 	releasePackages,
 	stripTagPrefix,
@@ -54,9 +55,9 @@ test('releasePackages: каталоги с package.json по алфавиту, p
 		JSON.stringify({ name: '@x/zeta', version: '3.0.0', private: false }),
 	);
 	expect(releasePackages(root)).toEqual([
-		{ dir: 'alpha', name: '@x/alpha', version: '1.0.0', published: true },
-		{ dir: 'mid', name: '@x/mid', version: '2.0.0', published: false },
-		{ dir: 'zeta', name: '@x/zeta', version: '3.0.0', published: true },
+		{ dir: 'alpha', name: '@x/alpha', version: '1.0.0', published: true, needs: [] },
+		{ dir: 'mid', name: '@x/mid', version: '2.0.0', published: false, needs: [] },
+		{ dir: 'zeta', name: '@x/zeta', version: '3.0.0', published: true, needs: [] },
 	]);
 });
 
@@ -72,7 +73,65 @@ const pkg = (dir: string, over: Partial<ReleasePackage> = {}): ReleasePackage =>
 	name: `@x/${dir}`,
 	version: '1.0.0',
 	published: true,
+	needs: [],
 	...over,
+});
+
+test('releasePackages: needs — имена из dependencies, peer и optional, без devDependencies', () => {
+	const root = packagesTree(['a']);
+	writeFileSync(
+		join(root, 'packages', 'a', 'package.json'),
+		JSON.stringify({
+			name: '@x/a',
+			version: '1.0.0',
+			dependencies: { '@x/dep': '1.0.0' },
+			devDependencies: { '@x/dev': '1.0.0' },
+			peerDependencies: { '@x/peer': '1.0.0' },
+			optionalDependencies: { '@x/optional': '1.0.0' },
+		}),
+	);
+	expect(releasePackages(root).map((p) => p.needs)).toStrictEqual([
+		['@x/dep', '@x/peer', '@x/optional'],
+	]);
+});
+
+describe('publishOrder', () => {
+	const needs = (dir: string, ...on: string[]) => pkg(dir, { needs: on.map((d) => `@x/${d}`) });
+	const order = (...pkgs: ReleasePackage[]) => publishOrder(pkgs).map((p) => p.dir);
+
+	test('пакет идёт после своих зависимостей из репозитория, и через посредника тоже', () => {
+		expect(order(needs('a', 'b'), needs('b', 'c'), needs('c'))).toStrictEqual(['c', 'b', 'a']);
+	});
+
+	test('независимые пакеты остаются в алфавитном порядке каталогов', () => {
+		expect(order(needs('a', 'c'), needs('b'), needs('c'), needs('d'))).toStrictEqual([
+			'b',
+			'c',
+			'a',
+			'd',
+		]);
+	});
+
+	test('зависимости не из репозитория порядок не меняют', () => {
+		expect(order(needs('a', 'outside'), needs('b'))).toStrictEqual(['a', 'b']);
+	});
+
+	test('цикл: каждый пакет ровно один раз, в алфавитном порядке', () => {
+		expect(order(needs('a', 'b'), needs('b', 'a'), needs('c'))).toStrictEqual(['a', 'b', 'c']);
+	});
+
+	test('зависящий от цикла выходит после него', () => {
+		expect(order(needs('a', 'b'), needs('b', 'c'), needs('c', 'b'))).toStrictEqual(['b', 'c', 'a']);
+	});
+
+	test('то, от чего зависит цикл, выходит раньше него', () => {
+		expect(order(needs('a', 'b', 'd'), needs('b', 'a'), needs('d'))).toStrictEqual(['d', 'a', 'b']);
+	});
+
+	test('зависимость через private пакет учитывается', () => {
+		const through = pkg('m', { published: false, needs: ['@x/z'] });
+		expect(order(needs('a', 'm'), through, needs('z'))).toStrictEqual(['z', 'm', 'a']);
+	});
 });
 
 /**
@@ -139,6 +198,22 @@ describe('publishAll', () => {
 		const res = await publishAll([pkg('a')], registry);
 		expect(res).toEqual({ published: [], skipped: ['@x/a'] });
 		expect(calls).toEqual(['has @x/a@1.0.0']);
+	});
+
+	test('зависимость уходит в реестр раньше зависящего пакета', async () => {
+		const { registry, calls } = fakeRegistry();
+		const res = await publishAll([pkg('a', { needs: ['@x/b'] }), pkg('b')], registry);
+		expect(res).toStrictEqual({ published: ['@x/b', '@x/a'], skipped: [] });
+		expect(calls).toStrictEqual(['has @x/b@1.0.0', 'publish b', 'has @x/a@1.0.0', 'publish a']);
+	});
+
+	test('публикация зависимости упала — зависящий пакет в реестр не уходит', async () => {
+		const { registry, calls } = fakeRegistry();
+		const failing: Publisher = { ...registry, publish: () => Promise.reject(new Error('npm')) };
+		await expect(publishAll([pkg('a', { needs: ['@x/b'] }), pkg('b')], failing)).rejects.toThrow(
+			'npm',
+		);
+		expect(calls).toStrictEqual(['has @x/b@1.0.0']);
 	});
 
 	test('has бросает — publish не зовётся, ошибка с именем пакета', async () => {

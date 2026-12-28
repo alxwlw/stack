@@ -94,9 +94,10 @@ package, and a re-run is safe for the same reason. After publishing, the job wai
 registry lists every published version and a HEAD request on its tarball (`dist.tarball`) answers 200, and goes green
 only then: a version in the packument whose tarball still answers 404 is not ready (seen at 1.12.0).
 
-`stack-engine publish` publishes the packages in the alphabetical order of their directories and stops at the first
-error. `engine` goes before `repo-rules`, on which it depends at an exact version: a run that fails between the two
-leaves an engine version that cannot be installed until the same tag is run again. Re-run the failed job.
+`stack-engine publish` publishes a package after every package of the repository that its `dependencies`,
+`peerDependencies` or `optionalDependencies` name, directly or through others, and otherwise in the alphabetical order of
+the directories: `repo-rules` goes before `engine`. It stops at the first error, so a publish that stops half way leaves
+no version that cannot be installed. Packages that need each other are published once each. Re-run the failed job.
 
 A canon whose packages live in a private registry calls `canon-publish-registry.yml` (inputs `registry` and
 `registry-scope`, secret `registry-token`, the token of the run without it) in place of `canon-publish.yml`: the same

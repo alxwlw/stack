@@ -32,6 +32,8 @@ export interface ReleasePackage {
 	published: boolean;
 	/** `publishConfig.registry`: the registry the package goes to instead of npm. */
 	registry?: string;
+	/** The names in `dependencies`, `peerDependencies` and `optionalDependencies`: what an install of it needs. */
+	needs: string[];
 }
 
 /** The packages of `packages/*` with a `package.json`, alphabetically: a new one is part of the release by itself. */
@@ -48,7 +50,7 @@ export function releasePackages(root: string): ReleasePackage[] {
 				version?: unknown;
 				private?: unknown;
 				publishConfig?: { registry?: unknown };
-			};
+			} & Partial<Record<(typeof DEP_FIELDS)[number], Record<string, string>>>;
 			const registry = data.publishConfig?.registry;
 			// Not ignored: a package meant for a closed registry would go to npm, public.
 			if (
@@ -65,6 +67,9 @@ export function releasePackages(root: string): ReleasePackage[] {
 				version: String(data.version),
 				published: data.private !== true,
 				...(registry === undefined ? {} : { registry }),
+				needs: DEP_FIELDS.filter((field) => field !== 'devDependencies').flatMap((field) =>
+					Object.keys(data[field] ?? {}),
+				),
 			};
 		});
 }
@@ -130,14 +135,51 @@ export function npmRegistry(
 	};
 }
 
-/** Publishes the `published` packages in order; skips a version the registry already has (a rerun of the tag). */
+/**
+ * The order of publishing: a package comes after every package of the repository it needs, directly or through
+ * others, so a release that stops half way leaves no version that cannot be installed. Otherwise the order of `pkgs`
+ * stays. Packages that need each other have no such order: each still comes once.
+ */
+export function publishOrder(pkgs: ReleasePackage[]): ReleasePackage[] {
+	const byName = new Map(pkgs.map((p) => [p.name, p]));
+	const reach = (from: ReleasePackage): Set<ReleasePackage> => {
+		const found = new Set<ReleasePackage>();
+		const walk = [from];
+		// The array grows while it is walked.
+		for (const pkg of walk) {
+			for (const name of pkg.needs) {
+				const needed = byName.get(name);
+				if (needed !== undefined && !found.has(needed)) {
+					found.add(needed);
+					walk.push(needed);
+				}
+			}
+		}
+		return found;
+	};
+	const left = new Map(pkgs.map((p) => [p, reach(p)]));
+	const order: ReleasePackage[] = [];
+	while (left.size > 0) {
+		// The first one that waits for nothing: what it still needs, if anything, needs it back.
+		for (const [pkg, needed] of left) {
+			if ([...needed].every((other) => left.get(other)?.has(pkg) ?? true)) {
+				order.push(pkg);
+				left.delete(pkg);
+				break;
+			}
+		}
+	}
+	return order;
+}
+
+/** Publishes the `published` packages in `publishOrder`; skips a version the registry already has (a rerun of the tag). */
 export async function publishAll(
 	pkgs: ReleasePackage[],
 	registry: Publisher,
 ): Promise<{ published: string[]; skipped: string[] }> {
 	const published: string[] = [];
 	const skipped: string[] = [];
-	for (const pkg of pkgs.filter((p) => p.published)) {
+	for (const pkg of publishOrder(pkgs).filter((p) => p.published)) {
 		if (await registry.has(pkg.name, pkg.version)) {
 			console.log(`${pkg.name}@${pkg.version} is already in the registry — skipping`);
 			skipped.push(pkg.name);

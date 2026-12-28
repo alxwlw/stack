@@ -389,7 +389,7 @@ describe('пакет канона', () => {
 	});
 });
 
-const pkg = { dir: 'a', name: '@acme/a', version: '1.0.0', published: true };
+const pkg = { dir: 'a', name: '@acme/a', version: '1.0.0', published: true, needs: [] };
 
 describe('реестр пакета', () => {
 	test('publishArgs: npm — provenance и public, свой реестр — без них', () => {
