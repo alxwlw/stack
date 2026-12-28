@@ -15,7 +15,7 @@ The package `@alxwlw/stack-engine` (`packages/engine`, a working name): the rule
 _Avoid_: core, runtime, framework
 
 **Canon package**:
-The package that carries a canon: `canon/` (files, catalogs, bundles, the manifest, the **Canon settings**), `schema.json` and the entry of the command, a short `.mjs` file that calls the engine's `start` with the directory of the package. `@alxwlw/stack`, released from `alxwlw/canon`, is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
+The package that carries a canon: `canon/` (files, catalogs, bundles, the manifest, the **Canon settings**), the config schema and the entry of the command, a short `.mjs` file that calls the engine's `start` with the directory of the package. `@alxwlw/stack`, released from `alxwlw/canon`, is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
 _Avoid_: preset package, config package
 
 **Canon repository**:
@@ -23,7 +23,7 @@ The repository a canon is developed and released from: its **Canon package** und
 _Avoid_: canon (the files themselves), fork
 
 **Consumer**:
-A repository that adopts the canon and is kept in line with it by `stack sync` and `stack check` (for example `acme/app`). It states how in its `.stack.jsonc` (`readStackConfig`, `packages/engine/src/config.ts`). Loaded once per command as a value by `loadRepo` (`packages/engine/src/repo.ts`): the content of the files it could read, and which paths exist. An unreadable or unparsable `package.json` (root or nested), `pnpm-workspace.yaml`, Renovate config, moon's toolchain or workspace config, or **Peer baseline** becomes exactly one `unreadable-file` finding; the rules are pure functions of that value and the canon. The shape of that file is declared once, by `CONFIG_KEYS`, the profiles of the canon's settings, `EXCEPTION_SHAPES` and the canon's group names (`knownGroups`): `readStackConfig` rejects any other key or shape, `canonFor` rejects an unknown group, and `schema.json` of the canon package must equal what `stackConfigSchema` builds from them.
+A repository that adopts the canon and is kept in line with it by `stack sync` and `stack check` (for example `acme/app`). It states how in its config file, named by the canon, .stack.jsonc for the owner's (`readStackConfig`, `packages/engine/src/config.ts`). Loaded once per command as a value by `loadRepo` (`packages/engine/src/repo.ts`): the content of the files it could read, and which paths exist. An unreadable or unparsable `package.json` (root or nested), `pnpm-workspace.yaml`, Renovate config, moon's toolchain or workspace config, or **Peer baseline** becomes exactly one `unreadable-file` finding; the rules are pure functions of that value and the canon. The shape of that file is declared once, by `CONFIG_KEYS`, the profiles of the canon's settings, `EXCEPTION_SHAPES` and the canon's group names (`knownGroups`): `readStackConfig` rejects any other key or shape, `canonFor` rejects an unknown group, and the schema file of the canon package must equal what `stackConfigSchema` builds from them.
 _Avoid_: client, downstream, target repo
 
 **Profile**:
@@ -73,7 +73,7 @@ Where a repository takes a package of the Canon from: the catalog a `catalog:` r
 _Avoid_: catalog origin
 
 **Bundle**:
-A set of catalog entries that pin each other exactly and must move together: the Renovate of the canon repository bumps them in one branch, major and minor alike, and inside each version group they share one version within each catalog. A bundle is a record of the bundle list in the canon package of `alxwlw/canon`: `match` (glob patterns of Renovate's `matchPackageNames`, no negation or regex), `required` (names every catalog holding the bundle must have) and `sameVersion` (groups of patterns with one version). Only the tests of the canon read it, against its catalogs and the Renovate config of its repository; it is not part of `Canon`.
+A set of catalog entries that pin each other exactly and must move together: the Renovate of the canon repository bumps them in one branch, major and minor alike, and inside each version group they share one version within each catalog. A bundle is a record of the bundle list in the canon package of `alxwlw/canon`: the glob patterns it matches (as in Renovate's `matchPackageNames`, no negation or regex), the names every catalog holding the bundle must have, and the groups of patterns with one version. Only the tests of the canon read it, against its catalogs and the Renovate config of its repository; it is not part of `Canon`.
 _Avoid_: group (a **Group** is a slice switched on through `with`), package family
 
 **Pin**:
@@ -107,7 +107,7 @@ A finding that `stack sync` can close, because it carries a `Change` (an edit of
 _Avoid_: diff, mismatch
 
 **Exception**:
-A recorded reason, in `.stack.jsonc`, why a consumer deliberately differs from the canon. It names an **address** (a `file`, or a `catalog` plus `name`) and covers the findings at that address; a covered finding is **held** (reported as suppressed, and left unapplied by `sync`). A **narrowed exception** also carries `rule`, the code of one finding, and covers only the findings of that code at its address (any other finding there stays open); `SUPPRESSIBLE` lists the codes an exception can hold, and `holdsItem` tells whether a set of exceptions holds a file or a catalog entry itself, which the pin-copy rule asks before it compares with the repo's own pins or with the canon's. An exception that covers nothing any more is itself a `stale-exception` finding. An exception on a `catalog` plus `name` also holds the `inline-version` finding of the same package in any `package.json`. `Exception`, `EXCEPTION_SHAPES`, `EXCEPTION_KEYS`, `exceptionProblem`, `exceptionSchema`, `covers`, `resolve`, `SUPPRESSIBLE`, `holdsItem` in `packages/engine/src/exceptions.ts`; `held` in `SyncResult`, `packages/engine/src/check.ts`.
+A recorded reason, in the config file of the canon, why a consumer deliberately differs from the canon. It names an **address** (a `file`, or a `catalog` plus `name`) and covers the findings at that address; a covered finding is **held** (reported as suppressed, and left unapplied by `sync`). A **narrowed exception** also carries `rule`, the code of one finding, and covers only the findings of that code at its address (any other finding there stays open); `SUPPRESSIBLE` lists the codes an exception can hold, and `holdsItem` tells whether a set of exceptions holds a file or a catalog entry itself, which the pin-copy rule asks before it compares with the repo's own pins or with the canon's. An exception that covers nothing any more is itself a `stale-exception` finding. An exception on a `catalog` plus `name` also holds the `inline-version` finding of the same package in any `package.json`. `Exception`, `EXCEPTION_SHAPES`, `EXCEPTION_KEYS`, `exceptionProblem`, `exceptionSchema`, `covers`, `resolve`, `SUPPRESSIBLE`, `holdsItem` in `packages/engine/src/exceptions.ts`; `held` in `SyncResult`, `packages/engine/src/check.ts`.
 _Avoid_: ignore, override, waiver
 
 **Peer baseline**:
@@ -169,7 +169,7 @@ _Avoid_: postinstall, post-upgrade task
 ### Tests of the canon
 
 **Fixture**:
-A term of the tests of the owner's canon, which live in `alxwlw/canon`: a minimal consumer holding only its seed, which contains no canon file at all, seed-strategy ones included (typically `.stack.jsonc`, a `package.json` and a workspace file without catalogs). Tests copy it and run a sync to obtain what a real consumer would have.
+A term of the tests of the owner's canon, which live in `alxwlw/canon`: a minimal consumer holding only its seed, which contains no canon file at all, seed-strategy ones included (typically a config file, a `package.json` and a workspace file without catalogs). Tests copy it and run a sync to obtain what a real consumer would have.
 _Avoid_: snapshot, example repo
 
 **Dogfood test**:
