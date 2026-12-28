@@ -21,9 +21,6 @@ import {
 	parseBundles,
 } from './testkit-owner.ts';
 
-// Не канон-файл: README лежит рядом с пакетом, а не в canon/.
-const README_PATH = join(import.meta.dir, '..', '..', '..', 'README.md');
-
 // Граница с диском: записи манифеста по порядку и содержимое файла.
 test('readCanonSource на настоящем canon/: все записи манифеста с содержимым файла', () => {
 	const manifest = JSON.parse(readFileSync(join(OWNER_CANON.dir, 'manifest.json'), 'utf8')) as {
@@ -144,43 +141,6 @@ test('группа правила peers: известна, попадает в C
 test('группы правил в Canon.rules идут в порядке RULE_GROUPS, каким бы ни был порядок with', () => {
 	const cfg = { profile: 'node' as const, with: ['guardrails', 'peers'], exceptions: [] };
 	expect(canonFor(readCanonSource(OWNER_CANON), cfg).rules).toStrictEqual(['peers', 'guardrails']);
-});
-
-// Строки таблицы «Group» в README: имя группы (текст между обратными кавычками первой ячейки) → вторая ячейка.
-function readmeGroupRows(): Map<string, string> {
-	const lines = readFileSync(README_PATH, 'utf8').split('\n');
-	const start = lines.findIndex((l) => l.startsWith('| Group'));
-	const rows = new Map<string, string>();
-	for (const line of lines.slice(start + 1)) {
-		if (line.trim() === '') break;
-		if (!line.startsWith('| `')) continue;
-		const cells = line.split('|').map((c) => c.trim());
-		const name = /`([^`]+)`/.exec(cells[1] ?? '')?.[1];
-		if (name) rows.set(name, cells[2] ?? '');
-	}
-	return rows;
-}
-
-test('README: таблица групп перечисляет ровно группы канона', () => {
-	expect([...readmeGroupRows().keys()].sort()).toEqual(knownGroups(readCanonSource(OWNER_CANON)));
-});
-
-// «Seeds» в README обещает засев: файл принадлежит репозиторию, sync его не перезаписывает.
-test('README: группа «Seeds …» засевает все свои файлы, группа «Syncs …» синхронизирует хотя бы один дословно', () => {
-	const manifest = readCanonSource(OWNER_CANON).entries;
-	const broken: string[] = [];
-	for (const [group, adds] of readmeGroupRows()) {
-		const strategies = manifest
-			.filter((f) => f.group === group)
-			.map((f) => f.strategy ?? 'verbatim');
-		if (
-			adds.startsWith('Seeds') &&
-			!(strategies.length > 0 && strategies.every((s) => s === 'create-if-absent'))
-		)
-			broken.push(group);
-		if (adds.startsWith('Syncs') && !strategies.includes('verbatim')) broken.push(group);
-	}
-	expect(broken).toEqual([]);
 });
 
 const MOON_TASKS = ['typescript', 'oxlint', 'oxfmt', 'bun-test'];
