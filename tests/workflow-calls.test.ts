@@ -53,9 +53,9 @@ test('обход находит свои вызовы', () => {
 		`${W}renovate-self.yml → ${W}renovate.yml`,
 		`${W}sync.yml → ${action('setup')}`,
 	]);
-	// Пол: вызовы своих action из шагов, что уже стоят, — ci.yml 13, canon-publish.yml и canon-publish-registry.yml по
+	// Пол: вызовы своих action из шагов, что уже стоят, — ci.yml 14, canon-publish.yml и canon-publish-registry.yml по
 	// два, canon-rollout, check, gates, publish, renovate-post-sync и sync по одному. Новые его только поднимают.
-	expect(rootCalls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(23);
+	expect(rootCalls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(24);
 });
 
 describe('вызовы в рамках контракта цели', () => {
@@ -314,12 +314,15 @@ describe('callProblems', () => {
 });
 
 describe('callsOf', () => {
-	test('action из чекаута движка — тот же action репозитория', () => {
-		const text = 'jobs:\n  a:\n    steps:\n      - uses: ./.canon-engine/.github/actions/setup\n';
-		expect(callsOf('f', text).map((c) => [c.target, c.ref])).toStrictEqual([
-			['.github/actions/setup/action.yml', null],
-		]);
-	});
+	test.each(['.canon-engine', '.product'])(
+		'action из чекаута в %s — тот же action репозитория',
+		(dir) => {
+			const text = `jobs:\n  a:\n    steps:\n      - uses: ./${dir}/.github/actions/setup\n`;
+			expect(callsOf('f', text).map((c) => [c.target, c.ref])).toStrictEqual([
+				['.github/actions/setup/action.yml', null],
+			]);
+		},
+	);
 
 	test('workflow без jobs — вызовов нет, джоб без env — пустое окружение', () => {
 		expect(callsOf('f', 'name: x\n')).toStrictEqual([]);

@@ -63,9 +63,10 @@ export type Workflow = {
 };
 
 const USES = /^(?:alxwlw\/stack\/|\.\/)\.github\/workflows\/([\w.-]+\.yml)(?:@(.+))?$/;
-// `.canon-engine/` — чекаут движка в общих workflow канона (canon-workflows.test.ts держит их шаги).
+// `.canon-engine/` — чекаут движка в общих workflow канона (canon-workflows.test.ts держит их шаги), `.product/` —
+// чекаут этого репозитория в джобе canon-contract (ci-contract.test.ts).
 export const ACTION_USES =
-	/^(?:alxwlw\/stack\/|\.\/(?:\.canon-engine\/)?)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
+	/^(?:alxwlw\/stack\/|\.\/(?:\.(?:canon-engine|product)\/)?)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
 
 export function callsOf(from: string, text: string): Call[] {
 	const wf = parseYaml(text) as Workflow;

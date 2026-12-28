@@ -31,6 +31,27 @@ jobs:
           version="$(awk -F"'" '/^ *renovate-version:/ { print $2 }' .github/workflows/renovate.yml)"
           npx --yes --package "renovate@${version:?no line renovate-version: \'<major>\' in .github/workflows/renovate.yml}" -- renovate-config-validator --strict --no-global renovate.json5 renovate/canon.json5 renovate/automerge.json5 renovate/night.json5
 
+  # What consumers call is the canon at its `v1`; a contract broken here would reach them when `v1` of this repository
+  # moves. The canon goes to the root (its checkout cleans the directory, so it is first), this commit to .product.
+  canon-contract:
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: alxwlw/canon
+          ref: v1
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          path: .product
+          persist-credentials: false
+      # Runs in the root: the tools and the dependencies of the canon are installed, this commit gives the action.
+      - uses: ./.product/.github/actions/setup
+      - run: bun test tests/product-calls.test.ts tests/product-history.test.ts
+        env:
+          STACK_PRODUCT_DIR: ${{ github.workspace }}/.product
+
   setup-action:
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
