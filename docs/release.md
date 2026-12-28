@@ -189,7 +189,9 @@ git clone --branch v1 https://github.com/alxwlw/canon "$canon"
     export PROTO_TRUSTED_PATHS="$canon" STACK_PRODUCT_DIR=/path/to/stack &&
     proto install && pnpm install --frozen-lockfile && bun test
 )
+status=$?
 rm -rf "$canon"
+(exit "$status")
 ```
 
 - A red `product-calls` or `product-history` test: do not move the tag. A consumer of the canon would break.
