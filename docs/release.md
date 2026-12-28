@@ -178,7 +178,7 @@ by `create` of the new version calls these workflows at `v1`.
 
 Before the move, run the tests of the canon of the author against the release. It calls what is about to move, and
 `v1` moves for its consumers at once. Run them in a clone of `alxwlw/canon` at its own `v1`, outside this repository,
-with `STACK_PRODUCT_DIR` set to the absolute path of a tree of this repository at the release commit:
+and in place of `/path/to/stack` give the absolute path of a tree of this repository at the release commit:
 
 ```bash
 canon="$(mktemp -d)"
