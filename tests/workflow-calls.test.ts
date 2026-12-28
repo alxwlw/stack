@@ -104,6 +104,14 @@ test('проводка registry: свой setup в check.yml, sync.yml, gates.ym
 	}
 });
 
+// Renovate этого репозитория идёт только под GitHub App: PAT владельца в вызов не передаётся.
+test('renovate-self.yml: в renovate.yml уходят ровно app-id и app-private-key из секретов App', () => {
+	expect(ownWorkflow('renovate-self.yml').jobs?.renovate?.secrets).toStrictEqual({
+		'app-id': '${{ secrets.RENOVATE_APP_ID }}',
+		'app-private-key': '${{ secrets.RENOVATE_APP_PRIVATE_KEY }}',
+	});
+});
+
 test('рассылка: параметры волн идут из переменных репозитория через входы canon-rollout.yml в окружение шага', () => {
 	const caller = parseYaml(readFileSync(join(ROOT, '.github/workflows/rollout.yml'), 'utf8')) as {
 		jobs?: Record<string, { with?: Record<string, string> }>;
