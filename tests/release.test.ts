@@ -33,10 +33,28 @@ test('WAIT_BUDGET: бюджет ожидания реестра совпадае
 	expect(WAIT_BUDGET).toEqual({ attempts: Number(m?.[1]), intervalMs: Number(m?.[2]) * 1000 });
 });
 
+// Объявления пакетов этого репозитория в манифесте, по всем полям зависимостей: «<поле> <имя>» и спецификатор.
+function ownDeps(of: Manifest): { at: string; spec: string }[] {
+	const names = new Set(releasePackages(ROOT).map((p) => p.name));
+	return DEP_FIELDS.flatMap((field) =>
+		Object.entries(of[field] ?? {})
+			.filter(([name]) => names.has(name))
+			.map(([name, spec]) => ({ at: `${field} ${name}`, spec })),
+	);
+}
+
 describe('связность релиза', () => {
-	test('engine и repo-rules одной версии, движок зависит от repo-rules ровно ею', () => {
+	test('все пакеты репозитория на одной версии', () => {
+		const versions = releasePackages(ROOT).map((p) => p.version);
+		expect(versions).toStrictEqual(versions.map(() => ENGINE.version));
+		expect(versions.length).toBeGreaterThanOrEqual(2);
+	});
+
+	test('из пакетов репозитория движок объявляет только repo-rules в dependencies, ровно своей версией', () => {
 		expect(ENGINE.version).toBe(RULES.version);
-		expect(ENGINE.dependencies?.[RULES.name]).toBe(RULES.version);
+		expect(ownDeps(ENGINE)).toStrictEqual([
+			{ at: `dependencies ${RULES.name}`, spec: ENGINE.version },
+		]);
 	});
 
 	test('pnpm-lock: repo-rules у движка взят из workspace, а не из реестра', () => {
@@ -51,9 +69,8 @@ describe('связность релиза', () => {
 		});
 	});
 
-	test('repo-rules не зависит от движка', () => {
-		const found = DEP_FIELDS.filter((field) => RULES[field]?.[ENGINE.name] !== undefined);
-		expect(found).toStrictEqual([]);
+	test('repo-rules не зависит ни от одного пакета репозитория, движка тоже', () => {
+		expect(ownDeps(RULES)).toStrictEqual([]);
 	});
 });
 
