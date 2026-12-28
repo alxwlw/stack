@@ -157,6 +157,24 @@ The `check`, `sync`, private publish and rollout jobs run on `ubuntu-latest`. Th
 your own runners: set it in each connected repository for `check` and `sync`, and in the canon repository for publish and
 rollout. Publishing to npm always runs on a GitHub runner.
 
+### A canon created earlier
+
+Open `.github/workflows/rollout.yml` of your canon. If the `if:` of the `dispatch` job does not check
+`github.event.workflow_run.event`, fix it. `create` does not update the files it has already written.
+
+With only the `conclusion` check, the rollout follows every successful run of the workflow named `publish`, whatever
+started it. `publish.yml` starts on a version tag, but a pull request, one from a fork too, can change that file and
+replace its triggers. The run of the changed file then starts `rollout`, which has the keys of your bot, and `rollout`
+takes the version from the branch of that run, a name the author of the pull request chose. GitHub may hold the first run
+of a new contributor until a maintainer approves it.
+
+Replace the line with:
+
+```yaml
+    # Only a publish started by the push of a tag is a release.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+```
+
 ## Repositories without `package.json`
 
 A profile is a kind of repository: it decides which files a connected repository gets. The canon from `create` has one,
