@@ -106,6 +106,10 @@ describe('справка и аргументы', () => {
 		expect({ code: r.code, err: r.err }).toStrictEqual({ code: 0, err: '' });
 		expect(r.out).toStartWith('Usage: stack-engine publish\n\nPublishes every package of');
 		expect(r.out).toContain('publishConfig.registry');
+		// Справка перенесена по ширине, поэтому переносы склеиваются.
+		expect(r.out.replaceAll('\n', ' ')).toContain(
+			'a package after the packages of the repository it needs, otherwise in the order of their directories',
+		);
 		expect(r.out).toContain('Needs NPM');
 		expect(r.out).toEndWith(
 			tail(

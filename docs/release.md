@@ -97,7 +97,9 @@ only then: a version in the packument whose tarball still answers 404 is not rea
 `stack-engine publish` publishes a package after every package of the repository that its `dependencies`,
 `peerDependencies` or `optionalDependencies` name, directly or through others, and otherwise in the alphabetical order of
 the directories: `repo-rules` goes before `engine`. It stops at the first error, so a publish that stops half way leaves
-no version that cannot be installed. Packages that need each other are published once each. Re-run the failed job.
+no version that cannot be installed. Packages that need each other are the exception: whichever goes first cannot be
+installed until the other is published, so a failure between them leaves that gap until the same tag is run again. Re-run
+the failed job.
 
 A canon whose packages live in a private registry calls `canon-publish-registry.yml` (inputs `registry` and
 `registry-scope`, secret `registry-token`, the token of the run without it) in place of `canon-publish.yml`: the same

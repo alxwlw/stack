@@ -207,6 +207,15 @@ describe('publishAll', () => {
 		expect(calls).toStrictEqual(['has @x/b@1.0.0', 'publish b', 'has @x/a@1.0.0', 'publish a']);
 	});
 
+	test('зависимость через private пакет уходит раньше, сам private не публикуется', async () => {
+		const { registry } = fakeRegistry();
+		const res = await publishAll(
+			[pkg('a', { needs: ['@x/m'] }), pkg('m', { published: false, needs: ['@x/z'] }), pkg('z')],
+			registry,
+		);
+		expect(res).toStrictEqual({ published: ['@x/z', '@x/a'], skipped: [] });
+	});
+
 	test('публикация зависимости упала — зависящий пакет в реестр не уходит', async () => {
 		const { registry, calls } = fakeRegistry();
 		const failing: Publisher = { ...registry, publish: () => Promise.reject(new Error('npm')) };
