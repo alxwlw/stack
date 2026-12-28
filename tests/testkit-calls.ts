@@ -210,6 +210,46 @@ export function permissionRequests(callee: string): Perms[] {
 	);
 }
 
+export type CeilingCall = {
+	from: string;
+	job: string;
+	callee: string;
+	ceiling: Perms;
+	callerGroups: string[];
+};
+
+// Имя группы concurrency: строка или поле group.
+export function groupOf(concurrency: unknown): string[] {
+	if (typeof concurrency === 'string') return [concurrency];
+	if (
+		typeof concurrency === 'object' &&
+		concurrency !== null &&
+		'group' in concurrency &&
+		typeof concurrency.group === 'string'
+	)
+		return [concurrency.group];
+	return [];
+}
+
+// Джобы с `uses:` своего reusable workflow: потолок прав и группы concurrency вызывающего.
+export function ceilingCallsOf(from: string, text: string): CeilingCall[] {
+	const wf = parseYaml(text) as Workflow;
+	return Object.entries(wf.jobs ?? {}).flatMap(([job, j]) => {
+		const m = j.uses === undefined ? null : USES.exec(j.uses);
+		if (m?.[1] === undefined) return [];
+		return [
+			{
+				from,
+				job,
+				callee: m[1],
+				// Потолок вызываемого — permissions джоба с `uses:`, иначе верхние вызывающего.
+				ceiling: j.permissions ?? wf.permissions,
+				callerGroups: [...groupOf(wf.concurrency), ...groupOf(j.concurrency)],
+			},
+		];
+	});
+}
+
 // Вызов своего setup с registry без registry-token-var читает токен из переменной умолчания action: job обязан её
 // нести. Вызовы передаёт тест: свои — в workflow-calls, свои и канон-файлов — в cross-workflow-calls.
 export function expectRegistryTokenEnv(calls: readonly Call[]): void {
