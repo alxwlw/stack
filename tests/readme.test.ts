@@ -1,0 +1,48 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { expect, test } from 'bun:test';
+import { parse as parseYaml } from 'yaml';
+
+import { releasePackages } from '../packages/engine/src/release.ts';
+import { ROOT } from '../packages/engine/src/testkit.ts';
+import { ACTIONS, declaresWorkflowCall, WORKFLOWS } from './testkit-calls.ts';
+
+// README — лицо продукта: его таблицы называют ровно то, что репозиторий выпускает и отдаёт по `@v1`.
+
+// Первая колонка всех таблиц README: заголовок → ячейки строк.
+function tables(): Record<string, string[]> {
+	const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+	const found: Record<string, string[]> = {};
+	for (const [table] of readme.matchAll(/(?:^\|.*\n)+/gm)) {
+		const [header = '', , ...rows] = table
+			.trimEnd()
+			.split('\n')
+			.map((line) => line.split('|')[1]?.trim() ?? '');
+		found[header] = [...(found[header] ?? []), ...rows];
+	}
+	return found;
+}
+
+const quoted = (names: string[]): string[] => names.map((name) => `\`${name}\``).toSorted();
+
+test('README называет каждый пакет, каждый reusable workflow и каждый action, и ничего лишнего', () => {
+	// Пакеты канона ещё лежат рядом и в таблицу не входят.
+	const packages = releasePackages(ROOT)
+		.filter((p) => p.published && ['engine', 'repo-rules'].includes(p.dir))
+		.map((p) => p.name);
+	const workflows = readdirSync(join(ROOT, WORKFLOWS)).filter((file) =>
+		declaresWorkflowCall(
+			(parseYaml(readFileSync(join(ROOT, WORKFLOWS, file), 'utf8')) as { on?: unknown }).on,
+		),
+	);
+	const actions = readdirSync(join(ROOT, ACTIONS));
+	const named = tables();
+	expect(
+		Object.fromEntries(Object.entries(named).map(([header, cells]) => [header, cells.toSorted()])),
+	).toStrictEqual({
+		Package: quoted(packages),
+		Workflow: quoted(workflows),
+		Action: quoted(actions),
+	});
+});
