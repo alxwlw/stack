@@ -123,7 +123,8 @@ The file sets:
   [copies of pins](cli.md#versions-in-dockerfiles-and-workflows) know (the bare name, with a suffix or with a prefix);
 - markdownlint-cli2: it runs when there are tracked `*.md` or `*.mdx` files, and the `globs` of its config select what it
   lints;
-- yamllint: it runs when there are tracked `*.yaml` or `*.yml` files, on the whole tree, and its config narrows the set.
+- yamllint: it runs when there are tracked `*.yaml` or `*.yml` files, on the whole tree, and its config selects the files it
+  lints; by default the config file .yamllint is one of them.
 
 gitleaks, hadolint, markdownlint-cli2 and yamllint run in a temporary copy of the tracked files, so the configs of the
 repository, the `[extend]` of the gitleaks config, the ignore files and the paths in findings are the same as in the
@@ -165,12 +166,15 @@ The configs and pins are a choice of the canon, which may seed them; the checks 
   .yaml or .yml, looked for in this order) whenever there are YAML files. Without one the tool is
   `guardrails-unavailable`, because yamllint would otherwise look for a config upward from the copy and in the home
   directory;
-- markdownlint-cli2: a tracked config with `globs`; without them the tool is `guardrails-unavailable`. `stack` switches
-  `fix` off, also when the config turns it on, so no file is rewritten. A rule from a package (customRules by a package
-  name) is not found in the copy, because the runner does not install packages: the tool is `guardrails-unavailable`;
-- hadolint: a config file is optional and is read only from the repository root, among the tracked files; the home
-  directory and the XDG config directory are replaced by an empty one, so no other config is read. A config that does not
-  parse is `guardrails-unavailable`, not the default config;
+- markdownlint-cli2: a tracked config with `globs` in the repository root, named .markdownlint-cli2.jsonc,
+  .markdownlint-cli2.yaml, .markdownlint-cli2.cjs or .markdownlint-cli2.mjs (the first of these when there are several).
+  A config of plain markdownlint, such as .markdownlint.json, does not carry `globs`, and package.json is not read for
+  them. Without `globs` the tool is `guardrails-unavailable`. `stack` switches `fix` off, also when the config turns it
+  on, so no file is rewritten. A rule from a package (customRules by a package name) is not found in the copy, because the
+  runner does not install packages: the tool is `guardrails-unavailable`;
+- hadolint: a config file is optional, .hadolint.yaml or .hadolint.yml (the first when there are both). It is read only
+  from the repository root, among the tracked files; the home directory and the XDG config directory are replaced by an
+  empty one, so no other config is read. A config that does not parse is `guardrails-unavailable`, not the default config;
 - gitleaks: the file .gitleaks.toml in the root; without one gitleaks uses its own default rules.
 
 ### Commits of a pull request
@@ -239,11 +243,12 @@ Three findings come out of the group:
 
 Inside a git repository each tool also leaves one note on stderr: `guardrails <tool> <version>: <m> file(s),
 <n> finding(s)`, `guardrails <tool>: skipped (no files)` or `guardrails <tool>: unavailable`. `<m>` counts the files of
-the set above; for markdownlint-cli2 and yamllint the config may lint fewer. After the six tools comes one more note, for
-the commits of a pull request: `guardrails gitleaks commits <range>: <n> finding(s)`,
-`guardrails gitleaks commits: skipped (<reason>)`, for example `skipped (no --base outside GitHub Actions)` or
-`skipped (not a pull request)`, or `guardrails gitleaks commits: unavailable`. Outside git the tools leave no notes; the
-`guardrails-unavailable` finding stands in for them. A note never changes the exit code.
+the set above; for markdownlint-cli2 and yamllint the config selects the files, so the number linted can differ from the
+count. After the six tools comes one more note, for the commits of a pull request:
+`guardrails gitleaks commits <range>: <n> finding(s)`, `guardrails gitleaks commits: skipped (<reason>)`, for example
+`skipped (no --base outside GitHub Actions)` or `skipped (not a pull request)`, or
+`guardrails gitleaks commits: unavailable`. Outside git the tools leave no notes; the `guardrails-unavailable` finding
+stands in for them. A note never changes the exit code.
 
 ### Running the tools by hand
 
@@ -265,9 +270,9 @@ not the copy of the tracked files: untracked and ignored files are read too.
 
 The gitleaks command above scans the commits of a branch. For the files there is no equal one:
 `proto run gitleaks -- dir --redact .` reads untracked and ignored files too, which the group does not. The command for
-commits reads the git config of the user: with `color.ui` or `color.diff` set to `always` it scans no commits and prints
-nothing, and with another log format it drops the commit of a finding. Run it with colour off and the default format, for
-example with
+commits reads the git config of the user: with `color.ui` or `color.diff` set to `always` it prints `0 commits scanned`
+and `no leaks found`, which reads as clean, and with another log format it drops the commit of a finding. Run it with
+colour off and the default format, for example with
 `GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_0=color.ui GIT_CONFIG_VALUE_0=never GIT_CONFIG_KEY_1=color.diff
 GIT_CONFIG_VALUE_1=never GIT_CONFIG_KEY_2=format.pretty GIT_CONFIG_VALUE_2=medium` in front.
 
