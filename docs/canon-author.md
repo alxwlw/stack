@@ -240,10 +240,14 @@ another repository:
    entry per file and tag that a repository may still name:
 
    ```json
-   "renovate-preset": {
-   	"preset": "github>acme/renovate//canon.json5#v1",
-   	"moved": {
-   		"github>acme/canon//renovate/canon.json5#v1": "github>acme/renovate//canon.json5#v1"
+   {
+   	"rules": {
+   		"renovate-preset": {
+   			"preset": "github>acme/renovate//canon.json5#v1",
+   			"moved": {
+   				"github>acme/canon//renovate/canon.json5#v1": "github>acme/renovate//canon.json5#v1"
+   			}
+   		}
    	}
    }
    ```

@@ -54,9 +54,12 @@ command before Bun is reached. `stack-engine` starts the same way.
 npx stack init --profile <profile> --with <group> --with <group>
 ```
 
-`npx stack` runs the command of a canon package that the repository has installed, so add that package to the
-repository first (`pnpm add -D <canon package>`, with `-w` in the root of a pnpm workspace). Without it `npx` downloads
-the unrelated npm package `stack`.
+`npx stack` runs the command of a canon package that the repository has installed, so add that package to the repository
+first: `pnpm add -D --save-catalog-name=dev <canon package>`, with `-w` in the root of a pnpm workspace. The flag puts
+the version into the `dev` catalog: with a plain range and the rule `inline-version` the first check is red, and `sync`
+does not fix it. Without the package `npx` downloads the unrelated npm package `stack`. A repository without
+`package.json` installs nothing and runs the command through `bunx`, see [Repositories without
+`package.json`](canon-author.md#repositories-without-packagejson).
 
 `--profile` is required, and its values come from the canon: `stack init --help` lists them. `--with` switches on an
 optional group; repeat it for more. `init` is the only command that creates the config file, and it refuses when the

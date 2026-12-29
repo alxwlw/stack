@@ -211,8 +211,9 @@ The reusable workflows pass this through. `check.yml`, `gates.yml`, `sync.yml`, 
 also take an optional `registry-scope` (with `registry`). All but `renovate.yml` hand these to the setup action and set
 `STACK_REGISTRY_TOKEN` in the job env from the `registry-token` secret; `renovate.yml` gives Renovate an npm host rule
 for that host and token. `canon-publish-registry.yml`, which publishes a canon, requires `registry` and `registry-scope`
-and takes `registry-token` optionally. The caller files of a canon usually fill `registry` and `registry-token` from a
-repository variable and secret under names of the canon's choosing.
+and takes `registry-token`, which may be left out only for GitHub Packages: for any other registry the token of the run
+would be sent there (see [Variables and secrets](#variables-and-secrets)). The caller files of a canon usually fill
+`registry` and `registry-token` from a repository variable and secret under names of the canon's choosing.
 
 ### Binaries of the guardrails tools
 
@@ -463,15 +464,17 @@ hour; what is long-lived is the private key of the App.
 A consumer can add a repository-owned finishing step: a `<command>:post-sync` script (`stack:post-sync` here) in the
 root `package.json`. On Renovate branches another workflow runs the same script, see [Post-sync on Renovate
 branches](#post-sync-on-renovate-branches). The order of the steps of `sync-pr` around the script, and what a failure of
-one does, are in [Sync pull request](cli.md#sync-pull-request); the script can reach the App token of the job, as said
-there. What the script has to be ready for:
+one does, are in [Sync pull request](cli.md#sync-pull-request); in that sync, run by `sync.yml`, the script can reach
+the App token of the job, as said there. On a Renovate branch it runs in a job that has no App secrets and keeps no
+credentials from its checkout. What the script has to be ready for:
 
 - The lockfile is deduplicated before the hook runs: a hook that only ran `pnpm dedupe` is not needed, and one that
   changes manifests and reinstalls still has to dedupe after its own install.
 - `pnpm dedupe` is a full install, so the root lifecycle scripts (`preinstall`, `install`, `postinstall`, `prepare`) run
   a second time.
 - The command looks for changed files only after the hook.
-- The script gets `VERSION` (the version of the canon, without `v`) in its environment.
+- `sync-pr` passes the script `VERSION` (the version of the canon, without `v`) in its environment; on a Renovate branch
+  it is not set.
 - The hook runs with or without `--no-install`, so it decides itself whether it needs dependencies.
 
 ## Renovate

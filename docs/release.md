@@ -103,8 +103,8 @@ installed until the other is published, so a failure between them leaves that ga
 the failed job.
 
 A canon whose packages live in a private registry calls `canon-publish-registry.yml` (inputs `registry` and
-`registry-scope`, secret `registry-token`, the token of the run without it) in place of `canon-publish.yml`: the same
-action, another permission (`packages: write` and no `id-token`).
+`registry-scope`, secret `registry-token`; without it the token of the run is used, which is right for GitHub Packages
+only) in place of `canon-publish.yml`: the same action, another permission (`packages: write` and no `id-token`).
 
 Publishing the engine starts no rollout: this repository holds no canon.
 
