@@ -48,18 +48,18 @@ function run(prototools?: string): { status: number | null; output: string; log:
 
 describe('setup: версия proto из .prototools', () => {
 	test.each([
-		['двойные кавычки', 'proto = "0.65.0"\n'],
-		['без пробелов', 'proto="0.65.0"\n'],
-		['много пробелов и табов', 'proto \t =\t  "0.65.0"  \n'],
-		['одинарные кавычки', "proto = '0.65.0'\n"],
-		['комментарий после значения', 'proto = "0.65.0" # пин\n'],
-		['комментарий вплотную', 'proto = "0.65.0"# пин\n'],
-		['CRLF', 'node = "1.0.0"\r\nproto = "0.65.0"\r\n'],
-		['без перевода строки в конце', 'node = "1.0.0"\nproto = "0.65.0"'],
-		['после других ключей и комментариев', '# пины\nnode = "1.0.0"\n\nproto = "0.65.0"\n[env]\n'],
-		['ключ с отступом', '  proto = "0.65.0"\n'],
+		['двойные кавычки', 'proto = "0.70.0"\n'],
+		['без пробелов', 'proto="0.70.0"\n'],
+		['много пробелов и табов', 'proto \t =\t  "0.70.0"  \n'],
+		['одинарные кавычки', "proto = '0.70.0'\n"],
+		['комментарий после значения', 'proto = "0.70.0" # пин\n'],
+		['комментарий вплотную', 'proto = "0.70.0"# пин\n'],
+		['CRLF', 'node = "1.0.0"\r\nproto = "0.70.0"\r\n'],
+		['без перевода строки в конце', 'node = "1.0.0"\nproto = "0.70.0"'],
+		['после других ключей и комментариев', '# пины\nnode = "1.0.0"\n\nproto = "0.70.0"\n[env]\n'],
+		['ключ с отступом', '  proto = "0.70.0"\n'],
 	])('точная версия уходит в выход: %s', (_, text) => {
-		expect(run(text)).toStrictEqual({ status: 0, output: 'version=0.65.0\n', log: '' });
+		expect(run(text)).toStrictEqual({ status: 0, output: 'version=0.70.0\n', log: '' });
 	});
 
 	test('суффикс версии сохраняется', () => {
@@ -69,6 +69,29 @@ describe('setup: версия proto из .prototools', () => {
 			log: '',
 		});
 	});
+
+	// proto до 0.65.3 качает плагины с ghcr.io/moonrepo, а тот отвечает 403: без кэша `proto install` падает.
+	test.each(['0.65.2', '0.65.0', '0.65.2-rc.1', '0.9.0', '0.64.99', '0.0.1'])(
+		'версия без живого реестра плагинов заменяется на 0.65.3: %s',
+		(version) => {
+			expect(run(`proto = "${version}"\n`)).toStrictEqual({
+				status: 0,
+				output: 'version=0.65.3\n',
+				log: `::notice::proto ${version} of .prototools downloads its plugins from ghcr.io/moonrepo, which answers 403: 0.65.3 is installed\n`,
+			});
+		},
+	);
+
+	test.each(['0.65.3', '0.65.3-rc.1', '0.65.4', '0.65.10', '0.66.0', '0.100.0', '1.0.0'])(
+		'версия с новым реестром берётся как есть, без сообщения: %s',
+		(version) => {
+			expect(run(`proto = "${version}"\n`)).toStrictEqual({
+				status: 0,
+				output: `version=${version}\n`,
+				log: '',
+			});
+		},
+	);
 
 	test.each([
 		['файла нет', undefined],
