@@ -16,8 +16,8 @@ stands for your command.
 
 The workflows that do this live in `alxwlw/stack`. Your files call them at `@v1`, a tag that moves with each release of
 major 1, so fixes reach you by themselves. It also means you trust that tag: see
-[Pinning a commit instead of `@v1`](#pinning-a-commit-instead-of-v1). The commands and the config file are described in
-[Commands and the config file](cli.md), rules and groups in [Rule groups](rules.md), workflow inputs in
+[Pinning a commit instead of `@v1`](#pinning-a-commit-instead-of-v1). The commands, the config file and the rules are
+described in [Commands and the config file](cli.md), rule groups in [Rule groups](rules.md), workflow inputs in
 [Workflows and actions](workflows.md).
 
 ## Create the repository

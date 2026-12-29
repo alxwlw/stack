@@ -25,10 +25,10 @@ passes its own.
 
 Both have one version number and are released together.
 
-| Package                | What it ships                                                                                                                                                     |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@alxwlw/stack-engine` | the engine of `init`, `sync` and `check`, and the command `stack-engine` that creates and releases a canon: [commands](docs/cli.md), [rule groups](docs/rules.md) |
-| `@alxwlw/repo-rules`   | whole-repository checks with a shrink-only baseline, [on their own](packages/repo-rules/README.md) or in it                                                       |
+| Package                | What it ships                                                                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@alxwlw/stack-engine` | the engine of `init`, `sync` and `check` ([commands](docs/cli.md), [rule groups](docs/rules.md)), and the command `stack-engine` that creates and releases [a canon](docs/canon-author.md) |
+| `@alxwlw/repo-rules`   | whole-repository checks with a shrink-only baseline, [on their own](packages/repo-rules/README.md) or in it                                                                                |
 
 ## Reusable workflows
 
@@ -73,15 +73,16 @@ pinning.
 
 ## Docs
 
-- [Commands and the config file](docs/cli.md): `init`, `sync`, `check`, the config file of a repository, files, catalogs,
-  copies of pins and exceptions.
+- [Commands and the config file](docs/cli.md): `init`, `sync`, `check` and the other commands, the config file of a
+  repository, files, catalogs, copies of pins, the rules of `check` and exceptions.
 - [Rule groups](docs/rules.md): the extra checks a repository switches on, peer dependencies, repo rules and guardrails.
-- [Workflows and actions](docs/workflows.md): the inputs, secrets and behaviour of what runs in CI.
+- [Workflows and actions](docs/workflows.md): the inputs, secrets and behaviour of the check, the gates, the sync and its
+  rollout, Renovate, and the setup and sidecar actions.
 - [Your own canon](docs/canon-author.md): from `stack-engine create` to the first release, rollouts and pinning.
 - [Releasing the engine](docs/release.md): how the engine is released and what moves with the tag `v1`.
 - [`GLOSSARY.md`](./GLOSSARY.md): the words used here and in the code, such as profile, group, drift and rollout.
 - [`@alxwlw/repo-rules`](packages/repo-rules/README.md): the whole-repository checks on their own.
-- [Decision records](docs/adr): why the engine and a canon are split the way they are.
+- [Decision records](docs/adr): decisions about the engine and the canon, with their reasons.
 
 The pages of [alxwlw.com/docs/stack](https://alxwlw.com/docs/stack) are built from this README and the other documents
 that `push.paths` of [`site-docs.yml`](.github/workflows/site-docs.yml) lists. A push to `main` that changes one of
