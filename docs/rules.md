@@ -105,7 +105,9 @@ workflow is checked and nothing changes in the output.
 Before adding the group to `with`, run the tools by hand ([Running the tools by hand](#running-the-tools-by-hand)), fix
 what they report or hold it with the means of the tool itself, and add the keys of
 [workflow hygiene](#workflow-hygiene) to your own workflow files. An exception in the config file does not hold these
-findings.
+findings. Before the first run there is no note to take a version from: yamllint's is `YAMLLINT_VERSION` in
+[`guardrails-yamllint.ts`](../packages/engine/src/guardrails-yamllint.ts), markdownlint-cli2's is the dependency of
+`@alxwlw/stack-engine`.
 
 ```bash
 # .stack.jsonc: "with": ["guardrails"]
