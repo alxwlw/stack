@@ -1,8 +1,8 @@
 # Your own canon
 
 A canon is a set of config files, CI workflows and pinned versions that a family of repositories shares.
-`stack-engine create` writes a repository for your canon. Its `README.md` lists the steps up to the first connected
-repository. This guide does not repeat them. It explains the choices behind them and covers what comes later.
+`stack-engine create` writes a repository for your canon. Its `README.md` lists the steps up to the first
+consumer. This guide does not repeat them. It explains the choices behind them and covers what comes later.
 
 The examples use the package `@acme/canon`, the command `acme` and the repository `acme/canon`. In file names, `<command>`
 stands for your command.
@@ -12,12 +12,14 @@ stands for your command.
 - A canon repository of yours. The canon is data in `packages/canon/canon`: files, a manifest, catalogs and settings.
 - A command of your own, `acme`, with `init`, `sync` and `check`. The code behind it is the engine,
   `@alxwlw/stack-engine`, a dependency of your package.
-- A release on a version tag, and a rollout that opens a pull request in every connected repository.
+- A release on a version tag, and a rollout that opens a pull request in every consumer, a repository that takes your
+  canon (see the [glossary](../GLOSSARY.md)).
 
 The workflows that do this live in `alxwlw/stack`. Your files call them at `@v1`, a tag that moves with each release of
 major 1, so fixes reach you by themselves. It also means you trust that tag: see
-[Pinning a commit instead of `@v1`](#pinning-a-commit-instead-of-v1). For rules, groups and workflow inputs see the
-[README of `alxwlw/canon`](https://github.com/alxwlw/canon#readme), the guide of the author's canon.
+[Pinning a commit instead of `@v1`](#pinning-a-commit-instead-of-v1). The commands, the config file and the rules are
+described in [Commands and the config file](cli.md), rule groups in [Rule groups](rules.md), workflow inputs in
+[Workflows and actions](workflows.md).
 
 ## Create the repository
 
@@ -59,7 +61,7 @@ The pull requests come from a GitHub App of your own. It needs write access to:
 repositories live in several organizations, set `public=true` in the link of the README, or make the App public in its
 settings later. Then anyone can install it. A rollout still calls only repositories where `<command>-sync.yml` is active.
 
-**Where the key is.** The private key is a secret of the canon repository (for the rollout) and of every connected
+**Where the key is.** The private key is a secret of the canon repository (for the rollout) and of every consumer
 repository (for the sync). Whoever can push a workflow to one of them can read it. With the key they can act as the bot
 in every repository it is installed on. Install the bot only where you trust the writers that far. In an organization, an
 organization secret can hold the key for many repositories instead of a copy in each; check what your plan allows.
@@ -69,12 +71,12 @@ and one rotation. Take one bot per canon unless that is a problem.
 
 ## Secrets
 
-| Secret                 | Where                            | What it is                                   |
-| ---------------------- | -------------------------------- | -------------------------------------------- |
-| `ACME_BOT_APP_ID`      | canon and connected repositories | App ID of the bot                            |
-| `ACME_BOT_PRIVATE_KEY` | canon and connected repositories | private key of the bot                       |
-| `ACME_REGISTRY_TOKEN`  | connected ones, private          | token that reads packages from your registry |
-| `ACME_PUBLISH_TOKEN`   | canon, private, not GitHub       | token that publishes to your registry        |
+| Secret                 | Where                          | What it is                                   |
+| ---------------------- | ------------------------------ | -------------------------------------------- |
+| `ACME_BOT_APP_ID`      | canon repository and consumers | App ID of the bot                            |
+| `ACME_BOT_PRIVATE_KEY` | canon repository and consumers | private key of the bot                       |
+| `ACME_REGISTRY_TOKEN`  | consumers of a private canon   | token that reads packages from your registry |
+| `ACME_PUBLISH_TOKEN`   | canon, private, not GitHub     | token that publishes to your registry        |
 
 A registry other than GitHub Packages **must** have `ACME_PUBLISH_TOKEN`. Set it before the first tag. Without it the
 release sends the GitHub token of the workflow run to that host.
@@ -89,7 +91,7 @@ package name you add later needs the same steps.
 **Private registry.** Nothing to claim. The token of the run or `ACME_PUBLISH_TOKEN` publishes.
 
 A release that failed half way can be run again: versions the registry already has are skipped. The first rollout ends
-red with `consumers: 0`: no repository is connected yet. Prereleases (`0.2.0-rc.1`) do not work: npm refuses to publish
+red with `consumers: 0`: there is no consumer yet. Prereleases (`0.2.0-rc.1`) do not work: npm refuses to publish
 one without `--tag`, and the release passes none.
 
 ## Connecting repositories
@@ -120,7 +122,7 @@ minimumReleaseAgeExclude:
 
 ## Rollouts
 
-The `rollout` workflow starts `<command>-sync.yml` in the connected repositories in waves: 4 at a time, 15 minutes apart.
+The `rollout` workflow starts `<command>-sync.yml` in the consumers in waves: 4 at a time, 15 minutes apart.
 Change that with repository variables of the canon:
 
 ```bash
@@ -154,7 +156,7 @@ STACK_BOT_APP_ID=123456 STACK_BOT_PRIVATE_KEY="$(cat bot.pem)" pnpm exec stack-e
 ```
 
 The `check`, `sync`, private publish and rollout jobs run on `ubuntu-latest`. The variable `RUNNER_LABEL` moves them to
-your own runners: set it in each connected repository for `check` and `sync`, and in the canon repository for publish and
+your own runners: set it in each consumer for `check` and `sync`, and in the canon repository for publish and
 rollout. Publishing to npm always runs on a GitHub runner.
 
 ### A canon created earlier
@@ -179,7 +181,7 @@ jobs:
 
 ## Repositories without `package.json`
 
-A profile is a kind of repository: it decides which files a connected repository gets. The canon from `create` has one,
+A profile is a kind of repository: it decides which files a consumer gets. The canon from `create` has one,
 `node`, for repositories with `package.json` and pnpm. For other repositories add a second profile. Here it is called `infra`.
 
 1. In `packages/canon/canon/settings.json` set `"profiles": ["node", "infra"]`.
@@ -228,7 +230,7 @@ bunx @acme/canon check
 
 ## Moving your Renovate presets
 
-This applies to a canon that enables the `renovate-preset` rule. A connected repository names your preset by address in
+This applies to a canon that enables the `renovate-preset` rule. A consumer names your preset by address in
 its Renovate config. With `"strategy": "create-if-absent"` on the manifest entry of that file, the canon seeds it once and
 does not overwrite it; without `strategy` (or with `verbatim`), `sync` writes the file whole. To move the presets to
 another repository:
@@ -238,10 +240,14 @@ another repository:
    entry per file and tag that a repository may still name:
 
    ```json
-   "renovate-preset": {
-   	"preset": "github>acme/renovate//canon.json5#v1",
-   	"moved": {
-   		"github>acme/canon//renovate/canon.json5#v1": "github>acme/renovate//canon.json5#v1"
+   {
+   	"rules": {
+   		"renovate-preset": {
+   			"preset": "github>acme/renovate//canon.json5#v1",
+   			"moved": {
+   				"github>acme/canon//renovate/canon.json5#v1": "github>acme/renovate//canon.json5#v1"
+   			}
+   		}
    	}
    }
    ```
@@ -249,7 +255,7 @@ another repository:
 3. If the canon ships a Renovate config, name the new address there too.
 4. Keep each file at a former address and make it only forward: `{ extends: ['github>acme/renovate//canon.json5#v1'] }`.
    Move the tag that the former address names to that commit.
-5. Release the canon. What happens in each connected repository depends on the Renovate config:
+5. Release the canon. What happens in each consumer depends on the Renovate config:
    - the repository's own file (seeded once, or the canon ships none): `check` names the former addresses and `sync`
      replaces them in place;
    - a file the canon writes whole: `sync` rewrites it from the canon, so the new address comes from step 3, and there is
@@ -257,7 +263,7 @@ another repository:
 
    In both cases the rollout pull request carries the change.
 
-Remove the former files only after every connected repository has merged that pull request. A new address cannot itself
+Remove the former files only after every consumer has merged that pull request. A new address cannot itself
 be listed as a former one: after a second move, point every former address at the latest one.
 
 ## Pinning a commit instead of `@v1`
@@ -276,7 +282,7 @@ git grep -n 'alxwlw/stack/.github/.*@v1'
 ```
 
 They are in `.github/workflows` (`ci.yml`, `publish.yml`, `rollout.yml`) and in `packages/canon/canon/files`
-(`<command>-check.yml`, `<command>-sync.yml`). The second group reaches connected repositories with your next release.
+(`<command>-check.yml`, `<command>-sync.yml`). The second group reaches consumers with your next release.
 
 What the pin does not cover: `check.yml` and `sync.yml` call the setup action of `alxwlw/stack` at `@v1` themselves. In
 `sync.yml` that step runs in the job that holds the token of the bot. The publish and rollout workflows take their
@@ -301,5 +307,5 @@ pnpm exec stack-engine schema
 ```
 
 Commit the result and release as usual. `stack-engine version` changes the versions of your own packages, never the
-engine. Connected repositories get the new engine with your release. If some of them delay fresh versions, take an engine
+engine. Consumers get the new engine with your release. If some of them delay fresh versions, take an engine
 release older than their delay.
