@@ -311,9 +311,11 @@ test('check.yml: имена шагов проверки и history при умо
 });
 
 describe('syncPr', () => {
-	test('SYNC_PR_WAIT совпадает с docs/release.md', () => {
-		const docs = readFileSync(join(ROOT, 'docs', 'release.md'), 'utf8');
-		const m = /`stack sync-pr` waits \((\d+) attempts, (\d+) s apart\)/.exec(docs);
+	test.each([
+		['release.md', /`stack sync-pr` waits \((\d+) attempts, (\d+) s apart\)/],
+		['cli.md', /(\d+) attempts (\d+) seconds apart/],
+	])('SYNC_PR_WAIT совпадает с docs/%s', (file, pattern) => {
+		const m = pattern.exec(readFileSync(join(ROOT, 'docs', file), 'utf8'));
 		expect(m).not.toBeNull();
 		expect(SYNC_PR_WAIT).toEqual({
 			attempts: Number(m?.[1]),
