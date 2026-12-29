@@ -554,7 +554,8 @@ moon 2 keys (moon's 2.0 migration guide lists the renames), and delete the file.
 finding's target holds it.
 
 With `moon-default-branch`, `check` fails when moon's YAML workspace config
-(a workspace file with the extension yml or yaml in the `.moon` directory; yml is taken first) has no `vcs.defaultBranch`, or an empty one. Other formats moon accepts (json, jsonc, toml, pkl,
+(a workspace file with the extension yml or yaml in the `.moon` directory; yml is taken first) has no
+`vcs.defaultBranch`, or an empty one. Other formats moon accepts (json, jsonc, toml, pkl,
 hcl) are not checked. Without the setting moon takes `master` as the base: a pull request check passes because moon gets
 the base from the event, and then CI on the push to the default branch dies with
 `fatal: ambiguous argument 'master'`.
