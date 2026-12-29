@@ -19,7 +19,7 @@ Their defaults are those of the author's canon, so a canon of your own passes ea
 | ---------------- | ------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `package`        | `check.yml`, `sync.yml`                           | `@alxwlw/stack` | the canon package `bunx` runs: `check` in a repository without pnpm, `sync-pr` in the sync                                                                        |
 | `command`        | `check.yml`, `renovate-post-sync.yml`             | `stack`         | the command of the canon: run by `pnpm exec` in a repository with a pnpm workspace (`check.yml`); names the `<command>:post-sync` hook (`renovate-post-sync.yml`) |
-| `config`         | `check.yml`                                       | `.stack.jsonc`  | the config file of the canon; its groups decide whether the history is fetched                                                                                    |
+| `config`         | `check.yml`                                       | .stack.jsonc    | the config file of the canon; its groups decide whether the history is fetched                                                                                    |
 | `registry-scope` | `check.yml`, `sync.yml`, `renovate-post-sync.yml` | empty           | the scope of the canon package when it lives in a private registry; needed together with `registry`                                                               |
 
 The secrets are passed by the caller under names of its own: `app-id` and `app-private-key` of a GitHub App, and
@@ -96,7 +96,7 @@ its own `permissions` must give at least what the called one asks; otherwise Git
 | `canon-publish.yml`                                                | `contents: read`, `id-token: write` |
 | `canon-publish-registry.yml`                                       | `contents: read`, `packages: write` |
 
-Three of them queue in the called job, with these `concurrency` groups: `stack-sync-<version>` in `sync.yml` (the name is
+Three of them declare a `concurrency` group on the called job: `stack-sync-<version>` in `sync.yml` (the name is
 the same for every canon), `renovate-<repository>` in `renovate.yml` and `renovate-post-sync-<ref>` in
 `renovate-post-sync.yml`. The group of your own caller must differ from the group of the job it calls: the same group is
 a deadlock. A caller that puts `github.run_id` into its group keeps the two apart.
@@ -104,13 +104,13 @@ a deadlock. A caller that puts `github.run_id` into its group keeps the two apar
 ## Setup action
 
 `alxwlw/stack/.github/actions/setup@v1` installs the toolchain pinned in `.prototools` (via `titon/setup-toolchain`)
-and, unless `install` is set to something other than `'true'` (the default), runs `pnpm install --frozen-lockfile` in
+and, with `install: 'true'` (the default), runs `pnpm install --frozen-lockfile` in
 `working-directory` (the repository root by default).
 
 ### The proto version and moon plugins
 
-The proto version comes from the `proto = "x.y.z"` line of the repository-root `.prototools`, above its first table,
-which `setup-toolchain` does not read by itself. Only an exact version counts (`0.65.3`, `1.0.0-rc.1`): any other value
+The proto version comes from the `proto = "x.y.z"` line of the repository-root `.prototools`, above its first table;
+`setup-toolchain` does not read that line by itself. Only an exact version counts (`0.65.3`, `1.0.0-rc.1`): any other value
 (`0.65`, `latest`) gets a warning in the log, and the version is then picked as without the line. Without the line
 `setup-toolchain` picks it: the `proto.version` of a moon toolchain config if there is one, the latest release otherwise.
 
@@ -191,7 +191,8 @@ The reusable workflows pass this through. `check.yml`, `gates.yml`, `sync.yml`, 
 `registry-token` secret; with `registry` empty no npmrc is written. `check.yml`, `sync.yml` and `renovate-post-sync.yml`
 also take an optional `registry-scope` (with `registry`). All but `renovate.yml` hand these to the setup action and set
 `STACK_REGISTRY_TOKEN` in the job env from the `registry-token` secret; `renovate.yml` gives Renovate an npm host rule
-for that host and token. The caller files of a canon usually fill `registry` and `registry-token` from a repository
+for that host and token. `canon-publish-registry.yml`, which publishes a canon, requires `registry` and
+`registry-scope` and takes `registry-token` optionally. The caller files of a canon usually fill `registry` and `registry-token` from a repository
 variable and secret under names of the canon's choosing.
 
 ### Binaries of the guardrails tools
@@ -264,10 +265,10 @@ The repository needs `moon` and `bun` pinned in `.prototools` (and `pnpm` with i
 and a moon workspace configured in the `.moon` directory. Keep `concurrency` at 1 unless you know that your runner can
 take more: on a self-hosted runner, proto gets in its own way when tasks run in parallel.
 
-The job is red when a task that neither `absent` nor `elsewhere` names would not run, because in no project is there a
-task of that name that CI runs on this runner:
+The job is red when a task that neither `absent` nor `elsewhere` names would run in no project. The task of a project
+does not count when:
 
-- no project has it. A task with `command: noop` and no `script` or `deps` counts as no task, unless its `options.os`
+- the project has no such task. A task with `command: noop` and no `script` or `deps` counts as no task, unless its `options.os`
   leaves out the system of the runner;
 - it has `runInCI: false` or `skip`, so CI never runs it;
 - it has `internal: true`, which hides it from the command line;
@@ -280,9 +281,9 @@ A stale input is red as well: `absent` with a task that CI would run, `elsewhere
 unknown name, or one name in both inputs. So is a run that has nothing left to do. The check asks for one project with
 the task, so it does not catch a single project that lost its `test`.
 
-After the run the workflow reads the report of moon. The job is red when moon skipped one of `lint`, `format`,
-`typecheck` or `test` in every project that was to run it (`checks`). A skipped dependency is not reported, so a task
-made of `deps` only stays green when moon skipped all of them. A failure that `allowFailure` forgives is red for any task
+After the run the workflow reads the report of moon. The job is red when moon skipped one of the tasks it was told to run
+(of `lint`, `format`, `typecheck` and `test`) in every project that was to run it (`checks`). A skipped dependency is
+not reported, so a task made of `deps` only stays green when moon skipped all of them. A failure that `allowFailure` forgives is red for any task
 that ran, dependencies included; `expectFailure` is allowed. The report is read from `.moon/cache`, so the
 `.config/moon` layout is not supported: the run is red.
 
@@ -579,12 +580,12 @@ reusable workflows read `RUNNER_LABEL` themselves, a workflow of your own that c
 
 The secrets that a caller passes. A canon chooses the names of the repository secrets it takes them from:
 
-| Secret            | Workflows                                                                                                    | What it is                          | Without it                                                                                                                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app-id`          | `canon-rollout.yml`, `renovate-post-sync.yml`, `renovate.yml`, `sync.yml`                                    | the ID of a GitHub App              | sync and rollout fail; the Renovate run fails; a post-sync run with a change to push fails                                                                                             |
-| `app-private-key` | `canon-rollout.yml`, `renovate-post-sync.yml`, `renovate.yml`, `sync.yml`                                    | the private key of that App         | the same                                                                                                                                                                               |
-| `registry-token`  | `canon-publish-registry.yml`, `check.yml`, `gates.yml`, `renovate-post-sync.yml`, `renovate.yml`, `sync.yml` | the token of the private registry   | needed only with `registry`; publishing to a registry then uses the token of the run, which is enough for GitHub Packages (see [The first release](canon-author.md#the-first-release)) |
-| `token`           | `renovate.yml`                                                                                               | not used, see [Renovate](#renovate) | nothing changes                                                                                                                                                                        |
+| Secret            | Workflows                                                                                                    | What it is                          | Without it                                                                                                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app-id`          | `canon-rollout.yml`, `renovate-post-sync.yml`, `renovate.yml`, `sync.yml`                                    | the ID of a GitHub App              | sync and rollout fail; the Renovate run fails; a post-sync run with a change to push fails                                                                                                                         |
+| `app-private-key` | `canon-rollout.yml`, `renovate-post-sync.yml`, `renovate.yml`, `sync.yml`                                    | the private key of that App         | the same                                                                                                                                                                                                           |
+| `registry-token`  | `canon-publish-registry.yml`, `check.yml`, `gates.yml`, `renovate-post-sync.yml`, `renovate.yml`, `sync.yml` | the token of the private registry   | needed only with a private registry; without it `canon-publish-registry.yml` publishes with the token of the run, which is enough for GitHub Packages (see [The first release](canon-author.md#the-first-release)) |
+| `token`           | `renovate.yml`                                                                                               | not used, see [Renovate](#renovate) | nothing changes                                                                                                                                                                                                    |
 
 ## History in pull requests
 
