@@ -13,7 +13,9 @@ The references below are at `@v1`, a tag that moves with each release of major 1
 ## Another canon
 
 `check.yml`, `sync.yml` and `renovate-post-sync.yml` serve any canon package built on the engine. These inputs name it.
-Their defaults are those of the author's canon, so a canon of your own passes each of them that the workflow has:
+Their defaults are those of the author's canon, so a canon of your own passes `package`, `command` and `config` where the
+workflow has them. `registry` and `registry-scope`, with the secret `registry-token`, are passed only by a canon in a
+private registry: `registry-scope` without `registry` fails the job.
 
 | Input            | Workflow                                          | Default         | What it is                                                                                                                                                        |
 | ---------------- | ------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -26,8 +28,10 @@ The secrets are passed by the caller under names of its own: `app-id` and `app-p
 `registry-token` for a private registry. Which workflow takes which is in
 [Variables and secrets](#variables-and-secrets).
 
-`stack-engine create` writes the check and sync workflows of a canon with these inputs filled in. For a canon published
-as `@acme/canon` with the command `acme` in GitHub Packages, a check caller reads:
+`stack-engine create` writes the check and sync workflows of a canon with its values filled in; those of a public canon
+have no registry inputs and no registry token. The examples of this document are about one canon, published as
+`@acme/canon` with the command `acme` in GitHub Packages, a private registry: a public canon leaves those lines out. Its
+check caller reads:
 
 ```yaml
 name: acme check
@@ -61,6 +65,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
+        description: released version of the canon, 1.2.3
         required: true
         type: string
 permissions:
@@ -165,12 +170,13 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_READ_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ secrets.ACME_REGISTRY_TOKEN }}
     steps:
       - uses: actions/checkout@v5
       - uses: alxwlw/stack/.github/actions/setup@v1
         with:
           registry: npm.pkg.github.com
+          registry-scope: '@acme'
           registry-token-var: NODE_AUTH_TOKEN
 ```
 
@@ -228,7 +234,7 @@ The job stops after 30 minutes. How to call it: [Another canon](#another-canon).
 
 One reusable workflow, `alxwlw/stack/.github/workflows/gates.yml@v1`, runs the `lint`, `format`, `typecheck` and `test`
 tasks of a repository through moon. The task names are the contract. Call it from a workflow of your own, for example
-.github/workflows/gates.yml in a repository that has no `format` task:
+.github/workflows/gates.yml in a repository of the `acme` canon that has no `format` task:
 
 ```yaml
 name: gates
@@ -247,6 +253,9 @@ jobs:
     uses: alxwlw/stack/.github/workflows/gates.yml@v1
     with:
       absent: format
+      registry: npm.pkg.github.com
+    secrets:
+      registry-token: ${{ secrets.ACME_REGISTRY_TOKEN }}
 ```
 
 A draft pull request is not checked, so `ready_for_review` has to be in `types`: without it, a pull request that leaves
@@ -509,9 +518,12 @@ jobs:
     uses: alxwlw/stack/.github/workflows/renovate-post-sync.yml@v1
     with:
       command: acme
+      registry: npm.pkg.github.com
+      registry-scope: '@acme'
     secrets:
       app-id: ${{ secrets.RENOVATE_APP_ID }}
       app-private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+      registry-token: ${{ secrets.ACME_REGISTRY_TOKEN }}
 ```
 
 It needs the `<command>:post-sync` script in the root `package.json` and a GitHub App with Repository: Contents read and
