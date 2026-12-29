@@ -14,8 +14,17 @@ The references below are at `@v1`, a tag that moves with each release of major 1
 
 `check.yml`, `sync.yml` and `renovate-post-sync.yml` serve any canon package built on the engine. These inputs name it.
 Their defaults are those of the author's canon, so a canon of your own passes `package`, `command` and `config` where the
-workflow has them. `registry` and `registry-scope`, with the secret `registry-token`, are passed only by a canon in a
-private registry: `registry-scope` without `registry` fails the job.
+workflow has them.
+
+The registry inputs depend on what a connected repository installs, not on where the canon is published:
+
+- `registry`, with the secret `registry-token`: when the repository installs anything from a private npm registry, the
+  canon package or a dependency of its own; otherwise they are left out.
+- `registry-scope`, only together with `registry` (without it the job fails): when the canon package itself is in that
+  registry, because `bunx` does not read the `.npmrc` of the repository.
+
+A public canon can still pass `registry` and `registry-token` from a variable and a secret of the repository, so that a
+repository opts in: with an empty `registry` no npmrc is written.
 
 | Input            | Workflow                                          | Default         | What it is                                                                                                                                                        |
 | ---------------- | ------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -29,9 +38,9 @@ The secrets are passed by the caller under names of its own: `app-id` and `app-p
 [Variables and secrets](#variables-and-secrets).
 
 `stack-engine create` writes the check and sync workflows of a canon with its values filled in; those of a public canon
-have no registry inputs and no registry token. The examples of this document are about one canon, published as
-`@acme/canon` with the command `acme` in GitHub Packages, a private registry: a public canon leaves those lines out. Its
-check caller reads:
+have no registry inputs and no registry token. The examples of this document are about one canon, `@acme/canon` with the
+command `acme`, published in GitHub Packages, a private registry, so they pass all of these. The check caller of
+`@acme/canon` reads:
 
 ```yaml
 name: acme check
@@ -115,9 +124,10 @@ and, with `install: 'true'` (the default), runs `pnpm install --frozen-lockfile`
 ### The proto version and moon plugins
 
 The proto version comes from the `proto = "x.y.z"` line of the repository-root `.prototools`, above its first table;
-`setup-toolchain` does not read that line by itself. Only an exact version counts (`0.65.3`, `1.0.0-rc.1`): any other value
-(`0.65`, `latest`) gets a warning in the log, and the version is then picked as without the line. Without the line
-`setup-toolchain` picks it: the `proto.version` of a moon toolchain config if there is one, the latest release otherwise.
+`setup-toolchain` does not read that line by itself. Only an exact version counts (`0.65.3`, `1.0.0-rc.1`): any other
+value (`0.65`, `latest`) gets a warning in the log, and the version is then picked as without the line. Without the line
+`setup-toolchain` picks it: the `proto.version` of a moon toolchain config if there is one, the latest release
+otherwise.
 
 moonrepo became titon, and `ghcr.io/moonrepo`, where older versions take their plugins, answers 403. So the action
 installs proto 0.65.3 in place of 0.57.0 to 0.65.2, with a notice in the log, and sets `MOON_PLUGINS_USE_URL_DIST=true`
@@ -197,9 +207,9 @@ The reusable workflows pass this through. `check.yml`, `gates.yml`, `sync.yml`, 
 `registry-token` secret; with `registry` empty no npmrc is written. `check.yml`, `sync.yml` and `renovate-post-sync.yml`
 also take an optional `registry-scope` (with `registry`). All but `renovate.yml` hand these to the setup action and set
 `STACK_REGISTRY_TOKEN` in the job env from the `registry-token` secret; `renovate.yml` gives Renovate an npm host rule
-for that host and token. `canon-publish-registry.yml`, which publishes a canon, requires `registry` and
-`registry-scope` and takes `registry-token` optionally. The caller files of a canon usually fill `registry` and `registry-token` from a repository
-variable and secret under names of the canon's choosing.
+for that host and token. `canon-publish-registry.yml`, which publishes a canon, requires `registry` and `registry-scope`
+and takes `registry-token` optionally. The caller files of a canon usually fill `registry` and `registry-token` from a
+repository variable and secret under names of the canon's choosing.
 
 ### Binaries of the guardrails tools
 
@@ -277,8 +287,8 @@ take more: on a self-hosted runner, proto gets in its own way when tasks run in 
 The job is red when a task that neither `absent` nor `elsewhere` names would run in no project. The task of a project
 does not count when:
 
-- the project has no such task. A task with `command: noop` and no `script` or `deps` counts as no task, unless its `options.os`
-  leaves out the system of the runner;
+- the project has no such task. A task with `command: noop` and no `script` or `deps` counts as no task, unless its
+  `options.os` leaves out the system of the runner;
 - it has `runInCI: false` or `skip`, so CI never runs it;
 - it has `internal: true`, which hides it from the command line;
 - its `options.os` leaves out the system of the runner.
@@ -290,11 +300,11 @@ A stale input is red as well: `absent` with a task that CI would run, `elsewhere
 unknown name, or one name in both inputs. So is a run that has nothing left to do. The check asks for one project with
 the task, so it does not catch a single project that lost its `test`.
 
-After the run the workflow reads the report of moon. The job is red when moon skipped one of the tasks it was told to run
-(of `lint`, `format`, `typecheck` and `test`) in every project that was to run it (`checks`). A skipped dependency is
-not reported, so a task made of `deps` only stays green when moon skipped all of them. A failure that `allowFailure` forgives is red for any task
-that ran, dependencies included; `expectFailure` is allowed. The report is read from `.moon/cache`, so the
-`.config/moon` layout is not supported: the run is red.
+After the run the workflow reads the report of moon. The job is red when moon skipped one of the tasks it was told to
+run (of `lint`, `format`, `typecheck` and `test`) in every project that was to run it (`checks`). A skipped dependency
+is not reported, so a task made of `deps` only stays green when moon skipped all of them. A failure that `allowFailure`
+forgives is red for any task that ran, dependencies included; `expectFailure` is allowed. The report is read from
+`.moon/cache`, so the `.config/moon` layout is not supported: the run is red.
 
 The checkout has one commit. Moon therefore runs the tasks in all projects, not only in the affected ones. A test that
 reads the git history does not get it here.
