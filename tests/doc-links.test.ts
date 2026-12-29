@@ -1,0 +1,135 @@
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+
+import { expect, test } from 'bun:test';
+
+import { ROOT } from '../packages/engine/src/testkit.ts';
+
+// Сторож ссылок: относительная ссылка документа репозитория ведёт на существующий файл, а её якорь — на заголовок.
+const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
+
+const markdownIn = (dir: string): string[] =>
+	readdirSync(join(ROOT, dir))
+		.filter((name) => name.endsWith('.md'))
+		.map((name) => `${dir}/${name}`);
+
+const documents = (): string[] => [
+	'README.md',
+	'GLOSSARY.md',
+	...markdownIn('docs'),
+	...readdirSync(join(ROOT, 'packages'))
+		.map((pkg) => `packages/${pkg}/README.md`)
+		.filter((file) => existsSync(join(ROOT, file))),
+];
+
+// Документы, которые ещё впереди: ссылка на них пока не проверяется. Написанный документ из списка убирают.
+const PENDING = ['docs/rules.md', 'docs/workflows.md'];
+
+// Строки вне блоков кода: в блоке нет ни заголовков, ни ссылок.
+function prose(text: string): string[] {
+	let fence: string | undefined;
+	return text.split('\n').filter((line) => {
+		const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+		if (fence === undefined) {
+			fence = mark;
+			return mark === undefined;
+		}
+		if (mark?.startsWith(fence) === true) fence = undefined;
+		return false;
+	});
+}
+
+// Правило GitHub: нижний регистр, пробелы → `-`, знаки кроме `-` и `_` убраны, повтор получает `-1`, `-2`, …
+function anchors(text: string): Set<string> {
+	const found = new Set<string>();
+	const seen = new Map<string, number>();
+	for (const line of prose(text)) {
+		const heading = /^#{1,6}\s+(.*?)\s*$/.exec(line)?.[1];
+		if (heading === undefined) continue;
+		const slug = heading
+			.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+			.toLowerCase()
+			.replace(/[^\p{L}\p{M}\p{N}_\- ]/gu, '')
+			.replaceAll(' ', '-');
+		const repeat = seen.get(slug) ?? 0;
+		seen.set(slug, repeat + 1);
+		found.add(repeat === 0 ? slug : `${slug}-${repeat}`);
+	}
+	return found;
+}
+
+// Адреса ссылок без схемы; `[…](…)` внутри кода в строке — не ссылка.
+const links = (text: string): string[] =>
+	[
+		...prose(text)
+			.join('\n')
+			.replace(/(`+)(?:(?!\1)[\s\S])+?\1/g, 'code')
+			.matchAll(/\]\(([^)\s]+)[^)]*\)/g),
+	]
+		.map((match) => match[1] ?? '')
+		.filter((url) => !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(url));
+
+// Почему ссылка не ведёт никуда; undefined — ведёт.
+function broken(document: string, url: string): string | undefined {
+	const [path = '', anchor] = url.split('#');
+	const target = path === '' ? document : relative(ROOT, join(ROOT, dirname(document), path));
+	if (PENDING.includes(target)) return undefined;
+	if (target.startsWith('..') || !existsSync(join(ROOT, target))) return 'нет файла';
+	if (anchor === undefined) return undefined;
+	const isFile = statSync(join(ROOT, target)).isFile();
+	return isFile && anchors(read(target)).has(anchor) ? undefined : 'нет заголовка';
+}
+
+test('относительная ссылка документа ведёт на файл репозитория, а её якорь — на заголовок', () => {
+	const checked = documents().flatMap((document) =>
+		links(read(document)).map((url) => ({ document, url })),
+	);
+	// Сторож не должен молча опустеть: ссылки есть и в корне, и в docs.
+	expect(checked).toContainEqual({ document: 'README.md', url: 'docs/release.md' });
+	expect(checked).toContainEqual({ document: 'docs/release.md', url: '../GLOSSARY.md' });
+	expect(
+		checked.flatMap(({ document, url }) => {
+			const why = broken(document, url);
+			return why === undefined ? [] : [`${document}: ${url} — ${why}`];
+		}),
+	).toStrictEqual([]);
+});
+
+test('`docs/cli.md` есть и называет все разделы', () => {
+	const sections = prose(read('docs/cli.md')).filter((line) => line.startsWith('## '));
+	expect(sections).toStrictEqual([
+		'## Commands',
+		'## The config file',
+		'## Files and seeds',
+		'## Catalogs',
+		'## Copies of pins',
+		'## Check',
+		'## Sync pull request',
+		'## Exceptions',
+	]);
+});
+
+test('в списке документов, которые ещё впереди, нет написанных', () => {
+	expect(PENDING.filter((file) => existsSync(join(ROOT, file)))).toStrictEqual([]);
+});
+
+test('якорь и ссылку сторож читает так же, как GitHub', () => {
+	const text = [
+		'## The `.a_b` file, again: yes-no',
+		'## Twice',
+		'## Twice',
+		'## [Linked](x.md) title',
+		'```md',
+		'## Inside a block',
+		'[inside](gone.md)',
+		'```',
+		'`[code](gone.md)` [kept](a.md#b "title") [web](https://example.test/x)',
+	].join('\n');
+	expect([...anchors(text)]).toStrictEqual([
+		'the-a_b-file-again-yes-no',
+		'twice',
+		'twice-1',
+		'linked-title',
+	]);
+	expect(links(text)).toStrictEqual(['x.md', 'a.md#b']);
+});
