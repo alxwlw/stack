@@ -22,10 +22,6 @@ const documents = (): string[] => [
 		.filter((file) => existsSync(join(ROOT, file))),
 ];
 
-// Документы, которые ещё впереди: ссылка на них пока не проверяется. Написанный документ из списка убирают.
-// Путь собран из частей: scripts/doc-links.test.ts читает `docs/…` с расширением в тексте файла как ссылку.
-const PENDING = ['rules', 'workflows'].map((name) => `docs/${name}.md`);
-
 // Строки вне блоков кода: в блоке нет ни заголовков, ни ссылок.
 function prose(text: string): string[] {
 	let fence: string | undefined;
@@ -74,7 +70,6 @@ const links = (text: string): string[] =>
 function broken(document: string, url: string): string | undefined {
 	const [path = '', anchor] = url.split('#');
 	const target = path === '' ? document : relative(ROOT, join(ROOT, dirname(document), path));
-	if (PENDING.includes(target)) return undefined;
 	if (target.startsWith('..') || !existsSync(join(ROOT, target))) return 'нет файла';
 	if (anchor === undefined) return undefined;
 	const isFile = statSync(join(ROOT, target)).isFile();
@@ -110,10 +105,6 @@ test('`docs/cli.md` есть и называет все разделы', () => {
 	]);
 });
 
-test('в списке документов, которые ещё впереди, нет написанных', () => {
-	expect(PENDING.filter((file) => existsSync(join(ROOT, file)))).toStrictEqual([]);
-});
-
 test('якорь и ссылку сторож читает так же, как GitHub', () => {
 	const text = [
 		'## The `.a_b` file, again: yes-no',
@@ -142,5 +133,4 @@ test('сторож отличает файл вне репозитория, пр
 	expect(broken('docs/release.md', '../packages#x')).toBe('нет заголовка');
 	expect(broken('docs/release.md', '#no-such')).toBe('нет заголовка');
 	expect(broken('docs/release.md', '#a-new-major')).toBeUndefined();
-	expect(broken('README.md', `${PENDING[0]}#any`)).toBeUndefined();
 });
