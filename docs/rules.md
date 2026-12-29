@@ -161,16 +161,17 @@ without it); pyflakes inside actionlint is switched off.
 The configs and pins are a choice of the canon, which may seed them; the checks read these files:
 
 - `.prototools` in the root, with the pins named above;
-- yamllint: a config file in the repository root among the tracked files (`.yamllint`, `.yamllint.yaml` or
-  `.yamllint.yml`, the first of these) whenever there are YAML files. Without one the tool is `guardrails-unavailable`,
-  because yamllint would otherwise look for a config upward from the copy and in the home directory;
+- yamllint: a config file in the repository root among the tracked files (`.yamllint`, or the same name with the suffix
+  .yaml or .yml, looked for in this order) whenever there are YAML files. Without one the tool is
+  `guardrails-unavailable`, because yamllint would otherwise look for a config upward from the copy and in the home
+  directory;
 - markdownlint-cli2: a tracked config with `globs`; without them the tool is `guardrails-unavailable`. `stack` switches
-  `fix` off, also when the config turns it on, so no file is rewritten. A rule from a package (`customRules` by a package
+  `fix` off, also when the config turns it on, so no file is rewritten. A rule from a package (customRules by a package
   name) is not found in the copy, because the runner does not install packages: the tool is `guardrails-unavailable`;
 - hadolint: a config file is optional and is read only from the repository root, among the tracked files; the home
   directory and the XDG config directory are replaced by an empty one, so no other config is read. A config that does not
   parse is `guardrails-unavailable`, not the default config;
-- gitleaks: `.gitleaks.toml` in the root; without one gitleaks uses its own default rules.
+- gitleaks: the file .gitleaks.toml in the root; without one gitleaks uses its own default rules.
 
 ### Commits of a pull request
 
