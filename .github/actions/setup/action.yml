@@ -50,11 +50,11 @@ runs:
             version="$value"
           fi
           if [[ "$version" =~ $exact ]]; then
-            # A proto before 0.65.3 takes its plugins from ghcr.io/moonrepo, which has answered 403 since the project
+            # proto 0.57.0 to 0.65.2 takes its plugins from ghcr.io/moonrepo, which has answered 403 since the project
             # became titon: without a cache `proto install` fails, and so does the job that would bring the new pin.
-            # 0.65.3 runs a repository with the old pin.
+            # 0.65.3 runs a repository with the old pin. 10# because a leading zero would mean an octal number.
             IFS=. read -r major minor patch <<< "${version%%-*}"
-            if ((10#$major == 0 && (10#$minor < 65 || (10#$minor == 65 && 10#$patch < 3)))); then
+            if ((10#$major == 0 && 10#$minor >= 57 && (10#$minor < 65 || (10#$minor == 65 && 10#$patch < 3)))); then
               echo "::notice::proto $version of .prototools downloads its plugins from ghcr.io/moonrepo, which answers 403: 0.65.3 is installed"
               version=0.65.3
             fi
