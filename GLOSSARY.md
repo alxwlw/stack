@@ -7,7 +7,7 @@ The vocabulary of the toolchain canon and its `stack` CLI: what a repo adopts, w
 ### Canon and consumers
 
 **Canon**:
-The one shared set of toolchain files and pinned dependency versions, shipped by a **Canon package** (`@alxwlw/stack`). Read from disk once per run, in `runCommand` (`packages/engine/src/command.ts`), by `readCanonSource` (`packages/engine/src/canon.ts`) from the canon package the command input carries (`readCanonPackage`, `packages/engine/src/canon-package.ts`: the package's `canon/` directory and its `package.json`); each command then narrows that value per repo with `canonFor`, the pure step of profile and `with` selection, group check and pins; its sources are the `canon/` directory of that package; the owner's canon package is in `alxwlw/canon`.
+The one shared set of toolchain files and pinned dependency versions, shipped by a **Canon package** (`@alxwlw/canon`). Read from disk once per run, in `runCommand` (`packages/engine/src/command.ts`), by `readCanonSource` (`packages/engine/src/canon.ts`) from the canon package the command input carries (`readCanonPackage`, `packages/engine/src/canon-package.ts`: the package's `canon/` directory and its `package.json`); each command then narrows that value per repo with `canonFor`, the pure step of profile and `with` selection, group check and pins; its sources are the `canon/` directory of that package; the owner's canon package is in `alxwlw/canon`.
 _Avoid_: template, boilerplate, preset
 
 **Engine**:
@@ -15,7 +15,7 @@ The package `@alxwlw/stack-engine` (`packages/engine`, a working name): the rule
 _Avoid_: core, runtime, framework
 
 **Canon package**:
-The package that carries a canon: `canon/` (files, catalogs, the manifest, the **Canon settings**), the config schema and the entry of the command, a short `.mjs` file that calls the engine's `start` with the directory of the package. `@alxwlw/stack`, released from `alxwlw/canon`, is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
+The package that carries a canon: `canon/` (files, catalogs, the manifest, the **Canon settings**), the config schema and the entry of the command, a short `.mjs` file that calls the engine's `start` with the directory of the package. `@alxwlw/canon`, released from `alxwlw/canon`, is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
 _Avoid_: preset package, config package
 
 **Canon repository**:

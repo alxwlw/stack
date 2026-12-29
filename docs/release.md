@@ -215,8 +215,8 @@ git ls-remote origin 'refs/tags/v1^{}' 'refs/tags/vX.Y.Z^{}'
 The last command must print the same SHA twice. The lease makes the push fail if someone moved `v1` since you read it.
 
 A sync run started before the move uses the previous `sync.yml`. That is intended: the version of the canon comes from
-the dispatch input, not from the tag. `sync.yml` at `v1` runs the `sync-pr` command of the canon package, so it needs
-`@alxwlw/stack` 1.11.0 or later; a dispatch of an older version fails with exit code 2.
+the dispatch input, not from the tag. `sync.yml` at `v1` runs the `sync-pr` command of the canon package; every
+version of `@alxwlw/canon` has it.
 
 ## A new major
 

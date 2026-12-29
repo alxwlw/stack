@@ -1,9 +1,9 @@
 # @alxwlw/stack-engine
 
-The engine behind [`@alxwlw/stack`](https://www.npmjs.com/package/@alxwlw/stack): the rules, the readers and the
+The engine behind [`@alxwlw/canon`](https://www.npmjs.com/package/@alxwlw/canon): the rules, the readers and the
 `init`, `sync` and `check` commands.
 
-**You probably want `@alxwlw/stack`.** It depends on this package and brings the canon the engine works with.
+**You probably want `@alxwlw/canon`.** It depends on this package and brings the canon the engine works with.
 Installing the engine alone gives you no canon, only the command of a canon author.
 
 The engine knows mechanisms and holds no value of a canon. Files, versions, profiles and the enabled rules come

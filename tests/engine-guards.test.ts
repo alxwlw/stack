@@ -26,7 +26,7 @@ const REMOVED = [
 	['PEERS_', 'BASELINE'],
 ].map((p) => p.join(''));
 const OWNER_NAMES = new RegExp(
-	String.raw`\.stack\.jsonc|node\|contracts\|infra|@alxwlw/stack|\b(?:${REMOVED.join('|')})\b`,
+	String.raw`\.stack\.jsonc|node\|contracts\|infra|@alxwlw/(?:canon|stack)|\b(?:${REMOVED.join('|')})\b`,
 	'g',
 );
 
@@ -64,6 +64,7 @@ test.each([
 	"'.stack.jsonc'",
 	"'--profile is required: <node|contracts|infra>'",
 	"'./node_modules/@alxwlw/stack/schema.json'",
+	"'./node_modules/@alxwlw/canon/schema.json'",
 	`${REMOVED[0]}.join`,
 	`join(repoRoot, ${REMOVED[1]})`,
 	`name.startsWith(${REMOVED[2]})`,
@@ -368,7 +369,7 @@ test.each([
 	['`--profile node`', ['profile: --profile node']],
 	["['--profile', 'contracts']", ["profile: 'contracts'"]],
 	["appliesTo: ['infra']", ["profile: 'infra'"]],
-	["'@alxwlw/stack'", ["owner: '@alxwlw/stack'"]],
+	["'@alxwlw/canon'", ["owner: '@alxwlw/canon'"]],
 	[
 		"'github>alxwlw/stack//renovate/canon.json5#v1'",
 		["owner: 'github>alxwlw/stack//renovate/canon.json5#v1'"],
@@ -415,8 +416,8 @@ const ACME_NEGATIVE = '/alxwlw|\\.stack\\.jsonc|\\bstack\\b/g';
 test('исключение (д): фрагмент acme.test.ts проходит, прочее имя владельца в нём и тот же фрагмент в другом файле — нет', () => {
 	expect(sideViolations('acme.test.ts', `t.match(${ACME_NEGATIVE})`)).toStrictEqual([]);
 	expect(
-		sideViolations('acme.test.ts', `t.match(${ACME_NEGATIVE}); '@alxwlw/stack'`),
-	).toStrictEqual(["owner: '@alxwlw/stack'"]);
+		sideViolations('acme.test.ts', `t.match(${ACME_NEGATIVE}); '@alxwlw/canon'`),
+	).toStrictEqual(["owner: '@alxwlw/canon'"]);
 	expect(sideViolations('sample.test.ts', `t.match(${ACME_NEGATIVE})`)).toStrictEqual([
 		`owner: t.match(${ACME_NEGATIVE})`,
 	]);

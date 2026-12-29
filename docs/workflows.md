@@ -31,10 +31,13 @@ repository opts in: with an empty `registry` no npmrc is written.
 
 | Input            | Workflow                                          | Default         | What it is                                                                                                                                                        |
 | ---------------- | ------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `package`        | `check.yml`, `sync.yml`                           | `@alxwlw/stack` | the canon package `bunx` runs: `check` in a repository without pnpm, `sync-pr` in the sync                                                                        |
+| `package`        | `check.yml`, `sync.yml`                           | `@alxwlw/canon` | the canon package `bunx` runs: `check` in a repository without pnpm, `sync-pr` in the sync                                                                        |
 | `command`        | `check.yml`, `renovate-post-sync.yml`             | `stack`         | the command of the canon: run by `pnpm exec` in a repository with a pnpm workspace (`check.yml`); names the `<command>:post-sync` hook (`renovate-post-sync.yml`) |
 | `config`         | `check.yml`                                       | .stack.jsonc    | the config file of the canon; its groups decide whether the history is fetched                                                                                    |
 | `registry-scope` | `check.yml`, `sync.yml`, `renovate-post-sync.yml` | empty           | the scope of the canon package when it lives in a private registry; needed together with `registry`                                                               |
+
+Versions of the author's canon before 1.30.0 were published as `@alxwlw/stack`: a caller that leaves `package` out and
+needs such a version passes the former name itself.
 
 The secrets are passed by the caller under names of its own: `app-id` and `app-private-key` of a GitHub App, and
 `registry-token` for a private registry. Which workflow takes which is in
@@ -438,7 +441,7 @@ package: the publish is green only when every package is listed there and its ta
 | Input            | Default         | Meaning                                                                                                |
 | ---------------- | --------------- | ------------------------------------------------------------------------------------------------------ |
 | `version`        | required        | the version of the canon package to apply, without `v`                                                 |
-| `package`        | `@alxwlw/stack` | the canon package, see [Another canon](#another-canon)                                                 |
+| `package`        | `@alxwlw/canon` | the canon package, see [Another canon](#another-canon)                                                 |
 | `base`           | empty           | the base branch of the pull request; empty means the default branch of the repository                  |
 | `registry`       | empty           | the host of a private npm registry, see [Setup action](#setup-action)                                  |
 | `registry-scope` | empty           | the scope of the canon package in that registry                                                        |

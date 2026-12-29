@@ -44,7 +44,7 @@ function runCall(
 			...process.env,
 			PATH: `${dir}:${process.env.PATH}`,
 			VERSION: '1.2.3',
-			PACKAGE: '@alxwlw/stack',
+			PACKAGE: '@alxwlw/canon',
 			GH_TOKEN: 't',
 			STACK_APP_SLUG: 'app',
 			...env,
@@ -90,15 +90,15 @@ test('шаг вызова: окружение — пакет, версия, base
 	expect(callStep?.if).toBeUndefined();
 });
 
-test('шаг вызова: base пустой, install true — bunx @alxwlw/stack@1.2.3 sync-pr --base=', () => {
+test('шаг вызова: base пустой, install true — bunx @alxwlw/canon@1.2.3 sync-pr --base=', () => {
 	const r = runCall({ INSTALL: 'true', BASE: '' });
 	expect(r.status).toBe(0);
-	expect(r.args).toEqual(['@alxwlw/stack@1.2.3', 'sync-pr', '--base=']);
+	expect(r.args).toEqual(['@alxwlw/canon@1.2.3', 'sync-pr', '--base=']);
 });
 
 test('шаг вызова: install false от старой копии канон-файла — --no-install', () => {
 	const r = runCall({ INSTALL: 'false', BASE: 'staging' });
-	expect(r.args).toEqual(['@alxwlw/stack@1.2.3', 'sync-pr', '--base=staging', '--no-install']);
+	expect(r.args).toEqual(['@alxwlw/canon@1.2.3', 'sync-pr', '--base=staging', '--no-install']);
 });
 
 test.each(['@acme/canon', '@a/b; touch x'])(

@@ -21,7 +21,7 @@ on:
       package:
         description: canon package whose sync-pr opens the PR
         type: string
-        default: '@alxwlw/stack'
+        default: '@alxwlw/canon'
       registry-scope:
         description: scope whose packages live in the private registry (@acme); needed together with the registry input
         type: string
@@ -73,9 +73,8 @@ jobs:
       # (docs/release.md, "Rollout"). The command itself waits for every own package of the canon before pnpm install:
       # those in the dev catalog and in the dependencies of the canon package (SYNC_PR_WAIT in
       # packages/engine/src/sync-pr.ts).
-      # sync-pr is of the canon package of the same version. For @alxwlw/stack that is 1.11.0 or later, the first
-      # release with sync-pr; a dispatch of an older version fails with a usage error (code 2: versions before 1.11.0 do
-      # not know --base) — as intended.
+      # sync-pr is of the canon package of the same version. Every version of the author's canon published under the
+      # default of the package input has it.
       # INSTALL is false only with copies of the canon file older than 1.12.0. The command passes GH_TOKEN neither to
       # git, nor to proto, nor to pnpm.
       - name: open the sync-PR

@@ -21,7 +21,7 @@ on:
       package:
         description: canon package that bunx runs in repositories without pnpm
         type: string
-        default: '@alxwlw/stack'
+        default: '@alxwlw/canon'
       command:
         description: command of the canon, run by pnpm exec in repositories with a pnpm workspace
         type: string
