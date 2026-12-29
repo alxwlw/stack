@@ -214,7 +214,7 @@ For `module-import` the check sees the import, not whether the preset gets into 
   reported too.
 - A seed that does not parse, and a directory in its place, are reported.
 - oxlint refuses a directory that holds both `.oxlintrc.json` and `oxlint.config.{ts,mts}`. A repository that writes
-  `oxlint.config.ts` therefore deletes the seeded `.oxlintrc.json` (no `file-missing` when the seed names the other file
+  `oxlint.config.{ts,mts}` therefore deletes the seeded `.oxlintrc.json` (no `file-missing` when the seed names the other file
   in `satisfiedBy`), and an exception on `.oxlintrc.json` turns into `stale-exception`: remove it in the same change.
 - A missing file is not this finding (a seed that is absent under all its names is `file-missing`), and a profile whose
   canon has no such seed is not checked.
