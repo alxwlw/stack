@@ -43,8 +43,9 @@ command before Bun is reached. `stack-engine` starts the same way.
 - Argument parsing is strict: an unknown flag, and a flag that belongs to another command, are errors.
 - Exit code `2` means a usage or configuration error. Among them: no command, an unknown command, such a flag, an unknown
   `--profile`, no config file yet, an unknown key or a malformed exception in it, and an unknown group.
-- A defect of the canon package (in its settings, manifest or catalogs) is not such an error: every command, `sync`,
-  `init` and `--help` included, ends with a stack trace and code `1`.
+- A defect of the canon package (in its settings, manifest or catalogs) is not such an error: every command but
+  `repo-rules`, which does not read the canon, then ends with a stack trace and code `1`, `--help` and `--version`
+  included.
 - A command ends with `0` on success. Which commands can also end with `1`, and what it means, is said below.
 
 ### `stack init`
