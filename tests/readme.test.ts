@@ -43,5 +43,34 @@ test('README называет каждый пакет, каждый reusable wor
 		Package: quoted(packages),
 		Workflow: quoted(workflows),
 		Action: quoted(actions),
+		Repository: quoted(['alxwlw/canon', 'alxwlw/stack']),
 	});
+});
+
+// Первый экран обоих репозиториев один: эти строки дословно стоят и в README канона.
+test('сразу под заголовком README таблица двух репозиториев, дословно', () => {
+	const [title, blank, ...rest] = readFileSync(join(ROOT, 'README.md'), 'utf8').split('\n');
+	expect([title, blank]).toStrictEqual(['# stack', '']);
+	const table = rest.slice(0, rest.indexOf(''));
+	expect(
+		table.map((line) =>
+			line
+				.split('|')
+				.slice(1, -1)
+				.map((cell) => cell.trim().replace(/^-+$/, '---')),
+		),
+	).toStrictEqual([
+		['Repository', 'What it is', 'Go there to'],
+		['---', '---', '---'],
+		[
+			'`alxwlw/stack`',
+			'the tool: the engine, shared workflows and actions',
+			'fix or learn how sync, check and CI work, make your own canon',
+		],
+		[
+			'`alxwlw/canon`',
+			"the content: versions, rules and files of the author's repositories",
+			'bump a version, change a rule or a shared file',
+		],
+	]);
 });

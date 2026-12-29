@@ -52,7 +52,7 @@ them.
 The [author's guide](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md) covers the bot, the secrets, the
 first release, rollouts and pinning.
 
-More: the [guide of `@alxwlw/stack`](https://github.com/alxwlw/canon#readme), this
+More: the [commands and the config file](https://github.com/alxwlw/stack/blob/main/docs/cli.md), this
 [repository](https://github.com/alxwlw/stack#readme) and the
 [decision on the split](https://github.com/alxwlw/stack/blob/main/docs/adr/0002-engine-knows-mechanisms-canon-knows-values.md).
 

@@ -1,8 +1,9 @@
 # Releasing the engine
 
 How a release of `@alxwlw/stack-engine` and `@alxwlw/repo-rules` goes out, step by step. The workflows named here are
-the source of truth; this page explains the order and the reasons behind it. For what consumers of the author's canon
-see, read the «Releases» section of the [README of `alxwlw/canon`](https://github.com/alxwlw/canon#releases).
+the source of truth; this page explains the order and the reasons behind it. A release of a canon is a different one:
+how it reaches the connected repositories is described in [Rollouts](canon-author.md#rollouts) and
+[Sync and rollout](workflows.md#sync-and-rollout).
 
 ## Versioning
 

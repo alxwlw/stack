@@ -39,8 +39,8 @@ The secrets are passed by the caller under names of its own: `app-id` and `app-p
 
 `stack-engine create` writes the check and sync workflows of a canon with its values filled in; those of a public canon
 have no registry inputs and no registry token. The examples of this document are about one canon, `@acme/canon` with the
-command `acme`, published in GitHub Packages, a private registry, so they pass all of these. The check caller of
-`@acme/canon` reads:
+command `acme`, published in GitHub Packages, a private registry, so its caller examples pass the registry inputs each
+workflow has. The check caller of `@acme/canon` reads:
 
 ```yaml
 name: acme check

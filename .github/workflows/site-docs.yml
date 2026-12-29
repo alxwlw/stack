@@ -12,7 +12,11 @@ on:
     paths:
       - 'README.md'
       - 'GLOSSARY.md'
+      - 'docs/canon-author.md'
+      - 'docs/cli.md'
       - 'docs/release.md'
+      - 'docs/rules.md'
+      - 'docs/workflows.md'
       - 'packages/repo-rules/README.md'
       - '.github/workflows/site-docs.yml'
 # The check job gets no secrets, contents: read is enough for its token; rebuild needs no token at all.
