@@ -15,7 +15,7 @@ The package `@alxwlw/stack-engine` (`packages/engine`, a working name): the rule
 _Avoid_: core, runtime, framework
 
 **Canon package**:
-The package that carries a canon: `canon/` (files, catalogs, bundles, the manifest, the **Canon settings**), the config schema and the entry of the command, a short `.mjs` file that calls the engine's `start` with the directory of the package. `@alxwlw/stack`, released from `alxwlw/canon`, is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
+The package that carries a canon: `canon/` (files, catalogs, the manifest, the **Canon settings**), the config schema and the entry of the command, a short `.mjs` file that calls the engine's `start` with the directory of the package. `@alxwlw/stack`, released from `alxwlw/canon`, is the owner's canon package; its scope dependencies (the engine, `repo-rules`) are first-level **Own packages**, at an exact version.
 _Avoid_: preset package, config package
 
 **Canon repository**:
@@ -45,16 +45,8 @@ The names and texts a canon declares as data: its profile names, the name of the
 _Avoid_: canon config, canon options
 
 **Canon file**:
-A file the canon places at a path (`dest`) in a consumer, listed in `canon/manifest.json` and stored under `canon/files/`. Its strategy is either **verbatim** (the consumer's copy must equal the canon's byte for byte) or **seed** (`create-if-absent`: written once, then owned by the consumer, and only its absence is drift; not the seed of a **Fixture**, which holds no canon file). A seed may name `satisfiedBy` paths, other legitimate names that already close the seeding. Three seeds — the gitleaks seed, `.oxlintrc.json` and `tsconfig.options.json` — have to keep extending the canon file or preset they are created with, and so do the oxlint seed's other names, .oxlintrc.jsonc and `oxlint.config.{ts,mts}`: present without that link, such a file is a `canon-not-extended` finding, which `sync` does not fix and an exception on the file holds (the seeds are named in the canon's settings under `rules.canon-not-extended.seeds` — each entry is keyed by a seed's `dest` or `satisfiedBy` path and is of one of three kinds: `gitleaks`, built in; `json-extends`, the preset's package and the finding text; `module-import`, the package the module has to import statically and the finding text; `checkSeedExtends` in `packages/engine/src/seed-extends.ts`). The Renovate seed is under its own rule, `renovate-preset`, which no exception holds. The manifest is checked where it is read (`readCanonSource`): a profile outside the settings' `profiles`, a strategy outside `SYNC_STRATEGIES`, `satisfiedBy` on a verbatim file, an unknown key of an entry, or a `dest` listed twice for one profile is an error of the package, not a finding. `CanonFile`, `SyncStrategy`, `SYNC_STRATEGIES` in `packages/engine/src/canon.ts`; `planFiles` in `packages/engine/src/files.ts`.
+A file the canon places at a path (`dest`) in a consumer, listed in `canon/manifest.json` and stored under `canon/files/`. Its strategy is either **verbatim** (the consumer's copy must equal the canon's byte for byte) or **seed** (`create-if-absent`: written once, then owned by the consumer, and only its absence is drift). A seed may name `satisfiedBy` paths, other legitimate names that already close the seeding. Three seeds — the gitleaks seed, `.oxlintrc.json` and `tsconfig.options.json` — have to keep extending the canon file or preset they are created with, and so do the oxlint seed's other names, .oxlintrc.jsonc and `oxlint.config.{ts,mts}`: present without that link, such a file is a `canon-not-extended` finding, which `sync` does not fix and an exception on the file holds (the seeds are named in the canon's settings under `rules.canon-not-extended.seeds` — each entry is keyed by a seed's `dest` or `satisfiedBy` path and is of one of three kinds: `gitleaks`, built in; `json-extends`, the preset's package and the finding text; `module-import`, the package the module has to import statically and the finding text; `checkSeedExtends` in `packages/engine/src/seed-extends.ts`). The Renovate seed is under its own rule, `renovate-preset`, which no exception holds. The manifest is checked where it is read (`readCanonSource`): a profile outside the settings' `profiles`, a strategy outside `SYNC_STRATEGIES`, `satisfiedBy` on a verbatim file, an unknown key of an entry, or a `dest` listed twice for one profile is an error of the package, not a finding. `CanonFile`, `SyncStrategy`, `SYNC_STRATEGIES` in `packages/engine/src/canon.ts`; `planFiles` in `packages/engine/src/files.ts`.
 _Avoid_: template (for a verbatim file), config file
-
-**Environment branch**:
-`env/production` or `env/staging`, the branch that points at the commit deployed to that environment, while the floating tag of each image points at the image of that commit; the tags are moved first and the branch is pushed after them. The **Canon file** that moves both is the deploy script of the owner's canon (group `deploy`), in `alxwlw/canon`.
-_Avoid_: deploy branch, release branch
-
-**Readiness key**:
-`sg:service:healthy:<name>`, the Redis key that says a service is ready while it exists; the service writes it with an expiry, and the container healthcheck only asks for it. The **Canon file** that asks is the healthcheck script of the owner's canon (group `healthcheck`), in `alxwlw/canon`.
-_Avoid_: heartbeat, health key
 
 **Catalog**:
 A set of pinned dependency versions for a consumer's `pnpm-workspace.yaml#catalogs`, one catalog for `dev` (every consumer) and one per catalog group enabled in `with`; only its **Needed entries** land there. `CanonCatalogs` in `packages/engine/src/canon.ts`, `planCatalogs` in `packages/engine/src/catalogs.ts`.
@@ -71,10 +63,6 @@ _Avoid_: used entry, live entry
 **Catalog source**:
 Where a repository takes a package of the Canon from: the catalog a `catalog:` reference in a `package.json` points at, the catalog of `pnpm-workspace.yaml` that holds an entry of the package, or an `overrides` entry for the package in `pnpm-workspace.yaml` or in `pnpm.overrides` of the root `package.json`. The rule `catalog-source` reports a source other than a catalog the Canon keeps the package in, as a Finding whose address is that other catalog (`default` for `catalog:`), so an Exception on it does not hold the drift of the Canon's own entry; an `overrides` entry is addressed by its file, because it changes the version for the whole graph. An `overrides` entry is not reported when it is `catalog:<the Canon's catalog of that package>`, the version the Canon pins, `workspace:…`, or `$<same name>` resolving to one of those through the root `package.json` (`optionalDependencies`, `dependencies`, `devDependencies`, in that order). References are read in `dependencies`, `devDependencies`, `peerDependencies` and `optionalDependencies`. The references to one package from one other catalog and its entry there are a pair: `sync` moves the whole pair to the Canon's catalog (`planCatalogMoves` in `packages/engine/src/catalog-moves.ts`) when the entry is in the Canon's major (`sameLine`: for `0.x` in its minor too), can be deleted, is not taken by `overrides`, the Canon keeps the package in one catalog only, the Canon's entry can be written, and every `package.json` parses; any other pair, and every `overrides` entry, is only reported (`checkCatalogSource` in `packages/engine/src/catalog-source.ts`).
 _Avoid_: catalog origin
-
-**Bundle**:
-A set of catalog entries that pin each other exactly and must move together: the Renovate of the canon repository bumps them in one branch, major and minor alike, and inside each version group they share one version within each catalog. A bundle is a record of the bundle list in the canon package of `alxwlw/canon`: the glob patterns it matches (as in Renovate's `matchPackageNames`, no negation or regex), the names every catalog holding the bundle must have, and the groups of patterns with one version. Only the tests of the canon read it, against its catalogs and the Renovate config of its repository; it is not part of `Canon`.
-_Avoid_: group (a **Group** is a slice switched on through `with`), package family
 
 **Pin**:
 A tool version fixed in the consumer's `.prototools` (node, pnpm and the other proto-managed tools); the canon's own pins are in `canon/files/prototools`, and `canonFor` returns them as `Canon.pins`. A canon whose manifest writes no `.prototools` has no pins and cannot enable a rule or offer a group that needs them: `RULE_PINS` and `GROUP_PINS` in `packages/engine/src/rule-settings.ts` name what each needs (`engines-node` needs `node`, `package-manager` needs `pnpm`), and `readCanonSource` checks it for every profile.
@@ -165,13 +153,3 @@ _Avoid_: deploy, propagation
 **Post-sync hook**:
 The `<command>:post-sync` script in a consumer's root `package.json`, where `<command>` is the canon's command (`stack:post-sync` for the owner's canon): the repository's own finishing step over what a version bump changed. `stack sync-pr` runs it for a sync PR (`packages/engine/src/sync-pr.ts`, with `VERSION` set); on `renovate/**` branches the reusable `renovate-post-sync.yml` runs it for a consumer with the group `renovate-post-sync`, without `VERSION` (its input `command` names the script, `stack` by default).
 _Avoid_: postinstall, post-upgrade task
-
-### Tests of the canon
-
-**Fixture**:
-A term of the tests of the owner's canon, which live in `alxwlw/canon`: a minimal consumer holding only its seed, which contains no canon file at all, seed-strategy ones included (typically a config file, a `package.json` and a workspace file without catalogs). Tests copy it and run a sync to obtain what a real consumer would have.
-_Avoid_: snapshot, example repo
-
-**Dogfood test**:
-A term of the tests of the owner's canon: a test asserting that the root files of `alxwlw/canon` stay equal to the canon's, because that repository does not run `stack sync` on itself.
-_Avoid_: self-check
