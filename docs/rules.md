@@ -80,8 +80,8 @@ A note never changes the exit code.
 The group checks the whole git repository that holds the `--repo` directory, and the paths in findings are relative to the
 git root.
 
-In a pull request job the reusable workflow `check.yml` fetches the history that this part needs; see the section History
-in pull requests. The step that fetches it runs on `pull_request` only.
+In a pull request job the reusable workflow `check.yml` fetches the history that this part needs; see [History
+in pull requests](workflows.md#history-in-pull-requests). The step that fetches it runs on `pull_request` only.
 
 A repository that already wires repo-rules by hand keeps the same baseline file. The version of the engine may find more
 than the copy of the repository did: `stack repo-rules baseline --allow-grow` records the growth, and it shows in the diff
@@ -188,8 +188,8 @@ that a pull request adds and a later commit removes is still found. The base is 
 
 A pull request job whose clone has no history of the base (no `origin/<base branch>`, no merge-base) is
 `guardrails-unavailable` with target `gitleaks commits`, never a clean result. The reusable `check.yml` fetches that
-history; see the section History in pull requests. The scan of the commits also does not run when there is no tracked file
-or the scan of the files is unavailable.
+history; see [History in pull requests](workflows.md#history-in-pull-requests). The scan of the commits also does not run
+when there is no tracked file or the scan of the files is unavailable.
 
 The finding of a commit reads
 `guardrails-violation: <path>:<line> — gitleaks <rule>: <description> (commit <12 hex digits>)`.

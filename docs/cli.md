@@ -61,7 +61,7 @@ npx stack check
 ```
 
 Wire it into CI to fail the build on drift instead of finding out later. The workflow for that is
-`check.yml`. See [Check](#check) for what it reports.
+[`check.yml`](workflows.md#check). See [Check](#check) for what it reports.
 
 ### `stack peers-baseline`
 
@@ -573,7 +573,7 @@ is only reported. An exception whose `file` is the path of the config found hold
 ## Sync pull request
 
 `stack sync-pr [--base <branch>] [--no-install]` does the whole consumer side of a release in one command. It is meant for
-the sync workflow (see Sync and rollout): it commits the whole working tree and
+the sync workflow (see [Sync and rollout](workflows.md#sync-and-rollout)): it commits the whole working tree and
 force-pushes. `GH_TOKEN` and `STACK_APP_SLUG`, the slug of the GitHub App, come from the environment. The version it
 applies is that of the canon package.
 
@@ -585,7 +585,8 @@ The steps:
      12 attempts 10 seconds apart (skipped with `--no-install`);
    - `proto install`;
    - `pnpm install --no-frozen-lockfile` and `pnpm dedupe` (both skipped with `--no-install`);
-   - the `stack:post-sync` script of the root `package.json`, if there is one, with `VERSION` in its environment;
+   - the `stack:post-sync` script of the root `package.json`, if there is one, with `VERSION` in its environment (see
+     [The post-sync hook](workflows.md#the-post-sync-hook));
    - with the `peers` group, drop the fixed entries of the peers baseline.
 3. With the `repo-rules` group, in any repository and with `--no-install` too, lower the fixed entries of the repo-rules
    baseline.

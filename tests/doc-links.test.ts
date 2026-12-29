@@ -127,6 +127,23 @@ test('`docs/rules.md` есть и называет все разделы', () =>
 	]);
 });
 
+test('`docs/workflows.md` есть и называет все разделы', () => {
+	const sections = prose(read('docs/workflows.md')).filter((line) => line.startsWith('## '));
+	expect(sections).toStrictEqual([
+		'## Another canon',
+		'## Setup action',
+		'## Check',
+		'## Gates',
+		'## Service containers',
+		'## Sync and rollout',
+		'## Renovate',
+		'## Post-sync on Renovate branches',
+		'## Variables and secrets',
+		'## History in pull requests',
+		'## Secret scanning',
+	]);
+});
+
 test('якорь и ссылку сторож читает так же, как GitHub', () => {
 	const text = [
 		'## The `.a_b` file, again: yes-no',
