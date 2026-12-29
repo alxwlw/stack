@@ -182,6 +182,20 @@ jobs:
           install: false
       - name: the action did not fail and exported nothing
         run: test -z "${ACTIONLINT_BIN:-}" && test -z "${SHELLCHECK_BIN:-}" && test -z "${GITLEAKS_BIN:-}" && test -z "${HADOLINT_BIN:-}"
+      # An empty MOON_HOME: a runner that keeps ~/.moon would answer from its cache.
+      - name: moon downloads the plugins of a workspace with toolchains
+        run: |
+          moon="$(proto bin moon)"
+          probe="$(mktemp -d "$RUNNER_TEMP/moon-probe.XXXXXX")"
+          mkdir "$probe/.moon"
+          cp .prototools "$probe/"
+          cd "$probe"
+          git init -q .
+          echo 'projects: []' > .moon/workspace.yml
+          printf '%s: {}\n' node javascript pnpm typescript > .moon/toolchains.yml
+          echo '{ "name": "probe", "private": true }' > package.json
+          MOON_HOME="$probe/home" "$moon" toolchain download
+          test -n "$(find "$probe/home" -name 'typescript-*.wasm')"
 
   # The sidecar action on a real docker. runs-on without RUNNER_LABEL: the job checks the "runner on a machine" branch,
   # and container: of the next job does not work on a self-hosted runner that itself runs in a container.
