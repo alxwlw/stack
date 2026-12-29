@@ -1,5 +1,13 @@
 # @alxwlw/stack-engine
 
+## 1.28.1
+
+### Patch Changes
+
+- 037e24c: Fix: `publish` publishes a package after every package of the repository it depends on, not in the alphabetical order of the directories, so a publish that stops half way leaves no version that cannot be installed. Packages that depend on each other are the exception: between them the gap stays until the tag is run again.
+- 3cf0d9d: Fix: the `rollout.yml` that `create` writes now starts a rollout only after a `publish` run that a tag push started. A canon that already exists must change the `if:` line of that file by hand: see [Rollouts](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md#rollouts).
+- @alxwlw/repo-rules@1.28.1
+
 ## 1.28.0
 
 ### Minor Changes
