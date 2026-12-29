@@ -28,7 +28,7 @@ that are on all come from the canon package, the package that carries the canon 
 - Argument parsing is strict: an unknown flag, and a flag that belongs to another command, are errors.
 - Exit code `2` means a usage or configuration error. Among them: no command, an unknown command, such a flag, an unknown
   `--profile`, no config file yet, an unknown key or a malformed exception in it, and an unknown group.
-- A command ends with `0` on success. What `1` means is said for each command below.
+- A command ends with `0` on success. Which commands can also end with `1`, and what it means, is said below.
 
 ### `stack init`
 
@@ -114,8 +114,8 @@ writes it:
 
 A group can add files, a catalog to take packages from, or an extra check of `stack check`. The extra checks that the
 engine has are `peers`, `repo-rules` and `guardrails`; a canon says which of them it offers. A group whose files do not
-apply to the profile is accepted and adds nothing. A group that the canon has deprecated is still accepted and does
-nothing, so that an older config file keeps parsing.
+apply to the profile is accepted and adds no files; a catalog or a check of the same name still applies. A group that
+the canon has deprecated is still accepted and does nothing, so that an older config file keeps parsing.
 
 Any other key, an unknown profile or an unknown group is a configuration error.
 
@@ -153,12 +153,14 @@ path = ".gitleaks.canon.toml"
 
 For `module-import` the check sees the import, not whether the preset gets into `extends`.
 
-- Every one of these files that is present is read, so when the repository has both a seed and one of its other names,
-  each has to keep the link.
+- Each name that the canon lists in `seeds` is read when that file is present. When the canon lists a seed and its other
+  names there, and the repository has several of them, each has to keep the link. A name that `seeds` does not list is not
+  read.
 - Only the file itself is read: a seed that extends a file of the repository's own, which in turn extends the canon, is
   reported too.
 - A seed that does not parse, and a directory in its place, are reported.
-- A missing seed is not this finding (`sync` seeds it), and a profile whose canon has no such seed is not checked.
+- A missing file is not this finding (a seed that is absent under all its names is `file-missing`), and a profile whose
+  canon has no such seed is not checked.
 - `sync` does not fix `canon-not-extended`: restore the link by hand, or hold the file with an exception whose `file` is
   the finding's target.
 
@@ -309,7 +311,7 @@ follows:
 - `package-literal` (`package`): `<package>@<version>` in a Dockerfile, with the same borders as `pnpm@<version>`;
   `@scope/name-extra@1.0.0` and `@scope/name@1.2.3.4` are not copies.
 - `action-input` (`action`, `input`): the `input` key directly under the `with` of a step whose `uses` names the `action`
-  before its first `@`, by tag or by SHA with a version comment; the same input of another action is not a copy.
+  before its first `@`, whatever follows it; the same input of another action is not a copy.
 - `installer` (`url`): in the value of a `run` key, the version after `--` that follows the `url` on a line, up to the
   first `&&`, `||` or `;`; a longer address that starts with the `url` is another address, and a line that starts with
   `#` is not read.
@@ -386,9 +388,9 @@ catalog entry is an error of the canon package, raised when the canon is read, a
 
 ### Action inputs: `action-input-pin`
 
-The `action-input-pin` rule keeps an input of a named action's step on a version that the canon's settings name, for a
-tool that has no pin in `.prototools` (a version of such a tool moves through the settings, and a dependency bot can move
-it there). Its one parameter is `pins`, a non-empty list of objects with `tool` (the name in the finding), `action`,
+The `action-input-pin` rule keeps an input of a named action's step on a version that the canon's settings name. It is meant
+for a tool that has no pin in `.prototools` (a version of such a tool moves through the settings, and a dependency bot can
+move it there). Its one parameter is `pins`, a non-empty list of objects with `tool` (the name in the finding), `action`,
 `input`, `prefix` (the text before the version, default none) and `version` (exactly N.N.N):
 
 ```json
@@ -463,7 +465,7 @@ their own, described in Peer dependencies, Repo rules and Guardrails.
 | `toolchain-pin`                                      | yes                                            | [Copies of pins](#copies-of-pins)                           |
 | `action-input-pin`                                   | the values it can replace                      | [Action inputs](#action-inputs-action-input-pin)            |
 | `package-manager`                                    | yes                                            | [`packageManager`](#packagemanager)                         |
-| `release-age`                                        | only an absent key                             | [Release age](#release-age)                                 |
+| `release-age`                                        | only an absent key or an empty value           | [Release age](#release-age)                                 |
 | `release-age-exclude`                                | yes                                            | [Release age](#release-age)                                 |
 | `engines-node`                                       | no                                             | [`engines.node`](#enginesnode)                              |
 | `renovate-preset`                                    | only former preset addresses                   | [Dependency bot](#dependency-bot)                           |
@@ -477,7 +479,7 @@ Two findings do not depend on the canon: `unreadable-file` for a file that `chec
 ### Release age
 
 The rule `release-age` requires `minimumReleaseAge` in `pnpm-workspace.yaml` to be set, and at least the number of
-minutes the canon names in its parameter `minutes`:
+minutes the canon names in its parameter `minutes`. A repository without `pnpm-workspace.yaml` is not checked.
 
 ```json
 { "release-age": { "minutes": 1440 } }
@@ -502,8 +504,8 @@ its `dev` catalog and dependencies of the canon package, which reach a repositor
 rollout on the day of publication is not rejected by `pnpm install`. It does so when `pnpm-workspace.yaml` sets
 `minimumReleaseAge` above zero, or when the rule `release-age` writes the key in the same run.
 
-- A version counts as covered by a bare name, by a scope pattern such as `@acme/*`, or by `<name>@<v1> || <v2>`
-  containing it.
+- A version counts as covered by a bare name, by `@acme/*` when the canon's own-package patterns have the scope
+  `@acme/`, or by `<name>@<v1> || <v2>` containing it.
 - Otherwise `sync` rewrites the package's own entry to the versions of the package that `pnpm-lock.yaml` still holds plus
   the new one (`<name>@<locked> || <version>`), or, when the package has no entry, adds such an entry (creating the list
   if absent). The locked version has to stay: pnpm checks the old lock file against the age before it updates it, and
@@ -528,7 +530,7 @@ These two rules make Renovate the only dependency bot.
 With `renovate-preset`, `check` fails when there is no Renovate config, or when the config (the first one found, in
 Renovate's own lookup order; `package.json` is not read) does not have in `extends` exactly the preset the canon names,
 tag included. A canon
-names its preset with a release tag: without one the bot would read an unreleased preset.
+should name its preset with a release tag: without one the bot would read an unreleased preset.
 
 A canon that has moved its presets lists the former addresses in the parameter `moved` of the rule: `check` reports the
 ones still written in the Renovate config, and `sync` replaces them in place, keeping the comments, layout and quotes of
@@ -642,9 +644,9 @@ are recorded in their baselines (see Peer dependencies and Repo rules); for guar
 
 ### Catalog entries
 
-A `catalog` + `name` exception also covers that package declared with an inline version instead of `catalog:` in any
-`package.json`: a package held back from the canon is declared directly, and one reason covers both symptoms of the same
-decision. It also keeps an entry that nothing refers to: the `catalog-unused` finding is held, and `sync` does not delete
+A `catalog` + `name` exception without `rule` also covers that package declared with an inline version instead of
+`catalog:` in any `package.json`: a package held back from the canon is declared directly, and one reason covers both
+symptoms of the same decision. It also keeps an entry that nothing refers to: the `catalog-unused` finding is held, and `sync` does not delete
 the entry.
 
 An exception for the rule `catalog-source` names the other catalog (`"default"` stands for `catalog:`, the `catalog` key
@@ -695,5 +697,5 @@ one file, one with `rule` and one without, both hold what they cover; the first 
 
 ### Stale exceptions
 
-`check` prints every exception that it actually applied as `allowed (<reason>): …`, and fails on one that no longer
+`check` prints every finding that an exception holds as `allowed (<reason>): …`, and fails on an exception that no longer
 suppresses anything: the canon has moved on, so the exception is deleted, not carried forward silently.

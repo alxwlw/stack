@@ -55,14 +55,15 @@ function anchors(text: string): Set<string> {
 	return found;
 }
 
-// Адреса ссылок без схемы; `[…](…)` внутри кода в строке — не ссылка.
+// Адреса ссылок без схемы; `[…](…)` внутри кода в строке — не ссылка. Код в строке не выходит за абзац: одинокий
+// апостроф иначе сошёлся бы с апострофом дальше и спрятал ссылки между ними.
 const links = (text: string): string[] =>
-	[
-		...prose(text)
-			.join('\n')
-			.replace(/(`+)(?:(?!\1)[\s\S])+?\1/g, 'code')
-			.matchAll(/\]\(([^)\s]+)[^)]*\)/g),
-	]
+	prose(text)
+		.join('\n')
+		.split(/\n\s*\n/)
+		.flatMap((block) => [
+			...block.replace(/(`+)(?:(?!\1)[\s\S])+?\1/g, 'code').matchAll(/\]\(([^)\s]+)[^)]*\)/g),
+		])
 		.map((match) => match[1] ?? '')
 		.filter((url) => !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(url));
 
@@ -80,7 +81,9 @@ test('относительная ссылка документа ведёт на
 	const checked = documents().flatMap((document) =>
 		links(read(document)).map((url) => ({ document, url })),
 	);
-	// Сторож не должен молча опустеть: ссылки есть и в корне, и в docs.
+	// Сторож не должен молча опустеть: документы и из корня, и из пакетов, ссылки есть и в корне, и в docs.
+	expect(documents()).toContain('GLOSSARY.md');
+	expect(documents()).toContain('packages/engine/README.md');
 	expect(checked).toContainEqual({ document: 'README.md', url: 'docs/release.md' });
 	expect(checked).toContainEqual({ document: 'docs/release.md', url: '../GLOSSARY.md' });
 	expect(
@@ -115,6 +118,11 @@ test('якорь и ссылку сторож читает так же, как G
 		'## Inside a block',
 		'[inside](gone.md)',
 		'```',
+		// Блок из четырёх апострофов строка из трёх не закрывает.
+		'````md',
+		'```',
+		'[nested](gone.md)',
+		'````',
 		'`[code](gone.md)` [kept](a.md#b "title") [web](https://example.test/x)',
 	].join('\n');
 	expect([...anchors(text)]).toStrictEqual([
@@ -124,6 +132,11 @@ test('якорь и ссылку сторож читает так же, как G
 		'linked-title',
 	]);
 	expect(links(text)).toStrictEqual(['x.md', 'a.md#b']);
+});
+
+test('одинокий обратный апостроф не прячет ссылки следующего абзаца', () => {
+	const text = ['A lone ` mark.', '', '[x](gone.md) and `code`.'].join('\n');
+	expect(links(text)).toStrictEqual(['gone.md']);
 });
 
 test('сторож отличает файл вне репозитория, пропавший файл и пропавший заголовок', () => {
