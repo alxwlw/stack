@@ -68,8 +68,9 @@ runs:
       shell: bash
       run: |
         # moon 2.3.1 to 2.6.10 takes the plugins of the configured toolchains from ghcr.io/moonrepo, which has answered 403
-        # since the project became titon: without a cache every moon command fails. With this variable moon downloads the
-        # same versions from GitHub releases. Remove the step when the oldest moon in use has the new address.
+        # since the project became titon: without a cache every moon command that loads the workspace fails. With this
+        # variable moon downloads the same versions from GitHub releases. Remove the step when the oldest moon in use has
+        # the new address.
         if [ -z "${MOON_PLUGINS_USE_URL_DIST:-}" ]; then
           echo "MOON_PLUGINS_USE_URL_DIST=true" >> "$GITHUB_ENV"
         fi
