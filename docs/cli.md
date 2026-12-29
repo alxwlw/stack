@@ -92,10 +92,11 @@ those of repo-rules: `0`, `1`, `2`. The rules as a part of `check` are described
 
 ## The config file
 
-`.stack.jsonc` lies in the root of a repository. It is JSON with comments, and trailing commas are allowed. `stack init`
+The config file lies in the root of a repository. It is JSON with comments, and trailing commas are allowed. `stack init`
 writes it:
 
 ```jsonc
+// .stack.jsonc
 {
 	"$schema": "./node_modules/<canon package>/schema.json",
 	"profile": "<profile>",
@@ -138,11 +139,18 @@ A seed is the repository's file, but it can stay under one check: it has to keep
 `canon-not-extended`, the canon names such seeds, and `check` reports a present one that does not pull the canon in.
 There are three kinds of seeds:
 
-| Kind            | What the file has to keep                                                                                                                                       |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gitleaks`      | an `[extend]` table whose `path` is `.gitleaks.canon.toml`, the canon ruleset next to it, and no `useDefault = true` there: gitleaks refuses a config with both |
-| `json-extends`  | an `extends` entry inside the preset package that the canon names                                                                                               |
-| `module-import` | a static import or re-export of the preset package itself: not a subpath, not `import type`                                                                     |
+| Kind            | What the file has to keep                                                                                                                            |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gitleaks`      | an `[extend]` table whose `path` is the canon ruleset file next to it (below), and no `useDefault = true` there: gitleaks refuses a config with both |
+| `json-extends`  | an `extends` entry inside the preset package that the canon names                                                                                    |
+| `module-import` | a static import or re-export of the preset package itself: not a subpath, not `import type`                                                          |
+
+The name of the ruleset file is fixed by the engine:
+
+```toml
+[extend]
+path = ".gitleaks.canon.toml"
+```
 
 For `module-import` the check sees the import, not whether the preset gets into `extends`.
 
@@ -263,7 +271,7 @@ go stale. Three rules keep them in step, each on only when the canon lists it: `
 
 With `toolchain-pin`, `sync` rewrites copies of the versions of node, bun, pnpm and proto:
 
-- in a Dockerfile (a file named `Dockerfile`, `Dockerfile.<suffix>` or `<name>.Dockerfile`, but not a `.dockerignore`
+- in a Dockerfile (a file named Dockerfile, `Dockerfile.<suffix>` or `<name>.Dockerfile`, but not a `.dockerignore`
   file, anywhere in the tree outside `node_modules`, `dist`, `build` and hidden directories): the tag of a `node` or
   `oven/bun` image in `FROM`, and a `pnpm@<version>` literal;
 - in the workflows and composite actions of the `.github` directory: the `proto-version`, `node-version` and
@@ -530,23 +538,26 @@ ones still written in the Renovate config, and `sync` replaces them in place, ke
 the file. An address written with escapes, or with another tag, is not recognized. For a config that the canon writes
 whole, and for how to move presets, see [Moving your Renovate presets](canon-author.md#moving-your-renovate-presets).
 
-With `dependabot-config`, `check` fails when `.github/dependabot.yml` (or `.yaml`) exists.
+With `dependabot-config`, `check` fails when the repository has a Dependabot config (the file dependabot with the
+extension `.yml` or `.yaml` in the `.github` directory).
 
 Neither can be held back by an exception.
 
 ### moon
 
-With `moon-toolchain-version`, `check` reports a `version` string set in `.moon/toolchains.yml` for any tool the canon pins
-(`node: { version: '…' }`), even when it equals the `.prototools` pin: `.prototools` owns the version, so leave it unset
-(`node: {}`). `sync` does not fix it; an exception whose `file` is `.moon/toolchains.yml` holds it.
+With `moon-toolchain-version`, `check` reports a `version` string set in moon's toolchain config (in the `.moon`
+directory) for any tool the canon pins (`node: { version: '…' }`), even when it equals the `.prototools` pin:
+`.prototools` owns the version, so leave it unset (`node: {}`). `sync` does not fix it; an exception whose `file` is the
+path before the colon in the finding's target holds it.
 
-With `moon-v1-toolchain`, `check` reports that the toolchain config still sits under its moon 1 file name,
-`.moon/toolchain.yml`. moon 2 reads only the plural name, so nothing in the file applies, not its pins either. `sync` does
-not delete it: move the settings moon 2 still needs to the config it reads, under their moon 2 keys (moon's 2.0 migration
-guide lists the renames), and delete the file. An exception whose `file` is the finding's target holds it.
+With `moon-v1-toolchain`, `check` reports that the toolchain config still sits under its moon 1 file name (singular
+`toolchain`, extension yml, in the `.moon` directory). moon 2 reads only the plural name, so nothing in the file applies,
+not its pins either. `sync` does not delete it: move the settings moon 2 still needs to the config it reads, under their
+moon 2 keys (moon's 2.0 migration guide lists the renames), and delete the file. An exception whose `file` is the
+finding's target holds it.
 
-With `moon-default-branch`, `check` fails when moon's YAML workspace config (`.moon/workspace.yml`, else
-`.moon/workspace.yaml`) has no `vcs.defaultBranch`, or an empty one. Other formats moon accepts (json, jsonc, toml, pkl,
+With `moon-default-branch`, `check` fails when moon's YAML workspace config
+(a workspace file with the extension yml or yaml in the `.moon` directory; yml is taken first) has no `vcs.defaultBranch`, or an empty one. Other formats moon accepts (json, jsonc, toml, pkl,
 hcl) are not checked. Without the setting moon takes `master` as the base: a pull request check passes because moon gets
 the base from the event, and then CI on the push to the default branch dies with
 `fatal: ambiguous argument 'master'`.
@@ -620,7 +631,7 @@ Several exceptions may name the same address, for instance narrowed to different
 | `toolchain-pin`, `action-input-pin`                  | the Dockerfile or workflow                                                      |
 | `release-age`                                        | `pnpm-workspace.yaml`                                                           |
 | `package-manager`                                    | `.prototools`                                                                   |
-| `moon-toolchain-version`                             | `.moon/toolchains.yml`                                                          |
+| `moon-toolchain-version`                             | moon's toolchain config: the path before the colon in the finding's target      |
 | `moon-v1-toolchain`, `moon-default-branch`           | the moon config file                                                            |
 | `catalog-missing`, `catalog-drift`, `catalog-unused` | `catalog` and `name` of the entry                                               |
 | `inline-version`                                     | `name` of the package; the shape needs a `catalog` too, any one                 |
