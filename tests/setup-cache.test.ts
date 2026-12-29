@@ -12,8 +12,8 @@ function toolchainStep(): Step {
 	const action = parseYaml(
 		readFileSync(join(ROOT, '.github/actions/setup/action.yml'), 'utf8'),
 	) as { runs: { steps: Step[] } };
-	const step = action.runs.steps.find((s) => s.uses?.startsWith('moonrepo/setup-toolchain@'));
-	if (!step) throw new Error('setup action has no moonrepo/setup-toolchain step');
+	const step = action.runs.steps.find((s) => s.uses?.startsWith('titon/setup-toolchain@'));
+	if (!step) throw new Error('setup action has no titon/setup-toolchain step');
 	return step;
 }
 

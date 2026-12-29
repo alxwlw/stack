@@ -135,7 +135,7 @@ describe('setup: версия proto из .prototools', () => {
 	});
 
 	test('шаг стоит раньше setup-toolchain и отдаёт ему версию', () => {
-		const toolchain = steps.findIndex((s) => s.uses?.startsWith('moonrepo/setup-toolchain@'));
+		const toolchain = steps.findIndex((s) => s.uses?.startsWith('titon/setup-toolchain@'));
 		expect(steps.indexOf(protoStep as Step)).toBe(0);
 		expect(toolchain).toBeGreaterThan(0);
 		expect(steps[toolchain]?.with?.['proto-version']).toBe('${{ steps.proto.outputs.version }}');
