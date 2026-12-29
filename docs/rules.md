@@ -1,13 +1,15 @@
 # Rule groups
 
 A rule group is an extra check of `stack check`. The engine has three: `peers`, `repo-rules` and `guardrails`. This
-document continues [Commands and the config file](cli.md) on the same example, the author's canon: the command is `stack`
-and the config file of a repository is .stack.jsonc. A canon made by `stack-engine create` has a command and a config file
-of its own name: read `stack` and .stack.jsonc as yours.
+document continues [Commands and the config file](cli.md) on the same example, the author's canon: the command is
+`stack` and the config file of a repository is .stack.jsonc. A canon made by `stack-engine create` has a command and a
+config file of its own name: read `stack` and .stack.jsonc as yours. The words used here are defined in the
+[glossary](../GLOSSARY.md).
 
-A canon decides which of these groups it offers, and a repository switches one on in `with` of its config file. The groups
-of the author's canon are listed in [alxwlw/canon](https://github.com/alxwlw/canon). The findings of a rule group have no
-exception: to turn a gate off, drop its group from `with`.
+A canon decides which of these groups it offers, by listing them under `groups` of its settings (see
+[Findings](cli.md#findings)), and a repository switches one on in `with` of its config file. The groups of the author's
+canon are listed in [alxwlw/canon](https://github.com/alxwlw/canon). The findings of a rule group have no exception: to
+turn a gate off, drop its group from `with`.
 
 ## Peer dependencies
 
@@ -102,12 +104,13 @@ workflow is checked and nothing changes in the output.
 
 ```bash
 # .stack.jsonc: "with": ["guardrails"]
+proto trust     # locally, first: trust the .prototools of the repository
 proto install   # locally: the versions pinned in .prototools
-proto trust     # locally: trust the .prototools of the repository
 ```
 
-proto does not load the plugins that an untrusted `.prototools` names, so a tool that comes from a plugin is then
-`guardrails-unavailable`. With the `CI` environment variable set, proto trusts every config itself.
+Trust comes first: proto does not load the plugins that an untrusted `.prototools` names. `proto install` run before
+`proto trust` leaves out the tools that come from a plugin, and `check` reports them as `guardrails-unavailable`. With
+the `CI` environment variable set, proto trusts every config itself.
 
 ### Inputs
 

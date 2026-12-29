@@ -2,7 +2,7 @@
 
 How a release of `@alxwlw/stack-engine` and `@alxwlw/repo-rules` goes out, step by step. The workflows named here are
 the source of truth; this page explains the order and the reasons behind it. A release of a canon is a different one:
-how it reaches the connected repositories is described in [Rollouts](canon-author.md#rollouts) and
+how it reaches the consumers is described in [Rollouts](canon-author.md#rollouts) and
 [Sync and rollout](workflows.md#sync-and-rollout).
 
 ## Versioning
@@ -199,10 +199,8 @@ rm -rf "$canon"
 ```
 
 - A red `product-calls` or `product-history` test: do not move the tag. A consumer of the canon would break.
-- A red `product-readme-*` test: the guide of the canon no longer describes this release. Prepare the PR in
-  `alxwlw/canon` before the move and merge it right after: its CI reads `v1`, so it turns green only then.
 
-The CI job `canon-contract` of this repository runs the first two on every PR.
+The CI job `canon-contract` of this repository runs both on every PR.
 
 Then move the tag:
 
@@ -224,9 +222,9 @@ the dispatch input, not from the tag. `sync.yml` at `v1` runs the `sync-pr` comm
 
 A new major gets its own floating tag (`v2`) and a new literal wherever `@v1` names this repository. Find the places
 with `git grep -n '@v1'`: the template of a canon repository (`packages/engine/template/`), `check.yml`, `gates.yml`,
-`sync.yml` and `renovate-post-sync.yml`, `docs/canon-author.md`, the tests that pin the literal, the README,
-`GLOSSARY.md` and this file. Move the literal and the tag in the same release. The canon of the author calls `@v1` in its
-own files; it moves to the new major with a release of its own.
+`sync.yml` and `renovate-post-sync.yml`, `docs/canon-author.md`, `docs/workflows.md`, the tests that pin the literal,
+the README, `GLOSSARY.md` and this file. Move the literal and the tag in the same release. The canon of the author calls
+`@v1` in its own files; it moves to the new major with a release of its own.
 
 `#v1` in `renovate.json5` and in the files of `renovate/` is a tag of `alxwlw/canon` and does not follow this major. A
 repository that still names the former address of a preset names it at `v1` of this repository, and that tag stays where

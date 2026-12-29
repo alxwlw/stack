@@ -82,6 +82,8 @@ pinning.
 - [Releasing the engine](docs/release.md): how the engine is released and what moves with the tag `v1`.
 - [`GLOSSARY.md`](./GLOSSARY.md): the words used here and in the code, such as profile, group, drift and rollout.
 - [`@alxwlw/repo-rules`](packages/repo-rules/README.md): the whole-repository checks on their own.
+- [`@alxwlw/stack-engine`](packages/engine/README.md): the package of the engine and the other commands of
+  `stack-engine`.
 - [Decision records](docs/adr): decisions about the engine and the canon, with their reasons.
 
 The pages of [alxwlw.com/docs/stack](https://alxwlw.com/docs/stack) are built from this README and the other documents

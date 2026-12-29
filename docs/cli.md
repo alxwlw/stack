@@ -2,9 +2,11 @@
 
 A canon is a set of config files and pinned versions that several repositories share. The engine,
 `@alxwlw/stack-engine`, turns it into a command. This document describes that command on the example of the author's
-canon: the command is `stack` and the config file of a repository is .stack.jsonc. A canon made by
-`stack-engine create` has a command and a config file of its own name: read `stack` and .stack.jsonc as yours. See
-[Your own canon](canon-author.md).
+canon: the command is `stack` and the config file of a repository is .stack.jsonc. A canon made by `stack-engine create`
+has a command and a config file of its own name: read `stack` and .stack.jsonc as yours. See [Your own
+canon](canon-author.md). Names that are the same for every canon keep `STACK` or `stack`, such as the variables
+`STACK_APP_SLUG` and `STACK_REGISTRY_TOKEN`: read those as they are. The words used here are defined in the
+[glossary](../GLOSSARY.md).
 
 The engine holds the mechanisms and no values. Profiles, groups, files, versions, rule parameters and the list of rules
 that are on all come from the canon package, the package that carries the canon and that a repository depends on.
@@ -21,7 +23,7 @@ that are on all come from the canon package, the package that carries the canon 
 | `repo-rules`     | runs the repo-rules that come with the engine, on their own | [`stack repo-rules`](#stack-repo-rules)         |
 
 The command runs on [Bun](https://bun.sh), which has to be on `PATH`. The entry that a package manager puts into
-`node_modules/.bin` is a node script that starts Bun, so running it from there, or through `pnpm exec` or `npx`, takes
+`node_modules/.bin` runs a node script that starts Bun, so running it from there, or through `pnpm exec` or `npx`, takes
 both node and Bun:
 
 - without Bun it prints one line, `stack needs Bun on PATH, and it is not there. Install it:
@@ -41,6 +43,8 @@ command before Bun is reached. `stack-engine` starts the same way.
 - Argument parsing is strict: an unknown flag, and a flag that belongs to another command, are errors.
 - Exit code `2` means a usage or configuration error. Among them: no command, an unknown command, such a flag, an unknown
   `--profile`, no config file yet, an unknown key or a malformed exception in it, and an unknown group.
+- A defect of the canon package (in its settings, manifest or catalogs) is not such an error: every command, `sync`,
+  `init` and `--help` included, ends with a stack trace and code `1`.
 - A command ends with `0` on success. Which commands can also end with `1`, and what it means, is said below.
 
 ### `stack init`
@@ -48,6 +52,10 @@ command before Bun is reached. `stack-engine` starts the same way.
 ```bash
 npx stack init --profile <profile> --with <group> --with <group>
 ```
+
+`npx stack` runs the command of a canon package that the repository has installed, so add that package to the
+repository first (`pnpm add -D <canon package>`, with `-w` in the root of a pnpm workspace). Without it `npx` downloads
+the unrelated npm package `stack`.
 
 `--profile` is required, and its values come from the canon: `stack init --help` lists them. `--with` switches on an
 optional group; repeat it for more. `init` is the only command that creates the config file, and it refuses when the
@@ -161,6 +169,30 @@ There are three kinds of seeds:
 | `gitleaks`      | an `[extend]` table whose `path` is the canon ruleset file next to it (below), and no `useDefault = true` there: gitleaks refuses a config with both |
 | `json-extends`  | an `extends` entry inside the preset package that the canon names                                                                                    |
 | `module-import` | a static import or re-export of the preset package itself: not a subpath, not `import type`                                                          |
+
+The rule takes one parameter, `seeds`: a non-empty map from the path of a seed (the `dest` of a file of the manifest, or
+one of its `satisfiedBy` names) to what that file has to keep:
+
+- `kind`: one of the three above;
+- `package`: the preset package, for `json-extends` and `module-import`;
+- `message`: the text of the finding, for the same two kinds. A `gitleaks` entry has `kind` alone.
+
+```json
+{
+	"rules": {
+		"canon-not-extended": {
+			"seeds": {
+				".gitleaks.toml": { "kind": "gitleaks" },
+				"tsconfig.options.json": {
+					"kind": "json-extends",
+					"package": "@acme/tsconfig",
+					"message": "extends nothing from @acme/tsconfig"
+				}
+			}
+		}
+	}
+}
+```
 
 The name of the ruleset file is fixed by the engine:
 
@@ -343,17 +375,19 @@ corrected once. With `latest` on, `latest` in these places is a copy too. For ex
 
 ```json
 {
-	"toolchain-pin": {
-		"sites": [
-			{ "kind": "package-literal", "tool": "tool-a", "package": "@scope/cli" },
-			{
-				"kind": "action-input",
-				"tool": "tool-b",
-				"action": "owner/setup-tool",
-				"input": "version"
-			},
-			{ "kind": "installer", "tool": "tool-a", "url": "https://example.test/install.sh" }
-		]
+	"rules": {
+		"toolchain-pin": {
+			"sites": [
+				{ "kind": "package-literal", "tool": "tool-a", "package": "@scope/cli" },
+				{
+					"kind": "action-input",
+					"tool": "tool-b",
+					"action": "owner/setup-tool",
+					"input": "version"
+				},
+				{ "kind": "installer", "tool": "tool-a", "url": "https://example.test/install.sh" }
+			]
+		}
 	}
 }
 ```
@@ -377,15 +411,17 @@ For example, with `dev` holding `@scope/e2e` at `1.66.1`:
 
 ```json
 {
-	"toolchain-pin": {
-		"images": [
-			{
-				"image": "registry.example/e2e",
-				"tagPrefix": "v",
-				"catalog": "dev",
-				"package": "@scope/e2e"
-			}
-		]
+	"rules": {
+		"toolchain-pin": {
+			"images": [
+				{
+					"image": "registry.example/e2e",
+					"tagPrefix": "v",
+					"catalog": "dev",
+					"package": "@scope/e2e"
+				}
+			]
+		}
 	}
 }
 ```
@@ -417,16 +453,18 @@ move it there). Its one parameter is `pins`, a non-empty list of objects with `t
 
 ```json
 {
-	"action-input-pin": {
-		"pins": [
-			{
-				"tool": "tool-a",
-				"action": "owner/setup-tool",
-				"input": "version",
-				"prefix": "v",
-				"version": "1.10.1"
-			}
-		]
+	"rules": {
+		"action-input-pin": {
+			"pins": [
+				{
+					"tool": "tool-a",
+					"action": "owner/setup-tool",
+					"input": "version",
+					"prefix": "v",
+					"version": "1.10.1"
+				}
+			]
+		}
 	}
 }
 ```
@@ -479,6 +517,13 @@ lists it in its settings: a canon that does not list a rule gets none of its fin
 their own, described in [Peer dependencies](rules.md#peer-dependencies), [Repo rules](rules.md#repo-rules)
 and [Guardrails](rules.md#guardrails).
 
+The settings of a canon are the file `packages/canon/canon/settings.json` of its repository (see
+[Canon settings](../GLOSSARY.md#what-the-canon-holds)). Its key `rules` maps the name of each rule that is on to the
+parameters of the rule, `{}` for a rule that takes none, and its key `groups` lists the [rule groups](rules.md) that the
+canon offers: `"groups": ["guardrails"]`. After a change run `pnpm exec stack-engine schema` there, which rewrites the
+schema of the config file; a repository gets the change with the next release of the canon. A rule is named like the
+code of its findings.
+
 | Code                                                 | `sync` fixes it                                | Described in                                                |
 | ---------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
 | `file-missing`, `file-drift`                         | yes                                            | [Files and seeds](#files-and-seeds)                         |
@@ -506,7 +551,7 @@ The rule `release-age` requires `minimumReleaseAge` in `pnpm-workspace.yaml` to 
 minutes the canon names in its parameter `minutes`. A repository without `pnpm-workspace.yaml` is not checked.
 
 ```json
-{ "release-age": { "minutes": 1440 } }
+{ "rules": { "release-age": { "minutes": 1440 } } }
 ```
 
 - When the key is absent or has no value (`minimumReleaseAge:` or `~`), `sync` writes it after the last entry of the file
@@ -552,8 +597,8 @@ satisfy is reported: proto would rewrite `.prototools` from `engines`.
 These two rules make Renovate the only dependency bot.
 
 With `renovate-preset`, `check` fails when there is no Renovate config, or when the config (the first one found, in
-Renovate's own lookup order; `package.json` is not read) does not have in `extends` exactly the preset the canon names,
-tag included. A canon
+Renovate's own lookup order; `package.json` is not read) does not have in `extends` exactly the preset the canon names
+in the parameter `preset`, tag included. A canon
 should name its preset with a release tag: without one the bot would read an unreleased preset.
 
 A canon that has moved its presets lists the former addresses in the parameter `moved` of the rule: `check` reports the
@@ -586,6 +631,11 @@ hcl) are not checked. Without the setting moon takes `master` as the base: a pul
 the base from the event, and then CI on the push to the default branch dies with
 `fatal: ambiguous argument 'master'`.
 
+The rule takes two parameters, both required:
+
+- `branch`: the default branch that `sync` writes, a name without whitespace;
+- `reason`: why it is that branch. The finding shows it when `vcs` is not a map and the branch has to be set by hand.
+
 `sync` writes the branch that the canon names when the value is missing, empty or not a string, and leaves any other
 non-empty string alone. It never creates the file: the list of projects is the repository's own. A `vcs` that is not a map
 is only reported. An exception whose `file` is the path of the config found holds it.
@@ -603,10 +653,10 @@ The steps:
 2. Only in a repository with a root `package.json`:
    - wait until every [own package](#own-packages-and-the-exclude-list) is listed in the registry and its tarball answers,
      12 attempts 10 seconds apart (skipped with `--no-install`);
-   - `proto install`;
+   - `proto install`: the pins that the sync has just raised must be installed first;
    - `pnpm install --no-frozen-lockfile` and `pnpm dedupe` (both skipped with `--no-install`);
-   - the `stack:post-sync` script of the root `package.json`, if there is one, with `VERSION` in its environment (see
-     [The post-sync hook](workflows.md#the-post-sync-hook));
+   - `pnpm run stack:post-sync`, if the root `package.json` has that script, with `VERSION` in its environment, so that
+     regenerated files land in the same pull request (see [The post-sync hook](workflows.md#the-post-sync-hook));
    - with the `peers` group, drop the fixed entries of the peers baseline.
 3. With the `repo-rules` group, in any repository and with `--no-install` too, lower the fixed entries of the repo-rules
    baseline.
@@ -615,21 +665,28 @@ The steps:
 5. Close the open sync pull requests of the bot for older versions on the same base, with a comment that links the new
    one, and delete their branches unless another open pull request still uses one.
 
-`pnpm dedupe` collapses whatever was already duplicated on the base branch, so the lockfile of the pull request can also
-change packages that the canon does not touch.
+`pnpm dedupe` collapses whatever was already duplicated on the base branch, as far as the version ranges allow, so the
+lockfile of the pull request can also change packages that the canon does not touch.
 
 When there is nothing to commit, step 4 is skipped, and the older pull requests are closed the same way, with a comment
 that says the canon is already on the base. The title, the body and the comments are texts of the canon.
 
 The bot's git commands run without the repository's git hooks (`core.hooksPath` points at `/dev/null`, so neither
 `.git/hooks` nor a hooks path set by husky or lefthook runs); the CI of the repository on the pull request checks the
-result. Git, the install and the script do not get `GH_TOKEN`.
+result. Git, the install and the script do not get `GH_TOKEN` in their environment. That does not keep the token from
+them: `sync.yml` checks the repository out with the same App token, and `actions/checkout` leaves it for git
+(`persist-credentials`, on by default), which is how the push works. So code that the install or the script runs, such
+as a lifecycle script of a dependency, can read it and act in the repository with every permission that the [GitHub App
+of the bot](workflows.md#the-github-app-of-the-bot) has there.
 
 | Exit code | Meaning                                                 |
 | --------- | ------------------------------------------------------- |
 | `0`       | the pull request is open, or there is nothing to commit |
 | `1`       | a step failed                                           |
 | `2`       | a usage or configuration error                          |
+
+A failing `proto install`, install, dedupe or hook, or an unreadable `package.json`, is such a step: there is no commit
+and no pull request, rather than a pull request without the finishing.
 
 ## Exceptions
 

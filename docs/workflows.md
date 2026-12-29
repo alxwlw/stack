@@ -3,8 +3,11 @@
 `alxwlw/stack` holds, next to the engine, the reusable workflows and actions that run a canon built on it in CI: the
 check of a repository, the sync of a release, Renovate. This document describes what they do, on the example of the
 author's canon: the command is `stack` and the config file of a repository is .stack.jsonc. A canon made by
-`stack-engine create` has a command and a config file of its own name: read `stack` and .stack.jsonc as yours. See
-[Your own canon](canon-author.md). The command itself is described in [Commands and the config file](cli.md), the extra
+`stack-engine create` has a command and a config file of its own name: read `stack` and .stack.jsonc as yours. See [Your
+own canon](canon-author.md). Names that are the same for every canon keep `STACK` or `stack`, and you read them as they
+are: the variables `STACK_REGISTRY_TOKEN` and `STACK_APP_SLUG`, the label `stack.sidecar`, the concurrency group
+`stack-sync-<version>`. A consumer is a repository that takes a canon; this and the other words used here are defined in
+the [glossary](../GLOSSARY.md). The command itself is described in [Commands and the config file](cli.md), the extra
 checks in [Rule groups](rules.md).
 
 The references below are at `@v1`, a tag that moves with each release of major 1. To fix what runs, see
@@ -16,7 +19,7 @@ The references below are at `@v1`, a tag that moves with each release of major 1
 Their defaults are those of the author's canon, so a canon of your own passes `package`, `command` and `config` where the
 workflow has them.
 
-The registry inputs depend on what a connected repository installs, not on where the canon is published:
+The registry inputs depend on what a consumer installs, not on where the canon is published:
 
 - `registry`, with the secret `registry-token`: when the repository installs anything from a private npm registry, the
   canon package or a dependency of its own; otherwise they are left out.
@@ -457,12 +460,11 @@ hour; what is long-lived is the private key of the App.
 
 ### The post-sync hook
 
-A consumer can add a repository-owned finishing step: a `<command>:post-sync` script (`stack:post-sync` here) in the root
-`package.json`. On Renovate branches another workflow runs the same script, see
-[Post-sync on Renovate branches](#post-sync-on-renovate-branches). In a repository with a `package.json`, `sync-pr` runs,
-in this order, `proto install` (the pins the sync just raised must be installed first), `pnpm install` and `pnpm dedupe`
-(unless `--no-install`) and then `pnpm run stack:post-sync` if the script exists, so regenerated files land in the same
-pull request.
+A consumer can add a repository-owned finishing step: a `<command>:post-sync` script (`stack:post-sync` here) in the
+root `package.json`. On Renovate branches another workflow runs the same script, see [Post-sync on Renovate
+branches](#post-sync-on-renovate-branches). The order of the steps of `sync-pr` around the script, and what a failure of
+one does, are in [Sync pull request](cli.md#sync-pull-request); the script can reach the App token of the job, as said
+there. What the script has to be ready for:
 
 - The lockfile is deduplicated before the hook runs: a hook that only ran `pnpm dedupe` is not needed, and one that
   changes manifests and reinstalls still has to dedupe after its own install.
@@ -471,10 +473,6 @@ pull request.
 - The command looks for changed files only after the hook.
 - The script gets `VERSION` (the version of the canon, without `v`) in its environment.
 - The hook runs with or without `--no-install`, so it decides itself whether it needs dependencies.
-- A failing `proto install`, install, dedupe or hook, or an unreadable `package.json`, fails the job: no commit and no
-  pull request, rather than a pull request without the finishing.
-
-Without the script only `proto install`, the install and the dedupe run; without a `package.json` none of this does.
 
 ## Renovate
 
@@ -602,12 +600,12 @@ reusable workflows read `RUNNER_LABEL` themselves, a workflow of your own that c
 
 The secrets that a caller passes. A canon chooses the names of the repository secrets it takes them from:
 
-| Secret            | Workflows                                                                                                    | What it is                          | Without it                                                                                                                                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `app-id`          | `canon-rollout.yml`, `renovate-post-sync.yml`, `renovate.yml`, `sync.yml`                                    | the ID of a GitHub App              | sync and rollout fail; the Renovate run fails; a post-sync run with a change to push fails                                                                                                                         |
-| `app-private-key` | `canon-rollout.yml`, `renovate-post-sync.yml`, `renovate.yml`, `sync.yml`                                    | the private key of that App         | the same                                                                                                                                                                                                           |
-| `registry-token`  | `canon-publish-registry.yml`, `check.yml`, `gates.yml`, `renovate-post-sync.yml`, `renovate.yml`, `sync.yml` | the token of the private registry   | needed only with a private registry; without it `canon-publish-registry.yml` publishes with the token of the run, which is enough for GitHub Packages (see [The first release](canon-author.md#the-first-release)) |
-| `token`           | `renovate.yml`                                                                                               | not used, see [Renovate](#renovate) | nothing changes                                                                                                                                                                                                    |
+| Secret            | Workflows                                                                                                    | What it is                                                                                                               | Without it                                                                                                                                                                                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app-id`          | `canon-rollout.yml`, `renovate-post-sync.yml`, `renovate.yml`, `sync.yml`                                    | the ID of a GitHub App                                                                                                   | sync and rollout fail; the Renovate run fails; a post-sync run with a change to push fails                                                                                                                                                                                             |
+| `app-private-key` | `canon-rollout.yml`, `renovate-post-sync.yml`, `renovate.yml`, `sync.yml`                                    | the private key of that App                                                                                              | the same                                                                                                                                                                                                                                                                               |
+| `registry-token`  | `canon-publish-registry.yml`, `check.yml`, `gates.yml`, `renovate-post-sync.yml`, `renovate.yml`, `sync.yml` | a token of the private registry: one that may write for `canon-publish-registry.yml`, one that only reads for the others | needed only with a private registry. Without it `canon-publish-registry.yml` sends the GitHub token of the run (`packages: write`) to the host in `registry`: enough for GitHub Packages, while for any other registry the secret must be set (see [Secrets](canon-author.md#secrets)) |
+| `token`           | `renovate.yml`                                                                                               | not used, see [Renovate](#renovate)                                                                                      | nothing changes                                                                                                                                                                                                                                                                        |
 
 ## History in pull requests
 
