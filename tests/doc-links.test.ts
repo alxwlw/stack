@@ -133,3 +133,13 @@ test('якорь и ссылку сторож читает так же, как G
 	]);
 	expect(links(text)).toStrictEqual(['x.md', 'a.md#b']);
 });
+
+test('сторож отличает файл вне репозитория, пропавший файл и пропавший заголовок', () => {
+	expect(broken('README.md', 'gone.md')).toBe('нет файла');
+	// Каталог над репозиторием есть на диске, но файлом репозитория не является.
+	expect(broken('README.md', '..')).toBe('нет файла');
+	expect(broken('docs/release.md', '../packages#x')).toBe('нет заголовка');
+	expect(broken('docs/release.md', '#no-such')).toBe('нет заголовка');
+	expect(broken('docs/release.md', '#a-new-major')).toBeUndefined();
+	expect(broken('README.md', 'docs/rules.md#any')).toBeUndefined();
+});
