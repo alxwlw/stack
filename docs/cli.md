@@ -673,6 +673,10 @@ The steps:
 5. Close the open sync pull requests of the bot for older versions on the same base, with a comment that links the new
    one, and delete their branches unless another open pull request still uses one.
 
+To apply a release by hand, without the bot, lower the baselines yourself after `stack sync` and `pnpm install`: with the
+`peers` group run [`stack peers-baseline`](#stack-peers-baseline), with the `repo-rules` group
+`stack repo-rules baseline --drop-fixed` (see [`stack repo-rules`](#stack-repo-rules)). Both only take out what is fixed.
+
 `pnpm dedupe` collapses whatever was already duplicated on the base branch, as far as the version ranges allow, so the
 lockfile of the pull request can also change packages that the canon does not touch.
 
