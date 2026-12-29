@@ -56,11 +56,12 @@ function anchors(text: string): Set<string> {
 }
 
 // Адреса ссылок без схемы; `[…](…)` внутри кода в строке — не ссылка. Код в строке не выходит за абзац: одинокий
-// апостроф иначе сошёлся бы с апострофом дальше и спрятал ссылки между ними.
+// обратный апостроф иначе сошёлся бы с обратным апострофом дальше и спрятал ссылки между ними. Пункт списка — тоже
+// граница абзаца: в плотном списке пустых строк между пунктами нет.
 const links = (text: string): string[] =>
 	prose(text)
 		.join('\n')
-		.split(/\n\s*\n/)
+		.split(/\n\s*\n|\n(?=\s*(?:[-*+]|\d+[.)])\s)/)
 		.flatMap((block) => [
 			...block.replace(/(`+)(?:(?!\1)[\s\S])+?\1/g, 'code').matchAll(/\]\(([^)\s]+)[^)]*\)/g),
 		])
@@ -108,6 +109,24 @@ test('`docs/cli.md` есть и называет все разделы', () => {
 	]);
 });
 
+test('`docs/rules.md` есть и называет все разделы', () => {
+	const sections = prose(read('docs/rules.md')).filter((line) => /^###? /.test(line));
+	expect(sections).toStrictEqual([
+		'## Peer dependencies',
+		'## Repo rules',
+		'## Guardrails',
+		'### Inputs',
+		'### Versions and binaries',
+		'### What the repository provides',
+		'### Commits of a pull request',
+		'### Secrets in the output and holding a finding',
+		'### The threshold',
+		'### Findings and notes',
+		'### Running the tools by hand',
+		'### Workflow hygiene',
+	]);
+});
+
 test('якорь и ссылку сторож читает так же, как GitHub', () => {
 	const text = [
 		'## The `.a_b` file, again: yes-no',
@@ -118,7 +137,7 @@ test('якорь и ссылку сторож читает так же, как G
 		'## Inside a block',
 		'[inside](gone.md)',
 		'```',
-		// Блок из четырёх апострофов строка из трёх не закрывает.
+		// Блок из четырёх обратных апострофов строка из трёх не закрывает.
 		'````md',
 		'```',
 		'[nested](gone.md)',
@@ -137,6 +156,13 @@ test('якорь и ссылку сторож читает так же, как G
 test('одинокий обратный апостроф не прячет ссылки следующего абзаца', () => {
 	const text = ['A lone ` mark.', '', '[x](gone.md) and `code`.'].join('\n');
 	expect(links(text)).toStrictEqual(['gone.md']);
+});
+
+test('одинокий обратный апостроф не прячет ссылки следующего пункта плотного списка', () => {
+	for (const mark of ['-', '*', '+', '1.', '2)']) {
+		const text = [`${mark} a lone \` tick`, `${mark} [x](gone.md) and \`code\``].join('\n');
+		expect(links(text)).toStrictEqual(['gone.md']);
+	}
 });
 
 test('сторож отличает файл вне репозитория, пропавший файл и пропавший заголовок', () => {

@@ -66,7 +66,7 @@ Wire it into CI to fail the build on drift instead of finding out later. The wor
 ### `stack peers-baseline`
 
 `stack peers-baseline [--init | --allow-grow]` writes the baseline of the `peers` group (see
-Peer dependencies):
+[Peer dependencies](rules.md#peer-dependencies)):
 
 - `--init` records every current peer issue in a new file;
 - with no flag it only drops the entries whose issue is gone, and writes nothing when there are new issues;
@@ -88,7 +88,8 @@ are the version that the engine depends on, even when the repository has another
 
 `repo-rules` has to be the first argument. The directory is set by its own `-C <dir>`, and the `--repo` flag does not
 apply to it. Examples: `stack repo-rules baseline --init`, `stack repo-rules baseline --allow-grow`. The exit codes are
-those of repo-rules: `0`, `1`, `2`. The rules as a part of `check` are described in Repo rules.
+those of repo-rules: `0`, `1`, `2`. The rules as a part of `check` are described in
+[Repo rules](rules.md#repo-rules).
 
 ## The config file
 
@@ -113,9 +114,10 @@ writes it:
 | `exceptions` | no       | where the repository differs on purpose, see [Exceptions](#exceptions)  |
 
 A group can add files, a catalog to take packages from, or an extra check of `stack check`. The extra checks that the
-engine has are `peers`, `repo-rules` and `guardrails`; a canon says which of them it offers. A group whose files do not
-apply to the profile is accepted and adds no files; a catalog or a check of the same name still applies. A group that
-the canon has deprecated is still accepted and does nothing, so that an older config file keeps parsing.
+engine has are [`peers`](rules.md#peer-dependencies), [`repo-rules`](rules.md#repo-rules) and
+[`guardrails`](rules.md#guardrails); a canon says which of them it offers. A group whose files do not apply to the profile
+is accepted and adds no files; a catalog or a check of the same name still applies. A group that the canon has deprecated
+is still accepted and does nothing, so that an older config file keeps parsing.
 
 Any other key, an unknown profile or an unknown group is a configuration error.
 
@@ -446,14 +448,16 @@ many of the findings `stack sync` fixes.
 | `1`       | it found something: drift that `stack sync` fixes, or a report-only finding to fix by hand |
 | `2`       | a usage or configuration error, see [Options and exit codes](#options-and-exit-codes)      |
 
-`stack check --base <ref>` hands the ref to the diff part of the `repo-rules` group and to the scan of the
-commits of a pull request of the `guardrails` group. It has no effect without either group.
+`stack check --base <ref>` hands the ref to the diff part of the [`repo-rules` group](rules.md#repo-rules) and to the scan
+of the [commits of a pull request](rules.md#commits-of-a-pull-request) of the `guardrails` group. It has no effect without
+either group.
 
 ### Findings
 
 A finding starts with its code. Drift of files and catalogs is always checked. Every other rule is on only when the canon
 lists it in its settings: a canon that does not list a rule gets none of its findings. The rule groups add findings of
-their own, described in Peer dependencies, Repo rules and Guardrails.
+their own, described in [Peer dependencies](rules.md#peer-dependencies), [Repo rules](rules.md#repo-rules)
+and [Guardrails](rules.md#guardrails).
 
 | Code                                                 | `sync` fixes it                                | Described in                                                |
 | ---------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
@@ -640,7 +644,8 @@ Several exceptions may name the same address, for instance narrowed to different
 
 `engines-node`, `renovate-preset`, `dependabot-config`, `unreadable-file` and `stale-exception` cannot be held: they
 always block. The findings of the rule groups have no exception either. For `peers` and `repo-rules` the accepted places
-are recorded in their baselines (see Peer dependencies and Repo rules); for guardrails see Guardrails.
+are recorded in their baselines (see [Peer dependencies](rules.md#peer-dependencies) and
+[Repo rules](rules.md#repo-rules)); for guardrails see [Guardrails](rules.md#guardrails).
 
 ### Catalog entries
 
