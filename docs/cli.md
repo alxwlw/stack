@@ -20,6 +20,19 @@ that are on all come from the canon package, the package that carries the canon 
 | `peers-baseline` | writes the baseline of the `peers` group                    | [`stack peers-baseline`](#stack-peers-baseline) |
 | `repo-rules`     | runs the repo-rules that come with the engine, on their own | [`stack repo-rules`](#stack-repo-rules)         |
 
+The command runs on [Bun](https://bun.sh), which has to be on `PATH`. The entry that a package manager puts into
+`node_modules/.bin` is a node script that starts Bun, so running it from there, or through `pnpm exec` or `npx`, takes
+both node and Bun:
+
+- without Bun it prints one line, `stack needs Bun on PATH, and it is not there. Install it:
+  https://bun.sh/docs/installation`, and exits with code `2`; a `bun` that is found and cannot be started gives
+  `stack could not start Bun: <code>` and the same exit code;
+- without node the script does not start: the shell or `env` says that `node` is not found, and the exit code is `127`.
+
+`bunx` needs only Bun when `PATH` has no `node`: it then runs the script with Bun. When `PATH` has a `node`, `bunx` starts
+the script with it, so a `node` that fails, such as a version manager's shim with no version to resolve, fails the
+command before Bun is reached. `stack-engine` starts the same way.
+
 ### Options and exit codes
 
 - `stack --help` lists the commands, `stack <command> --help` describes one of them, and `stack --version` prints the
@@ -133,6 +146,9 @@ two kinds:
 
 The findings are `file-missing` and `file-drift`. A seed may name other paths in `satisfiedBy`, other legitimate names
 of the same config: when the repository already has one of them, `sync` writes no second config next to it.
+
+`sync` does not set the executable bit: a file it creates is not executable, so call a script of the canon through its
+interpreter, `node` or `bun` for instance.
 
 ### A seed keeps extending the canon
 
@@ -303,6 +319,10 @@ An exception whose `file` is the path of the Dockerfile or workflow holds its fi
 alone. An exception on `.prototools` without `rule` holds the file whatever the finding; a narrowed one holds it only
 with the code that fits the file's state: `file-drift` for a file the repository has and `file-missing` for one it lacks.
 Any other code, or the other state's code, does not hold it, and the copies keep following the canon's pins.
+
+The rewrite can change a major version inside an image, `node:24-slim` to `node:26-slim` for instance, and `sync` asks no
+registry whether the new tag exists. A check that does not build the image shows neither: build the image from the branch
+before merging, or hold the file with an [exception](#exceptions).
 
 ### More places: `sites`
 
@@ -594,6 +614,9 @@ The steps:
    request into `--base` (the default branch of the repository by default), or reuse the open one.
 5. Close the open sync pull requests of the bot for older versions on the same base, with a comment that links the new
    one, and delete their branches unless another open pull request still uses one.
+
+`pnpm dedupe` collapses whatever was already duplicated on the base branch, so the lockfile of the pull request can also
+change packages that the canon does not touch.
 
 When there is nothing to commit, step 4 is skipped, and the older pull requests are closed the same way, with a comment
 that says the canon is already on the base. The title, the body and the comments are texts of the canon.
