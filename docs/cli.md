@@ -2,8 +2,8 @@
 
 A canon is a set of config files and pinned versions that several repositories share. The engine,
 `@alxwlw/stack-engine`, turns it into a command. This document describes that command on the example of the author's
-canon: the command is `stack` and the config file of a repository is `.stack.jsonc`. A canon made by
-`stack-engine create` has a command and a config file of its own name: read `stack` and `.stack.jsonc` as yours. See
+canon: the command is `stack` and the config file of a repository is .stack.jsonc. A canon made by
+`stack-engine create` has a command and a config file of its own name: read `stack` and .stack.jsonc as yours. See
 [Your own canon](canon-author.md).
 
 The engine holds the mechanisms and no values. Profiles, groups, files, versions, rule parameters and the list of rules
