@@ -143,7 +143,8 @@ The canon from `create` has the entry and its text, `files/agents.md`:
 
 A canon created earlier gets them by adding both, after an [update of the engine](#updating-the-engine) to a release
 that knows `block`. The next release of the canon then brings the block to the consumers of the profiles in `appliesTo`,
-in its rollout pull request.
+in its rollout pull request. Until then its consumers see no block. The engine update alone adds the code `canon-block`
+to the config schema, so run `stack-engine schema` with it.
 
 The text file holds the text alone. `sync` writes it between two markers, named after your command:
 
