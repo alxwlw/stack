@@ -1,4 +1,4 @@
-// `stack-engine schema`: the schema.json of a canon package, on a temporary repository with the acme canon.
+// `stack-engine schema`: the schema file of a canon package, on a temporary repository with the acme canon.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

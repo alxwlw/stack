@@ -20,7 +20,7 @@ import {
 	withTmpRoot,
 } from './testkit.ts';
 
-test('fakeGuardrailRunner: a string function gets cwd and env, the log keeps cwd and env, an unknown call throws', () => {
+test('fakeGuardrailRunner: a function row gets cwd and env, the log keeps cwd and env, an unknown call throws', () => {
 	const seen: unknown[] = [];
 	const fake = fakeGuardrailRunner({
 		x: (cwd, env) => {

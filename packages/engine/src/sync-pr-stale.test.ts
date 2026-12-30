@@ -169,7 +169,7 @@ describe('publishChanges: stale sync-PRs', () => {
 		expect(closed).toStrictEqual([[11, 'Canon 1.13.0 is already in main.']]);
 	});
 
-	test('--base staging: stale ones are searched on staging, defaultBranch is not called', async () => {
+	test('--base staging: stale ones are looked for on staging, defaultBranch is not called', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		pushBranch(dir, 'stack/v1.12.0');

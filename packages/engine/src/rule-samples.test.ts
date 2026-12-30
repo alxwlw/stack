@@ -127,7 +127,7 @@ test.each(PLANNED)('%s: disabled, sync does not apply its edit; enabled, it does
 	expect(syncRepo(on.dir, on.canon, []).applied.map((d) => d.code)).toContain(name);
 });
 
-// The test is empty: its "assertion" is that the file passes `tsc --build`.
+// What the test really asserts is that the file passes `tsc --build`.
 test('a rule name without a sample and without a table entry does not compile', () => {
 	const { 'toolchain-pin': _sample, ...rest } = SAMPLES;
 	// @ts-expect-error — the samples have no toolchain-pin

@@ -36,7 +36,7 @@ test('probe', async () => {
 		await Bun.sleep(60_000);
 	}
 	if (process.env.PRELOAD_LATE !== undefined) {
-		// A safety net: if bun started closing on garbage collection the watchdog pipe that nobody references, the root
+		// A safety net: nothing references the watcher's pipe. If bun started closing it on garbage collection, the root
 		// would vanish here. Today (1.5.0) collection does not close the pipe.
 		Bun.gc(true);
 		await Bun.sleep(1000);
@@ -59,7 +59,7 @@ function sandbox(name = 'tmp'): { base: string; tmp: string; probe: string } {
 	return { base, tmp, probe };
 }
 
-// stdout is a pipe the watchdog inherits: the end of the stream comes after the cleanup, no separate wait is needed.
+// stdout is a pipe the watcher inherits: the end of the stream comes after the cleanup, no separate wait is needed.
 function run(
 	probes: string | string[],
 	tmp: string,
@@ -83,7 +83,7 @@ async function until(done: () => boolean): Promise<void> {
 	while (!done() && Date.now() < deadline) await Bun.sleep(10);
 }
 
-// An sh that does not start at once: the file manages to finish, and bun kills the watchdog that has not detached yet.
+// An sh that does not start at once: the file manages to finish, and bun kills the watcher that has not detached yet.
 const SLOW_SH = fakeBin({ sh: 'sleep 0.3\nexec /bin/sh "$@"' }).env;
 
 type Ending = {
@@ -110,7 +110,7 @@ test.each<Ending>([
 	// Under these flags bun runs the preload for every file and kills its descendants after the file.
 	{ name: '--isolate', flags: ['--isolate'], env: {}, code: 0, dir: 'tmp', files: 3 },
 	{
-		name: '--isolate, the watchdog sh starts slowly',
+		name: '--isolate, the watcher sh starts slowly',
 		flags: ['--isolate'],
 		env: SLOW_SH,
 		code: 0,
@@ -130,7 +130,7 @@ test.each<Ending>([
 		const root = /^TMP=(.*)$/m.exec(`${r.out}\n${r.err}`)?.[1] ?? '';
 		expect(dirname(root)).toBe(tmp);
 		expect(basename(root)).toMatch(/^stack-test-[A-Za-z0-9]{6}$/);
-		// Under --parallel the watchdog holds the pipe of a worker process, not this one: the end of the stream does not wait for the cleanup.
+		// Under --parallel the watcher holds the pipe of a worker process, not this one: the end of the stream does not wait for the cleanup.
 		if (flags.includes('--parallel=2')) await until(() => readdirSync(tmp).length === 0);
 		expect(readdirSync(tmp)).toStrictEqual([]);
 	},
@@ -228,7 +228,7 @@ test(
 );
 
 test(
-	'a failing cat in the watchdog does not erase the root of a live run',
+	'a failing cat in the watcher does not erase the root of a live run',
 	() => {
 		const { tmp, probe } = sandbox();
 		const r = run(probe, tmp, [], fakeBin({ cat: 'exit 1' }).env);

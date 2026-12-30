@@ -102,7 +102,7 @@ test('yaml-delete: an empty map the removal did not touch stays', () => {
 	expect(render(current, changes)).toBe(lines('catalogs:', '  empty: {}'));
 });
 
-test('yaml-delete: the blank line before the second entry does not stay under the key after the first one', () => {
+test('yaml-delete: the blank line before the second entry does not stay under the key once the first entry is removed', () => {
 	const current = lines('catalogs:', '  ui:', '    a: 1', '', '    b: 2');
 	expect(render(current, [drop('catalogs', 'ui', 'a')])).toBe(
 		lines('catalogs:', '  ui:', '    b: 2'),
