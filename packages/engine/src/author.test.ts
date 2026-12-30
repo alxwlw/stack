@@ -175,6 +175,18 @@ describe('help and arguments', () => {
 		);
 	});
 
+	test('release-notes help names what is collected, what is left out and that nothing is sent', async () => {
+		// The help is wrapped to width, so the line breaks are joined.
+		const text = (await run(['release-notes', '-h'])).out.replaceAll('\n', ' ');
+		expect(text).toContain(
+			'what the changelog of every package of packages/* that is not private says',
+		);
+		expect(text).toContain(
+			'A package without a CHANGELOG.md, without a section for the version, or whose section names updated dependencies only is left out.',
+		);
+		expect(text).toContain('The text goes to stdout. Nothing is sent or written.');
+	});
+
 	test('create help: required flags without brackets, the registry in brackets', async () => {
 		const { out } = await run(['create', '-h']);
 		expect(out).toStartWith(
