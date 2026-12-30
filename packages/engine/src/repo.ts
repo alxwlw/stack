@@ -322,7 +322,8 @@ export function readSnapshot(root: string, canon: Canon): Snapshot {
 
 // A verbatim canon file is compared by content, so an unreadable one (a directory, for example) is absent for the
 // rule: file-missing, then sync fails with EISDIR — loudly, on purpose. Of a create-if-absent dest/satisfiedBy the
-// rules need the path; canon-not-extended also reads the text, and the loader parses a Renovate config among them.
+// rules need the path; canon-not-extended also reads the text, and the loader parses a Renovate config among them. A
+// block entry needs the text of its paths and, where none is readable, their existence.
 // Dependabot configs and MOON_TOOLCHAIN_V1 are needed only as existing paths, LOCKFILE also as text (the loader
 // parses none of these three).
 export function loadRepo(root: string, canon: Canon): Repo {

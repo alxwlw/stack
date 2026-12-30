@@ -1,7 +1,13 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { expect, test } from 'bun:test';
 
-import { addressOf, type Exception, exceptionProblem, resolve } from './exceptions.ts';
+import { check, syncRepo } from './check.ts';
+import { addressOf, type Exception, exceptionProblem, isHeld, resolve } from './exceptions.ts';
 import type { Finding, FindingCode } from './findings.ts';
+import { loadRepo } from './repo.ts';
+import { repoDir, testCanon } from './testkit.ts';
 
 const drift: Finding = {
 	code: 'file-drift',
@@ -261,4 +267,37 @@ test('тексты проблем записи: не объект, неизве�
 	expect(exceptionProblem({ file: 'a', reason: 'r', name: 'x' })).toBe(
 		'an exception must address either "file" or a "catalog"+"name" pair: {"file":"a","reason":"r","name":"x"}',
 	);
+});
+
+const blockCanon = testCanon({
+	files: [{ dest: 'AGENTS.md', content: 'text\n', strategy: 'block', satisfiedBy: ['CLAUDE.md'] }],
+});
+
+test.each<[string, Record<string, string>, Exception, FindingCode]>([
+	[
+		'недописанный блок',
+		{ 'CLAUDE.md': '# Own\n' },
+		{ file: 'CLAUDE.md', rule: 'file-drift', reason: 'r' },
+		'file-drift',
+	],
+	['отсутствие файла', {}, { file: 'AGENTS.md', reason: 'r' }, 'file-missing'],
+	[
+		'сломанные метки',
+		{ 'CLAUDE.md': '<!-- BEGIN:stack -->\n' },
+		{ file: 'CLAUDE.md', rule: 'canon-block', reason: 'r' },
+		'canon-block',
+	],
+])('block: исключение по файлу держит %s', (_name, files, exception, code) => {
+	const dir = repoDir(files);
+	expect(syncRepo(dir, blockCanon, [exception]).applied).toStrictEqual([]);
+	for (const path of ['AGENTS.md', 'CLAUDE.md']) {
+		const before = files[path];
+		expect(existsSync(join(dir, path))).toBe(before !== undefined);
+		if (before !== undefined) expect(readFileSync(join(dir, path), 'utf8')).toBe(before);
+	}
+	const found = check(loadRepo(dir, blockCanon), blockCanon, [exception]).filter(
+		(f) => f.code !== 'renovate-preset',
+	);
+	// Ни stale-exception, ни неудержанных находок: только сама удержанная.
+	expect(found.map((f) => [f.code, isHeld(f)])).toStrictEqual([[code, true]]);
 });

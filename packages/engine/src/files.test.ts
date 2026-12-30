@@ -1,9 +1,19 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { plan, syncRepo } from './check.ts';
+import { blockFile } from './block.ts';
+import { check, plan, syncRepo } from './check.ts';
+import { loadRepo } from './repo.ts';
 import { planRepo, repoDir, testCanon, testRepo } from './testkit.ts';
 
 const canon = testCanon({
@@ -136,4 +146,142 @@ test('planRepo читает диск: удалённый засев — file-mis
 	sync(repo);
 	rmSync(join(repo, '.gitleaks.toml'));
 	expect(planRepo(repo, canon).map((d) => d.target)).toEqual(['.gitleaks.toml']);
+});
+
+const blockCanon = testCanon({
+	files: [{ dest: 'AGENTS.md', content: 'text\n', strategy: 'block', satisfiedBy: ['CLAUDE.md'] }],
+});
+
+const BLOCK = blockFile('text\n', 'stack');
+const STALE = blockFile('old\n', 'stack');
+const OWN = '# Own\n';
+
+// Всё, что check говорит о репозитории, вместе с fix там, где его закрывает sync.
+const blockFindings = (dir: string) =>
+	check(loadRepo(dir, blockCanon), blockCanon, [])
+		// renovate-preset не относится к файлам канона: он есть на любом стенде без конфига Renovate.
+		.filter((f) => f.code !== 'renovate-preset')
+		.map((f) => [f.code, f.target, f.message, 'fix' in f ? f.fix : undefined]);
+const read = (dir: string, file: string): string => readFileSync(join(dir, file), 'utf8');
+const syncBlock = (dir: string) => syncRepo(dir, blockCanon, []).applied;
+
+test('block: нет ни одного файла — file-missing на dest, sync создаёт только блок', () => {
+	const dir = repoDir({});
+	expect(blockFindings(dir)).toStrictEqual([
+		[
+			'file-missing',
+			'AGENTS.md',
+			'canon file missing: AGENTS.md',
+			'created AGENTS.md with the canon block',
+		],
+	]);
+	syncBlock(dir);
+	expect(read(dir, 'AGENTS.md')).toBe(BLOCK);
+	expect(existsSync(join(dir, 'CLAUDE.md'))).toBe(false);
+	expect(planRepo(dir, blockCanon)).toStrictEqual([]);
+});
+
+test.each<[string, Record<string, string>, string]>([
+	['только satisfiedBy', { 'CLAUDE.md': OWN }, 'CLAUDE.md'],
+	['оба — первым dest', { 'AGENTS.md': OWN, 'CLAUDE.md': OWN }, 'AGENTS.md'],
+])('block: блока нет, файл есть (%s) — дописывается в него', (_name, files, target) => {
+	const dir = repoDir(files);
+	expect(blockFindings(dir)).toStrictEqual([
+		['file-drift', target, `${target} has no canon block`, `added the canon block to ${target}`],
+	]);
+	syncBlock(dir);
+	expect(read(dir, target)).toBe(`${OWN}\n${BLOCK}`);
+	for (const [file, text] of Object.entries(files)) {
+		if (file !== target) expect(read(dir, file)).toBe(text);
+	}
+	expect(existsSync(join(dir, 'AGENTS.md'))).toBe(target === 'AGENTS.md');
+	expect(planRepo(dir, blockCanon)).toStrictEqual([]);
+});
+
+test('block: правка вне блока — не расхождение', () => {
+	const dir = repoDir({ 'AGENTS.md': `# Head\n\n${BLOCK}\ntail\n` });
+	expect(blockFindings(dir)).toStrictEqual([]);
+});
+
+test('block: блок есть в satisfiedBy — соседний dest без блока не трогается', () => {
+	const dir = repoDir({ 'AGENTS.md': OWN, 'CLAUDE.md': BLOCK });
+	expect(blockFindings(dir)).toStrictEqual([]);
+});
+
+test('block: старые блоки в обоих файлах — две находки, sync обновляет оба', () => {
+	const dir = repoDir({ 'AGENTS.md': `${STALE}a\n`, 'CLAUDE.md': `c\n\n${STALE}` });
+	const differs = (file: string) => [
+		'file-drift',
+		file,
+		`canon block in ${file} differs from canon`,
+		`updated the canon block in ${file}`,
+	];
+	expect(blockFindings(dir)).toStrictEqual([differs('AGENTS.md'), differs('CLAUDE.md')]);
+	syncBlock(dir);
+	expect(read(dir, 'AGENTS.md')).toBe(`${BLOCK}a\n`);
+	expect(read(dir, 'CLAUDE.md')).toBe(`c\n\n${BLOCK}`);
+	expect(planRepo(dir, blockCanon)).toStrictEqual([]);
+});
+
+const BROKEN = '<!-- BEGIN:stack -->\n';
+const broken = (file: string) => [
+	'canon-block',
+	file,
+	'the BEGIN marker has no END marker: fix the markers by hand, or remove them and run "stack sync"',
+	undefined,
+];
+
+test.each<[string, Record<string, string>, string]>([
+	['один файл', { 'CLAUDE.md': BROKEN }, 'CLAUDE.md'],
+	['соседний без блока', { 'AGENTS.md': OWN, 'CLAUDE.md': BROKEN }, 'CLAUDE.md'],
+	['dest, рядом satisfiedBy без блока', { 'AGENTS.md': BROKEN, 'CLAUDE.md': OWN }, 'AGENTS.md'],
+])('block: сломанные метки (%s) — canon-block, sync не пишет ничего', (_name, files, target) => {
+	const dir = repoDir(files);
+	expect(blockFindings(dir)).toStrictEqual([broken(target)]);
+	expect(syncBlock(dir)).toStrictEqual([]);
+	for (const [file, text] of Object.entries(files)) expect(read(dir, file)).toBe(text);
+});
+
+test('block: сломанные метки в одном файле не держат старый блок в другом', () => {
+	const dir = repoDir({ 'AGENTS.md': BROKEN, 'CLAUDE.md': STALE });
+	syncBlock(dir);
+	expect(read(dir, 'CLAUDE.md')).toBe(BLOCK);
+	expect(read(dir, 'AGENTS.md')).toBe(BROKEN);
+});
+
+const unreadable = (file: string) => [
+	'canon-block',
+	file,
+	'cannot be read as a text file, so the canon block has no place',
+	undefined,
+];
+
+test.each(['AGENTS.md', 'CLAUDE.md'])(
+	'block: %s — каталог: canon-block на него, второй файл не создаётся',
+	(file) => {
+		const dir = repoDir({});
+		mkdirSync(join(dir, file));
+		expect(blockFindings(dir)).toStrictEqual([unreadable(file)]);
+		expect(syncBlock(dir)).toStrictEqual([]);
+		for (const path of ['AGENTS.md', 'CLAUDE.md']) {
+			expect(existsSync(join(dir, path))).toBe(path === file);
+		}
+	},
+);
+
+test('block: dest — каталог, рядом читаемый файл — блок дописывается в него без canon-block', () => {
+	const dir = repoDir({ 'CLAUDE.md': OWN });
+	mkdirSync(join(dir, 'AGENTS.md'));
+	expect(blockFindings(dir).map(([code, target]) => [code, target])).toStrictEqual([
+		['file-drift', 'CLAUDE.md'],
+	]);
+});
+
+test('block: CLAUDE.md — ссылка на AGENTS.md: ссылка остаётся ссылкой, блок один', () => {
+	const dir = repoDir({ 'AGENTS.md': OWN });
+	symlinkSync('AGENTS.md', join(dir, 'CLAUDE.md'));
+	syncBlock(dir);
+	expect(lstatSync(join(dir, 'CLAUDE.md')).isSymbolicLink()).toBe(true);
+	expect(read(dir, 'AGENTS.md')).toBe(`${OWN}\n${BLOCK}`);
+	expect(planRepo(dir, blockCanon)).toStrictEqual([]);
 });
