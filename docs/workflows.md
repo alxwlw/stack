@@ -480,6 +480,64 @@ credentials from its checkout. What the script has to be ready for:
   it is not set.
 - The hook runs with or without `--no-install`, so it decides itself whether it needs dependencies.
 
+## GitHub Release
+
+Since 1.30.0. The reusable `canon-github-release.yml` writes the GitHub Release of a version of a canon. It takes one
+input, `tag` (required: the tag of a release, `v1.2.3`), and no secrets; the job that calls it gives it
+`contents: write`. It checks the repository out at that tag, runs the engine of its own commit, installs no
+dependencies, and writes the release with the token of the run. The title of the release is the tag. The job calls
+`gh`, so a runner of your own named by `RUNNER_LABEL` needs it.
+
+The text comes from the changelogs, through [`stack-engine release-notes`](cli.md#commands): what
+`packages/*/CHANGELOG.md` of each published package says about the version, under `## <package>`. A private package, a
+package without a changelog and a changelog without a section for the version are left out, and so is a section with
+only the lines changesets writes for a package nothing was said about. When no package says anything about the version,
+the run fails and no release is written. It also fails on a tag that does not exist and on a name that is not a version
+tag, such as `v1`.
+
+A second run for the same tag rewrites the title and the text of the release that exists, so what you edited in it by
+hand is lost.
+
+It is a workflow of its own rather than a job of `publish.yml`: the rollout waits for a successful publish, and a
+release that could not be written would stop it. `stack-engine create` does not write the calling file, because a new
+canon has no changelogs yet. To add it, put this in `.github/workflows/github-release.yml` of your canon:
+
+```yaml
+name: github-release
+on:
+  workflow_run:
+    workflows: [publish]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: tag of a release, v1.2.3
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag || github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+jobs:
+  release:
+    # Only a publish started by the push of a tag is a release.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    permissions:
+      contents: write
+    uses: alxwlw/stack/.github/workflows/canon-github-release.yml@v1
+    with:
+      # After a publish this is the name of the tag.
+      tag: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+```
+
+`workflows: [publish]` is the name of the publish workflow of the canon. To write the release of an earlier tag, or to
+write one again:
+
+```bash
+gh workflow run github-release.yml -f tag=v1.2.3
+```
+
 ## Renovate
 
 The reusable `alxwlw/stack/.github/workflows/renovate.yml@v1` runs Renovate on the repository that calls it, and on that
@@ -597,9 +655,9 @@ A `compute` run that changes nothing is green, and `push` is then skipped.
 What the reusable workflows read from the settings of the repository that runs them, at the repository or the
 organization level. The variable is not required.
 
-| Name           | Kind     | Read for                                                                                                                                  | Without it      |
-| -------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `RUNNER_LABEL` | variable | the `runs-on` label (one label) of the check, gates, sync, Renovate, registry publish and rollout jobs and the `compute` job of post-sync | `ubuntu-latest` |
+| Name           | Kind     | Read for                                                                                                                                                  | Without it      |
+| -------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `RUNNER_LABEL` | variable | the `runs-on` label (one label) of the check, gates, sync, Renovate, registry publish, rollout and GitHub Release jobs and the `compute` job of post-sync | `ubuntu-latest` |
 
 Publishing to npm (`canon-publish.yml`) and the `push` job of post-sync always run on a GitHub-hosted runner. Because the
 reusable workflows read `RUNNER_LABEL` themselves, a workflow of your own that calls them gets it too.

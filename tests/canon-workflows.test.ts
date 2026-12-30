@@ -1,4 +1,4 @@
-// The shared publish and rollout workflows that a canon repository calls: the contract (inputs, secrets, permissions), the
+// The shared publish, rollout and GitHub Release workflows that a canon repository calls: the contract (inputs, secrets, permissions), the
 // order of steps and the npm step of the canon-publish action. They take the code from a checkout of the same commit as the workflow itself.
 import {
 	chmodSync,
@@ -7,10 +7,11 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
@@ -118,6 +119,7 @@ const CANON_WORKFLOWS = [
 	'canon-publish.yml',
 	'canon-publish-registry.yml',
 	'canon-rollout.yml',
+	'canon-github-release.yml',
 ] as const;
 
 describe('contract of the shared canon workflows', () => {
@@ -178,6 +180,23 @@ describe('contract of the shared canon workflows', () => {
 			},
 		});
 	});
+
+	test('canon-github-release.yml: the tag is required, no secrets, only contents is written', () => {
+		expect(contractOf(workflow('canon-github-release.yml'))).toStrictEqual({
+			on: ['workflow_call'],
+			inputs: { tag: { type: 'string', required: true } },
+			secrets: {},
+			permissions: { contents: 'write' },
+			jobs: {
+				release: {
+					runsOn: RUNNER,
+					timeout: 10,
+					permissions: undefined,
+					env: undefined,
+				},
+			},
+		});
+	});
 });
 
 describe('steps of the shared canon workflows', () => {
@@ -222,15 +241,115 @@ describe('steps of the shared canon workflows', () => {
 		expect(existsSync(join(ROOT, ROLLOUT_ENGINE))).toBe(true);
 	});
 
+	test('canon-github-release.yml: the tag, the engine of the same commit, the notes, the release', () => {
+		expect(stepsOf('canon-github-release.yml')).toStrictEqual([
+			{
+				uses: 'actions/checkout@v7',
+				with: { ref: 'refs/tags/${{ inputs.tag }}', 'persist-credentials': false },
+			},
+			CHECKOUTS[1] as Step,
+			{ uses: SETUP, with: { install: false } },
+			{
+				env: { TAG: '${{ inputs.tag }}' },
+				run: `bun "$GITHUB_WORKSPACE/.canon-engine/${ROLLOUT_ENGINE}" release-notes "$TAG" > "$RUNNER_TEMP/release-notes.md"`,
+			},
+			{
+				env: {
+					GH_TOKEN: '${{ github.token }}',
+					GH_REPO: '${{ github.repository }}',
+					TAG: '${{ inputs.tag }}',
+				},
+				// The script itself is run by the tests below.
+				run: expect.any(String),
+			},
+		]);
+	});
+
 	test('no job installs dependencies, fetches a package on the fly or takes code from v1', () => {
 		const texts = [
 			...CANON_WORKFLOWS.map((file) => JSON.stringify(workflow(file).jobs)),
 			JSON.stringify(action.runs),
 		];
-		expect(texts).toHaveLength(4);
+		expect(texts).toHaveLength(5);
 		for (const text of texts) {
 			expect(text).not.toMatch(/pnpm (install|exec)|bunx|npx|alxwlw\/stack\//);
 		}
+	});
+});
+
+describe('canon-github-release.yml: the steps run', () => {
+	const [, , , notesStep, releaseStep] = stepsOf('canon-github-release.yml');
+
+	// `gh` writes one line per call, arguments closed by `|`, and answers with the given codes.
+	function runRelease(codes: { view: number; create: number }) {
+		const dir = mkdtempSync(join(tmpdir(), 'canon-release-'));
+		const log = join(dir, 'gh.log');
+		writeFileSync(
+			join(dir, 'gh'),
+			`#!/usr/bin/env bash
+{ printf '%s|' "$@"; echo; } >> '${log}'
+case "$2" in view) exit ${codes.view} ;; create) exit ${codes.create} ;; esac
+`,
+		);
+		chmodSync(join(dir, 'gh'), 0o755);
+		const res = runStep(releaseStep, {
+			env: { PATH: `${dir}:${process.env.PATH}`, RUNNER_TEMP: dir, TAG: 'v1.2.3' },
+		});
+		const calls = readFileSync(log, 'utf8').split('\n').slice(0, -1);
+		rmSync(dir, { recursive: true, force: true });
+		const text = `--title|v1.2.3|--notes-file|${dir}/release-notes.md|--verify-tag|`;
+		return { status: res.status, calls, text };
+	}
+
+	const VIEW = 'release|view|v1.2.3|--json|tagName|';
+
+	test('no release of the tag: it is created, only over an existing tag', () => {
+		const r = runRelease({ view: 1, create: 0 });
+		expect(r.status).toBe(0);
+		expect(r.calls).toStrictEqual([VIEW, `release|create|v1.2.3|${r.text}`]);
+	});
+
+	test('a release of the tag exists: its title and text are rewritten', () => {
+		const r = runRelease({ view: 0, create: 1 });
+		expect(r.status).toBe(0);
+		expect(r.calls).toStrictEqual([VIEW, `release|edit|v1.2.3|${r.text}`]);
+	});
+
+	test('a failure of `gh release create` fails the step', () => {
+		const r = runRelease({ view: 1, create: 1 });
+		expect(r.status).toBe(1);
+		expect(r.calls).toStrictEqual([VIEW, `release|create|v1.2.3|${r.text}`]);
+	});
+
+	// The real engine over the changelogs of this repository, found the way the job finds it.
+	function runNotes(tag: string) {
+		const workspace = mkdtempSync(join(tmpdir(), 'canon-release-'));
+		symlinkSync(ROOT, join(workspace, '.canon-engine'));
+		const res = runStep(notesStep, {
+			env: {
+				PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
+				GITHUB_WORKSPACE: workspace,
+				RUNNER_TEMP: workspace,
+				TAG: tag,
+			},
+			cwd: ROOT,
+		});
+		const notes = readFileSync(join(workspace, 'release-notes.md'), 'utf8');
+		rmSync(workspace, { recursive: true, force: true });
+		return { status: res.status, stderr: res.stderr, notes };
+	}
+
+	test('the notes of a released version go into the file', () => {
+		const r = runNotes('v1.29.0');
+		expect({ status: r.status, stderr: r.stderr }).toStrictEqual({ status: 0, stderr: '' });
+		expect(r.notes).toStartWith('## @alxwlw/stack-engine\n\n### Minor Changes\n');
+	});
+
+	test('the floating tag v1 fails the step', () => {
+		const r = runNotes('v1');
+		expect(r.status).toBe(1);
+		expect(r.stderr).toContain('not a version tag');
+		expect(r.notes).toBe('');
 	});
 });
 
@@ -366,5 +485,51 @@ describe('calling workflows of this repository', () => {
 			permissions: { contents: 'read', 'id-token': 'write' },
 			uses: './.github/workflows/canon-publish.yml',
 		});
+	});
+
+	test('github-release.yml: after a publish of a tag, or by hand, only the called job may write', () => {
+		const rollout = parseYaml(
+			readFileSync(
+				join(ROOT, 'packages/engine/template/common/_github/workflows/rollout.yml'),
+				'utf8',
+			),
+		) as Workflow;
+		const released = rollout.jobs?.dispatch?.if;
+		expect(released).toContain("github.event.workflow_run.event == 'push'");
+		const tag = '${{ inputs.tag || github.event.workflow_run.head_branch }}';
+		expect(workflow('github-release.yml')).toStrictEqual({
+			name: 'github-release',
+			on: {
+				workflow_run: { workflows: ['publish'], types: ['completed'] },
+				workflow_dispatch: {
+					inputs: { tag: { description: expect.any(String), type: 'string', required: true } },
+				},
+			},
+			permissions: { contents: 'read' },
+			concurrency: {
+				group: '${{ github.workflow }}-' + tag,
+				'cancel-in-progress': false,
+			},
+			jobs: {
+				release: {
+					if: released as string,
+					permissions: { contents: 'write' },
+					uses: './.github/workflows/canon-github-release.yml',
+					with: { tag },
+				},
+			},
+		});
+	});
+
+	test('docs/workflows.md: the caller file of the example is github-release.yml with the workflow at v1', () => {
+		const section = readFileSync(join(ROOT, 'docs/workflows.md'), 'utf8')
+			.split(/^## /m)
+			.find((part) => part.startsWith('GitHub Release\n'));
+		const example = /^```yaml\n([\s\S]*?)^```$/m.exec(section ?? '')?.[1] ?? '';
+		const own = readFileSync(join(ROOT, '.github/workflows/github-release.yml'), 'utf8').replace(
+			'./.github/workflows/canon-github-release.yml',
+			'alxwlw/stack/.github/workflows/canon-github-release.yml@v1',
+		);
+		expect(parseYaml(example)).toStrictEqual(parseYaml(own));
 	});
 });

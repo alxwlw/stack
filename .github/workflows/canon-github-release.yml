@@ -1,0 +1,50 @@
+name: canon github release
+# Writes the GitHub Release of a version from the changelogs of the repository. The caller runs it after a successful
+# publish. It is a workflow of its own, not a job of the publish workflow: a rollout waits for a successful publish, and a
+# release that could not be written would stop it. The job installs nothing.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: tag of a release, v1.2.3
+        type: string
+        required: true
+# A release is written with the token of the run.
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      # The changelogs as they were released; a tag that does not exist fails the run here.
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      # The engine of the same commit as this workflow, not of a moving tag: the repository and the commit of the called
+      # workflow are in the `job` context. fromJSON(toJSON(…)) because actionlint does not know these two properties.
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          path: .canon-engine
+          persist-credentials: false
+      - uses: ./.canon-engine/.github/actions/setup
+        with:
+          install: false
+      - env:
+          TAG: ${{ inputs.tag }}
+        run: bun "$GITHUB_WORKSPACE/.canon-engine/packages/engine/src/author-bin.mjs" release-notes "$TAG" > "$RUNNER_TEMP/release-notes.md"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          # A second run rewrites the text: `create` refuses a release that exists.
+          if gh release view "$TAG" --json tagName > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TAG" --notes-file "$notes" --verify-tag
+          else
+            gh release create "$TAG" --title "$TAG" --notes-file "$notes" --verify-tag
+          fi

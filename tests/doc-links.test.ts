@@ -136,6 +136,7 @@ test('`docs/workflows.md` exists and names all sections', () => {
 		'## Gates',
 		'## Service containers',
 		'## Sync and rollout',
+		'## GitHub Release',
 		'## Renovate',
 		'## Post-sync on Renovate branches',
 		'## Variables and secrets',

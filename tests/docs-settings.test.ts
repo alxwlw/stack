@@ -92,9 +92,10 @@ test('docs/workflows.md: the second table names exactly the secrets the caller p
 	expect(named.toSorted(byName)).toStrictEqual([...takers].toSorted(byName));
 });
 
-test('the walk sees eight reusable workflows', () => {
+test('the walk sees nine reusable workflows', () => {
 	expect(reusableWorkflows()).toStrictEqual(
 		[
+			'canon-github-release.yml',
 			'canon-publish-registry.yml',
 			'canon-publish.yml',
 			'canon-rollout.yml',

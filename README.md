@@ -47,6 +47,7 @@ Call them as `alxwlw/stack/.github/workflows/<file>@v1`.
 | `canon-publish.yml`          | publishes the packages of a canon to npm                              | [The first release](docs/canon-author.md#the-first-release)   |
 | `canon-publish-registry.yml` | publishes the packages of a canon to a private registry               | [The first release](docs/canon-author.md#the-first-release)   |
 | `canon-rollout.yml`          | starts the sync in every repository of a canon, in waves              | [Rollouts](docs/canon-author.md#rollouts)                     |
+| `canon-github-release.yml`   | writes the GitHub Release of a version from the changelogs            | [GitHub Release](docs/workflows.md#github-release)            |
 
 ## Actions
 

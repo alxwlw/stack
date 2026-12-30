@@ -38,6 +38,7 @@ test("the walk finds the repository's own calls", () => {
 	const W = WORKFLOWS;
 	const action = (name: string) => `.github/actions/${name}/action.yml`;
 	expect([...pairs].toSorted()).toStrictEqual([
+		`${W}canon-github-release.yml → ${action('setup')}`,
 		`${W}canon-publish-registry.yml → ${action('canon-publish')}`,
 		`${W}canon-publish-registry.yml → ${action('setup')}`,
 		`${W}canon-publish.yml → ${action('canon-publish')}`,
@@ -47,6 +48,7 @@ test("the walk finds the repository's own calls", () => {
 		`${W}ci.yml → ${action('setup')}`,
 		`${W}ci.yml → ${action('sidecar')}`,
 		`${W}gates.yml → ${action('setup')}`,
+		`${W}github-release.yml → ${W}canon-github-release.yml`,
 		`${W}publish.yml → ${action('setup')}`,
 		`${W}publish.yml → ${W}canon-publish.yml`,
 		`${W}renovate-post-sync.yml → ${action('setup')}`,
@@ -54,8 +56,8 @@ test("the walk finds the repository's own calls", () => {
 		`${W}sync.yml → ${action('setup')}`,
 	]);
 	// A floor: the calls of the repository's own actions from steps that exist: ci.yml 14, canon-publish.yml and canon-publish-registry.yml
-	// two each, canon-rollout, check, gates, publish, renovate-post-sync and sync one each. New ones only raise it.
-	expect(rootCalls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(24);
+	// two each, canon-github-release, canon-rollout, check, gates, publish, renovate-post-sync and sync one each. New ones only raise it.
+	expect(rootCalls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(25);
 });
 
 describe('calls within the contract of the target', () => {
@@ -74,11 +76,14 @@ test('a stack reusable workflow calls its own action by alxwlw/stack/…@v1: ./ 
 		declaresWorkflowCall((parseYaml(readFileSync(join(ROOT, f), 'utf8')) as Workflow).on),
 	);
 	expect(reusable.length).toBeGreaterThan(0);
-	// These three take the action from a checkout of their own commit, not from v1; tests/canon-workflows.test.ts checks their steps. By
+	// These four take the action from a checkout of their own commit, not from v1; tests/canon-workflows.test.ts checks their steps. By
 	// name, not by the canon- prefix: a new file with `./.github/actions/…` does not become an exception.
-	const ownCheckout = ['canon-publish.yml', 'canon-publish-registry.yml', 'canon-rollout.yml'].map(
-		(f) => `${WORKFLOWS}${f}`,
-	);
+	const ownCheckout = [
+		'canon-github-release.yml',
+		'canon-publish.yml',
+		'canon-publish-registry.yml',
+		'canon-rollout.yml',
+	].map((f) => `${WORKFLOWS}${f}`);
 	const stepCalls = rootCalls.filter(
 		(c) => c.step !== null && reusable.includes(c.from) && !ownCheckout.includes(c.from),
 	);

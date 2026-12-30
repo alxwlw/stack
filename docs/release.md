@@ -108,6 +108,20 @@ only) in place of `canon-publish.yml`: the same action, another permission (`pac
 
 Publishing the engine starts no rollout: this repository holds no canon.
 
+### The GitHub Release
+
+After a `publish` that a tag push started and that succeeded, `github-release.yml` runs by itself. It calls
+`canon-github-release.yml`, which writes the GitHub Release of the tag from the changelogs, see
+[GitHub Release](workflows.md#github-release). To write it for an earlier tag, or again:
+
+```bash
+gh workflow run github-release.yml -f tag=vX.Y.Z
+```
+
+A red run does not undo the release: the packages are already published. Read the log, fix the cause and run the
+command above. A cause that is in the changelogs of the tag stays there, because the text is taken from the tag; write
+that release by hand.
+
 ## Rollout
 
 The code of a rollout lives here, in the reusable workflows every canon repository calls after its own `publish`. The
@@ -172,11 +186,12 @@ graph closed, and one in `tests/release.test.ts` keeps `rollout.ts` on it.
 ## Move the floating v1 tag
 
 The `v1` tag of this repository moves what others take from it: the reusable workflows `check.yml`, `gates.yml`,
-`sync.yml`, `renovate.yml` and `renovate-post-sync.yml` (`@v1`), `canon-publish.yml`, `canon-publish-registry.yml` and
-`canon-rollout.yml`, which canon repositories call the same way (each takes the engine and its actions from its own
-commit), the setup action, the sidecar action, and the files in `renovate/`, which forward to the presets of `alxwlw/canon` for the repositories
-that still name the former address. This repository calls `canon-publish.yml` and `renovate.yml` by local path, so its
-own release and bot do not wait for the tag. After a release within major 1 the tag has to move to it.
+`sync.yml`, `renovate.yml` and `renovate-post-sync.yml` (`@v1`), `canon-publish.yml`, `canon-publish-registry.yml`,
+`canon-rollout.yml` and `canon-github-release.yml`, which canon repositories call the same way (each takes the engine
+and its actions from its own commit), the setup action, the sidecar action, and the files in `renovate/`, which forward
+to the presets of `alxwlw/canon` for the repositories that still name the former address. This repository calls
+`canon-publish.yml`, `canon-github-release.yml` and `renovate.yml` by local path, so its own publish, GitHub Release and
+bot do not wait for the tag. After a release within major 1 the tag has to move to it.
 
 Do it only when `publish` is green and `npm view <package>@X.Y.Z version` answers for **both** packages: a canon written
 by `create` of the new version calls these workflows at `v1`.

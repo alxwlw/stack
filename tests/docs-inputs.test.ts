@@ -159,6 +159,7 @@ test('call examples in documents meet the contracts of the workflows and actions
 		'docs/workflows.md setup/action.yml',
 		'docs/workflows.md gates.yml',
 		'docs/workflows.md sidecar/action.yml',
+		'docs/workflows.md canon-github-release.yml',
 		'docs/workflows.md renovate-post-sync.yml',
 	]);
 	for (const call of calls) {

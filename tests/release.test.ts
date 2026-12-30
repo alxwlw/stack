@@ -158,7 +158,7 @@ test('rollout.ts pulls only node:* and release.ts of the engine', () => {
 describe('a release rolls out to nobody', () => {
 	const own = [...ownWorkflows()];
 
-	test('no workflow of this repository is triggered by workflow_run', () => {
+	test('only the GitHub Release follows a publish by workflow_run', () => {
 		expect(own.map(([path]) => path)).toContain(`${WORKFLOWS}publish.yml`);
 		const after = own.filter(([, text]) => {
 			const { on } = parse(text) as { on?: unknown };
@@ -166,7 +166,9 @@ describe('a release rolls out to nobody', () => {
 			if (Array.isArray(on)) return on.includes('workflow_run');
 			return typeof on === 'object' && on !== null && Object.hasOwn(on, 'workflow_run');
 		});
-		expect(after.map(([path]) => path)).toStrictEqual([]);
+		expect(after.map(([path]) => path)).toStrictEqual([`${WORKFLOWS}github-release.yml`]);
+		const calls = after.flatMap(([path, text]) => callsOf(path, text));
+		expect(calls.map((c) => c.target)).toStrictEqual([`${WORKFLOWS}canon-github-release.yml`]);
 	});
 
 	test('no workflow of this repository calls canon-rollout.yml', () => {
