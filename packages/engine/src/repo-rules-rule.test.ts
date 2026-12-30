@@ -10,7 +10,7 @@ const EMPTY = { violations: [], stale: [], notes: [] };
 const HINT =
 	'repo-rules diff: intended? add a commit trailer "Tests-Removed: <reason>" in the range';
 
-test('checkRepoRules: нарушения и устаревшие записи check, затем нарушение diff', () => {
+test('checkRepoRules: violations and stale records of check, then a violation of diff', () => {
 	const outcome: RepoRulesOutcome = {
 		check: {
 			violations: [{ rule: 'max-lines', path: 'src/a.ts', line: 801, message: '812 lines' }],
@@ -40,7 +40,7 @@ test('checkRepoRules: нарушения и устаревшие записи ch
 	]);
 });
 
-test('checkRepoRules: обе части недоступны — две находки с разными целями', () => {
+test('checkRepoRules: both parts unavailable give two findings with different targets', () => {
 	expect(
 		checkRepoRules({ check: { unavailable: 'x' }, diff: { unavailable: 'y' } }, 'stack'),
 	).toStrictEqual([
@@ -49,11 +49,11 @@ test('checkRepoRules: обе части недоступны — две нахо
 	]);
 });
 
-test('checkRepoRules: чистый check и пропущенный diff — находок нет', () => {
+test('checkRepoRules: a clean check and a skipped diff give no findings', () => {
 	expect(checkRepoRules({ check: EMPTY, diff: { skipped: 's' } }, 'stack')).toStrictEqual([]);
 });
 
-test('repoRulesNotes: причина пропуска diff — в скобках после skipped', () => {
+test('repoRulesNotes: the reason for skipping diff is in brackets after skipped', () => {
 	const clean = { violations: [], stale: [], notes: [] };
 	expect(repoRulesNotes({ check: clean, diff: { skipped: 'not a pull request' } })).toStrictEqual([
 		'repo-rules diff: skipped (not a pull request)',
@@ -63,7 +63,7 @@ test('repoRulesNotes: причина пропуска diff — в скобках
 	).toStrictEqual(['repo-rules diff: skipped (no --base outside GitHub Actions)']);
 });
 
-test('checkRepoRules: недоступная база PR — находка у diff с причиной базы', () => {
+test('checkRepoRules: an unavailable PR base is a finding at diff with the reason of the base', () => {
 	const clean = { violations: [], stale: [], notes: [] };
 	const reason = 'GITHUB_BASE_REF is empty in a pull_request job';
 	expect(checkRepoRules({ check: clean, diff: { unavailable: reason } }, 'stack')).toStrictEqual([
@@ -71,7 +71,7 @@ test('checkRepoRules: недоступная база PR — находка у d
 	]);
 });
 
-test('repoRulesNotes: пометки diff и подсказка про трейлер только при нарушениях', () => {
+test('repoRulesNotes: the diff notes and the trailer hint appear only on violations', () => {
 	const violation = { rule: 'removed-assertions', path: 'a.test.ts', line: 0, message: 'm' };
 	expect(
 		repoRulesNotes({ check: EMPTY, diff: { violations: [violation], stale: [], notes: ['n1'] } }),
@@ -81,13 +81,13 @@ test('repoRulesNotes: пометки diff и подсказка про трей�
 	).toStrictEqual(['repo-rules diff: Tests-Removed: moved']);
 });
 
-test('repoRulesNotes: пометки check получают префикс', () => {
+test('repoRulesNotes: the check notes get a prefix', () => {
 	expect(
 		repoRulesNotes({ check: { ...EMPTY, notes: ['c1'] }, diff: { unavailable: 'y' } }),
 	).toStrictEqual(['repo-rules check: c1']);
 });
 
-test('repoRulesNotes: при недоступных частях — пусто', () => {
+test('repoRulesNotes: empty when the parts are unavailable', () => {
 	expect(repoRulesNotes({ check: { unavailable: 'x' }, diff: { unavailable: 'y' } })).toStrictEqual(
 		[],
 	);
@@ -117,7 +117,7 @@ const REMOVED: Finding = {
 	message: 'removed-assertions: -1 / +0 assertions',
 };
 
-test('repoRulesGroup: база есть — check и diff через порт с окружением контекста', () => {
+test('repoRulesGroup: with a base, check and diff go through the port with the context environment', () => {
 	const port = fakeRepoRulesReader(RR_EMPTY, RR_REMOVED);
 	const env = { X: '1' };
 	const ctx = groupContext(testRepo(testCanon()), { env, prBase: { base: 'origin/main' } });
@@ -128,7 +128,7 @@ test('repoRulesGroup: база есть — check и diff через порт с
 	]);
 });
 
-test('repoRulesGroup: база пропущена — один вызов, находки check и пометка о пропуске', () => {
+test('repoRulesGroup: the base is skipped: one call, the check findings and a note on the skip', () => {
 	const port = fakeRepoRulesReader(RR_LONG);
 	expect(repoRulesGroup(groupContext(testRepo(testCanon())), port.read)).toStrictEqual({
 		findings: [LONG],
@@ -137,9 +137,9 @@ test('repoRulesGroup: база пропущена — один вызов, на�
 	expect(port.calls).toHaveLength(1);
 });
 
-// Второе названное отличие вывода (решение 4 спека): repo-rules вне PR не стартует, check падает —
-// находка у check, а пометка о пропуске diff называет причину базы.
-test('repoRulesGroup: вне pull request check недоступен — находка и пометка с причиной пропуска', () => {
+// The second named difference of the output: repo-rules does not start outside a PR, check fails:
+// the finding is at check, and the note on the skipped diff names the reason of the base.
+test('repoRulesGroup: outside a pull request check is unavailable: a finding and a note with the skip reason', () => {
 	const port = fakeRepoRulesReader({ code: 2, out: '', err: 'repo-rules: boom' });
 	const ctx = groupContext(testRepo(testCanon()), { prBase: { skipped: 'not a pull request' } });
 	expect(repoRulesGroup(ctx, port.read)).toStrictEqual({
@@ -155,7 +155,7 @@ const STALE_ONLY: RepoRulesOutcome = {
 	diff: { skipped: 's' },
 };
 
-test('checkRepoRules и repoRulesGroup: команда в подсказке stale — параметр и настройки канона контекста', () => {
+test("checkRepoRules and repoRulesGroup: the command in the stale hint is the parameter and the context canon's settings", () => {
 	expect(checkRepoRules(STALE_ONLY, 'acme').at(-1)?.message).toEndWith(
 		'lower it with: acme repo-rules baseline',
 	);

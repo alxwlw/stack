@@ -9,7 +9,7 @@ import { ACME_SETTINGS, TEST_SETTINGS } from './testkit-sources.ts';
 
 const PEERS_FILE = peersBaselineFile(TEST_SETTINGS.command);
 
-// Repo из снимка: pnpm-lock.yaml есть, если не сказано иное; baseline — записи или сырой текст.
+// A Repo from a snapshot: pnpm-lock.yaml is there unless said otherwise; the baseline is records or raw text.
 function repoWith(
 	baseline?: readonly PeerEntry[] | string,
 	{ lock = true }: { lock?: boolean } = {},
@@ -39,7 +39,7 @@ const NO_LOCK: Finding = {
 	message: 'no pnpm-lock.yaml',
 };
 
-// Ответ `pnpm peers check --lockfile-only --json` с одной записью bad, в форме настоящего pnpm.
+// The answer of `pnpm peers check --lockfile-only --json` with one bad record, in the shape of real pnpm.
 const ONE_BAD = JSON.stringify({
 	'.': {
 		bad: {
@@ -61,7 +61,7 @@ const ONE_BAD = JSON.stringify({
 
 const CLEAN_RUN: PeersRun = { status: 0, signal: null, stdout: '{}', stderr: '' };
 
-test('readPeers: без pnpm-lock.yaml порт не зовётся, исход — unavailable', () => {
+test('readPeers: without pnpm-lock.yaml the port is not called, the outcome is unavailable', () => {
 	const port = fakePeersReader(CLEAN_RUN);
 	expect(readPeers(repoWith(undefined, { lock: false }), '/r', port.read)).toStrictEqual({
 		unavailable: 'no pnpm-lock.yaml',
@@ -69,13 +69,13 @@ test('readPeers: без pnpm-lock.yaml порт не зовётся, исход 
 	expect(port.calls).toStrictEqual([]);
 });
 
-test('readPeers: с pnpm-lock.yaml порт зовётся в корне репозитория', () => {
+test('readPeers: with pnpm-lock.yaml the port is called in the repository root', () => {
 	const port = fakePeersReader(CLEAN_RUN);
 	expect(readPeers(repoWith(), '/r', port.read)).toStrictEqual({ issues: [] });
 	expect(port.calls).toStrictEqual(['/r']);
 });
 
-test('peersGroup: находки правила по ответу порта, пометок нет', () => {
+test("peersGroup: the rule's findings follow the port's answer, there are no notes", () => {
 	const port = fakePeersReader({ status: 1, signal: null, stdout: ONE_BAD, stderr: '' });
 	expect(peersGroup(groupContext(repoWith()), port.read)).toStrictEqual({
 		findings: [
@@ -89,7 +89,7 @@ test('peersGroup: находки правила по ответу порта, п
 	});
 });
 
-test('peersGroup: без pnpm-lock.yaml — peers-unavailable', () => {
+test('peersGroup: without pnpm-lock.yaml it reports peers-unavailable', () => {
 	const port = fakePeersReader(CLEAN_RUN);
 	expect(peersGroup(groupContext(repoWith(undefined, { lock: false })), port.read)).toStrictEqual({
 		findings: [NO_LOCK],
@@ -97,7 +97,7 @@ test('peersGroup: без pnpm-lock.yaml — peers-unavailable', () => {
 	});
 });
 
-test('исход unavailable — одна находка с этой причиной', () => {
+test('the unavailable outcome is one finding with that reason', () => {
 	const unavailable = { unavailable: 'pnpm peers check exited with 2: ERR_PNPM_BOOM nope' };
 	const expected: Finding[] = [
 		{
@@ -107,11 +107,11 @@ test('исход unavailable — одна находка с этой причи�
 		},
 	];
 	expect(checkPeers(repoWith(), unavailable, 'stack')).toStrictEqual(expected);
-	// Сбой pnpm сообщается и при битом baseline: загрузчик даёт свою находку, правило — свою.
+	// A pnpm failure is reported with a broken baseline too: the loader gives its finding, the rule its own.
 	expect(checkPeers(repoWith('{'), unavailable, 'stack')).toStrictEqual(expected);
 });
 
-test('нет baseline — каждая запись даёт peer-dependency', () => {
+test('without a baseline every record gives peer-dependency', () => {
 	expect(checkPeers(repoWith(), { issues: [MISSING, UNMET] }, 'stack')).toStrictEqual([
 		{
 			code: 'peer-dependency',
@@ -127,7 +127,7 @@ test('нет baseline — каждая запись даёт peer-dependency', (
 	]);
 });
 
-test('запись baseline, которой больше нет, — stale-peer-baseline', () => {
+test('a baseline record that is gone is stale-peer-baseline', () => {
 	const baseline: PeerEntry[] = [
 		{ importer: '.', peer: 'zod', kind: 'unmet', by: 'abitype', found: '4' },
 		{ importer: '.', peer: 'viem', kind: 'conflict' },
@@ -152,7 +152,7 @@ test('запись baseline, которой больше нет, — stale-peer-
 	]);
 });
 
-test('новые и протухшие вместе — сначала все peer-dependency, потом все stale-peer-baseline', () => {
+test('new and stale together: all peer-dependency first, then all stale-peer-baseline', () => {
 	const stale: PeerEntry = { importer: '.', peer: 'abc', kind: 'conflict' };
 	const codes = checkPeers(repoWith([stale]), { issues: [UNMET, MISSING] }, 'stack').map((f) => [
 		f.code,
@@ -165,13 +165,13 @@ test('новые и протухшие вместе — сначала все pe
 	]);
 });
 
-test('baseline не разобрался — сравнения нет, находку даёт загрузчик', () => {
+test('a baseline that does not parse is not compared, the loader gives the finding', () => {
 	const broken = repoWith('{"version":1,"peers":[{}]}');
 	expect(checkPeers(broken, { issues: [UNMET] }, 'stack')).toStrictEqual([]);
 	expect(broken.unreadable.map((f) => [f.code, f.target])).toStrictEqual([
 		['unreadable-file', '.stack-peers-baseline.json'],
 	]);
-	// Сбой чтения — тот же случай: файл есть, а записей нет.
+	// A read failure is the same case: the file is there, but there are no records.
 	const unread = repoFromSnapshot(
 		new Map<string, Read>([
 			[LOCKFILE, { text: 'lockfileVersion: x\n' }],
@@ -183,14 +183,14 @@ test('baseline не разобрался — сравнения нет, нахо
 	expect(unread.unreadable).toHaveLength(1);
 });
 
-test('всё в baseline — находок нет', () => {
+test('everything in the baseline gives no findings', () => {
 	const repo = repoWith([MISSING.entry, UNMET.entry]);
 	expect(checkPeers(repo, { issues: [UNMET, MISSING] }, 'stack')).toStrictEqual([]);
-	// Пустой baseline — тоже baseline: без записей нечему протухнуть.
+	// An empty baseline is a baseline too: with no records nothing can go stale.
 	expect(checkPeers(repoWith([]), { issues: [] }, 'stack')).toStrictEqual([]);
 });
 
-test('checkPeers и peersGroup: команда в подсказке stale — параметр и настройки канона контекста', () => {
+test("checkPeers and peersGroup: the command in the stale hint is the parameter and the context canon's settings", () => {
 	const stale: PeerEntry[] = [{ importer: '.', peer: 'viem', kind: 'conflict' }];
 	expect(checkPeers(repoWith(stale), { issues: [] }, 'acme').at(-1)?.message).toEndWith(
 		'drop it with: acme peers-baseline',
@@ -202,7 +202,7 @@ test('checkPeers и peersGroup: команда в подсказке stale — �
 	);
 });
 
-test('чужой канон: loadRepo читает .acme-peers-baseline.json, находка называет его, .stack-peers-baseline.json — обычный файл', () => {
+test('a foreign canon: loadRepo reads .acme-peers-baseline.json, the finding names it, .stack-peers-baseline.json is an ordinary file', () => {
 	const acme = testCanon({ rules: ['peers'], settings: ACME_SETTINGS });
 	const entries = JSON.stringify({ version: 1, peers: [MISSING.entry] });
 	const own = loadRepo(
@@ -213,7 +213,7 @@ test('чужой канон: loadRepo читает .acme-peers-baseline.json, н
 	expect(checkPeers(own, { issues: [UNMET, MISSING] }, 'acme').map((f) => f.message)).toStrictEqual(
 		['decl@1.0.0 wants ^2.0.0, found 1.0.0; not in .acme-peers-baseline.json'],
 	);
-	// Файл с именем стека у чужого канона — просто файл: базы нет, находки называют acme-файл.
+	// A file with the stack name is just a file to a foreign canon: there is no baseline, the findings name the acme file.
 	const foreign = loadRepo(
 		repoDir({ 'package.json': '{}', '.stack-peers-baseline.json': entries }),
 		acme,

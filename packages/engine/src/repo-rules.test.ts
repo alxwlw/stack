@@ -24,12 +24,12 @@ const SHAPE_N = 'output has an unexpected shape: notes';
 const json = (o: unknown) => JSON.stringify(o, null, 2);
 const ok = (code: number, o: unknown): RepoRulesRun => ({ code, out: json(o), err: '' });
 
-test('repoRulesPart: код 1 с нарушением и устаревшей записью — отчёт, лишние поля отброшены', () => {
+test('repoRulesPart: code 1 with a violation and a stale record is a report, extra fields are dropped', () => {
 	const run = ok(1, { violations: [{ ...V, extra: 1 }], stale: [S], notes: ['n'], more: true });
 	expect(repoRulesPart(run)).toStrictEqual({ violations: [V], stale: [S], notes: ['n'] });
 });
 
-test('repoRulesPart: код 1 только с устаревшей записью — отчёт, не unavailable', () => {
+test('repoRulesPart: code 1 with only a stale record is a report, not unavailable', () => {
 	expect(repoRulesPart(ok(1, { violations: [], stale: [S], notes: [] }))).toStrictEqual({
 		violations: [],
 		stale: [S],
@@ -37,7 +37,7 @@ test('repoRulesPart: код 1 только с устаревшей запись�
 	});
 });
 
-test('repoRulesPart: код 0 с пустыми списками — пустой отчёт', () => {
+test('repoRulesPart: code 0 with empty lists is an empty report', () => {
 	expect(repoRulesPart(ok(0, { violations: [], stale: [], notes: [] }))).toStrictEqual({
 		violations: [],
 		stale: [],
@@ -47,84 +47,96 @@ test('repoRulesPart: код 0 с пустыми списками — пусто�
 
 test.each<[string, RepoRulesRun, string]>([
 	[
-		'код 1 без нарушений',
+		'code 1 without violations',
 		ok(1, { violations: [], stale: [], notes: [] }),
 		'exited with 1 and reported nothing',
 	],
-	['не JSON', { code: 0, out: 'Usage: repo-rules', err: '' }, 'output is not JSON'],
-	['пустой вывод', { code: 0, out: '', err: '' }, 'output is not JSON'],
-	['массив вместо объекта', ok(0, []), 'output has an unexpected shape: not an object'],
-	['нет violations', ok(0, { stale: [], notes: [] }), 'output has an unexpected shape: violations'],
+	['not JSON', { code: 0, out: 'Usage: repo-rules', err: '' }, 'output is not JSON'],
+	['empty output', { code: 0, out: '', err: '' }, 'output is not JSON'],
+	['an array instead of an object', ok(0, []), 'output has an unexpected shape: not an object'],
+	['no violations', ok(0, { stale: [], notes: [] }), 'output has an unexpected shape: violations'],
 	[
-		'строка в line',
+		'line is a string',
 		ok(1, { violations: [{ ...V, line: '801' }], stale: [], notes: [] }),
 		'output has an unexpected shape: violations',
 	],
 	[
-		'stale без actual',
+		'stale without actual',
 		ok(1, { violations: [], stale: [{ rule: 'r', path: 'p', baseline: 1 }], notes: [] }),
 		'output has an unexpected shape: stale',
 	],
 	[
-		'notes не строки',
+		'notes are not strings',
 		ok(0, { violations: [], stale: [], notes: [1] }),
 		'output has an unexpected shape: notes',
 	],
 	[
-		'код 2 со строкой ошибки',
+		'code 2 with an error line',
 		{ code: 2, out: '', err: 'repo-rules: git merge-base failed: fatal: bad ref\nhint: x' },
 		'git merge-base failed: fatal: bad ref',
 	],
 	[
-		'код 2, первая строка пуста',
+		'code 2, the first line is empty',
 		{ code: 2, out: '', err: '\nrepo-rules: internal error: boom' },
 		'internal error: boom',
 	],
-	['violations — объект', ok(0, { violations: {}, stale: [], notes: [] }), SHAPE_V],
-	['stale — объект', ok(0, { violations: [], stale: {}, notes: [] }), SHAPE_S],
-	['notes — объект', ok(0, { violations: [], stale: [], notes: {} }), SHAPE_N],
-	['элемент violations — строка', ok(0, { violations: ['x'], stale: [], notes: [] }), SHAPE_V],
-	['элемент violations — null', ok(0, { violations: [null], stale: [], notes: [] }), SHAPE_V],
-	['элемент violations — массив', ok(0, { violations: [[]], stale: [], notes: [] }), SHAPE_V],
+	['violations is an object', ok(0, { violations: {}, stale: [], notes: [] }), SHAPE_V],
+	['stale is an object', ok(0, { violations: [], stale: {}, notes: [] }), SHAPE_S],
+	['notes is an object', ok(0, { violations: [], stale: [], notes: {} }), SHAPE_N],
 	[
-		'rule нарушения — число',
+		'an element of violations is a string',
+		ok(0, { violations: ['x'], stale: [], notes: [] }),
+		SHAPE_V,
+	],
+	[
+		'an element of violations is null',
+		ok(0, { violations: [null], stale: [], notes: [] }),
+		SHAPE_V,
+	],
+	[
+		'an element of violations is an array',
+		ok(0, { violations: [[]], stale: [], notes: [] }),
+		SHAPE_V,
+	],
+	[
+		'the rule of a violation is a number',
 		ok(0, { violations: [{ ...V, rule: 1 }], stale: [], notes: [] }),
 		SHAPE_V,
 	],
 	[
-		'path нарушения — число',
+		'the path of a violation is a number',
 		ok(0, { violations: [{ ...V, path: 1 }], stale: [], notes: [] }),
 		SHAPE_V,
 	],
 	[
-		'message нарушения — число',
+		'the message of a violation is a number',
 		ok(0, { violations: [{ ...V, message: 1 }], stale: [], notes: [] }),
 		SHAPE_V,
 	],
-	['элемент stale — null', ok(0, { violations: [], stale: [null], notes: [] }), SHAPE_S],
+	['an element of stale is null', ok(0, { violations: [], stale: [null], notes: [] }), SHAPE_S],
 	[
-		'rule записи — число',
+		'the rule of a record is a number',
 		ok(0, { violations: [], stale: [{ ...S, rule: 1 }], notes: [] }),
 		SHAPE_S,
 	],
 	[
-		'path записи — число',
+		'the path of a record is a number',
 		ok(0, { violations: [], stale: [{ ...S, path: 1 }], notes: [] }),
 		SHAPE_S,
 	],
 	[
-		'baseline записи — строка',
+		'the baseline of a record is a string',
 		ok(0, { violations: [], stale: [{ ...S, baseline: '2' }], notes: [] }),
 		SHAPE_S,
 	],
 	[
-		'actual записи — строка',
+		'the actual of a record is a string',
 		ok(0, { violations: [], stale: [{ ...S, actual: '1' }], notes: [] }),
 		SHAPE_S,
 	],
-	['код 2 без текста', { code: 2, out: '', err: '' }, 'exited with 2'],
+	['code 2 without text', { code: 2, out: '', err: '' }, 'exited with 2'],
 	[
-		'код 3 с JSON в out',
+		'code 3 with JSON in out',
 		{ code: 3, out: json({ violations: [], stale: [], notes: [] }), err: '' },
 		'exited with 3',
 	],
@@ -138,19 +150,19 @@ const CHECK = ['-C', '/r', 'check', '--json'];
 const NO_REF = 'GITHUB_BASE_REF is empty in a pull_request job';
 test.each<[string, PrBase, string[][], RepoRulesOutcome['diff']]>([
 	[
-		'база есть',
+		'there is a base',
 		{ base: 'origin/main' },
 		[CHECK, ['-C', '/r', 'diff', '--json', '--base', 'origin/main']],
 		EMPTY,
 	],
-	['вне PR', { skipped: 'not a pull request' }, [CHECK], { skipped: 'not a pull request' }],
+	['outside a PR', { skipped: 'not a pull request' }, [CHECK], { skipped: 'not a pull request' }],
 	[
-		'без --base вне Actions',
+		'without --base outside Actions',
 		{ skipped: 'no --base outside GitHub Actions' },
 		[CHECK],
 		{ skipped: 'no --base outside GitHub Actions' },
 	],
-	['база недоступна', { unavailable: NO_REF }, [CHECK], { unavailable: NO_REF }],
+	['the base is unavailable', { unavailable: NO_REF }, [CHECK], { unavailable: NO_REF }],
 ])('readRepoRules: %s', (_name, pr, argv, diff) => {
 	const r = fakeRepoRulesReader(ok(0, EMPTY), ok(0, EMPTY));
 	const env = { X: '1' };
@@ -159,7 +171,7 @@ test.each<[string, PrBase, string[][], RepoRulesOutcome['diff']]>([
 	expect(r.calls.every((c) => c.env === env)).toBe(true);
 });
 
-test('readRepoRules: сбой diff не трогает отчёт check', () => {
+test('readRepoRules: a diff failure does not touch the check report', () => {
 	const r = fakeRepoRulesReader(ok(1, { ...EMPTY, violations: [V] }), {
 		code: 2,
 		out: '',
@@ -171,7 +183,7 @@ test('readRepoRules: сбой diff не трогает отчёт check', () => 
 	});
 });
 
-test('readRepoRules: сбой check не отменяет diff', () => {
+test('readRepoRules: a check failure does not cancel diff', () => {
 	const r = fakeRepoRulesReader({ code: 2, out: '', err: 'repo-rules: boom' }, ok(0, EMPTY));
 	expect(readRepoRules('/r', r.read, {}, { base: 'origin/main' })).toStrictEqual({
 		check: { unavailable: 'boom' },
@@ -185,7 +197,7 @@ beforeAll(() => {
 });
 afterAll(() => restore());
 
-test('настоящий repo-rules: check --json читается как отчёт', () => {
+test('real repo-rules: check --json reads as a report', () => {
 	const { dir } = gitRepo({ 'a.test.ts': "test.only('x', () => {});\n" });
 	expect(repoRulesPart(inProcessRepoRules(['-C', dir, 'check', '--json'], {}))).toMatchObject({
 		violations: [{ rule: 'focused-skipped-tests', path: 'a.test.ts', line: 1 }],
@@ -193,7 +205,7 @@ test('настоящий repo-rules: check --json читается как отч
 	});
 });
 
-test('настоящий repo-rules: diff --json с базой читается как отчёт', () => {
+test('real repo-rules: diff --json with a base reads as a report', () => {
 	const { dir } = gitRepo({ 'a.test.ts': 'expect(1).toBe(1);\nexpect(1).toBe(1);\n' });
 	writeFileSync(join(dir, 'a.test.ts'), 'expect(1).toBe(1);\n');
 	git(dir, 'commit', '-am', 'drop');
@@ -204,7 +216,7 @@ test('настоящий repo-rules: diff --json с базой читается 
 	});
 });
 
-test('настоящий repo-rules: каталог вне git — unavailable без префикса', () => {
+test('real repo-rules: a directory outside git is unavailable without the prefix', () => {
 	const part = repoRulesPart(inProcessRepoRules(['-C', repoDir({}), 'check', '--json'], {}));
 	expect(part).toHaveProperty('unavailable');
 	expect((part as { unavailable: string }).unavailable.startsWith('git rev-parse failed')).toBe(
@@ -212,27 +224,31 @@ test('настоящий repo-rules: каталог вне git — unavailable �
 	);
 });
 
-test('repoRulesDropFixedCall: корень и режим', () => {
+test('repoRulesDropFixedCall: the root and the mode', () => {
 	expect(repoRulesDropFixedCall('/r')).toStrictEqual(['-C', '/r', 'baseline', '--drop-fixed']);
 });
 
 const LOWERED = 'repo-rules baseline: lowered 2 entr(ies) in .repo-rules-baseline.json';
 test.each<[string, RepoRulesRun, RepoRulesDropFixed]>([
-	['код 0 со строкой', { code: 0, out: LOWERED, err: '' }, { out: [LOWERED], err: [] }],
-	['код 0 без вывода', { code: 0, out: '', err: '' }, { out: [], err: [] }],
+	['code 0 with a line', { code: 0, out: LOWERED, err: '' }, { out: [LOWERED], err: [] }],
+	['code 0 without output', { code: 0, out: '', err: '' }, { out: [], err: [] }],
 	[
-		'код 0: пустые строки отброшены, err не читается',
+		'code 0: empty lines are dropped, err is not read',
 		{ code: 0, out: 'a\n\nb\n', err: 'x' },
 		{ out: ['a', 'b'], err: [] },
 	],
 	[
-		'код 2: первая непустая строка err без префикса',
+		'code 2: the first non-empty line of err without the prefix',
 		{ code: 2, out: 'x', err: '\nrepo-rules: boom\nsecond' },
 		{ out: [], err: ['boom'] },
 	],
-	['код 2: строка без префикса', { code: 2, out: '', err: 'plain' }, { out: [], err: ['plain'] }],
-	['код 2 с пустым err', { code: 2, out: '', err: '' }, { out: [], err: ['exited with 2'] }],
-	['код 1 — тоже сбой', { code: 1, out: 'x', err: '' }, { out: [], err: ['exited with 1'] }],
+	[
+		'code 2: a line without the prefix',
+		{ code: 2, out: '', err: 'plain' },
+		{ out: [], err: ['plain'] },
+	],
+	['code 2 with an empty err', { code: 2, out: '', err: '' }, { out: [], err: ['exited with 2'] }],
+	['code 1 is a failure too', { code: 1, out: 'x', err: '' }, { out: [], err: ['exited with 1'] }],
 ])('repoRulesDropFixed: %s', (_name, run, want) => {
 	expect(repoRulesDropFixed(run)).toStrictEqual(want);
 });

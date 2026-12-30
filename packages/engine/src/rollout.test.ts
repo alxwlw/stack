@@ -22,7 +22,7 @@ import {
 	type WorldInstallation,
 } from './testkit-rollout.ts';
 
-test('discover: репозитории всех установок, ref — default-ветка, токен — своей установки', async () => {
+test('discover: the repositories of all installations, ref is the default branch, the token is that of its installation', async () => {
 	const h = harness();
 	const found = await discover(h.github, 'jwt', WORKFLOW);
 	expect(found.consumers).toStrictEqual([
@@ -34,7 +34,7 @@ test('discover: репозитории всех установок, ref — defa
 	expect(h.calls).toContain('isSyncActive:other-org/app:token-2');
 });
 
-test('discover: архивный и выключенный репозиторий пропущены, их workflow не запрашивается', async () => {
+test('discover: an archived and a disabled repository are skipped, their workflow is not requested', async () => {
 	const h = harness([
 		{
 			id: 1,
@@ -52,14 +52,14 @@ test('discover: архивный и выключенный репозитори�
 	]);
 });
 
-test('discover: репозиторий без активного workflow — не потребитель и не сбой', async () => {
+test('discover: a repository without an active workflow is neither a consumer nor a failure', async () => {
 	const h = harness([{ id: 1, repos: [{ fullName: 'acme/app', active: false }] }]);
 	const found = await discover(h.github, 'jwt', WORKFLOW);
 	expect(found.consumers).toStrictEqual([]);
 	expect(found.failed).toBe(0);
 });
 
-test('discover: приостановленная установка пропущена — токен не запрашивается, в installations её нет', async () => {
+test('discover: a suspended installation is skipped: no token is requested, it is not in installations', async () => {
 	const h = harness([
 		{ id: 1, suspended: true, repos: [{ fullName: 'acme/app' }] },
 		{ id: 2, repos: [{ fullName: 'other-org/app', defaultBranch: 'dev' }] },
@@ -71,7 +71,7 @@ test('discover: приостановленная установка пропущ
 	expect(h.calls).not.toContain('getInstallationToken:1');
 });
 
-test('discover: сбой токена одной установки — failed 1, остальные обойдены', async () => {
+test('discover: a token failure of one installation is failed 1, the others are walked', async () => {
 	const h = harness(WORLD, {
 		getInstallationToken: async (id) => {
 			if (id === 1) throw new Error('token failed for acme/app');
@@ -84,7 +84,7 @@ test('discover: сбой токена одной установки — failed 1
 	expect(found.consumers.map((c) => c.repo)).toStrictEqual(['other-org/app']);
 });
 
-test('discover: сбой списка репозиториев одной установки — failed 1, остальные обойдены', async () => {
+test('discover: a failure of the repository list of one installation is failed 1, the others are walked', async () => {
 	const h = harness(WORLD);
 	const real = h.github.getRepositories;
 	h.github.getRepositories = async (token) => {
@@ -96,7 +96,7 @@ test('discover: сбой списка репозиториев одной уст
 	expect(found.consumers.map((c) => c.repo)).toStrictEqual(['other-org/app']);
 });
 
-test('discover: сбой запроса workflow — failed 1, а не «не потребитель»', async () => {
+test('discover: a failure of the workflow request is failed 1, not "not a consumer"', async () => {
 	const h = harness([{ id: 1, repos: [{ fullName: 'acme/broken' }, { fullName: 'acme/app' }] }], {
 		isSyncActive: async (repo) => {
 			if (repo === 'acme/broken') throw new Error('workflow failed');
@@ -108,7 +108,7 @@ test('discover: сбой запроса workflow — failed 1, а не «не п
 	expect(found.consumers.map((c) => c.repo)).toStrictEqual(['acme/app']);
 });
 
-test('discover: ошибка getInstallations пробрасывается', async () => {
+test('discover: an error of getInstallations is propagated', async () => {
 	const h = harness(WORLD, {
 		getInstallations: async () => {
 			throw new Error('installations failed');
@@ -117,7 +117,7 @@ test('discover: ошибка getInstallations пробрасывается', asy
 	await expect(discover(h.github, 'jwt', WORKFLOW)).rejects.toThrow('installations failed');
 });
 
-test('runRollout: default-ветка dev — dispatch с ref dev', async () => {
+test('runRollout: the default branch dev is dispatched with ref dev', async () => {
 	const h = harness();
 	await runRollout({ VERSION: 'v1.2.3', ...SECRETS }, h.github, h.out, WORKFLOW);
 	expect(h.dispatched).toStrictEqual([
@@ -132,7 +132,7 @@ test('runRollout: default-ветка dev — dispatch с ref dev', async () => {
 	]);
 });
 
-test('runRollout: счётчики в log и summary одной строкой', async () => {
+test('runRollout: the counters go to log and summary in one line', async () => {
 	const h = harness();
 	const result = await runRollout({ VERSION: '1.2.3', ...SECRETS }, h.github, h.out, WORKFLOW);
 	expect(result).toStrictEqual({ installations: 2, consumers: 2, dispatched: 2, failed: 0 });
@@ -140,7 +140,7 @@ test('runRollout: счётчики в log и summary одной строкой',
 	expect(h.summaries).toEqual(['installations: 2, consumers: 2, dispatched: 2, failed: 0']);
 });
 
-test('runRollout: сбой dispatch одного потребителя не мешает остальным, failed складывается со сбоями обхода', async () => {
+test('runRollout: a dispatch failure of one consumer does not stop the others, failed adds up with the discovery failures', async () => {
 	const world: WorldInstallation[] = [
 		{ id: 1, repos: [{ fullName: 'acme/app' }, { fullName: 'acme/second' }] },
 		{ id: 2, repos: [{ fullName: 'other-org/app' }] },
@@ -162,9 +162,9 @@ test('runRollout: сбой dispatch одного потребителя не м�
 	expect(h.dispatched.map((d) => d.consumer.repo)).toStrictEqual(['acme/app', 'other-org/app']);
 });
 
-// Публичный репозиторий: имена репозиториев не должны попасть в вывод, даже когда ошибки обхода и
-// вызова несут имя репозитория в сообщении.
-test('runRollout: ни имён репозиториев, ни текста ошибок в log и summary', async () => {
+// A public repository: the repository names must not get into the output, even when the errors of discovery and
+// of the dispatch carry the repository name in the message.
+test('runRollout: neither repository names nor error texts in log and summary', async () => {
 	const name = 'acme/secret-internal-name';
 	const world: WorldInstallation[] = [
 		{ id: 1, repos: [{ fullName: name }] },
@@ -202,13 +202,13 @@ test('runRollout: ни имён репозиториев, ни текста ош
 	expect(printed).not.toContain('token');
 });
 
-test('exitCode: 1 при failed > 0 и при consumers = 0, иначе 0', () => {
+test('exitCode: 1 with failed > 0 and with consumers = 0, otherwise 0', () => {
 	expect(exitCode({ consumers: 2, failed: 0 })).toBe(0);
 	expect(exitCode({ consumers: 2, failed: 1 })).toBe(1);
 	expect(exitCode({ consumers: 0, failed: 0 })).toBe(1);
 });
 
-test('runRollout: нет секретов — ошибка до вызова GitHub', async () => {
+test('runRollout: without secrets it errors before calling GitHub', async () => {
 	const h = harness();
 	await expect(runRollout({ VERSION: '1.2.3' }, h.github, h.out, WORKFLOW)).rejects.toThrow(
 		'STACK_BOT_APP_ID/STACK_BOT_PRIVATE_KEY are not set',
@@ -216,7 +216,7 @@ test('runRollout: нет секретов — ошибка до вызова Git
 	expect(h.calls).toEqual([]);
 });
 
-test('runRollout: VERSION с префиксом v доходит до dispatch без него', async () => {
+test('runRollout: VERSION with the v prefix reaches dispatch without it', async () => {
 	const h = harness([{ id: 1, repos: [{ fullName: 'acme/app' }] }]);
 	await runRollout({ VERSION: 'v1.2.3', ...SECRETS }, h.github, h.out, WORKFLOW);
 	expect(h.dispatched.map((d) => d.version)).toEqual(['1.2.3']);
@@ -230,7 +230,7 @@ test('runRollout: VERSION с префиксом v доходит до dispatch �
 	]);
 });
 
-test('consoleOutput: summary дописывает строку в файл GITHUB_STEP_SUMMARY', () => {
+test('consoleOutput: summary appends a line to the GITHUB_STEP_SUMMARY file', () => {
 	const dir = mkdtempSync(join(tmpdir(), 'rollout-'));
 	try {
 		const path = join(dir, 'summary.md');
@@ -243,7 +243,7 @@ test('consoleOutput: summary дописывает строку в файл GITHU
 	}
 });
 
-test('runRollout: JWT подписывается ключами из env и доходит до обмена токена', async () => {
+test('runRollout: the JWT is signed with the keys from env and reaches the token exchange', async () => {
 	const h = harness([{ id: 1, repos: [] }]);
 	await runRollout(
 		{ VERSION: '1.2.3', STACK_BOT_APP_ID: '77', STACK_BOT_PRIVATE_KEY: 'pem-x' },
@@ -254,7 +254,7 @@ test('runRollout: JWT подписывается ключами из env и до
 	expect(h.args).toEqual(['sign:77:pem-x', 'token:1:jwt']);
 });
 
-test('runRollout: не хватает одного из секретов — ошибка до вызова GitHub', async () => {
+test('runRollout: one of the secrets is missing: an error before calling GitHub', async () => {
 	for (const env of [{ STACK_BOT_APP_ID: '1' }, { STACK_BOT_PRIVATE_KEY: 'pem' }]) {
 		const h = harness();
 		await expect(
@@ -264,7 +264,7 @@ test('runRollout: не хватает одного из секретов — о�
 	}
 });
 
-test('runRollout: VERSION не задан — ошибка о теге, а не TypeError, до вызова GitHub', async () => {
+test('runRollout: VERSION is not set: an error about the tag, not a TypeError, before calling GitHub', async () => {
 	const h = harness();
 	await expect(runRollout({ ...SECRETS }, h.github, h.out, WORKFLOW)).rejects.toThrow(
 		'not a version tag',
@@ -272,7 +272,7 @@ test('runRollout: VERSION не задан — ошибка о теге, а не 
 	expect(h.calls).toEqual([]);
 });
 
-test('consoleOutput: log печатает строку в console.log', () => {
+test('consoleOutput: log prints the line to console.log', () => {
 	const lines: string[] = [];
 	const original = console.log;
 	console.log = (...args: unknown[]) => {
@@ -286,11 +286,11 @@ test('consoleOutput: log печатает строку в console.log', () => {
 	expect(lines).toEqual(['hello']);
 });
 
-test('consoleOutput: без пути summary ничего не пишет и не падает', () => {
+test('consoleOutput: without a summary path it writes nothing and does not fail', () => {
 	expect(() => consoleOutput(undefined).summary('x')).not.toThrow();
 });
 
-test('listConsumers: имена по алфавиту и счётчики в log, dispatch и summary не вызваны, VERSION не нужна', async () => {
+test('listConsumers: the names in alphabetical order and the counters in log, dispatch and summary are not called, VERSION is not needed', async () => {
 	const h = harness([
 		{ id: 2, repos: [{ fullName: 'other-org/app' }] },
 		{ id: 1, repos: [{ fullName: 'acme/app' }] },
@@ -306,13 +306,13 @@ test('listConsumers: имена по алфавиту и счётчики в log
 	expect(discovery.consumers.map((c) => c.repo).toSorted()).toEqual(['acme/app', 'other-org/app']);
 });
 
-test('listConsumers: токен установки не попадает в log', async () => {
+test('listConsumers: the installation token does not get into log', async () => {
 	const h = harness();
 	await listConsumers(SECRETS, h.github, h.out, WORKFLOW);
 	expect(h.logs.join('\n')).not.toContain('token-');
 });
 
-test('listConsumers: GITHUB_ACTIONS в окружении — отказ до вызова GitHub, ничего не напечатано', async () => {
+test('listConsumers: GITHUB_ACTIONS in the environment is a refusal before calling GitHub, nothing is printed', async () => {
 	for (const value of ['true', '']) {
 		const h = harness();
 		await expect(
@@ -323,7 +323,7 @@ test('listConsumers: GITHUB_ACTIONS в окружении — отказ до в
 	}
 });
 
-test('listConsumers: нет одного из секретов — ошибка до вызова GitHub', async () => {
+test('listConsumers: one of the secrets is missing: an error before calling GitHub', async () => {
 	for (const env of [{ STACK_BOT_APP_ID: '1' }, { STACK_BOT_PRIVATE_KEY: 'pem' }, {}]) {
 		const h = harness();
 		await expect(listConsumers(env, h.github, h.out, WORKFLOW)).rejects.toThrow(
@@ -340,14 +340,14 @@ const FIVE: WorldInstallation[] = [
 	},
 ];
 
-// Пауза пишется в тот же журнал вызовов, что и dispatch: видно, между какими вызовами она стоит.
+// The pause is written to the same call log as dispatch: it shows between which calls it stands.
 function recordingWait(h: Harness): (ms: number) => Promise<void> {
 	return async (ms) => {
 		h.calls.push(`wait:${ms}`);
 	};
 }
 
-test('readWavePlan: пусто и не задано — значения по умолчанию', () => {
+test('readWavePlan: empty and unset give the defaults', () => {
 	expect(readWavePlan({})).toStrictEqual({ size: 4, pauseMinutes: 15 });
 	expect(readWavePlan({ ROLLOUT_WAVE_SIZE: '', ROLLOUT_WAVE_PAUSE_MINUTES: '' })).toStrictEqual({
 		size: 4,
@@ -359,7 +359,7 @@ test('readWavePlan: пусто и не задано — значения по у
 	});
 });
 
-test('readWavePlan: не целое, со знаком, с пробелами и размер 0 — ошибка с именем переменной', () => {
+test('readWavePlan: a non-integer, a signed one, one with spaces and size 0 are an error with the variable name', () => {
 	for (const bad of ['abc', '-1', ' 4', '4.5', '0', '1e1']) {
 		expect(() => readWavePlan({ ROLLOUT_WAVE_SIZE: bad })).toThrow(
 			`ROLLOUT_WAVE_SIZE must be an integer >= 1, got '${bad}'`,
@@ -370,13 +370,13 @@ test('readWavePlan: не целое, со знаком, с пробелами и
 	);
 });
 
-test('splitWaves: порядок сохраняется, последняя волна — остаток', () => {
+test('splitWaves: the order is kept, the last wave is the remainder', () => {
 	expect(splitWaves([1, 2, 3, 4, 5], 2)).toStrictEqual([[1, 2], [3, 4], [5]]);
 	expect(splitWaves([1, 2], 4)).toStrictEqual([[1, 2]]);
 	expect(splitWaves([], 4)).toStrictEqual([]);
 });
 
-test('runRollout: волны по размеру, пауза в мс только между волнами, строки волн без имён', async () => {
+test('runRollout: waves by size, the pause in ms only between waves, wave lines without names', async () => {
 	const h = harness(FIVE);
 	const env = {
 		VERSION: '1.2.3',
@@ -408,7 +408,7 @@ test('runRollout: волны по размеру, пауза в мс тольк�
 	expect(h.summaries).toStrictEqual(['installations: 1, consumers: 5, dispatched: 5, failed: 0']);
 });
 
-test('runRollout: сбой в волне считается в её строке и в итоге, следующая волна идёт', async () => {
+test('runRollout: a failure in a wave is counted in its line and in the total, the next wave runs', async () => {
 	const h = harness(FIVE);
 	const real = h.github.dispatchSync;
 	h.github.dispatchSync = async (consumer, version) => {
@@ -433,7 +433,7 @@ test('runRollout: сбой в волне считается в её строке
 	expect(h.logs.join('\n')).not.toContain('acme');
 });
 
-test('runRollout: пауза 0 — волны без ожидания', async () => {
+test('runRollout: pause 0 gives waves without waiting', async () => {
 	const h = harness(FIVE);
 	const env = {
 		VERSION: '1.2.3',
@@ -447,14 +447,14 @@ test('runRollout: пауза 0 — волны без ожидания', async ()
 	expect(h.dispatched).toHaveLength(5);
 });
 
-test('runRollout: по умолчанию до четырёх потребителей — одна волна, ни паузы, ни строк о волнах', async () => {
+test('runRollout: by default up to four consumers are one wave, no pause and no wave lines', async () => {
 	const h = harness();
 	await runRollout({ VERSION: '1.2.3', ...SECRETS }, h.github, h.out, WORKFLOW, recordingWait(h));
 	expect(h.calls.filter((c) => c.startsWith('wait'))).toStrictEqual([]);
 	expect(h.logs).toStrictEqual(['installations: 2, consumers: 2, dispatched: 2, failed: 0']);
 });
 
-test('runRollout: неверный размер волны — ошибка до вызова GitHub', async () => {
+test('runRollout: a wrong wave size is an error before calling GitHub', async () => {
 	const h = harness();
 	await expect(
 		runRollout(
@@ -470,7 +470,7 @@ test('runRollout: неверный размер волны — ошибка до
 
 const HOUR = 3_600_000;
 
-// Часы двигает только пауза волн. JWT живёт 10 минут, токен установки — час, как у GitHub.
+// Only the wave pause moves the clock. The JWT lives 10 minutes, the installation token an hour, as on GitHub.
 function expiring(world: WorldInstallation[]) {
 	let now = 0;
 	const h = harness(world);
@@ -496,7 +496,7 @@ function expiring(world: WorldInstallation[]) {
 const repos = (owner: string, count: number) =>
 	Array.from({ length: count }, (_, i) => ({ fullName: `${owner}/r${i}` }));
 
-test('runRollout: 32 потребителя по умолчанию — волны после часа идут со свежими JWT и токеном', async () => {
+test('runRollout: 32 consumers by default: the waves after an hour run with a fresh JWT and token', async () => {
 	const { h, wait } = expiring([{ id: 1, repos: repos('acme', 32) }]);
 	const result = await runRollout(
 		{ VERSION: '1.2.3', ...SECRETS },
@@ -509,7 +509,7 @@ test('runRollout: 32 потребителя по умолчанию — волн
 	expect(h.calls.filter((c) => c.startsWith('wait'))).toHaveLength(7);
 });
 
-test('runRollout: новая волна берёт токен только своих установок, по одному на установку', async () => {
+test('runRollout: a new wave takes the tokens only of its installations, one per installation', async () => {
 	const { h, wait } = expiring([
 		{ id: 1, repos: repos('acme', 4) },
 		{ id: 2, repos: repos('other-org', 2) },
@@ -524,7 +524,7 @@ test('runRollout: новая волна берёт токен только св�
 	]);
 });
 
-test('runRollout: волна без токена установки — её потребители в failed, остальные вызваны, имён и текста ошибки нет', async () => {
+test('runRollout: a wave without an installation token: its consumers are failed, the others are dispatched, no names or error text', async () => {
 	const h = harness([
 		{ id: 1, repos: repos('acme', 4) },
 		{ id: 2, repos: repos('secret-owner', 2) },

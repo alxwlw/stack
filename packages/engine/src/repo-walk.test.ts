@@ -10,21 +10,24 @@ import { repoDir, testCanon } from './testkit.ts';
 const ROOT = join(import.meta.dir, '..', '..', '..');
 const root = process.getuid?.() === 0;
 
-// Каталог, который не читается (например, данные контейнера под чужим uid), не роняет снимок.
-test.skipIf(root)('нечитаемый каталог в дереве: снимок не бросает и читает Dockerfile', () => {
-	const dir = repoDir({ 'apps/api/Dockerfile': 'FROM node:24\n', 'data/pg/f': 'x' });
-	chmodSync(join(dir, 'data/pg'), 0o000);
-	try {
-		const snapshot = readSnapshot(dir, testCanon());
-		expect(snapshot.get('apps/api/Dockerfile')).toStrictEqual({ text: 'FROM node:24\n' });
-		expect(snapshot.has('data/pg/f')).toBe(false);
-	} finally {
-		chmodSync(join(dir, 'data/pg'), 0o755);
-	}
-});
+// A directory that cannot be read (for example, a container's data under a foreign uid) does not fail the snapshot.
+test.skipIf(root)(
+	'an unreadable directory in the tree: the snapshot does not throw and reads the Dockerfile',
+	() => {
+		const dir = repoDir({ 'apps/api/Dockerfile': 'FROM node:24\n', 'data/pg/f': 'x' });
+		chmodSync(join(dir, 'data/pg'), 0o000);
+		try {
+			const snapshot = readSnapshot(dir, testCanon());
+			expect(snapshot.get('apps/api/Dockerfile')).toStrictEqual({ text: 'FROM node:24\n' });
+			expect(snapshot.has('data/pg/f')).toBe(false);
+		} finally {
+			chmodSync(join(dir, 'data/pg'), 0o755);
+		}
+	},
+);
 
 test.skipIf(root)(
-	'нечитаемый каталог при pnpm-workspace.yaml: вложенный package.json в снимке',
+	'an unreadable directory with pnpm-workspace.yaml: the nested package.json is in the snapshot',
 	() => {
 		const dir = repoDir({
 			'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
@@ -41,7 +44,7 @@ test.skipIf(root)(
 	},
 );
 
-test('обход не заходит в скрытые каталоги и SKIP, но читает workflow и action .github', () => {
+test('the walk does not enter hidden directories and SKIP, but reads the workflows and actions of .github', () => {
 	const dir = repoDir({
 		'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
 		'packages/a/package.json': '{}',
@@ -72,7 +75,7 @@ test('обход не заходит в скрытые каталоги и SKIP,
 	}
 });
 
-test('вложенные package.json репозитория — те же, что отдавал Glob', () => {
+test('the nested package.json of the repository are the same that Glob gave', () => {
 	const old = [...new Glob('**/package.json').scanSync({ cwd: ROOT })]
 		.filter((f) => !SKIP.test(f))
 		.sort();

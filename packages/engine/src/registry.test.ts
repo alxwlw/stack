@@ -11,8 +11,8 @@ import { ACME_ROOT } from './testkit-acme.ts';
 const npmjs = () => ({ url: 'https://registry.npmjs.org' });
 
 /**
- * Фейковый реестр: `served` читает множество пар имя и версия, `visibleAfter` — сколько опросов запись «не видна».
- * `has` waitVisible звать не должен: он пишет в журнал, и точный список журнала это ловит.
+ * A fake registry: `served` reads the set of name and version pairs, `visibleAfter` is how many polls an entry is "not visible".
+ * waitVisible must not call `has`: it writes to the log, and the exact list of the log catches that.
  */
 function fakeRegistry(opts: { present?: string[]; visibleAfter?: Record<string, number> } = {}) {
 	const present = new Set(opts.present ?? []);
@@ -43,7 +43,7 @@ const wanted = (...names: string[]) => names.map((name) => ({ name, version: '1.
 describe('waitVisible', () => {
 	const noSleep = (): Promise<void> => Promise.resolve();
 
-	test('пустой список — разрешается без опроса и без sleep', async () => {
+	test('an empty list resolves without a poll or a sleep', async () => {
 		const calls: string[] = [];
 		const registry: Registry = {
 			has: () => Promise.resolve(false),
@@ -61,7 +61,7 @@ describe('waitVisible', () => {
 		expect(slept).toBe(0);
 	});
 
-	test('каждая запись опрашивается своей версией', async () => {
+	test('every entry is polled with its own version', async () => {
 		const calls: string[] = [];
 		const registry: Registry = {
 			has: () => Promise.resolve(false),
@@ -78,7 +78,7 @@ describe('waitVisible', () => {
 		expect(calls).toEqual(['@acme/a@1.0.0', '@acme/b@2.0.0']);
 	});
 
-	test('попытки кончились — ошибка называет имя@версию каждой невидимой записи, sleep между попытками', async () => {
+	test('when the attempts run out the error names name@version of every invisible entry, with a sleep between attempts', async () => {
 		let slept = 0;
 		const registry: Registry = {
 			has: () => Promise.resolve(false),
@@ -106,7 +106,7 @@ describe('waitVisible', () => {
 		expect(slept).toBe(2);
 	});
 
-	test('всё видно с первой попытки — один опрос на запись', async () => {
+	test('everything visible on the first attempt is one poll per entry', async () => {
 		const { registry, calls } = fakeRegistry({ present: ['@x/a@1.0.0', '@x/b@1.0.0'] });
 		await waitVisible(wanted('@x/a', '@x/b'), registry, {
 			attempts: 5,
@@ -116,7 +116,7 @@ describe('waitVisible', () => {
 		expect(calls).toEqual(['served @x/a@1.0.0', 'served @x/b@1.0.0']);
 	});
 
-	test('пакет появился на третьей попытке — видимые не опрашиваются повторно', async () => {
+	test('a package that appears on the third attempt does not make the visible ones polled again', async () => {
 		const { registry, calls } = fakeRegistry({
 			present: ['@x/a@1.0.0'],
 			visibleAfter: { '@x/b': 3 },
@@ -139,17 +139,17 @@ describe('waitVisible', () => {
 		expect(sleeps).toEqual([7, 7]);
 	});
 
-	test('без подставного sleep: версия видна на 2-м опросе — разрешается', async () => {
+	test('without an injected sleep: a version visible on the 2nd poll resolves', async () => {
 		const { registry, calls } = fakeRegistry({ visibleAfter: { '@x/a': 2 } });
 		await waitVisible(wanted('@x/a'), registry, { attempts: 3, intervalMs: 1 });
 		expect(calls).toEqual(['served @x/a@1.0.0', 'served @x/a@1.0.0']);
 	});
 });
 
-describe('waitVisible: сбои реестра', () => {
+describe('waitVisible: registry failures', () => {
 	const noSleep = (): Promise<void> => Promise.resolve();
 
-	test("served бросает на первой попытке и отдаёт 'served' на второй — ожидание завершается", async () => {
+	test("served throws on the first attempt and returns 'served' on the second: the wait finishes", async () => {
 		let n = 0;
 		const registry: Registry = {
 			has: () => Promise.resolve(false),
@@ -159,7 +159,7 @@ describe('waitVisible: сбои реестра', () => {
 		expect(n).toBe(2);
 	});
 
-	test('served бросает всегда — после попыток ошибка перечисляет запись', async () => {
+	test('served always throws: after the attempts the error lists the entry', async () => {
 		let n = 0;
 		const registry: Registry = {
 			has: () => Promise.resolve(false),
@@ -175,8 +175,8 @@ describe('waitVisible: сбои реестра', () => {
 	});
 });
 
-describe('waitVisible: причина провала', () => {
-	test('причина — последней попытки', async () => {
+describe('waitVisible: the reason of the failure', () => {
+	test('the reason is that of the last attempt', async () => {
 		let n = 0;
 		const registry: Registry = {
 			has: () => Promise.resolve(false),
@@ -193,7 +193,7 @@ describe('waitVisible: причина провала', () => {
 		);
 	});
 
-	test('tarball 404 до конца попыток — не «готово»', async () => {
+	test('a tarball 404 until the last attempt is not "ready"', async () => {
 		let n = 0;
 		const registry: Registry = {
 			has: () => Promise.resolve(false),
@@ -226,7 +226,7 @@ describe('npmRegistryReader.has', () => {
 	};
 	const reg = npmRegistryReader(npmjs);
 
-	test('200 с версией — true, 200 без версии — false, 404 — false, 500 — throw', async () => {
+	test('200 with the version is true, 200 without it is false, 404 is false, 500 throws', async () => {
 		const doc = JSON.stringify({ versions: { '1.2.3': {} } });
 		const seen = stub(new Response(doc, { status: 200 }));
 		expect(await reg.has('@test/stack', '1.2.3')).toBe(true);
@@ -244,13 +244,13 @@ describe('npmRegistryReader.has', () => {
 		);
 	});
 
-	test('зависший запрос обрывается по таймауту — throw с именем пакета', async () => {
-		// Фейковый fetch не отвечает никогда, но уважает signal — как настоящий. Страховка: без
-		// signal он сам отклоняется через 2 с, и тест краснеет по содержимому, а не виснет.
+	test('a hung request is cut off by the timeout and throws with the package name', async () => {
+		// The fake fetch never answers, but respects the signal, as the real one does. A safety net: without
+		// a signal it rejects by itself after 2 s, and the test fails on content instead of hanging.
 		globalThis.fetch = ((_: unknown, init?: RequestInit) =>
 			new Promise((_resolve, reject) => {
 				init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
-				setTimeout(() => reject(new Error('сигнал не сработал')), 2000);
+				setTimeout(() => reject(new Error('the signal did not fire')), 2000);
 			})) as typeof fetch;
 		const e = await npmRegistryReader(npmjs, 20)
 			.has('@test/stack', '1.2.3')
@@ -262,14 +262,14 @@ describe('npmRegistryReader.has', () => {
 		expect(String(e)).toContain('@test/stack');
 	});
 
-	test('200 не-JSON — throw с именем пакета, а не голый JSON Parse error', async () => {
+	test('200 with non-JSON throws with the package name, not a bare JSON Parse error', async () => {
 		stub(new Response('<html>', { status: 200 }));
 		await expect(reg.has('@test/stack', '1.2.3')).rejects.toThrow(
 			/^@test\/stack: unreadable answer of the registry: JSON/,
 		);
 	});
 
-	test('200 с телом не объект (null, [], 7, "x") — has и served бросают с именем пакета, HEAD не уходит', async () => {
+	test('200 with a body that is not an object (null, [], 7, "x"): has and served throw with the package name, no HEAD is sent', async () => {
 		for (const body of ['null', '[]', '7', '"x"']) {
 			const msg = '@test/stack: unreadable answer of the registry: not an object';
 			stub(new Response(body, { status: 200 }));
@@ -284,7 +284,7 @@ describe('npmRegistryReader.has', () => {
 		}
 	});
 
-	test('сбой сети — throw с именем пакета', async () => {
+	test('a network failure throws with the package name', async () => {
 		stub(new Error('ECONNRESET'));
 		await expect(reg.has('@test/stack', '1.2.3')).rejects.toThrow(
 			'@test/stack: the registry is unreachable: ECONNRESET',
@@ -300,12 +300,12 @@ describe('npmRegistryReader.served', () => {
 	const PACKUMENT_URL = 'https://registry.npmjs.org/@test%2fstack';
 	const tarballUrl = 'https://registry.npmjs.org/@test/stack/-/stack-1.2.3.tgz';
 	const withTarball = JSON.stringify({ versions: { '1.2.3': { dist: { tarball: tarballUrl } } } });
-	/** `fetch` различает запрос по URL: packument — JSON, tarball — заданный ответ; журнал `МЕТОД url`. */
+	/** `fetch` tells requests apart by URL: the packument is JSON, the tarball is the given answer; the log is `METHOD url`. */
 	const stub = (opts: { packument?: Response; tarball?: Response | Error }): string[] => {
 		const log: string[] = [];
 		globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
 			const url = String(input);
-			// Метка «+headers» на HEAD: проба не должна нести своих заголовков (кэш-заголовки ломают смысл замера).
+			// The "+headers" mark on HEAD: the probe must carry no headers of its own (cache headers defeat the measurement).
 			log.push(
 				`${init?.method ?? 'GET'} ${url}${init?.method === 'HEAD' && init.headers ? ' +headers' : ''}`,
 			);
@@ -316,13 +316,13 @@ describe('npmRegistryReader.served', () => {
 				const t = opts.tarball ?? new Response(null, { status: 200 });
 				return t instanceof Error ? Promise.reject(t) : Promise.resolve(t);
 			}
-			return Promise.reject(new Error(`неожиданный запрос ${url}`));
+			return Promise.reject(new Error(`unexpected request ${url}`));
 		}) as typeof fetch;
 		return log;
 	};
 	const reg = npmRegistryReader(npmjs);
 
-	test("версия в packument, tarball 200 — 'served'; HEAD уходит ровно на dist.tarball", async () => {
+	test("the version is in the packument and the tarball gives 200: 'served'; HEAD goes exactly to dist.tarball", async () => {
 		const log = stub({ tarball: new Response(null, { status: 200 }) });
 		expect(await reg.served('@test/stack', '1.2.3')).toBe('served');
 		expect(log).toStrictEqual([`GET ${PACKUMENT_URL}`, `HEAD ${tarballUrl}`]);
@@ -333,19 +333,19 @@ describe('npmRegistryReader.served', () => {
 		expect(await reg.served('@test/stack', '1.2.3')).toBe('no-tarball');
 	});
 
-	test("версии нет в packument — 'unlisted', HEAD не уходит", async () => {
+	test("the version is not in the packument: 'unlisted', no HEAD is sent", async () => {
 		const log = stub({});
 		expect(await reg.served('@test/stack', '9.9.9')).toBe('unlisted');
 		expect(log).toStrictEqual([`GET ${PACKUMENT_URL}`]);
 	});
 
-	test("packument 404 — 'unlisted', HEAD не уходит", async () => {
+	test("a packument 404 is 'unlisted', no HEAD is sent", async () => {
 		const log = stub({ packument: new Response('{}', { status: 404 }) });
 		expect(await reg.served('@test/stack', '1.2.3')).toBe('unlisted');
 		expect(log).toStrictEqual([`GET ${PACKUMENT_URL}`]);
 	});
 
-	test("у версии нет dist.tarball или он не строка — 'unlisted', HEAD не уходит", async () => {
+	test("the version has no dist.tarball or it is not a string: 'unlisted', no HEAD is sent", async () => {
 		for (const body of [
 			'{"versions":{"1.2.3":{}}}',
 			'{"versions":{"1.2.3":{"dist":{"tarball":7}}}}',
@@ -356,30 +356,30 @@ describe('npmRegistryReader.served', () => {
 		}
 	});
 
-	test('tarball 500 — throw с @test/stack@1.2.3', async () => {
+	test('a tarball 500 throws with @test/stack@1.2.3', async () => {
 		stub({ tarball: new Response(null, { status: 500 }) });
 		await expect(reg.served('@test/stack', '1.2.3')).rejects.toThrow(
 			'@test/stack@1.2.3: the tarball URL answered 500',
 		);
 	});
 
-	test('сбой сети на HEAD — throw с @test/stack@1.2.3', async () => {
+	test('a network failure on HEAD throws with @test/stack@1.2.3', async () => {
 		stub({ tarball: new Error('ECONNRESET') });
 		await expect(reg.served('@test/stack', '1.2.3')).rejects.toThrow(
 			'@test/stack@1.2.3: the tarball is unreachable: ECONNRESET',
 		);
 	});
 
-	test('зависший HEAD обрывается по таймауту — throw', async () => {
-		// Packument отвечает сразу, HEAD не отвечает никогда, но уважает signal — как настоящий fetch.
-		// Страховка: без signal он сам отклоняется через 2 с, и тест краснеет по содержимому, а не виснет.
+	test('a hung HEAD is cut off by the timeout and throws', async () => {
+		// The packument answers at once, HEAD never answers, but respects the signal, as the real fetch does.
+		// A safety net: without a signal it rejects by itself after 2 s, and the test fails on content instead of hanging.
 		globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
 			if (String(input) === PACKUMENT_URL) {
 				return Promise.resolve(new Response(withTarball, { status: 200 }));
 			}
 			return new Promise((_resolve, reject) => {
 				init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
-				setTimeout(() => reject(new Error('сигнал не сработал')), 2000);
+				setTimeout(() => reject(new Error('the signal did not fire')), 2000);
 			});
 		}) as typeof fetch;
 		const e = await npmRegistryReader(npmjs, 50)
@@ -392,7 +392,7 @@ describe('npmRegistryReader.served', () => {
 	});
 });
 
-describe('npmRegistryReader: закрытый реестр', () => {
+describe('npmRegistryReader: a private registry', () => {
 	const realFetch = globalThis.fetch;
 	const servers: ReturnType<typeof Bun.serve>[] = [];
 	afterEach(async () => {
@@ -401,8 +401,8 @@ describe('npmRegistryReader: закрытый реестр', () => {
 	});
 
 	type Answer = (req: Request) => Response;
-	// Пути самих тестов. Посторонний локальный процесс может прислать `GET /` на новый порт: такой запрос получает
-	// 404 и в журнал не идёт.
+	// The paths of the tests themselves. A foreign local process may send `GET /` to a new port: such a request gets
+	// 404 and does not go to the log.
 	const OWN_PATH = /^[/](?:@acme|t[.]tgz$|blob$)/;
 	const listen = (answer: Answer) => {
 		const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: answer });
@@ -410,8 +410,8 @@ describe('npmRegistryReader: закрытый реестр', () => {
 		return `http://127.0.0.1:${server.port}`;
 	};
 	/**
-	 * Реестр и второй сервер. Реестр требует `Bearer s` на packument; архив лежит по `tarball(свой, чужой)`.
-	 * `seen` — каждый запрос: сервер, метод, путь и Authorization.
+	 * The registry and a second server. The registry requires `Bearer s` for the packument; the archive lives at `tarball(own, other)`.
+	 * `seen` is every request: server, method, path and Authorization.
 	 */
 	const registries = (
 		tarball: (own: string, other: string) => string,
@@ -446,7 +446,7 @@ describe('npmRegistryReader: закрытый реестр', () => {
 		npmRegistryReader(() => (token === null ? { url } : { url, token }), 2000);
 	const served = (url: string) => reader(url).served('@acme/canon', '1.0.0');
 
-	test('packument спрошен у реестра области с токеном, npmjs не спрошен ни разу', async () => {
+	test("the packument is asked of the scope's registry with the token, npmjs is never asked", async () => {
 		const { own, seen } = registries((base) => `${base}/t.tgz`);
 		const outside: string[] = [];
 		globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
@@ -462,19 +462,19 @@ describe('npmRegistryReader: закрытый реестр', () => {
 		expect(seen[0]).toBe(PACKUMENT);
 	});
 
-	test('архив на том же origin — HEAD с токеном', async () => {
+	test('an archive on the same origin gets HEAD with the token', async () => {
 		const { own, seen } = registries((base) => `${base}/t.tgz`);
 		expect(await served(own)).toBe('served');
 		expect(seen).toStrictEqual([PACKUMENT, 'own HEAD /t.tgz Bearer s']);
 	});
 
-	test('архив на другом origin — HEAD без токена', async () => {
+	test('an archive on another origin gets HEAD without the token', async () => {
 		const { own, seen } = registries((_, other) => `${other}/t.tgz`);
 		expect(await served(own)).toBe('served');
 		expect(seen).toStrictEqual([PACKUMENT, 'other HEAD /t.tgz -']);
 	});
 
-	test('302 на другой origin: первый запрос с токеном, второй без него', async () => {
+	test('a 302 to another origin: the first request carries the token, the second does not', async () => {
 		let other = '';
 		const set = registries((base) => `${base}/t.tgz`, {
 			own: () => Response.redirect(`${other}/blob`, 302),
@@ -484,24 +484,31 @@ describe('npmRegistryReader: закрытый реестр', () => {
 		expect(set.seen).toStrictEqual([PACKUMENT, 'own HEAD /t.tgz Bearer s', 'other HEAD /blob -']);
 	});
 
-	/** HEAD отвечает `head`, GET — `get`. */
+	/** HEAD answers `head`, GET answers `get`. */
 	const byMethod =
 		(head: number, get: () => Response): Answer =>
 		(req) =>
 			req.method === 'HEAD' ? new Response(null, { status: head }) : get();
 
-	test.each([403, 405])('HEAD %d при токене — GET, и его тело не вычитывается', async (status) => {
-		// Тело GET не кончается: вычитывающий его читатель упрётся в таймаут.
-		const endless = () =>
-			new Response(new ReadableStream({ start: (c) => c.enqueue(new Uint8Array(1024)) }));
-		const { own, seen } = registries((base) => `${base}/t.tgz`, {
-			own: byMethod(status, endless),
-		});
-		expect(await served(own)).toBe('served');
-		expect(seen).toStrictEqual([PACKUMENT, 'own HEAD /t.tgz Bearer s', 'own GET /t.tgz Bearer s']);
-	});
+	test.each([403, 405])(
+		'HEAD %d with a token falls back to GET, and its body is not read to the end',
+		async (status) => {
+			// The GET body never ends: a reader that drains it runs into the timeout.
+			const endless = () =>
+				new Response(new ReadableStream({ start: (c) => c.enqueue(new Uint8Array(1024)) }));
+			const { own, seen } = registries((base) => `${base}/t.tgz`, {
+				own: byMethod(status, endless),
+			});
+			expect(await served(own)).toBe('served');
+			expect(seen).toStrictEqual([
+				PACKUMENT,
+				'own HEAD /t.tgz Bearer s',
+				'own GET /t.tgz Bearer s',
+			]);
+		},
+	);
 
-	test('HEAD 403 на чужом origin при токене реестра — GET без токена', async () => {
+	test('HEAD 403 on a foreign origin with a registry token: GET without the token', async () => {
 		const { own, seen } = registries((_, other) => `${other}/t.tgz`, {
 			other: byMethod(403, () => new Response('x')),
 		});
@@ -516,7 +523,7 @@ describe('npmRegistryReader: закрытый реестр', () => {
 		expect(await served(own)).toBe('no-tarball');
 	});
 
-	test('HEAD 403, GET 403 — ошибка с кодом; HEAD 500 — ошибка без GET', async () => {
+	test('HEAD 403 and GET 403 give an error with the code; HEAD 500 gives an error without GET', async () => {
 		const denied = registries((base) => `${base}/t.tgz`, {
 			own: byMethod(403, () => new Response(null, { status: 403 })),
 		});
@@ -532,7 +539,7 @@ describe('npmRegistryReader: закрытый реестр', () => {
 		expect(broken.seen).toStrictEqual([PACKUMENT, 'own HEAD /t.tgz Bearer s']);
 	});
 
-	test('реестр без токена, HEAD 403 — ошибка, GET не идёт', async () => {
+	test('a registry without a token and HEAD 403 give an error, no GET is sent', async () => {
 		const { own, seen } = registries((base) => `${base}/t.tgz`, {
 			open: true,
 			own: byMethod(403, () => new Response('x')),
@@ -543,17 +550,20 @@ describe('npmRegistryReader: закрытый реестр', () => {
 		expect(seen).toStrictEqual(['own GET /@acme%2fcanon -', 'own HEAD /t.tgz -']);
 	});
 
-	test.each([401, 403])('packument %d — отказ называет пакет и что с токеном', async (status) => {
-		const url = listen(() => new Response(null, { status }));
-		await expect(reader(url).has('@acme/canon', '1.0.0')).rejects.toThrow(
-			new Error(`@acme/canon: the registry refused the token (${status})`),
-		);
-		await expect(reader(url, null).served('@acme/canon', '1.0.0')).rejects.toThrow(
-			new Error(`@acme/canon: the registry asks for a token (${status})`),
-		);
-	});
+	test.each([401, 403])(
+		'packument %d: the refusal names the package and what is wrong with the token',
+		async (status) => {
+			const url = listen(() => new Response(null, { status }));
+			await expect(reader(url).has('@acme/canon', '1.0.0')).rejects.toThrow(
+				new Error(`@acme/canon: the registry refused the token (${status})`),
+			);
+			await expect(reader(url, null).served('@acme/canon', '1.0.0')).rejects.toThrow(
+				new Error(`@acme/canon: the registry asks for a token (${status})`),
+			);
+		},
+	);
 
-	test('значение токена не попадает в ошибку, даже когда оно не годится в заголовок', async () => {
+	test('the token value does not get into the error, even when it is not valid in a header', async () => {
 		const { own } = registries((base) => `${base}/t.tgz`);
 		const error = await reader(own, 'top\nsecret')
 			.has('@acme/canon', '1.0.0')
@@ -565,7 +575,7 @@ describe('npmRegistryReader: закрытый реестр', () => {
 		expect(error).not.toContain('secret');
 	});
 
-	test('main.ts спрашивает реестр из npmrc джобы с его токеном', async () => {
+	test("main.ts asks the registry from the job's npmrc with its token", async () => {
 		const { own, seen } = registries((base) => `${base}/t.tgz`);
 		const dir = mkdtempSync(join(tmpdir(), 'main-registry-'));
 		try {
@@ -574,7 +584,7 @@ describe('npmRegistryReader: закрытый реестр', () => {
 				npmrc,
 				`@acme:registry=${own}/\n${own.slice('http:'.length)}/:_authToken=\${T}\n`,
 			);
-			// Команда подменена на загрузке: вместо неё порт реестра, который собрал main, спрашивается один раз.
+			// The command is replaced at load time: instead of it the registry port that main built is asked once.
 			const probe = join(dir, 'probe.ts');
 			writeFileSync(
 				probe,

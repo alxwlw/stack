@@ -27,24 +27,24 @@ const ctx: GroupContext = {
 };
 const echo: Say = (word) => `note ${word}`;
 const untouched: Say = () => {
-	throw new Error('порт выключенной группы не должен вызываться');
+	throw new Error('the port of a disabled group must not be called');
 };
 
-test('идут только включённые группы; порт выключенной не зовётся', () => {
+test('only the enabled groups run; the port of a disabled one is not called', () => {
 	expect(runGroups(table, ['a'], ctx, { a: echo, b: untouched })).toStrictEqual({
 		findings: [finding('a')],
 		notes: ['note a'],
 	});
 });
 
-test('порядок — порядок включённых имён, находки и пометки склеены', () => {
+test('the order is that of the enabled names, findings and notes are concatenated', () => {
 	expect(runGroups(table, ['b', 'a'], ctx, { a: echo, b: echo })).toStrictEqual({
 		findings: [finding('b'), finding('a')],
 		notes: ['note b', 'b2', 'note a'],
 	});
 });
 
-test('группа получает тот же контекст и свой порт', () => {
+test('a group gets the same context and its own port', () => {
 	const seen: [GroupContext, Say][] = [];
 	const spy = {
 		a: (c: GroupContext, p: Say): GroupReport => {
@@ -59,20 +59,20 @@ test('группа получает тот же контекст и свой п�
 });
 
 test.each([
-	['ключа нет', {}],
-	['ключ со значением undefined', { a: undefined }],
-])('включена, а порта нет (%s) — Error', (_name, ports) => {
+	['no key', {}],
+	['a key with the value undefined', { a: undefined }],
+])('enabled but there is no port (%s) is an Error', (_name, ports) => {
 	expect(() => runGroups(table, ['a'], ctx, ports)).toThrow(
 		new Error('rule group "a" is enabled but has no port'),
 	);
 });
 
-test('исключение группы летит наружу, а не становится «находок нет»', () => {
+test('an exception of a group propagates instead of becoming "no findings"', () => {
 	expect(() => runGroups(table, ['a', 'loud'], ctx, { a: echo, loud: echo })).toThrow(
 		new Error('boom'),
 	);
 });
 
-test('включённых нет — пустой отчёт', () => {
+test('with nothing enabled the report is empty', () => {
 	expect(runGroups(table, [], ctx, {})).toStrictEqual({ findings: [], notes: [] });
 });

@@ -10,8 +10,8 @@ import { LOCKFILE, WORKSPACE_FILE } from './repo.ts';
 import { repoDir, testCanon, testRepo } from './testkit.ts';
 import { rulesOnly, TEST_SETTINGS } from './testkit-sources.ts';
 
-// pnpm сверяет старый лок с возрастом раньше, чем обновляет его: пока прошлому релизу канона меньше суток, запись
-// без его версии роняет `pnpm install` того же прохода.
+// pnpm checks the old lock against the age before it updates it: while the canon's previous release is less than a day old, an entry
+// without its version makes `pnpm install` of the same pass fail.
 
 const canonOf = (version: string): Canon =>
 	testCanon({
@@ -25,7 +25,7 @@ const ws = (extra: string): string =>
 const AGE = 'minimumReleaseAge: 1440\n';
 const EXCLUDE = 'minimumReleaseAgeExclude';
 
-// Вид настоящего лока pnpm 12: первый документ — сам pnpm, второй — пакеты; в snapshots к версии дописаны peers.
+// The shape of a real pnpm 12 lock: the first document is pnpm itself, the second is the packages; in snapshots the version has the peers appended.
 const lock = (...keys: string[]): string =>
 	[
 		"---\nlockfileVersion: '9.0'\n\npackages:\n\n  'pnpm@12.0.0':\n    hasBin: true\n",
@@ -49,43 +49,46 @@ const entries = (text: string, locked: string | undefined, c: Canon = canon): st
 			: [],
 	);
 
-test('версия из лока остаётся в записи рядом с новой', () => {
+test('the version from the lock stays in the entry next to the new one', () => {
 	const text = ws(`${AGE}${EXCLUDE}:\n  - '@test/stack@1.9.0'\n  - '@test/other@2.0.0'\n`);
 	expect(entries(text, lock("'@test/stack@1.9.0'"))).toStrictEqual(['@test/stack@1.9.0 || 1.10.0']);
 });
 
-test('записи не было: новая несёт и версию из лока', () => {
+test('there was no entry: the new one carries the version from the lock too', () => {
 	expect(entries(ws(''), lock("'@test/other@1.0.0'", "'@test/stack@1.9.0'"))).toStrictEqual([
 		'@test/stack@1.9.0 || 1.10.0',
 		'@test/other@1.0.0 || 2.0.0',
 	]);
 });
 
-test('версии прежней записи, которых в локе нет, уходят', () => {
+test('versions of the previous entry that the lock does not hold are dropped', () => {
 	const text = ws(`${AGE}${EXCLUDE}:\n  - '@test/stack@1.7.0 || 1.8.0 || 1.9.0'\n`);
 	expect(entries(text, lock("'@test/stack@1.9.0'"))[0]).toBe('@test/stack@1.9.0 || 1.10.0');
 });
 
-test('в локе две версии пакета — в записи обе, каждая один раз', () => {
+test('two versions of the package in the lock: both are in the entry, each once', () => {
 	expect(entries(ws(AGE), lock("'@test/stack@1.6.0'", "'@test/stack@1.9.0'"))[0]).toBe(
 		'@test/stack@1.6.0 || 1.9.0 || 1.10.0',
 	);
 });
 
-test('в локе уже версия канона — она одна', () => {
+test("the lock already holds the canon's version: it stands once", () => {
 	expect(entries(ws(AGE), lock("'@test/stack@1.10.0'"))[0]).toBe('@test/stack@1.10.0');
 });
 
 test.each([
-	['лока нет', undefined],
-	['лок пуст', ''],
-	['в локе другой пакет с тем же началом имени', lock("'@test/stack-extra@1.9.0'")],
-	['пакет в локе не из реестра', lock("'@test/stack@file:../stack'")],
-])('%s — в записи одна версия канона', (_name, locked) => {
+	['there is no lock', undefined],
+	['the lock is empty', ''],
+	[
+		'the lock holds another package with the same start of the name',
+		lock("'@test/stack-extra@1.9.0'"),
+	],
+	['the package in the lock is not from a registry', lock("'@test/stack@file:../stack'")],
+])("%s: the entry has only the canon's version", (_name, locked) => {
 	expect(entries(ws(AGE), locked)[0]).toBe('@test/stack@1.10.0');
 });
 
-test('имя без scope в локе стоит без кавычек, точка в имени — не «любой знак»', () => {
+test('a name without a scope stands unquoted in the lock, a dot in the name is not "any character"', () => {
 	const c = testCanon({
 		settings: {
 			...TEST_SETTINGS,
@@ -100,7 +103,7 @@ test('имя без scope в локе стоит без кавычек, точк
 	]);
 });
 
-test('sync на диске: повтор пуст, следующий релиз снова оставляет две версии', () => {
+test('sync on disk: a repeat is empty, the next release again leaves two versions', () => {
 	const dir = repoDir({
 		[WORKSPACE_FILE]: ws(`${AGE}${EXCLUDE}:\n  - '@test/stack@1.9.0'\n  - '@test/other@2.0.0'\n`),
 		[LOCKFILE]: lock("'@test/stack@1.9.0'"),

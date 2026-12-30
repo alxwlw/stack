@@ -13,15 +13,15 @@ import {
 } from './testkit.ts';
 
 interface Sample {
-	/** Файлы репозитория, без которых группа не дойдёт до порта. */
+	/** The repository files without which the group does not reach the port. */
 	files: Record<string, string>;
-	/** Порты с одним портом группы и счётчик его вызовов. */
+	/** The ports with the group's single port and a counter of its calls. */
 	ports: () => { ports: CheckPorts; calls: () => number };
-	/** Код находки, которую группа даёт на этом образце. */
+	/** The code of the finding the group gives on this sample. */
 	code: FindingCode;
 }
 
-// Record<RuleGroup, …>: имя группы без образца не компилируется.
+// Record<RuleGroup, …>: a group name without a sample does not compile.
 const SAMPLES: Record<RuleGroup, Sample> = {
 	peers: {
 		files: { 'pnpm-lock.yaml': 'lockfileVersion: x\n' },
@@ -52,7 +52,7 @@ const SAMPLES: Record<RuleGroup, Sample> = {
 };
 
 test.each(RULE_GROUPS)(
-	'%s: включена — находка группы пришла через checkRepo, порт вызван',
+	"%s: enabled: the group's finding came through checkRepo, the port was called",
 	(group) => {
 		const sample = SAMPLES[group];
 		const { ports, calls } = sample.ports();
@@ -65,21 +65,24 @@ test.each(RULE_GROUPS)(
 	},
 );
 
-test.each(RULE_GROUPS)('%s: выключена — порт не вызван, находок группы нет', (group) => {
-	const sample = SAMPLES[group];
-	const { ports, calls } = sample.ports();
-	const report = checkRepo(repoDir(sample.files), testCanon(), [], { ports, env: {} });
-	expect(report.findings.map((f) => f.code)).not.toContain(sample.code);
-	expect(calls()).toBe(0);
-});
+test.each(RULE_GROUPS)(
+	'%s: disabled: the port is not called, there are no findings of the group',
+	(group) => {
+		const sample = SAMPLES[group];
+		const { ports, calls } = sample.ports();
+		const report = checkRepo(repoDir(sample.files), testCanon(), [], { ports, env: {} });
+		expect(report.findings.map((f) => f.code)).not.toContain(sample.code);
+		expect(calls()).toBe(0);
+	},
+);
 
-// Тест пустой: его «утверждение» — то, что файл проходит `tsc --build`.
-test('имя группы без образца и без записи в таблице не компилируется', () => {
+// The test is empty: its "assertion" is that the file passes `tsc --build`.
+test('a group name without a sample and without an entry in the table does not compile', () => {
 	const { guardrails: _sample, ...twoSamples } = SAMPLES;
-	// @ts-expect-error — в образцах нет guardrails
+	// @ts-expect-error — the samples lack guardrails
 	const samples: Record<RuleGroup, Sample> = twoSamples;
 	const { guardrails: _module, ...twoModules } = RULE_GROUP_MODULES;
-	// @ts-expect-error — в таблице нет guardrails
+	// @ts-expect-error — the table lacks guardrails
 	const modules: Record<RuleGroup, RuleGroupModule<never>> = twoModules;
 	expect([Object.keys(samples), Object.keys(modules)]).toStrictEqual([
 		['peers', 'repo-rules'],
