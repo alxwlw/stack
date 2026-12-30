@@ -1,48 +1,25 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { beforeAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import { ROOT } from '../packages/engine/src/testkit.ts';
 import { cyrillicLines as findings } from '../packages/engine/src/testkit-language.ts';
-import { packedPaths, PRODUCT_DIRS } from '../packages/engine/src/testkit-pack.ts';
 
-// Language guard: what ships to the user (npm packages, reusable workflows, actions) and is read by them
-// (documents and all workflows of the repository) is written in English. A finding is `file:line`, there are no exceptions. What
-// ships in canon packages is checked by the canon's test.
+// Language guard: every file tracked by git is written in English, with no exceptions: code, tests, documents,
+// workflows and configs. A finding is `file:line`; a test that needs Cyrillic itself writes it as a `\u` escape.
 const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
 
-const filesUnder = (dir: string): string[] =>
-	readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true })
-		.filter((e) => e.isFile())
-		.map((e) => relative(ROOT, join(e.parentPath, e.name)));
-
-function guardedFiles(): string[] {
-	const packed = PRODUCT_DIRS.flatMap((pkg) =>
-		packedPaths(join(ROOT, 'packages', pkg)).map((p) => `packages/${pkg}/${p}`),
-	);
-	const workflows = filesUnder('.github/workflows').filter((f) => /\.ya?ml$/.test(f));
-	// A package README comes from `npm pack` too: no repeats.
-	const all = [
-		...packed,
-		...filesUnder('.github/actions'),
-		...workflows,
-		'README.md',
-		'GLOSSARY.md',
-		...filesUnder('docs').filter((f) => f.endsWith('.md')),
-		...PRODUCT_DIRS.map((pkg) => `packages/${pkg}/README.md`),
-	];
-	return [...new Set(all)];
-}
-
-// One `npm pack` per package, once per test file.
-let files: string[] = [];
-beforeAll(() => {
-	files = guardedFiles();
-}, 30_000);
+// `-z`: a name with a non-ASCII character arrives as it is, not quoted. The list comes from the index, so a file
+// deleted from disk and not yet committed is still in it: there is nothing to read, and it is skipped.
+const files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' })
+	.split('\0')
+	.filter((f) => f.length > 0);
+const onDisk = files.filter((f) => existsSync(join(ROOT, f)));
 
 // The list must not go silently empty: a file from each source, all workflows and actions.
-test('the guard sees the packages, the canon entry, actions, all workflows and documents', () => {
+test('the guard sees the packages, actions, all workflows, documents, tests and configs', () => {
 	for (const want of [
 		'packages/engine/src/main.ts',
 		'packages/engine/src/start.mjs',
@@ -67,8 +44,14 @@ test('the guard sees the packages, the canon entry, actions, all workflows and d
 		'README.md',
 		'GLOSSARY.md',
 		'docs/adr/0002-engine-knows-mechanisms-canon-knows-values.md',
+		'packages/engine/src/acme.test.ts',
+		'tests/language.test.ts',
+		'scripts/publish-guard.test.ts',
+		'renovate.json5',
+		'.prototools',
+		'packages/engine/CHANGELOG.md',
 	]) {
-		expect(files).toContain(want);
+		expect(onDisk).toContain(want);
 	}
 	expect(files.filter((f, i) => files.indexOf(f) !== i)).toStrictEqual([]);
 });
@@ -84,6 +67,6 @@ test('the guard finds Cyrillic in a line appended to a copy of a file and names 
 	]);
 });
 
-test('there is no Cyrillic in packages, workflows, actions and documents', () => {
-	expect(files.flatMap((file) => findings(file, read(file)))).toStrictEqual([]);
+test('no tracked file holds Cyrillic', () => {
+	expect(onDisk.flatMap((file) => findings(file, read(file)))).toStrictEqual([]);
 });
