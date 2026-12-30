@@ -109,7 +109,7 @@ test('a non-string engines.node (a number) is a finding, as before: compared as 
 	]);
 });
 
-// Package traversal order is not guaranteed: findings are looked up by code with .find, not by position.
+// Package walk order is not guaranteed: findings are looked up by code with .find, not by position.
 test('a broken package.json is an unreadable-file finding, the other packages are still checked', () => {
 	const result = found(
 		{

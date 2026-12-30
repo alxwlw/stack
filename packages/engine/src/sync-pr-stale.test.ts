@@ -203,7 +203,7 @@ describe('publishChanges: stale sync-PRs', () => {
 		);
 	});
 
-	test('the close failed: code 1, the reason and the PR are named, the own PR is already open', async () => {
+	test('the close failed: code 1, the reason and the PR are named, the PR of the run is already open', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		pushBranch(dir, 'stack/v1.12.0');

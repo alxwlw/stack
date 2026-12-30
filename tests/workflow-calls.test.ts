@@ -26,14 +26,14 @@ import {
 	WORKFLOWS,
 } from './testkit-calls.ts';
 
-// An own call of a reusable workflow or an own action must fit the contract of the target: otherwise the workflow fails at start.
-// The call table is built by walking files, not by a list in the test: a new `uses:` is checked automatically. Calls
-// of canon files are checked by the canon repository.
+// A call this repository makes to a reusable workflow or an action of its own must fit the contract of the target:
+// otherwise the workflow fails at start. The call table is built by walking files, not by a list in the test: a new
+// `uses:` is checked automatically. Calls of canon files are checked by the canon repository.
 const rootFiles = [...ownWorkflows().keys()];
 const rootCalls = ownCalls();
 const calls = rootCalls;
 
-test('the walk finds the own calls', () => {
+test("the walk finds the repository's own calls", () => {
 	const pairs = new Set(rootCalls.map((c) => `${c.from} → ${c.target}`));
 	const W = WORKFLOWS;
 	const action = (name: string) => `.github/actions/${name}/action.yml`;
@@ -53,7 +53,7 @@ test('the walk finds the own calls', () => {
 		`${W}renovate-self.yml → ${W}renovate.yml`,
 		`${W}sync.yml → ${action('setup')}`,
 	]);
-	// A floor: the calls of own actions from steps that exist: ci.yml 14, canon-publish.yml and canon-publish-registry.yml
+	// A floor: the calls of the repository's own actions from steps that exist: ci.yml 14, canon-publish.yml and canon-publish-registry.yml
 	// two each, canon-rollout, check, gates, publish, renovate-post-sync and sync one each. New ones only raise it.
 	expect(rootCalls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(24);
 });
@@ -74,7 +74,7 @@ test('a stack reusable workflow calls its own action by alxwlw/stack/…@v1: ./ 
 		declaresWorkflowCall((parseYaml(readFileSync(join(ROOT, f), 'utf8')) as Workflow).on),
 	);
 	expect(reusable.length).toBeGreaterThan(0);
-	// These three take the action from a checkout of their own commit, not from v1; tests/canon-workflows.test.ts keeps their steps. By
+	// These three take the action from a checkout of their own commit, not from v1; tests/canon-workflows.test.ts checks their steps. By
 	// name, not by the canon- prefix: a new file with `./.github/actions/…` does not become an exception.
 	const ownCheckout = ['canon-publish.yml', 'canon-publish-registry.yml', 'canon-rollout.yml'].map(
 		(f) => `${WORKFLOWS}${f}`,
@@ -87,11 +87,11 @@ test('a stack reusable workflow calls its own action by alxwlw/stack/…@v1: ./ 
 		expect({ from: c.from, ref: c.ref }).toEqual({ from: c.from, ref: 'v1' });
 });
 
-test('an own setup with registry without registry-token-var: the job carries the default variable of the action', () => {
+test("the repository's own setup with registry without registry-token-var: the job carries the default variable of the action", () => {
 	expectRegistryTokenEnv(calls);
 });
 
-test('registry wiring: the own setup in check.yml, sync.yml, gates.yml and renovate-post-sync.yml gets the registry input of the workflow itself', () => {
+test("registry wiring: the repository's own setup in check.yml, sync.yml, gates.yml and renovate-post-sync.yml gets the registry input of the workflow itself", () => {
 	for (const f of ['check.yml', 'sync.yml', 'gates.yml', 'renovate-post-sync.yml']) {
 		const wf = parseYaml(readFileSync(join(ROOT, WORKFLOWS, f), 'utf8')) as Workflow;
 		const withs = Object.values(wf.jobs ?? {}).flatMap((j) =>
@@ -330,7 +330,7 @@ describe('callsOf', () => {
 		expect(callsOf('f', text).map((c) => c.env)).toStrictEqual([{}]);
 	});
 
-	test('finds jobs.*.uses and steps.*.uses of the own repo of both kinds, skips third-party ones', () => {
+	test('finds jobs.*.uses and steps.*.uses of this repo of both kinds, skips third-party ones', () => {
 		const text = [
 			'jobs:',
 			'  a:',

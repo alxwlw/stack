@@ -71,7 +71,7 @@ const toolsOf = (out: ReturnType<typeof walkGuardrails<string>>) => parts(out).t
 describe('hadolint: run through the walk', () => {
 	const probes = { hadolint: BANNER };
 
-	test('the journal holds only own calls', () => {
+	test('the journal holds only its own calls', () => {
 		walk(
 			{
 				files: { Dockerfile: DOCKER, 'app/web.Dockerfile': DOCKER, 'notes.md': '# n\n' },

@@ -22,7 +22,7 @@ import { acmeSource, testSource } from './testkit-sources.ts';
 
 const ACME_MANIFEST_JSON = ACME_CANON.manifest as Record<string, unknown>;
 
-// The command function on stand-in ports: argv, flags, port wiring, printing and exit codes, without a process.
+// The command function on fake ports: argv, flags, port wiring, printing and exit codes, without a process.
 describe('runCommand', () => {
 	let restore: () => void;
 	beforeAll(() => {

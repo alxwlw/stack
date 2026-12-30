@@ -24,12 +24,12 @@ const SHAPE_N = 'output has an unexpected shape: notes';
 const json = (o: unknown) => JSON.stringify(o, null, 2);
 const ok = (code: number, o: unknown): RepoRulesRun => ({ code, out: json(o), err: '' });
 
-test('repoRulesPart: code 1 with a violation and a stale record is a report, extra fields are dropped', () => {
+test('repoRulesPart: code 1 with a violation and a stale entry is a report, extra fields are dropped', () => {
 	const run = ok(1, { violations: [{ ...V, extra: 1 }], stale: [S], notes: ['n'], more: true });
 	expect(repoRulesPart(run)).toStrictEqual({ violations: [V], stale: [S], notes: ['n'] });
 });
 
-test('repoRulesPart: code 1 with only a stale record is a report, not unavailable', () => {
+test('repoRulesPart: code 1 with only a stale entry is a report, not unavailable', () => {
 	expect(repoRulesPart(ok(1, { violations: [], stale: [S], notes: [] }))).toStrictEqual({
 		violations: [],
 		stale: [S],
@@ -115,22 +115,22 @@ test.each<[string, RepoRulesRun, string]>([
 	],
 	['an element of stale is null', ok(0, { violations: [], stale: [null], notes: [] }), SHAPE_S],
 	[
-		'the rule of a record is a number',
+		'the rule of an entry is a number',
 		ok(0, { violations: [], stale: [{ ...S, rule: 1 }], notes: [] }),
 		SHAPE_S,
 	],
 	[
-		'the path of a record is a number',
+		'the path of an entry is a number',
 		ok(0, { violations: [], stale: [{ ...S, path: 1 }], notes: [] }),
 		SHAPE_S,
 	],
 	[
-		'the baseline of a record is a string',
+		'the baseline of an entry is a string',
 		ok(0, { violations: [], stale: [{ ...S, baseline: '2' }], notes: [] }),
 		SHAPE_S,
 	],
 	[
-		'the actual of a record is a string',
+		'the actual of an entry is a string',
 		ok(0, { violations: [], stale: [{ ...S, actual: '1' }], notes: [] }),
 		SHAPE_S,
 	],

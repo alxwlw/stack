@@ -214,8 +214,8 @@ test('without RUNNER_TEMP the step fails and names the variable, nothing is expo
 	expect(r.exported).toStrictEqual({});
 });
 
-// The end-to-end test holds the main thing: pnpm reads the job file, not ~/.npmrc. It does not hold the filter of
-// foreign lines (the own line is last in the job file anyway): the exact-line-list test above does that.
+// The end-to-end test checks the main thing: pnpm reads the job file, not ~/.npmrc. It does not check the filter of
+// foreign lines (the line of this job is last in the job file anyway): the exact-line-list test above does that.
 test('pnpm sends the token of this job though the last line of the key in ~/.npmrc is a foreign one', async () => {
 	const seen: (string | null)[] = [];
 	const server = Bun.serve({
@@ -242,7 +242,7 @@ test('pnpm sends the token of this job though the last line of the key in ~/.npm
 	});
 	try {
 		const host = `127.0.0.1:${server.port}`;
-		// As on a runner after sync: the own line is already there, a foreign one is appended after it.
+		// As on a runner after sync: the line of this job is already there, a foreign one is appended after it.
 		const j = job(`//${host}/:_authToken=\${GOOD}\n//${host}/:_authToken=\${STALE}\n`);
 		const r = runTokenStep(j, { REGISTRY: host, TOKEN_VAR: 'GOOD' });
 		expect(r.status).toBe(0);

@@ -48,7 +48,7 @@ test('without an entry sync adds @test/stack@1.10.0', () => {
 	expect(out).not.toContain('oxlint@');
 });
 
-test('an own entry with other versions is replaced by one current entry', () => {
+test('an entry of an own package with other versions is replaced by one current entry', () => {
 	const out = rendered(ws(`${AGE}minimumReleaseAgeExclude:\n  - '@test/stack@1.8.0 || 1.9.2'\n`));
 	expect(list(out)).toEqual(['@test/stack@1.10.0']);
 });
@@ -71,7 +71,7 @@ test('foreign entries, their order and comments are left alone', () => {
 	expect(out).toContain('# temporary — ü');
 });
 
-// The text of the file differs only in the own entry: neighbours, order, quotes, comments
+// The text of the file differs only in the entry of the own package: neighbours, order, quotes, comments
 // (the one on the entry's own line too) and everything after the list stay.
 const around = (own: string): string =>
 	ws(
@@ -82,7 +82,7 @@ const around = (own: string): string =>
 test.each([
 	["'@test/stack@1.8.0 || 1.9.2'", "'@test/stack@1.10.0'"],
 	['"@test/stack@1.8.0 || 1.9.2"', '"@test/stack@1.10.0"'],
-])('the text of the file differs only in the own entry (%s)', (before, after) => {
+])('the text of the file differs only in the entry of the own package (%s)', (before, after) => {
 	expect(rendered(around(before))).toBe(around(after));
 });
 
@@ -94,7 +94,7 @@ test.each([
 	['a version pattern', '@test/stack@1.x'],
 	['nothing after @', '@test/stack@'],
 ])(
-	'an own entry that does not cover the version (%s) becomes one current entry',
+	'an entry of an own package that does not cover the version (%s) becomes one current entry',
 	(_name, entry) => {
 		const text = ws(`${AGE}${KEY}:\n  - '${entry}'\n`);
 		expect(drift(text)).toHaveLength(1);
@@ -108,7 +108,7 @@ test('a commented-out entry is not an entry: the comment stays, the new one goes
 	expect(out).toContain("# - '@test/stack@1.6.0'");
 });
 
-test('an own entry held by an exception does not change', () => {
+test('an entry of an own package held by an exception does not change', () => {
 	const text = ws(`${AGE}${KEY}:\n  - '@test/stack@1.8.0 || 1.9.2'\n`);
 	const held = [{ catalog: 'dev', name: '@test/stack', reason: 'held' }];
 	expect(rendered(text, canon, held)).toBe(text);
@@ -181,7 +181,7 @@ const canon2 = testCanon({
 const ws2 = (extra: string) =>
 	`packages:\n  - packages/*\n\ncatalogs:\n  dev:\n    '@test/stack': 1.10.0\n    '@test/other': 2.0.0\n    oxlint: 1.90.0\n${extra}`;
 
-test('several packages: the own entry is replaced in place, the new one goes to the end', () => {
+test('several packages: the existing entry is replaced in place, the new one goes to the end', () => {
 	const out = rendered(
 		ws2(`${AGE}minimumReleaseAgeExclude:\n  - foo\n  - '@test/stack@1.0.0'\n`),
 		canon2,
@@ -261,7 +261,7 @@ test.each(STATES)(
 	},
 );
 
-test('an own entry with another version gives yaml-set at its index, the other packages give yaml-append', () => {
+test('an entry of an own package with another version gives yaml-set at its index, the other packages give yaml-append', () => {
 	expect(changes(ws3(OWN_ENTRY))).toEqual([
 		{
 			kind: 'yaml-set',
@@ -320,7 +320,7 @@ test.each<[Name, string[]]>([
 	['@test/stack', ['foo', '@test/stack@1.0.0', OWN['@test/other'], OWN['@test/third']]],
 	['@test/other', ['foo', '@test/stack@1.10.0', OWN['@test/third']]],
 	['@test/third', ['foo', '@test/stack@1.10.0', OWN['@test/other']]],
-])('replacement of the own entry and additions, held: %s', (name, expected) => {
+])('replacement of the existing entry and additions, held: %s', (name, expected) => {
 	expect(list(rendered(ws3(OWN_ENTRY), canon3, hold(name)))).toEqual(expected);
 });
 

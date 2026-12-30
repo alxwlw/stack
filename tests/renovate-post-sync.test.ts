@@ -348,7 +348,7 @@ describe('jobs of the reusable workflow', () => {
 });
 
 describe('the hook step', () => {
-	// pnpm is a stand-in: it writes its arguments to calls and exits with code PNPM_CODE.
+	// pnpm is a fake: it writes its arguments to calls and exits with code PNPM_CODE.
 	function run(packageJson: string, code = 0, command = 'stack') {
 		const dir = temp();
 		writeFileSync(join(dir, 'package.json'), packageJson);

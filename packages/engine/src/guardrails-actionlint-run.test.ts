@@ -24,7 +24,7 @@ import {
 afterAll(cleanMade);
 
 const TOOLS = [actionlintTool, shellcheckTool];
-// Probe outputs that the records parse: version 1.2.3, as in the `walk` pins.
+// Probe outputs that the entries parse: version 1.2.3, as in the `walk` pins.
 const PROBES = {
 	actionlint: '1.2.3\ninstalled by downloading from release page\n',
 	shellcheck: 'ShellCheck - shell script analysis tool\nversion: 1.2.3\nlicense: GPL\n',
@@ -43,7 +43,7 @@ const alRun = (set: string[], shellcheck: string | undefined = '/bin/shellcheck'
 const scRun = (set: string[]): string => rowKey('/bin/shellcheck', shellcheckArgv(set));
 
 describe('actionlint: run through the walk, with the shellcheck companion', () => {
-	test('the log holds only its own calls and the companion; shellcheck is not run, its part is skipped', () => {
+	test('the journal holds only its own calls and the companion; shellcheck is not run, its part is skipped', () => {
 		walk(
 			{
 				files: { [WF]: 'on: push\n' },
@@ -436,7 +436,7 @@ describe('real actionlint', () => {
 	);
 
 	test(
-		'SHELLCHECK_OPTS of the run does not mute findings: the entry adjustment strips the variable',
+		'SHELLCHECK_OPTS of the run does not silence findings: the entry adjustment strips the variable',
 		() => {
 			// -S error would hide the SC2128 warning if the variable reached the shellcheck inside actionlint.
 			const { part } = lint({ [A]: WORKFLOW }, { env: { SHELLCHECK_OPTS: '-S error' } });

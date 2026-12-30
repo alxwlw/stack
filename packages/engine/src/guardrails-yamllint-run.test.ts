@@ -38,7 +38,7 @@ describe('yamllint: run through the walk', () => {
 	// A uv banner that differs from YAMLLINT_VERSION: the note version cannot come from the probe.
 	const probes = { uv: 'uv 1.2.3 (x86_64-unknown-linux-gnu)\n' };
 
-	test('the journal holds only own calls', () => {
+	test('the journal holds only its own calls', () => {
 		let cwd: string | undefined;
 		walk(
 			{

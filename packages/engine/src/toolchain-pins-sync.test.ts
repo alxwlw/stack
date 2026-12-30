@@ -87,7 +87,7 @@ test('a lagging .prototools: one sync moves both it and the Dockerfile, the seco
 	expect(syncRepo(dir, withPrototools, []).applied).toStrictEqual([]);
 });
 
-test('a held .prototools: the Dockerfile follows the own pins of the file', () => {
+test('a held .prototools: the Dockerfile follows the pins of the file itself', () => {
 	const own = 'node = "24.11.0"\npnpm = "12.21.0"\n';
 	const dir = repoDir({ '.prototools': own, Dockerfile: 'FROM node:26-slim\n' });
 	const { applied, held } = syncRepo(dir, withPrototools, [HOLD]);

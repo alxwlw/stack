@@ -44,7 +44,7 @@ test('one sync writes the key and the entries of the own packages, a second chec
 	expect(syncRepo(dir, canon, []).applied).toStrictEqual([]);
 });
 
-test('the list is already there: foreign entries and comments stay, the own entry is brought up to date, the key is written', () => {
+test('the list is already there: foreign entries and comments stay, the entry of the own package is brought up to date, the key is written', () => {
 	const text = `${TEXT}minimumReleaseAgeExclude:\n  - foo@1.0.0 # why\n  # note\n  - '@test/stack@1.8.0 || 1.9.2'\n`;
 	expect(rendered(text)).toBe(
 		`${TEXT}minimumReleaseAgeExclude:\n  - foo@1.0.0 # why\n  # note\n  - '@test/stack@1.10.0'\n  - '@test/other@2.0.0'\nminimumReleaseAge: 1440\n`,

@@ -1,6 +1,6 @@
 // Checks a call of a reusable workflow or action against the contract of the target: inputs and secrets (callProblems) and
-// permissions (excess). One for the own workflows, the owner canon and the repository that `stack-engine create` writes. The
-// own workflows of the repository and the calls in them are here too.
+// permissions (excess). One for this repository's own workflows, the owner canon and the repository that
+// `stack-engine create` writes. The repository's own workflows and the calls in them are here too.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -63,7 +63,7 @@ export type Workflow = {
 };
 
 const USES = /^(?:alxwlw\/stack\/|\.\/)\.github\/workflows\/([\w.-]+\.yml)(?:@(.+))?$/;
-// `.canon-engine/` is the engine checkout in the shared canon workflows (canon-workflows.test.ts keeps their steps), `.product/`
+// `.canon-engine/` is the engine checkout in the shared canon workflows (canon-workflows.test.ts checks their steps), `.product/`
 // is the checkout of this repository in the canon-contract job (ci-contract.test.ts).
 export const ACTION_USES =
 	/^(?:alxwlw\/stack\/|\.\/(?:\.(?:canon-engine|product)\/)?)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
@@ -232,7 +232,7 @@ export function groupOf(concurrency: unknown): string[] {
 	return [];
 }
 
-// Jobs with `uses:` of an own reusable workflow: the permission ceiling and the concurrency groups of the caller.
+// Jobs with `uses:` of a reusable workflow of this repository: the permission ceiling and the concurrency groups of the caller.
 export function ceilingCallsOf(from: string, text: string): CeilingCall[] {
 	const wf = parseYaml(text) as Workflow;
 	return Object.entries(wf.jobs ?? {}).flatMap(([job, j]) => {
@@ -251,8 +251,9 @@ export function ceilingCallsOf(from: string, text: string): CeilingCall[] {
 	});
 }
 
-// A call of the own setup with registry but no registry-token-var reads the token from the default variable of the action: the job
-// must carry it. The calls are passed by the workflow-calls test; canon files are checked by the canon repository.
+// A call of the setup action of this repository with registry but no registry-token-var reads the token from the default
+// variable of the action: the job must carry it. The calls are passed by the workflow-calls test; canon files are
+// checked by the canon repository.
 export function expectRegistryTokenEnv(calls: readonly Call[]): void {
 	const action = parseYaml(readFileSync(join(ROOT, `${ACTIONS}setup/action.yml`), 'utf8')) as {
 		runs?: { steps?: { env?: Record<string, unknown> }[] };

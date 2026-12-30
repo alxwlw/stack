@@ -216,7 +216,7 @@ test.each(["mkdtempSync(join(root, 'stack-gitleaks-'))", 'guardrails'])(
 );
 
 // The fake port of the group is only `fakeGuardrailRunner` of testkit. The guard looks for two signs of a local port:
-// the name of the former helper and the table key `[cmd, ...argv].join(' ')`; a log entry key is `keyOf` / `rowKey`
+// the name of the former helper and the table key `[cmd, ...argv].join(' ')`; a journal entry key is `keyOf` / `rowKey`
 // of testkit-walk. It does not see other ways to build a key (template, concatenation).
 const FAKE_PORT =
 	/\bfake[P]ort\b|\[\s*[\w.]+\s*,\s*\.\.\.\s*[\w.]+\s*\]\s*\.join\(\s*['"] ['"]\s*\)/;

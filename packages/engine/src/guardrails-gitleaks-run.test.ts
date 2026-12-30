@@ -57,7 +57,7 @@ const copyFailure = {
 };
 
 describe('gitleaks: run through the walk, files', () => {
-	test('the journal holds only own calls; the commit step is skipped on a local run', () => {
+	test('the journal holds only its own calls; the commit step is skipped on a local run', () => {
 		walk(
 			{
 				files: sources('README.txt'),

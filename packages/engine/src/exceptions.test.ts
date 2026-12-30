@@ -224,7 +224,7 @@ test('nothing holds stale-exception: the finding stays and the exception goes st
 	expect(r.stale.map((f) => f.target)).toEqual(['.prototools']);
 });
 
-// Each row is one form of the record: is it valid. "Yes" and "no" stand side by side, so the rule
+// Each row is one form of the entry: is it valid. "Yes" and "no" stand side by side, so the rule
 // cannot be met by accepting everything or rejecting everything.
 const shapeTable: [string, unknown, boolean][] = [
 	['file with a reason is valid', { file: '.editorconfig', reason: 'r' }, true],
@@ -238,15 +238,15 @@ const shapeTable: [string, unknown, boolean][] = [
 	['an extra key is invalid', { file: 'a', reason: 'r', note: 'x' }, false],
 	['a numeric reason is invalid', { file: 'a', reason: 5 }, false],
 	['an empty string reason is invalid', { file: 'a', reason: '' }, false],
-	['a string instead of a record is invalid', 'file', false],
-	['an array instead of a record is invalid', [], false],
+	['a string instead of an entry is invalid', 'file', false],
+	['an array instead of an entry is invalid', [], false],
 ];
 
 test.each(shapeTable)('exception shape: %s', (_name, raw, ok) => {
 	expect(exceptionProblem(raw) === undefined).toBe(ok);
 });
 
-test('record problem texts: not an object, unknown key, reason, shape, in this order', () => {
+test('entry problem texts: not an object, unknown key, reason, shape, in this order', () => {
 	expect(exceptionProblem(null)).toBe('exception must be an object: null');
 	expect(exceptionProblem('file')).toBe('exception must be an object: "file"');
 	expect(exceptionProblem(['a'])).toBe('exception must be an object: ["a"]');

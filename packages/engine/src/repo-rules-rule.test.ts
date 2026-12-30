@@ -10,7 +10,7 @@ const EMPTY = { violations: [], stale: [], notes: [] };
 const HINT =
 	'repo-rules diff: intended? add a commit trailer "Tests-Removed: <reason>" in the range';
 
-test('checkRepoRules: violations and stale records of check, then a violation of diff', () => {
+test('checkRepoRules: violations and stale entries of check, then a violation of diff', () => {
 	const outcome: RepoRulesOutcome = {
 		check: {
 			violations: [{ rule: 'max-lines', path: 'src/a.ts', line: 801, message: '812 lines' }],

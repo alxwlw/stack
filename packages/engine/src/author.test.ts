@@ -299,7 +299,7 @@ describe('commands on a repository tree', () => {
 
 	const repo = () => tree({ 'packages/lib/package.json': { name: '@acme/lib', version: '1.0.0' } });
 
-	test('check-tag: the own version gives code 0, another code 1', async () => {
+	test('check-tag: the version of the package gives code 0, another code 1', async () => {
 		const root = repo();
 		expect(await run(['check-tag', 'v1.0.0'], root)).toStrictEqual({ code: 0, out: '', err: '' });
 		expect(await run(['check-tag', 'v2.0.0'], root)).toStrictEqual({
@@ -399,7 +399,7 @@ describe('canon package', () => {
 const pkg = { dir: 'a', name: '@acme/a', version: '1.0.0', published: true, needs: [] };
 
 describe('package registry', () => {
-	test('publishArgs: npm gets provenance and public, an own registry neither', () => {
+	test('publishArgs: npm gets provenance and public, a registry of its own neither', () => {
 		expect(publishArgs(pkg)).toStrictEqual(['publish', '--provenance', '--access', 'public']);
 		expect(publishArgs({ ...pkg, registry: 'https://r.example' })).toStrictEqual(['publish']);
 	});
@@ -452,9 +452,9 @@ describe('package registry', () => {
 	});
 });
 
-// The whole publish against an own registry on loopback: npm is fake and only writes argv, the registry shows the
+// The whole publish against a registry of its own on loopback: npm is fake and only writes argv, the registry shows the
 // version after its call. A foreign request to the port (not under /own/) gets 404 and is not recorded.
-describe('publish to an own registry', () => {
+describe('publish to a registry of its own', () => {
 	let status = 200;
 	let log = '';
 	const asked: string[] = [];

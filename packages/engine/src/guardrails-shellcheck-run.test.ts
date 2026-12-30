@@ -32,7 +32,7 @@ const toolsOf = (out: Parameters<typeof parts>[0]) => parts(out).tools;
 const CLEAN = [{ name: 'shellcheck', part: { version: '1.2.3', files: 1, violations: [] } }];
 
 describe('shellcheck: run through the walk', () => {
-	test('the journal holds only own calls; the launch is in the root, the finding is parsed', () => {
+	test('the journal holds only its own calls; the launch is in the root, the finding is parsed', () => {
 		walk(
 			{
 				files: { 'a.sh': 'echo $x\n', 'notes.md': '# n\n' },

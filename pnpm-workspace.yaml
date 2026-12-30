@@ -1,7 +1,7 @@
 packages:
   - packages/*
 
-# Packages of the repository depend on each other at an exact version: without this setting pnpm takes them from the registry, which fails on a release branch. The links themselves are kept by "release consistency" in tests/release.test.ts.
+# Packages of the repository depend on each other at an exact version: without this setting pnpm takes them from the registry, which fails on a release branch. The links themselves are checked by "release consistency" in tests/release.test.ts.
 linkWorkspacePackages: true
 
 catalogs:

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { BARE, gitRepo, isolateGitConfig, repoDir, runStack } from './testkit.ts';
 import { ACME_CANON } from './testkit-acme.ts';
 
-// Commands on a directory: the command function on stand-in ports, real code writes the files. The environment
+// Commands on a directory: the command function on fake ports, real code writes the files. The environment
 // is only what the test passed; no cli.mjs process runs (the end-to-end set is cli.test.ts).
 const TOKEN_ENV = { GH_TOKEN: 'secret-token', STACK_APP_SLUG: 'acme-bot' };
 const WEB_REPO = { ...BARE, '.acme.jsonc': '{ "profile": "web" }' };
@@ -36,7 +36,7 @@ test('sync-pr --base without a value: code 2, the parseArgs message, files untou
 	expect(readdirSync(dir)).toEqual(['.acme.jsonc']);
 });
 
-describe('sync-pr on stand-in ports', () => {
+describe('sync-pr on fake ports', () => {
 	let restore: () => void;
 	beforeAll(() => {
 		restore = isolateGitConfig();
@@ -52,7 +52,7 @@ describe('sync-pr on stand-in ports', () => {
 
 	test('proto not found: code 127 in the step message', async () => {
 		// The process port answers 127 to `proto install`; the line "sync-pr: proto: …" is the adapter's job,
-		// sync-pr-port.test.ts holds it ("a command not on PATH").
+		// sync-pr-port.test.ts checks it ("a command not on PATH").
 		const r = await runStack(['sync-pr', '--no-install'], repoDir(WEB_REPO), {
 			env: TOKEN_ENV,
 			ports: { run: (cmd) => (cmd === 'proto' ? 127 : 0) },
@@ -167,7 +167,7 @@ test('init with an unknown --with: code 2, no file created', async () => {
 	expect(existsSync(join(dir, '.acme.jsonc'))).toBe(false);
 });
 
-describe('peers-baseline on stand-in ports', () => {
+describe('peers-baseline on fake ports', () => {
 	test('peers-baseline without .acme.jsonc: code 2 with the acme init hint', async () => {
 		const r = await runStack(['peers-baseline'], repoDir(BARE), { canon: ACME_CANON });
 		expect(r.code).toBe(2);

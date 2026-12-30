@@ -181,7 +181,7 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 	'testkit.test.ts': ["join(import.meta.dir, 'testkit.ts')"],
 	// The CLI test reads the neighbouring repo-rules package, not the canon.
 	'cli.test.ts': ["join(import.meta.dir, '../../repo-rules/src/cli.mjs')"],
-	// The stand-in canon "acme" writes an entry that calls the engine's start.mjs by an absolute path.
+	// The fake canon "acme" writes an entry that calls the engine's start.mjs by an absolute path.
 	'testkit-acme.ts': [
 		"join(import.meta.dir, 'start.mjs')",
 		"new URL('..', import.meta.url)",

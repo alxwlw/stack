@@ -12,7 +12,7 @@ import { BARE, fakeBin, gitRepo, isolateGitConfig, repoDir, spawnIn } from './te
 import { ACME_CANON, ACME_ENTRY, runAcme } from './testkit-acme.ts';
 import { ACME_SETTINGS } from './testkit-sources.ts';
 
-test('entry: argv reaches the command function, the code returns, channels do not cross, on a stand-in canon', () => {
+test('entry: argv reaches the command function, the code returns, channels do not cross, on a fake canon', () => {
 	const dir = repoDir(BARE);
 	const usage = runAcme(['sync', '--bogus', '--repo', dir], dir);
 	expect({ code: usage.code, out: usage.out }).toStrictEqual({ code: 2, out: '' });

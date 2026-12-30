@@ -128,7 +128,7 @@ test('create-if-absent with satisfiedBy: nothing exists, dest is seeded', () => 
 	expect(planRepo(repo, seedWithAlternatives)).toEqual([]);
 });
 
-// satisfiedBy belongs to seeding: in a verbatim record the canon owns the content, and an existing
+// satisfiedBy belongs to seeding: in a verbatim entry the canon owns the content, and an existing
 // "alternative" path must not switch off the sync of dest.
 test('verbatim with satisfiedBy: an existing satisfiedBy path does not cancel the dest plan', () => {
 	const verbatimWithAlternatives = testCanon({

@@ -273,7 +273,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 
 	test('product calls: the list is exact, inputs and secrets within the contract, caller permissions not narrower', () => {
 		const calls = workflows.flatMap((path) => callsOf(path, text(path)));
-		// Without a ref it is the own ci.yml from publish.yml.
+		// Without a ref it is the repository's own ci.yml, called from publish.yml.
 		const ours = calls.filter((c) => c.ref !== null);
 		expect(ours.map((c) => [c.from, c.target])).toStrictEqual([
 			['.github/workflows/ci.yml', '.github/actions/setup/action.yml'],
@@ -541,7 +541,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			expect(readme).toContain(add);
 			const before = readme.slice(readme.indexOf('Connect a repository'), readme.indexOf(add));
 			expect(before).toContain('pnpm 10.12.1 or later');
-			// pnpm does not install a fresh release: because of an own rule of the repository or the move from pnpm 10 to the canon pin.
+			// pnpm does not install a fresh release: because of the repository's own rule or the move from pnpm 10 to the canon pin.
 			const words = before.replaceAll('\n', ' ');
 			expect(words).toContain('sets `minimumReleaseAge`, or it is still on pnpm 10,');
 			expect(words).toContain("add `'@acme/canon'` to `minimumReleaseAgeExclude`");

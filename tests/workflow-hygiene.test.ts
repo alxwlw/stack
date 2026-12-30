@@ -4,7 +4,7 @@ import { PR_CANCEL_CONCURRENCY as EXPECTED } from '../packages/engine/src/testki
 import { checkWorkflowHygiene } from '../packages/engine/src/workflow-hygiene.ts';
 import { excess, ownWorkflow as ownWf, ownWorkflows, permissionRequests } from './testkit-calls.ts';
 
-// Hygiene of the own workflows (permissions, concurrency, timeout-minutes) and permissions of reusable workflows. Callee
+// Hygiene of the repository's own workflows (permissions, concurrency, timeout-minutes) and permissions of reusable workflows. Callee
 // permissions against caller permissions are in workflow-calls.test.ts.
 
 const own = ownWorkflows();

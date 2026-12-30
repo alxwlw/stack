@@ -55,7 +55,7 @@ describe('markdownlint-cli2: run through the walk', () => {
 		'local.md': 'x\n',
 	};
 
-	test('the journal holds only own calls: the file list and the runner in the copy', () => {
+	test('the journal holds only its own calls: the file list and the runner in the copy', () => {
 		let cwd: string | undefined;
 		walk(
 			{

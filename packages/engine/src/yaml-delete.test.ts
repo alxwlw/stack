@@ -150,7 +150,7 @@ test.each<[string, string[], string, string]>([
 		lines('catalog:', '  a: 1', '  # ---- react ----', '', '  c: 3'),
 	],
 	[
-		'a header without the own comment of an entry stays',
+		'a header above an entry without a comment of its own stays',
 		['catalog.b'],
 		lines('catalog:', '  a: 1', '  # ---- react ----', '', '  b: 2', '  c: 3'),
 		lines('catalog:', '  a: 1', '  # ---- react ----', '', '  c: 3'),

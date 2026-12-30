@@ -354,7 +354,7 @@ const RED: Red[] = [
 	['runInCI false', { a: { ...ALL, test: false } }, {}, [skipped('test')]],
 	['noop without script and deps', { a: { ...ALL, test: NOOP } }, {}, [missing('test')]],
 	[
-		'noop with os of the own system',
+		'noop with os of this system',
 		{ a: { ...ALL, test: { command: 'noop', options: { os: [OWN_OS] } } } },
 		{},
 		[missing('test')],
@@ -607,7 +607,7 @@ describe('on the real moon', () => {
 		temp.push(repo.dir, repo.remote);
 		return repo;
 	};
-	// The environment of a PR job: the own CI and MOON_* environment is removed from it.
+	// The environment of a PR job: the CI and MOON_* environment of the test run is removed from it.
 	const prEnv = (): NodeJS.ProcessEnv => ({
 		...Object.fromEntries(
 			Object.entries(process.env).filter(([k]) => !/^(CI|GITHUB_\w+|RUNNER_\w+|MOON_\w+)$/.test(k)),
