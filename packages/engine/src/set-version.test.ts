@@ -1,6 +1,6 @@
-// setVersion и checkTag на временном дереве из трёх пакетов: engine зависит от rules, пакет канона canon — от обоих.
-// Команды stack-engine version и sync-version — процессом: им важны cwd и коды выхода. Версия в записи каталога,
-// чужие записи того же scope и check-tag с кодами выхода — ещё и в author.test.ts.
+// setVersion and checkTag on a temporary tree of three packages: engine depends on rules, the canon package canon on both.
+// The stack-engine version and sync-version commands run as a process: cwd and exit codes matter to them. The version
+// in a catalog entry, foreign entries of the same scope and check-tag with its exit codes are also in author.test.ts.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -59,11 +59,11 @@ function thrown(fn: () => void): string {
 	} catch (e) {
 		return (e as Error).message;
 	}
-	return 'не бросил';
+	return 'did not throw';
 }
 
 describe('setVersion', () => {
-	test('двигает зависимости между пакетами дерева, чужие не трогает', () => {
+	test('moves dependencies between the packages of the tree and leaves foreign ones alone', () => {
 		const root = tree();
 		setVersion(root, '1.2.3');
 		const deps = manifest(root, 'engine').dependencies ?? {};
@@ -75,8 +75,8 @@ describe('setVersion', () => {
 		});
 	});
 
-	test('двигает зависимость в каждом из DEP_FIELDS', () => {
-		// Литерал, не DEP_FIELDS: иначе мутант в списке сузит и тест.
+	test('moves a dependency in each of DEP_FIELDS', () => {
+		// A literal, not DEP_FIELDS: otherwise a mutant in the list would narrow the test too.
 		const FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 		const root = tree();
 		const spec = { '@acme/engine': '0.0.1', other: '0.0.1' };
@@ -90,7 +90,7 @@ describe('setVersion', () => {
 		}
 	});
 
-	test('все пакеты одной версией, зависимости между ними — той же', () => {
+	test('gives every package one version and the dependencies between them the same', () => {
 		const root = tree();
 		setVersion(root, '1.2.3');
 		expect(versions(root)).toStrictEqual(['1.2.3', '1.2.3', '1.2.3']);
@@ -101,7 +101,7 @@ describe('setVersion', () => {
 		expect(manifest(root, 'engine').dependencies?.['@acme/rules']).toBe('1.2.3');
 	});
 
-	test('отвергает версию не по semver, не трогая файлы', () => {
+	test('rejects a version that is not semver without touching the files', () => {
 		const root = tree();
 		const before = contents(root);
 		expect(thrown(() => setVersion(root, 'v1.2'))).toBe('version is not semver: "v1.2"');
@@ -116,7 +116,7 @@ describe('checkTag', () => {
 		return root;
 	};
 
-	test('отставший пакет — ошибка с его именем и версиями всех пакетов', () => {
+	test('a package left behind is an error with its name and the versions of all packages', () => {
 		const root = at('1.8.0');
 		patch(root, 'engine', { version: '1.7.0' });
 		expect(thrown(() => checkTag(root, 'v1.8.0'))).toBe(
@@ -124,21 +124,21 @@ describe('checkTag', () => {
 		);
 	});
 
-	test('prerelease совпал с тегом — не бросает', () => {
+	test('a prerelease that matches the tag does not throw', () => {
 		const root = at('1.8.0-rc.1');
-		expect(thrown(() => checkTag(root, 'v1.8.0-rc.1'))).toBe('не бросил');
+		expect(thrown(() => checkTag(root, 'v1.8.0-rc.1'))).toBe('did not throw');
 	});
 
-	test('плавающий тег v1 — не тег версии', () => {
+	test('the floating tag v1 is not a version tag', () => {
 		const root = at('1.8.0');
 		expect(thrown(() => checkTag(root, 'v1'))).toBe('not a version tag: "v1"');
 	});
 });
 
-describe('команды на дереве из cwd', () => {
+describe('commands on the tree of cwd', () => {
 	const run = (cwd: string, ...args: string[]) => Bun.spawnSync(['bun', BIN, ...args], { cwd });
 
-	test('sync-version отказывает, когда версии пакетов расходятся', () => {
+	test('sync-version refuses when the package versions differ', () => {
 		const root = tree();
 		patch(root, 'engine', { version: '0.0.1' });
 		const before = contents(root);
@@ -148,7 +148,7 @@ describe('команды на дереве из cwd', () => {
 		expect(contents(root)).toStrictEqual(before);
 	});
 
-	test('version пишет в дерево из cwd, а не в репозиторий', () => {
+	test('version writes into the tree of cwd, not into the repository', () => {
 		const root = tree();
 		const own = join(ROOT, 'packages', 'engine', 'package.json');
 		const before = readFileSync(own, 'utf8');

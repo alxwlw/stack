@@ -12,7 +12,7 @@ import { runStep } from '../packages/engine/src/testkit-step.ts';
 
 type Step = { name?: string; run?: string };
 
-// Шаг setup, чей run пишет *_BIN в GITHUB_ENV.
+// The setup step whose run writes *_BIN to GITHUB_ENV.
 function binsStep(): Step & { run: string } {
 	const action = parseYaml(
 		readFileSync(join(ROOT, '.github/actions/setup/action.yml'), 'utf8'),
@@ -24,18 +24,18 @@ function binsStep(): Step & { run: string } {
 	return step;
 }
 
-describe('setup: пути к бинарникам guardrails', () => {
+describe('setup: paths to the guardrails binaries', () => {
 	const tmp: string[] = [];
 	afterAll(() => {
 		for (const d of tmp) rmSync(d, { recursive: true, force: true });
 	});
 
-	test('список цикла равен инструментам группы guardrails, которые ставит proto', () => {
+	test('the loop list equals the tools of the guardrails group that proto installs', () => {
 		const m = /for tool in ([a-z ]+); do/.exec(binsStep().run);
 		expect(m?.[1]?.trim().split(/\s+/)).toEqual([...PROTO_GUARDRAIL_TOOLS]);
 	});
 
-	test('run экспортирует *_BIN только для инструментов из .prototools', () => {
+	test('run exports *_BIN only for the tools from .prototools', () => {
 		const dir = mkdtempSync(join(tmpdir(), 'stack-bins-'));
 		tmp.push(dir);
 		const stub = join(dir, 'stub');

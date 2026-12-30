@@ -6,7 +6,7 @@ import { afterAll, expect, test } from 'bun:test';
 
 import { spawnRunner } from './guardrails-port.ts';
 
-// Окружение, которое тест передаёт запуску: адаптер не знает инструментов и отдаёт его как есть.
+// The environment the test gives the launch: the adapter knows no tools and passes it on as is.
 const ENV = {
 	PATH: process.env.PATH ?? '/usr/bin:/bin',
 	HADOLINT_IGNORE: 'DL3000',
@@ -28,7 +28,7 @@ afterAll(() => {
 	for (const d of dirs) rmSync(d, { recursive: true, force: true });
 });
 
-test('cwd по умолчанию — корень, cwd вызова важнее', () => {
+test('cwd defaults to the root, the call cwd wins', () => {
 	const root = dir();
 	const other = dir();
 	const run = spawnRunner(root);
@@ -36,7 +36,7 @@ test('cwd по умолчанию — корень, cwd вызова важне�
 	expect(run('sh', ['-c', 'pwd -P'], other, ENV).out).toBe(`${realpathSync(other)}\n`);
 });
 
-test('окружение доходит до процесса как дано', () => {
+test('the environment reaches the process as given', () => {
 	const r = spawnRunner(dir())('env', ['-0'], undefined, ENV);
 	expect(r.code).toBe(0);
 	const seen: Record<string, string> = {};
@@ -47,7 +47,7 @@ test('окружение доходит до процесса как дано', 
 	expect(seen).toStrictEqual(ENV);
 });
 
-test('не запустился — -1 и причина в stderr', () => {
+test('a failure to start gives -1 and the reason in stderr', () => {
 	const r = spawnRunner(dir())('no-such-cmd-guardrails', [], undefined, ENV);
 	expect(r.code).toBe(-1);
 	expect(r.out).toBe('');

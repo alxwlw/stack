@@ -26,10 +26,10 @@ type Action = {
 };
 const action = (): Action => parseYaml(readFileSync(join(DIR, 'action.yml'), 'utf8')) as Action;
 
-// Настоящий бинарь, а не шим proto: окружение шагов ниже собрано с нуля, и шиму его не хватит.
+// The real binary, not the proto shim: the step environment below is built from scratch, and the shim would not have enough.
 const NODE = spawnSync('node', ['-p', 'process.execPath'], { encoding: 'utf8' }).stdout.trim();
 
-// Подставной docker: пишет каждый вызов в журнал аргумент за аргументом и отвечает по FAKE_*.
+// A fake docker: writes every call to the journal argument by argument and answers by FAKE_*.
 const DOCKER = `
 { printf '[%s]' "$@"; echo; } >> "$FAKE_JOURNAL"
 case "$1 $*" in
@@ -40,12 +40,12 @@ container\\ *NetworkSettings*)
 	echo "$FAKE_NETWORKS" ;;
 container\\ *State*) echo "$FAKE_STATE" ;;
 run\\ *)
-	# «Демон»: create принят и доделывается, даже если CLI убьют.
+	# The "daemon": create is accepted and gets finished even if the CLI is killed.
 	if [ -n "$FAKE_RUN_DAEMON" ]; then
 		( sleep 3; : > "$FAKE_CREATED" ) </dev/null >/dev/null 2>&1 &
 		exec sleep 5
 	fi
-	# Долгое скачивание: маркер — это контейнер, созданный уже после него.
+	# A long pull: the marker is the container, created only after it.
 	[ -z "$FAKE_RUN_SLEEP" ] || { sleep "$FAKE_RUN_SLEEP"; : > "$FAKE_CREATED"; }
 	[ -z "$FAKE_RUN_ERR" ] || echo "$FAKE_RUN_ERR" >&2
 	echo 0123abcd; exit "$FAKE_RUN_CODE" ;;
@@ -54,7 +54,7 @@ port\\ *)
 	echo "$FAKE_PORT" ;;
 exec\\ *)
 	n=$(grep -c '^\\[exec\\]' "$FAKE_JOURNAL")
-	# Молчащая проба: exec — чтобы убитый по пределу sh не оставил sleep с открытыми каналами.
+	# A silent probe: exec, so that sh killed at the limit does not leave sleep with open pipes.
 	[ "$n" -le "$FAKE_EXEC_HANGS" ] && exec sleep 20
 	[ -n "$FAKE_EXEC_HANG_FROM" ] && [ "$n" -ge "$FAKE_EXEC_HANG_FROM" ] && exec sleep 20
 	[ -z "$FAKE_EXEC_FLOOD" ] || head -c "$FAKE_EXEC_FLOOD" /dev/zero
@@ -63,11 +63,11 @@ exec\\ *)
 	printf '%b' "$FAKE_EXEC_OUT" >&2; exit 2 ;;
 logs\\ *)
 	[ -z "$FAKE_LOGS_ERR" ] || echo "$FAKE_LOGS_ERR" >&2
-	printf '::error::из лога\\nконец лога' ;;
+	printf '::error::from the log\\nend of the log' ;;
 rm\\ *)
 	[ "$FAKE_RM_CODE" != killed ] || kill -9 $$
 	[ "$FAKE_RM_CODE" = 0 ] || { echo "$FAKE_RM_ERR" >&2; exit "$FAKE_RM_CODE"; }
-	# Как настоящий: имя удалённого в stdout, отсутствующий — код 0 без вывода.
+	# Like the real one: the name of the removed one goes to stdout, a missing one gives code 0 without output.
 	if [ -n "$FAKE_RUN_DAEMON" ]; then
 		[ -e "$FAKE_CREATED" ] || exit 0
 		/bin/rm "$FAKE_CREATED"
@@ -136,7 +136,7 @@ function runner(over: Record<string, string> = {}) {
 
 type Runner = ReturnType<typeof runner>;
 
-// Ждёт события в другом процессе; предел — чтобы отказ был утверждением теста, а не таймаутом раннера.
+// Waits for an event in another process; the limit makes a failure an assertion of the test, not a runner timeout.
 async function until(done: () => boolean) {
 	const giveUp = Date.now() + 4000;
 	while (!done() && Date.now() < giveUp) await Bun.sleep(10);
@@ -160,7 +160,7 @@ const errors = (out: string) => out.split('\n').filter((l) => l.startsWith('::er
 const removal = (r: Runner) => `[rm][--force][--volumes][${r.name()}]`;
 
 describe('sidecar: action.yml', () => {
-	test('node24, main и post без post-if; входы, умолчания и выходы', () => {
+	test('node24, main and post without post-if; inputs, defaults and outputs', () => {
 		const { runs, inputs, outputs } = action();
 		expect(runs).toEqual({ using: 'node24', main: 'main.mjs', post: 'post.mjs' });
 		expect(Object.entries(inputs).map(([name, i]) => [name, i.required, i.default])).toStrictEqual([
@@ -177,8 +177,8 @@ describe('sidecar: action.yml', () => {
 	});
 });
 
-describe('sidecar: сеть и адрес', () => {
-	test('раннер в контейнере: сеть раннера, host — имя контейнера, port — из входа', async () => {
+describe('sidecar: network and address', () => {
+	test('runner in a container: the runner network, host is the container name, port comes from the input', async () => {
 		const r = runner();
 		const res = await step('main', r.env);
 		expect(res.code).toBe(0);
@@ -197,9 +197,9 @@ describe('sidecar: сеть и адрес', () => {
 	});
 
 	test.each([
-		['на машине (inspect — код 1)', ''],
-		['в контейнере с сетью host', '{"host":{}}'],
-	])('раннер %s: порт публикуется на 127.0.0.1', async (_, networks) => {
+		['on the machine (inspect gives code 1)', ''],
+		['in a container on the host network', '{"host":{}}'],
+	])('runner %s: the port is published on 127.0.0.1', async (_, networks) => {
 		const r = runner({ FAKE_NETWORKS: networks });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(0);
@@ -209,13 +209,13 @@ describe('sidecar: сеть и адрес', () => {
 		expect(r.output()).toBe('host=127.0.0.1\nport=32768\n');
 	});
 
-	test('сети bridge и ci-net: берётся не bridge', async () => {
+	test('networks bridge and ci-net: the one that is not bridge is taken', async () => {
 		const r = runner({ FAKE_NETWORKS: '{"bridge":{},"ci-net":{}}' });
 		expect((await step('main', r.env)).code).toBe(0);
 		expect(r.called('run')[0]).toContain('[--network][ci-net]');
 	});
 
-	test('только bridge: отказ, контейнер не запускается', async () => {
+	test('only bridge: refusal, the container is not started', async () => {
 		const r = runner({ FAKE_NETWORKS: '{"bridge":{}}' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
@@ -225,7 +225,7 @@ describe('sidecar: сеть и адрес', () => {
 		expect(r.called('run')).toEqual([]);
 	});
 
-	test('runnerNetwork: host — раннер на машине, без пригодной сети — отказ', () => {
+	test('runnerNetwork: host means the runner is on the machine, without a usable network it is a refusal', () => {
 		expect(runnerNetwork({ host: {} })).toBeUndefined();
 		expect(runnerNetwork({ bridge: {}, a: {}, b: {} })).toBe('a');
 		expect(() => runnerNetwork({})).toThrow('the runner is on the bridge network');
@@ -233,7 +233,7 @@ describe('sidecar: сеть и адрес', () => {
 });
 
 describe('sidecar: docker run', () => {
-	test('весь список аргументов: свои флаги, env, options, образ, args', async () => {
+	test('the whole argument list: own flags, env, options, image, args', async () => {
 		const r = runner({
 			INPUT_ENV: 'A=1',
 			INPUT_OPTIONS: '--tmpfs /data:rw,size=1g --hostname db',
@@ -247,7 +247,7 @@ describe('sidecar: docker run', () => {
 		]);
 	});
 
-	test('значения env доходят дословно', async () => {
+	test('env values arrive verbatim', async () => {
 		const r = runner({ INPUT_ENV: '  A=b c\r\nB=x=y\nC="q"\n\n   \nD=$HOME\n' });
 		expect((await step('main', r.env)).code).toBe(0);
 		expect(r.called('run')[0]).toContain(
@@ -255,13 +255,13 @@ describe('sidecar: docker run', () => {
 		);
 	});
 
-	test('--network-alias — не --network: доходит до docker run', async () => {
+	test('--network-alias is not --network: it reaches docker run', async () => {
 		const r = runner({ INPUT_OPTIONS: '--network-alias db' });
 		expect((await step('main', r.env)).code).toBe(0);
 		expect(r.called('run')[0]).toContain('[--network-alias][db][postgres:18-alpine]');
 	});
 
-	test('имя контейнера случайное, метка из репозитория, прогона и джобы', async () => {
+	test('the container name is random, the label comes from the repository, run and job', async () => {
 		const [a, b] = [runner(), runner()];
 		await Promise.all([step('main', a.env), step('main', b.env)]);
 		expect(a.name()).toMatch(/^stack-sidecar-[0-9a-f]{12}$/);
@@ -271,21 +271,21 @@ describe('sidecar: docker run', () => {
 	});
 });
 
-describe('sidecar: готовность', () => {
-	// Ждущие тесты идут разом: по очереди файл добавлял бы к прогону больше 10 с.
-	// Они стоят подряд: обычный тест между ними разбил бы их на две очереди.
-	test.concurrent('exec успешен с третьей пробы', async () => {
+describe('sidecar: readiness', () => {
+	// The waiting tests run at once: one by one the file would add more than 10 s to the run.
+	// They stand in a row: an ordinary test between them would split them into two queues.
+	test.concurrent('exec succeeds on the third probe', async () => {
 		const r = runner({ FAKE_EXEC_OK_FROM: '3' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(0);
 		expect(r.called('exec')).toHaveLength(3);
-		// Две паузы по 500 мс между тремя пробами.
+		// Two pauses of 500 ms between three probes.
 		expect(res.ms).toBeGreaterThan(950);
 		expect(Number(/ ready in (\d+\.\d) s: /.exec(res.out)?.[1])).toBeGreaterThanOrEqual(1);
 		expect(r.output()).toBe(`host=${r.name()}\nport=5432\n`);
 	});
 
-	test.concurrent('health-url: 503 и редирект — ещё не готов, 200 — готов', async () => {
+	test.concurrent('health-url: 503 and a redirect mean not ready yet, 200 means ready', async () => {
 		const answers = [503, 302, 200];
 		const paths: string[] = [];
 		using server = Bun.serve({
@@ -293,10 +293,10 @@ describe('sidecar: готовность', () => {
 			hostname: '127.0.0.1',
 			fetch: (req) => {
 				const { pathname } = new URL(req.url);
-				// Посторонний `GET /` в новый порт не должен съедать ответ из очереди.
+				// A stray `GET /` to the new port must not eat an answer from the queue.
 				if (pathname === '/') return new Response(null, { status: 404 });
 				paths.push(pathname);
-				// Сюда ведёт редирект: пойди проба за ним, она сочла бы контейнер готовым на втором ответе.
+				// The redirect leads here: had the probe followed it, it would take the container as ready on the second answer.
 				if (pathname === '/ok') return new Response('ok');
 				return new Response('x', { status: answers.shift() ?? 500, headers: { location: '/ok' } });
 			},
@@ -314,8 +314,8 @@ describe('sidecar: готовность', () => {
 		expect(r.output()).toBe(`host=127.0.0.1\nport=${server.port}\n`);
 	});
 
-	test.concurrent('fetch без кода ошибки: в отказе текст причины', async () => {
-		// Порт 1 fetch не открывает сам: `bad port`, без cause.code.
+	test.concurrent('fetch without an error code: the refusal holds the text of the cause', async () => {
+		// fetch does not open port 1 itself: `bad port`, without cause.code.
 		const r = runner({
 			FAKE_NETWORKS: '',
 			FAKE_PORT: '127.0.0.1:1',
@@ -333,25 +333,25 @@ describe('sidecar: готовность', () => {
 		['SIGINT', 130],
 		['SIGTERM', 143],
 	] as const)(
-		'%s во время docker run: запуск убит, контейнер не появляется',
+		'%s during docker run: the launch is killed, the container does not appear',
 		async (signal, code) => {
 			const r = runner({ FAKE_RUN_SLEEP: '1' });
 			const main = start('main', r.env);
 			await until(() => r.called('run').length > 0);
-			// Имя уже записано, хотя `docker run` ещё идёт.
+			// The name is already recorded though `docker run` is still going.
 			const name = r.name();
 			expect(name).toMatch(/^stack-sidecar-/);
 			main.kill(signal);
 			expect(await main.exited).toBe(code);
 			expect((await step('post', { ...r.env, STATE_name: name })).code).toBe(0);
-			// Дольше «скачивания»: переживший отмену запуск успел бы оставить маркер.
+			// Longer than the "pull": a launch that survived the cancel would have left the marker.
 			await Bun.sleep(1500);
 			expect(existsSync(r.env.FAKE_CREATED as string)).toBe(false);
 			expect(r.called('rm')).toEqual([`[rm][--force][--volumes][${name}]`]);
 		},
 	);
 
-	test.concurrent('отмена после принятого create: post дожидается контейнера и удаляет', async () => {
+	test.concurrent('a cancel after an accepted create: post waits for the container and removes it', async () => {
 		const r = runner({ FAKE_RUN_DAEMON: '1' });
 		const main = start('main', r.env);
 		await until(() => r.called('run').length > 0);
@@ -369,15 +369,19 @@ describe('sidecar: готовность', () => {
 		expect(r.called('rm').length).toBeGreaterThan(1);
 	});
 
-	// Функция напрямую: post ждёт 10 с, и через него эти два случая удлинили бы файл.
+	// The function directly: post waits 10 s, and through it these two cases would lengthen the file.
 	test.concurrent.each<[string, Record<string, string>, string]>([
-		['не появился', { FAKE_RM_GONE: '1' }, 'sidecar: container stack-sidecar-abc has not shown up'],
 		[
-			'rm падает весь срок',
+			'did not appear',
+			{ FAKE_RM_GONE: '1' },
+			'sidecar: container stack-sidecar-abc has not shown up',
+		],
+		[
+			'rm fails the whole time',
 			{ FAKE_RM_CODE: '1' },
 			'::warning::sidecar: container stack-sidecar-abc not removed: exit code 1, output: daemon busy; find it: docker ps --all --filter label=stack.sidecar',
 		],
-	])('уборка с ожиданием, контейнер %s: повторы до предела', async (_, over, line) => {
+	])('cleanup with waiting, container %s: retries up to the limit', async (_, over, line) => {
 		const r = runner(over);
 		const lib = JSON.stringify(join(DIR, 'lib.mjs'));
 		const proc = Bun.spawn(
@@ -392,11 +396,11 @@ describe('sidecar: готовность', () => {
 		const started = performance.now();
 		expect(await new Response(proc.stdout).text()).toBe(`${line}\n`);
 		expect(performance.now() - started).toBeGreaterThan(1400);
-		// Сразу, через секунду и на пределе.
+		// At once, after a second and at the limit.
 		expect(r.called('rm')).toHaveLength(3);
 	});
 
-	test.concurrent('health-url: сервер молчит — проба не переживает timeout', async () => {
+	test.concurrent('health-url: the server is silent and the probe does not outlive timeout', async () => {
 		using server = Bun.serve({
 			port: 0,
 			hostname: '127.0.0.1',
@@ -418,7 +422,7 @@ describe('sidecar: готовность', () => {
 		expect(r.calls()).toContain(removal(r));
 	});
 
-	test.concurrent('не готов за timeout: лог внутри stop-commands, удаление, последняя проба', async () => {
+	test.concurrent('not ready within timeout: the log inside stop-commands, removal, the last probe', async () => {
 		const r = runner({
 			INPUT_TIMEOUT: '1',
 			INPUT_ENV: 'PASSWORD=s3cr3t-value',
@@ -429,7 +433,7 @@ describe('sidecar: готовность', () => {
 		expect(res.code).toBe(1);
 		expect(res.ms).toBeGreaterThan(950);
 		expect(res.out).toMatch(
-			/^::stop-commands::([0-9a-f]{32})\n::error::из лога\nконец лога\n::\1::\n/m,
+			/^::stop-commands::([0-9a-f]{32})\n::error::from the log\nend of the log\n::\1::\n/m,
 		);
 		expect(r.called('logs')).toEqual([`[logs][--tail][200][${r.name()}]`]);
 		expect(r.calls()).toContain(removal(r));
@@ -440,7 +444,7 @@ describe('sidecar: готовность', () => {
 		expect(r.output()).toBe('');
 	});
 
-	test.concurrent('exec молчит: проба не переживает остаток timeout', async () => {
+	test.concurrent('exec is silent: the probe does not outlive the rest of timeout', async () => {
 		const r = runner({ INPUT_TIMEOUT: '1', FAKE_EXEC_HANGS: '1000' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
@@ -450,7 +454,7 @@ describe('sidecar: готовность', () => {
 		]);
 	});
 
-	test.concurrent('молчащая проба с полным пределом заменяет ответ прежней', async () => {
+	test.concurrent('a silent probe with a full limit replaces the answer of the previous one', async () => {
 		const r = runner({ INPUT_TIMEOUT: '7', FAKE_EXEC_OK_FROM: '1000', FAKE_EXEC_HANG_FROM: '2' });
 		const res = await step('main', r.env);
 		expect(errors(res.out)).toEqual([
@@ -458,7 +462,7 @@ describe('sidecar: готовность', () => {
 		]);
 	}, 15_000);
 
-	test.concurrent('одна молчащая проба обрывается через 5 с, а не в конце timeout', async () => {
+	test.concurrent('a single silent probe is cut off after 5 s, not at the end of timeout', async () => {
 		const r = runner({ FAKE_EXEC_HANGS: '1' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(0);
@@ -467,7 +471,7 @@ describe('sidecar: готовность', () => {
 		expect(res.ms).toBeLessThan(8000);
 	}, 15_000);
 
-	test.concurrent('docker port не отвечает, а контейнер идёт: отказ по timeout с его выводом', async () => {
+	test.concurrent('docker port does not answer while the container runs: a refusal on timeout with its output', async () => {
 		const r = runner({ FAKE_NETWORKS: '', FAKE_PORT: '', INPUT_TIMEOUT: '1' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
@@ -482,7 +486,7 @@ describe('sidecar: готовность', () => {
 		['3', '0.2'],
 		['5', '0.2'],
 	])(
-		'timeout %s, проба %s с: обрезанная остатком проба не затирает вывод настоящей',
+		'timeout %s, probe %s s: a probe cut by the remainder does not overwrite the output of a real one',
 		async (timeout, delay) => {
 			const r = runner({
 				INPUT_TIMEOUT: timeout,
@@ -497,34 +501,34 @@ describe('sidecar: готовность', () => {
 		15_000,
 	);
 
-	test('проверка с большим выводом и кодом 0 — готов', async () => {
-		// Больше предела spawnSync по умолчанию (1 МБ): с ним успешная проба выглядела бы отказом.
+	test('a check with a large output and code 0 means ready', async () => {
+		// Above the default spawnSync limit (1 MB): with it a successful probe would look like a refusal.
 		const r = runner({ FAKE_EXEC_FLOOD: '2000000', INPUT_TIMEOUT: '3' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(0);
 		expect(r.called('exec')).toHaveLength(1);
 	});
 
-	test('::error:: из stderr лога контейнера остаётся внутри stop-commands', async () => {
+	test('::error:: from the stderr of the container log stays inside stop-commands', async () => {
 		const r = runner({
 			FAKE_STATE: 'false 1',
 			FAKE_EXEC_OK_FROM: '1000',
-			FAKE_LOGS_ERR: '::error::из stderr',
+			FAKE_LOGS_ERR: '::error::from stderr',
 		});
 		const res = await step('main', r.env);
 		expect(res.out).toMatch(
-			/^::stop-commands::([0-9a-f]{32})\n::error::из stderr\n::error::из лога\nконец лога\n::\1::\n/m,
+			/^::stop-commands::([0-9a-f]{32})\n::error::from stderr\n::error::from the log\nend of the log\n::\1::\n/m,
 		);
-		expect(res.err).not.toContain('из stderr');
+		expect(res.err).not.toContain('from stderr');
 	});
 
-	test('причина отказа из stderr docker run видна в логе шага', async () => {
+	test('the cause of a refusal from the stderr of docker run shows in the step log', async () => {
 		const r = runner({ FAKE_RUN_CODE: '125', FAKE_RUN_ERR: 'manifest unknown' });
 		const res = await step('main', r.env);
 		expect(res.err).toContain('manifest unknown');
 	});
 
-	test('контейнер остановился: отказ сразу, а не через timeout', async () => {
+	test('the container stopped: a refusal at once, not after timeout', async () => {
 		const r = runner({ FAKE_EXEC_OK_FROM: '1000', FAKE_STATE: 'false 1' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
@@ -538,7 +542,7 @@ describe('sidecar: готовность', () => {
 		expect(r.calls()).toContain(removal(r));
 	});
 
-	test('раннер на машине, контейнер умер до docker port: тот же отказ, проб нет', async () => {
+	test('runner on the machine, the container died before docker port: the same refusal, no probes', async () => {
 		const r = runner({ FAKE_NETWORKS: '', FAKE_PORT: '', FAKE_STATE: 'false 3' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
@@ -549,7 +553,7 @@ describe('sidecar: готовность', () => {
 		expect(r.calls()).toContain(removal(r));
 	});
 
-	test('docker run упал: контейнер удалён, проб не было', async () => {
+	test('docker run failed: the container is removed, there were no probes', async () => {
 		const r = runner({ FAKE_RUN_CODE: '125' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
@@ -559,9 +563,9 @@ describe('sidecar: готовность', () => {
 	});
 });
 
-describe('sidecar: уборка', () => {
-	test('main убит во время ожидания: post удаляет тот же контейнер', async () => {
-		// Свой предел у main — timeout: прерванный прогон не оставит вечный процесс.
+describe('sidecar: cleanup', () => {
+	test('main is killed while waiting: post removes the same container', async () => {
+		// The own limit of main is timeout: an interrupted run leaves no eternal process.
 		const r = runner({ FAKE_EXEC_OK_FROM: '1000', INPUT_TIMEOUT: '20' });
 		const main = start('main', r.env);
 		await until(() => r.called('exec').length > 0);
@@ -576,7 +580,7 @@ describe('sidecar: уборка', () => {
 		expect(res.out).toBe(`sidecar: container ${name} removed\n`);
 	});
 
-	test('post после отказа main, который сам всё убрал: «is already gone», одним вызовом', async () => {
+	test('post after a failed main that cleaned everything itself: "is already gone", in one call', async () => {
 		const r = runner({ FAKE_RUN_CODE: '125' });
 		const main = await step('main', r.env);
 		expect(main.out).toContain(`sidecar: container ${r.name()} removed\n`);
@@ -585,14 +589,14 @@ describe('sidecar: уборка', () => {
 		expect(r.called('rm')).toHaveLength(2);
 	});
 
-	test('docker run не создал контейнер: main пишет «is already gone», а не «removed»', async () => {
+	test('docker run created no container: main writes "is already gone", not "removed"', async () => {
 		const r = runner({ FAKE_RUN_CODE: '125', FAKE_RM_GONE: '1' });
 		const res = await step('main', r.env);
 		expect(res.out).toContain(`sidecar: container ${r.name()} is already gone\n`);
 		expect(r.called('rm')).toHaveLength(1);
 	});
 
-	test('после docker run SIGINT снова убивает main сразу', async () => {
+	test('after docker run SIGINT kills main at once again', async () => {
 		const r = runner({ FAKE_EXEC_OK_FROM: '1000', INPUT_TIMEOUT: '20' });
 		const main = start('main', r.env);
 		await until(() => r.called('exec').length > 0);
@@ -601,20 +605,20 @@ describe('sidecar: уборка', () => {
 		expect(main.signalCode).toBe('SIGINT');
 	});
 
-	test('post без STATE_name не зовёт docker', async () => {
+	test('post without STATE_name does not call docker', async () => {
 		const r = runner();
 		const res = await step('post', r.env);
 		expect(res.code).toBe(0);
 		expect(r.calls()).toEqual([]);
 	});
 
-	test('post: от длинного вывода docker в предупреждении остаются последние 500 знаков', async () => {
+	test('post: of a long docker output the warning keeps the last 500 characters', async () => {
 		const r = runner({ FAKE_RM_CODE: '1', FAKE_RM_ERR: `x${'a'.repeat(500)}` });
 		const res = await step('post', { ...r.env, STATE_name: 'stack-sidecar-abc' });
 		expect(res.out).toContain(`output: ${'a'.repeat(500)}; find it: `);
 	});
 
-	test('post: docker убит сигналом — в предупреждении его имя', async () => {
+	test('post: docker killed by a signal, the warning holds the signal name', async () => {
 		const r = runner({ FAKE_RM_CODE: 'killed' });
 		const res = await step('post', { ...r.env, STATE_name: 'stack-sidecar-abc' });
 		expect(res.code).toBe(0);
@@ -623,7 +627,7 @@ describe('sidecar: уборка', () => {
 		);
 	});
 
-	test('post: удалить не вышло — предупреждение, код 0', async () => {
+	test('post: removal failed, a warning and code 0', async () => {
 		const r = runner({ FAKE_RM_CODE: '1' });
 		const res = await step('post', { ...r.env, STATE_name: 'stack-sidecar-abc' });
 		expect(res.code).toBe(0);
@@ -637,7 +641,7 @@ const BOTH = 'exactly one of health-cmd and health-url is needed';
 const UNBALANCED = 'unclosed quote or a trailing \\';
 const own = (flag: string) => `options: ${flag} is managed by the action, remove it`;
 
-describe('sidecar: отказы до docker run', () => {
+describe('sidecar: refusals before docker run', () => {
 	test.each<[Record<string, string>, string]>([
 		[{ INPUT_IMAGE: '' }, 'image: expected an image name, got ""'],
 		[{ INPUT_IMAGE: 'a b' }, 'image: expected an image name, got "a b"'],
@@ -669,7 +673,7 @@ describe('sidecar: отказы до docker run', () => {
 		expect(r.calls()).toEqual([]);
 	});
 
-	test('строка env не разобрана: номер есть, самой строки нет', async () => {
+	test('an env line is not parsed: the number is there, the line itself is not', async () => {
 		const r = runner({ INPUT_ENV: 'A=1\ns3cr3t-value' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
@@ -678,7 +682,7 @@ describe('sidecar: отказы до docker run', () => {
 		expect(r.calls()).toEqual([]);
 	});
 
-	test('inspect сетей не ответил: отказ, а не «раннер на машине»', async () => {
+	test('the network inspect did not answer: a refusal, not "runner on the machine"', async () => {
 		const r = runner({ FAKE_NETWORKS: 'killed' });
 		const res = await step('main', r.env);
 		expect(res.code).toBe(1);
@@ -686,16 +690,16 @@ describe('sidecar: отказы до docker run', () => {
 		expect(r.called('run')).toEqual([]);
 	});
 
-	test('docker пропал перед run: отказ называет ENOENT', async () => {
+	test('docker vanished before run: the refusal names ENOENT', async () => {
 		const r = runner({ FAKE_VANISH: '1' });
-		// В PATH только подставной: после его удаления настоящий docker машины найтись не должен.
+		// Only the fake one is in PATH: after it is removed, the real docker of the machine must not be found.
 		const res = await step('main', { ...r.env, PATH: r.env.PATH?.split(':')[0] as string });
 		expect(res.code).toBe(1);
 		expect(errors(res.out)).toEqual(['::error::sidecar: docker run failed with code ENOENT']);
 		expect(r.called('run')).toEqual([]);
 	});
 
-	test('docker нет в PATH', async () => {
+	test('there is no docker in PATH', async () => {
 		const r = runner();
 		const res = await step('main', { ...r.env, PATH: mkdtempSync(join(tmpdir(), 'stack-none-')) });
 		expect(res.code).toBe(1);
@@ -703,7 +707,7 @@ describe('sidecar: отказы до docker run', () => {
 	});
 });
 
-describe('sidecar: разбор', () => {
+describe('sidecar: parsing', () => {
 	test.each<[string, string[]]>([
 		['  --a  b\t c ', ['--a', 'b', 'c']],
 		["'a b' \"c d\" e'f g'h", ['a b', 'c d', 'ef gh']],
@@ -711,24 +715,24 @@ describe('sidecar: разбор', () => {
 		['a\\ b \\"c\\" $HOME "$HOME"', ['a b', '"c"', '$HOME', '$HOME']],
 		['a\\\nb c\nd \\\n e', ['ab', 'c', 'd', 'e']],
 		['"a\\"b \\\\ \\$ \\. \\\nz" \'x\\y\'', ['a"b \\ $ \\. z', 'x\\y']],
-		// Слово из одного экранированного знака: само экранирование уже начало слова.
+		// A word of a single escaped character: the escaping itself already starts a word.
 		['\\  x', [' ', 'x']],
 		['', []],
 	])('splitWords %j', (text, words) => {
 		expect(splitWords('args', text)).toStrictEqual(words);
 	});
 
-	test('splitWords: открытая двойная кавычка с \\ в конце', () => {
+	test('splitWords: an open double quote with a \\ at the end', () => {
 		expect(() => splitWords('args', '"a\\')).toThrow(`args: ${UNBALANCED}`);
 	});
 
-	test('parseEnv: имя без пробелов и непустое', () => {
+	test('parseEnv: the name is non-empty and without spaces', () => {
 		expect(() => parseEnv('=x')).toThrow('env, line 1');
 		expect(() => parseEnv('A B=x')).toThrow('env, line 1');
 		expect(parseEnv('A=\nB= x ')).toStrictEqual(['A=', 'B= x ']);
 	});
 
-	test('readInputs: границы port и timeout проходят', () => {
+	test('readInputs: the boundary values of port and timeout pass', () => {
 		const env = { INPUT_IMAGE: ' nginx\n', INPUT_PORT: '1', INPUT_TIMEOUT: '1' };
 		const inputs = readInputs({ ...env, 'INPUT_HEALTH-URL': '/' });
 		expect([inputs.image, inputs.port, inputs.timeout]).toEqual(['nginx', 1, 1]);
@@ -739,7 +743,7 @@ describe('sidecar: разбор', () => {
 	const mount = (root: string, point: string) =>
 		`5296 5287 9:2 ${root} ${point} rw,relatime - ext4 /dev/md2 rw`;
 
-	test('selfId: в контейнере — id из mountinfo, на машине — её имя', () => {
+	test('selfId: in a container the id from mountinfo, on the machine its name', () => {
 		const container = mount(`/var/lib/docker/containers/${id}/hostname`, '/etc/hostname');
 		const machine = mount(`/var/lib/docker/containers/${id}/mounts/shm`, '/dev/shm');
 		expect(selfId(container, 'custom-name')).toBe(id);
@@ -747,9 +751,9 @@ describe('sidecar: разбор', () => {
 	});
 
 	test.each<[string, string, string | undefined]>([
-		['контейнер', mount(`/var/lib/docker/containers/${id}/hostname`, '/etc/hostname'), id],
+		['a container', mount(`/var/lib/docker/containers/${id}/hostname`, '/etc/hostname'), id],
 		[
-			'сеть host',
+			'host network',
 			`${mount('/', '/')}\n${mount(`/var/lib/docker/containers/${id}/hostname`, '/etc/hostname')}\n`,
 			id,
 		],
@@ -759,11 +763,15 @@ describe('sidecar: разбор', () => {
 			id,
 		],
 		[
-			'сама машина',
+			'the machine itself',
 			mount(`/var/lib/docker/containers/${id}/mounts/shm`, `/var/lib/docker/x/${id}/shm`),
 			undefined,
 		],
-		['чужая точка', mount(`/var/lib/docker/containers/${id}/hostname`, '/etc/hosts'), undefined],
+		[
+			'a foreign mount point',
+			mount(`/var/lib/docker/containers/${id}/hostname`, '/etc/hosts'),
+			undefined,
+		],
 	])('containerId: %s', (_, mountinfo, expected) => {
 		expect(containerId(mountinfo)).toBe(expected);
 	});

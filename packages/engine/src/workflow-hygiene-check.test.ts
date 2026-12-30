@@ -34,13 +34,13 @@ const FAILED: GuardrailRunner = () => ({
 });
 const NO_FILES: GuardrailRunner = () => ({ code: 0, out: '', err: '' });
 
-test('группа выключена — гигиены нет', () => {
+test('the group is off: there is no hygiene', () => {
 	const off = testCanon();
 	const got = check(testRepo(off, { [BUILD]: BARE_WORKFLOW }), off, []);
 	expect(got.filter((f) => f.code === 'workflow-hygiene')).toStrictEqual([]);
 });
 
-test('гигиена идёт после находок обхода и не зависит от его исхода', () => {
+test('hygiene goes after the walk findings and does not depend on its outcome', () => {
 	const repo = testRepo(on, { [BUILD]: BARE_WORKFLOW });
 	expect(guardrailsGroup(groupContext(repo), FAILED).findings).toStrictEqual([
 		{
@@ -52,7 +52,7 @@ test('гигиена идёт после находок обхода и не з�
 	]);
 });
 
-test('исключение на файл не удерживает гигиену и протухает', () => {
+test('a file exception does not hold hygiene and goes stale', () => {
 	const root = repoDir({ [BUILD]: BARE_WORKFLOW });
 	const { findings } = checkRepo(root, on, [{ file: BUILD, reason: 'r' }], {
 		ports: { guardrails: NO_FILES },
@@ -68,7 +68,7 @@ test('исключение на файл не удерживает гигиен�
 	]);
 });
 
-test('гигиенический workflow — находок нет', () => {
+test('a hygienic workflow has no findings', () => {
 	const repo = testRepo(on, { [BUILD]: CLEAN_WORKFLOW });
 	expect(guardrailsGroup(groupContext(repo), NO_FILES).findings).toStrictEqual([]);
 });

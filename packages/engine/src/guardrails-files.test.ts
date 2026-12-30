@@ -28,11 +28,11 @@ function lsFiles(cwd: string, env?: NodeJS.ProcessEnv) {
 	return { code: r.status ?? -1, out: r.stdout, err: r.stderr };
 }
 
-test('trackedFiles: разбор вывода -z, пустой вывод, ошибка git', () => {
-	expect(trackedFiles({ code: 0, out: 'a.sh\0dir/b c.sh\0файл.sh\0', err: '' })).toStrictEqual([
+test('trackedFiles: parses -z output, empty output, a git error', () => {
+	expect(trackedFiles({ code: 0, out: 'a.sh\0dir/b c.sh\0é.sh\0', err: '' })).toStrictEqual([
 		'a.sh',
 		'dir/b c.sh',
-		'файл.sh',
+		'é.sh',
 	]);
 	expect(trackedFiles({ code: 0, out: '', err: '' })).toStrictEqual([]);
 	expect(
@@ -49,11 +49,11 @@ test('trackedFiles: разбор вывода -z, пустой вывод, ош�
 	});
 });
 
-test('настоящий git: только отслеживаемые обычные файлы', () => {
+test('real git: only tracked regular files', () => {
 	const { dir, remote } = gitRepo({
 		'a.sh': 'echo a\n',
 		'dir/b c.sh': 'echo b\n',
-		'файл.sh': 'echo f\n',
+		'é.sh': 'echo f\n',
 		'gone.sh': 'echo g\n',
 		'.gitignore': '*.log\n.worktrees/\n',
 	});
@@ -80,7 +80,7 @@ test('настоящий git: только отслеживаемые обычн
 			'a.sh',
 			'dir/b c.sh',
 			'staged.sh',
-			'файл.sh',
+			'é.sh',
 		]);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
@@ -88,18 +88,18 @@ test('настоящий git: только отслеживаемые обычн
 	}
 });
 
-test('вне git: unavailable с причиной git', () => {
+test('outside git: unavailable with the reason from git', () => {
 	const dir = repoDir({ 'a.sh': 'echo\n' });
 	try {
 		const r = trackedFiles(lsFiles(dir, { ...process.env, GIT_CEILING_DIRECTORIES: dirname(dir) }));
-		if (Array.isArray(r)) throw new Error('ожидалась недоступность');
+		if (Array.isArray(r)) throw new Error('expected unavailability');
 		expect(r.unavailable.startsWith('fatal: not a git repository')).toBe(true);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
 });
 
-test('workflowFiles: только файлы прямо в .github/workflows', () => {
+test('workflowFiles: only files directly in .github/workflows', () => {
 	expect(
 		workflowFiles([
 			'.github/workflows/ci.yml',
@@ -112,7 +112,7 @@ test('workflowFiles: только файлы прямо в .github/workflows', (
 	).toStrictEqual(['.github/workflows/ci.yml', '.github/workflows/b c.yaml']);
 });
 
-test('isShellShebang: диалекты shellcheck — да, остальное — нет', () => {
+test('isShellShebang: shellcheck dialects yes, the rest no', () => {
 	for (const line of [
 		'#!/bin/sh',
 		'#!/bin/sh -e',
@@ -138,7 +138,7 @@ test('isShellShebang: диалекты shellcheck — да, остальное �
 	}
 });
 
-test('shellScripts: расширения и шебанги, порядок входа', () => {
+test('shellScripts: extensions and shebangs, input order', () => {
 	const dir = repoDir({
 		'a.sh': 'echo a\n',
 		'b.bash': 'echo b\n',
@@ -184,7 +184,7 @@ test('shellScripts: расширения и шебанги, порядок вх�
 	}
 });
 
-test('dockerfiles: все виды имён, порядок входа, без пропусков по каталогам', () => {
+test('dockerfiles: every kind of name, input order, no directory is skipped', () => {
 	expect(
 		dockerfiles([
 			'README.md',

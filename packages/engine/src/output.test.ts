@@ -29,34 +29,34 @@ const held: Held<Drift> = {
 	...drift,
 	file: 'b.txt',
 	target: 'b.txt',
-	suppressedBy: { file: 'b.txt', reason: 'нужен свой' },
+	suppressedBy: { file: 'b.txt', reason: 'we need our own' },
 };
 const err = (text: string): Line => ({ stream: 'err', text });
 const out = (text: string): Line => ({ stream: 'out', text });
 
-test('findingLine: код, цель и сообщение', () => {
+test('findingLine: code, target and message', () => {
 	expect(findingLine(byHand)).toBe('dependabot-config: .github/dependabot.yml — move to Renovate');
 });
 
-test('allowedLine печатает причину, цель и сообщение удержанной находки', () => {
+test('allowedLine prints the reason, target and message of a held finding', () => {
 	expect(
 		allowedLine({
 			...drift,
 			target: '.editorconfig',
-			suppressedBy: { file: '.editorconfig', reason: 'исторический отступ' },
+			suppressedBy: { file: '.editorconfig', reason: 'historical indentation' },
 		}),
-	).toBe('allowed (исторический отступ): .editorconfig — m');
+	).toBe('allowed (historical indentation): .editorconfig — m');
 });
 
 test.each<[string, Finding[], string]>([
-	['всё чинит sync', [drift, drift], '2 finding(s). Fix with: stack sync'],
+	['sync fixes everything', [drift, drift], '2 finding(s). Fix with: stack sync'],
 	[
-		'sync не чинит ничего',
+		'sync fixes nothing',
 		[byHand],
 		'1 finding(s). stack sync does not fix these — fix them by hand (see above)',
 	],
 	[
-		'смесь',
+		'a mix',
 		[drift, drift, byHand],
 		'3 finding(s): 2 fixable with: stack sync, 1 to fix by hand (see above)',
 	],
@@ -64,7 +64,7 @@ test.each<[string, Finding[], string]>([
 	expect(fixHint(blocking, 'stack')).toBe(hint);
 });
 
-test('checkOutput: пометки, удержанные, блокирующие, пустая строка, подсказка — всё в err, код 1', () => {
+test('checkOutput: notes, held, blocking, an empty line, the hint — all in err, code 1', () => {
 	expect(
 		checkOutput({ findings: [held, drift, byHand], notes: ['note a', 'note b'] }, 'stack'),
 	).toStrictEqual({
@@ -72,24 +72,24 @@ test('checkOutput: пометки, удержанные, блокирующие,
 		lines: [
 			err('note a'),
 			err('note b'),
-			err('allowed (нужен свой): b.txt — m'),
+			err('allowed (we need our own): b.txt — m'),
 			err('file-drift: a.txt — m'),
 			err('dependabot-config: .github/dependabot.yml — move to Renovate'),
 			err(''),
-			// удержанная находка в числа подсказки не входит
+			// a held finding does not count in the hint numbers
 			err('2 finding(s): 1 fixable with: stack sync, 1 to fix by hand (see above)'),
 		],
 	});
 });
 
-test('checkOutput: блокирующих нет — пометки и удержанные в err, no drift в out, код 0', () => {
+test('checkOutput: nothing blocking: notes and held in err, no drift in out, code 0', () => {
 	expect(checkOutput({ findings: [held], notes: ['note'] }, 'stack')).toStrictEqual({
 		code: 0,
-		lines: [err('note'), err('allowed (нужен свой): b.txt — m'), out('canon: no drift')],
+		lines: [err('note'), err('allowed (we need our own): b.txt — m'), out('canon: no drift')],
 	});
 });
 
-test('syncOutput: удержанные — в err, затем правки и итог — в out', () => {
+test('syncOutput: held go to err, then edits and the summary to out', () => {
 	expect(syncOutput({ applied: [drift], held: [held] })).toStrictEqual([
 		err(allowedLine(held)),
 		out('fixed a.txt'),
@@ -98,13 +98,13 @@ test('syncOutput: удержанные — в err, затем правки и и
 	expect(syncOutput({ applied: [], held: [] })).toStrictEqual([out('canon already up to date')]);
 });
 
-test('printLines выпускает строки по порядку, каждую в свой канал', () => {
+test('printLines emits lines in order, each to its own channel', () => {
 	const seen: Line[] = [];
 	printLines((stream, text) => void seen.push({ stream, text }), [err('a'), out('b'), err('c')]);
 	expect(seen).toStrictEqual([err('a'), out('b'), err('c')]);
 });
 
-test('fixHint: команда приходит параметром, а не зашита в подсказку', () => {
+test('fixHint: the command comes as a parameter, not hardcoded in the hint', () => {
 	expect(fixHint([drift], 'acme')).toBe('1 finding(s). Fix with: acme sync');
 	expect(fixHint([byHand], 'acme')).toBe(
 		'1 finding(s). acme sync does not fix these — fix them by hand (see above)',

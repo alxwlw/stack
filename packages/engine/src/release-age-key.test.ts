@@ -26,7 +26,7 @@ const findings = (text: string, c: Canon = CANON, exceptions: Exception[] = []) 
 const rendered = (text: string, c: Canon = CANON, exceptions: Exception[] = []): string =>
 	renderedWorkspace(text, c, exceptions);
 
-test('ключа нет — одна находка с правкой, sync дописывает число последней строкой', () => {
+test('without the key there is one finding with a change, sync appends the number as the last line', () => {
 	const found: unknown = findings(BASE);
 	expect(found).toStrictEqual([
 		{
@@ -49,26 +49,29 @@ test('ключа нет — одна находка с правкой, sync до
 
 test.each([
 	[
-		'пустое с комментарием',
+		'empty with a comment',
 		`minimumReleaseAge: # why\n${BASE}`,
 		`minimumReleaseAge: 1440 # why\n${BASE}`,
 	],
 	['~', `minimumReleaseAge: ~\n${BASE}`, `minimumReleaseAge: 1440\n${BASE}`],
 	[
-		'хвостовой комментарий файла',
+		'a trailing comment of the file',
 		`${BASE}\n# tail\n`,
 		`${BASE}minimumReleaseAge: 1440\n\n# tail\n`,
 	],
-	['пустой файл', '', 'minimumReleaseAge: 1440\n'],
-])('не задан (%s) — ключ на месте, остальное прежнее', (_, before, after) => {
+	['an empty file', '', 'minimumReleaseAge: 1440\n'],
+])('not set (%s): the key is in place, the rest is unchanged', (_, before, after) => {
 	expect(rendered(before)).toBe(after);
 });
 
-test.each(['1440', "'1440'", '0x5A0', '10080'])('minimumReleaseAge: %s — находок нет', (value) => {
-	expect(findings(`${BASE}minimumReleaseAge: ${value}\n`)).toStrictEqual([]);
-});
+test.each(['1440', "'1440'", '0x5A0', '10080'])(
+	'minimumReleaseAge: %s gives no findings',
+	(value) => {
+		expect(findings(`${BASE}minimumReleaseAge: ${value}\n`)).toStrictEqual([]);
+	},
+);
 
-test('ссылка на якорь: значение 1440 — находок нет, 60 — находка «меньше»', () => {
+test('an anchor reference: the value 1440 gives no findings, 60 gives the "smaller" finding', () => {
 	expect(findings(`age: &age 1440\nminimumReleaseAge: *age\n${BASE}`)).toStrictEqual([]);
 	const low = findings(`age: &age 60\nminimumReleaseAge: *age\n${BASE}`);
 	expect(low.map((f) => f.message)).toStrictEqual([
@@ -77,7 +80,7 @@ test('ссылка на якорь: значение 1440 — находок н�
 });
 
 test.each(['0', '60', '1439'])(
-	'minimumReleaseAge: %s — одна находка без правки, файл прежний',
+	'minimumReleaseAge: %s gives one finding without a change, the file is unchanged',
 	(value) => {
 		const text = `${BASE}minimumReleaseAge: ${value}\n`;
 		const found = findings(text);
@@ -96,7 +99,7 @@ test.each(['0', '60', '1439'])(
 );
 
 test.each(['-5', '1440.5', 'abc', 'true', '[1440]', '.inf', "''", "'  '"])(
-	'minimumReleaseAge: %s — не число минут: одна находка без правки, файл прежний',
+	'minimumReleaseAge: %s is not a number of minutes: one finding without a change, the file is unchanged',
 	(value) => {
 		const text = `${BASE}minimumReleaseAge: ${value}\n`;
 		const found = findings(text);
@@ -113,7 +116,7 @@ test.each(['-5', '1440.5', 'abc', 'true', '[1440]', '.inf', "''", "'  '"])(
 	},
 );
 
-test('параметр действует: канон с 2880 — 1440 мало, файл без ключа получает 2880', () => {
+test('the parameter takes effect: with a canon of 2880, 1440 is too small and a file without the key gets 2880', () => {
 	const c = canonOf(2880);
 	expect(findings(`${BASE}minimumReleaseAge: 1440\n`, c).map((f) => f.message)).toStrictEqual([
 		"minimumReleaseAge is 1440, below the canon's 2880 minutes: raise it by hand",
@@ -121,12 +124,12 @@ test('параметр действует: канон с 2880 — 1440 мало,
 	expect(rendered(BASE, c)).toBe(`${BASE}minimumReleaseAge: 2880\n`);
 });
 
-test('нет pnpm-workspace.yaml — находок нет', () => {
+test('without pnpm-workspace.yaml there are no findings', () => {
 	const repo = testRepo(CANON, { [WORKSPACE_FILE]: null });
 	expect(check(repo, CANON, [])).toStrictEqual([]);
 });
 
-test('верх файла — список: находок нет, sync файл не трогает', () => {
+test('a list at the top of the file: no findings, sync leaves the file alone', () => {
 	expect(findings('- a\n')).toStrictEqual([]);
 	expect(rendered('- a\n')).toBe('- a\n');
 });
@@ -135,19 +138,19 @@ const RULE_ONLY: Exception = { file: WORKSPACE_FILE, rule: 'release-age', reason
 const ANY_RULE: Exception = { file: WORKSPACE_FILE, reason: 'r' };
 
 test.each([RULE_ONLY, ANY_RULE])(
-	'исключение %j держит находку «меньше» и не протухает',
+	'the exception %j holds the "smaller" finding and does not go stale',
 	(exception) => {
 		const found = findings(`${BASE}minimumReleaseAge: 0\n`, CANON, [exception]);
 		expect(found.map((f) => [f.code, f.suppressedBy])).toStrictEqual([['release-age', exception]]);
 	},
 );
 
-test.each([RULE_ONLY, ANY_RULE])('исключение %j на 1440 протухло', (exception) => {
+test.each([RULE_ONLY, ANY_RULE])('the exception %j on 1440 is stale', (exception) => {
 	const found = findings(`${BASE}minimumReleaseAge: 1440\n`, CANON, [exception]);
 	expect(found.map((f) => f.code)).toStrictEqual(['stale-exception']);
 });
 
-test('исключение на файл без rule держит только release-age, а не release-age-exclude и catalog-drift', () => {
+test('an exception on the file without rule holds only release-age, not release-age-exclude or catalog-drift', () => {
 	const c = testCanon({
 		catalogs: { dev: { '@test/stack': '1.10.0', oxlint: '1.90.0' } },
 		settings: {

@@ -8,11 +8,11 @@ import { catalogRefsFiles, repoDir, testCanon } from './testkit.ts';
 import { rulesOnly, rulesWithout, TEST_RENOVATE_PRESET, TEST_SETTINGS } from './testkit-sources.ts';
 
 interface Sample {
-	/** Файлы репозитория, на которых правило даёт находку. */
+	/** Repository files on which the rule reports a finding. */
 	files: Record<string, string>;
-	/** Поля канона сверх testCanon(), без которых правило молчит (каталоги, свои пакеты). */
+	/** Canon fields beyond testCanon() without which the rule stays silent (catalogs, own packages). */
 	canon?: Partial<Omit<Canon, 'settings'>>;
-	/** Параметры включённого правила сверх TEST_RULES: то, чего в каноне владельца нет. */
+	/** Parameters of the enabled rule beyond TEST_RULES: what the owner's canon does not have. */
 	params?: RuleSettings;
 }
 
@@ -21,7 +21,7 @@ const WORKSPACE_DEV = (catalog: string) =>
 
 const FORMER_PRESET = 'github>test/old//renovate/canon.json5#v1';
 
-// Record<RuleName, …>: имя правила без образца не компилируется.
+// Record<RuleName, …>: a rule name without a sample does not compile.
 const SAMPLES: Record<RuleName, Sample> = {
 	'release-age': { files: { 'pnpm-workspace.yaml': 'packages:\n  - packages/*\n' } },
 	'release-age-exclude': {
@@ -89,22 +89,25 @@ function run(name: RuleName, rules: RuleSettings) {
 	return { dir: repoDir({ ...catalogRefsFiles(canon), ...s.files }), canon };
 }
 
-test.each(RULE_NAMES)('%s: включено одно — находки есть, и все с кодом правила', (name) => {
-	const { dir, canon } = run(name, rulesOnly(name));
-	const codes = checkRepo(dir, canon, []).findings.map((f) => f.code);
-	expect(codes.length).toBeGreaterThan(0);
-	expect(codes.filter((c) => c !== name)).toStrictEqual([]);
-});
+test.each(RULE_NAMES)(
+	'%s: enabled alone, it reports findings, all with the code of the rule',
+	(name) => {
+		const { dir, canon } = run(name, rulesOnly(name));
+		const codes = checkRepo(dir, canon, []).findings.map((f) => f.code);
+		expect(codes.length).toBeGreaterThan(0);
+		expect(codes.filter((c) => c !== name)).toStrictEqual([]);
+	},
+);
 
-test.each(RULE_NAMES)('%s: выключено — находок с его кодом нет', (name) => {
+test.each(RULE_NAMES)('%s: disabled, no finding carries its code', (name) => {
 	const { dir, canon } = run(name, rulesWithout(name));
 	expect(checkRepo(dir, canon, []).findings.map((f) => f.code)).not.toContain(name);
 });
 
-// `satisfies` оставляет у записей свои типы: у записи без плана нет ключа `plan`, отсюда `in`.
+// `satisfies` keeps the entries' own types: an entry without a plan has no `plan` key, hence `in`.
 const PLANNED = RULE_NAMES.filter((n) => 'plan' in RULE_MODULES[n]);
 
-test('правила с планом — release-age, release-age-exclude, package-manager, catalog-source, renovate-preset, moon-default-branch, toolchain-pin, action-input-pin', () => {
+test('the rules with a plan are release-age, release-age-exclude, package-manager, catalog-source, renovate-preset, moon-default-branch, toolchain-pin, action-input-pin', () => {
 	expect(PLANNED).toStrictEqual([
 		'release-age',
 		'release-age-exclude',
@@ -117,20 +120,20 @@ test('правила с планом — release-age, release-age-exclude, packa
 	]);
 });
 
-test.each(PLANNED)('%s: выключено — sync не применяет его правку, включено — применяет', (name) => {
+test.each(PLANNED)('%s: disabled, sync does not apply its edit; enabled, it does', (name) => {
 	const off = run(name, rulesWithout(name));
 	expect(syncRepo(off.dir, off.canon, []).applied.map((d) => d.code)).not.toContain(name);
 	const on = run(name, rulesOnly(name));
 	expect(syncRepo(on.dir, on.canon, []).applied.map((d) => d.code)).toContain(name);
 });
 
-// Тест пустой: его «утверждение» — то, что файл проходит `tsc --build`.
-test('имя правила без образца и без записи в таблице не компилируется', () => {
+// What the test really asserts is that the file passes `tsc --build`.
+test('a rule name without a sample and without a table entry does not compile', () => {
 	const { 'toolchain-pin': _sample, ...rest } = SAMPLES;
-	// @ts-expect-error — в образцах нет toolchain-pin
+	// @ts-expect-error — the samples have no toolchain-pin
 	const samples: Record<RuleName, Sample> = rest;
 	const { 'toolchain-pin': _module, ...restModules } = RULE_MODULES;
-	// @ts-expect-error — в таблице нет toolchain-pin
+	// @ts-expect-error — the table has no toolchain-pin
 	const modules: RuleTable = restModules;
 	expect([Object.keys(samples).length, Object.keys(modules).length]).toStrictEqual([13, 13]);
 });

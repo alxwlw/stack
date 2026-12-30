@@ -1,4 +1,4 @@
-# Пины тулчейна этого репозитория (proto). Плагины guardrails лежат в репозитории, ниже.
+# Toolchain pins of this repository (proto). The guardrails plugins live in the repository, below.
 proto = "0.65.3"
 node = "26.15.1"
 pnpm = "12.31.0"

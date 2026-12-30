@@ -26,7 +26,7 @@ const CANON_CONFIGS = ['.yamllint', '.yamllint-canon-ignores', '.yamllint-ignore
 const tracked = (...paths: string[]): GuardrailRun => OK(paths.map((p) => `${p}\0`).join(''));
 const sources = (paths: string[]): Record<string, string> =>
 	Object.fromEntries(paths.map((p) => [p, 'x: 1\n']));
-// Сбой mkdtemp под /nonexistent: суффикс каталога случайный, остальное — текст целиком.
+// mkdtemp fails under /nonexistent: the directory suffix is random, the rest is the whole text.
 const copyFailure = {
 	unavailable: expect.stringMatching(
 		/^copy: ENOENT: no such file or directory, mkdtemp '\/nonexistent\/stack-gitleaks-[A-Za-z0-9]{6}'$/,
@@ -34,11 +34,11 @@ const copyFailure = {
 };
 const toolsOf = (out: Parameters<typeof parts>[0]) => parts(out).tools;
 
-describe('yamllint: запуск через обход', () => {
-	// Баннер uv, не равный YAMLLINT_VERSION: версия пометки не может прийти из пробы.
+describe('yamllint: run through the walk', () => {
+	// A uv banner that differs from YAMLLINT_VERSION: the note version cannot come from the probe.
 	const probes = { uv: 'uv 1.2.3 (x86_64-unknown-linux-gnu)\n' };
 
-	test('журнал — только свои вызовы', () => {
+	test('the journal holds only its own calls', () => {
 		let cwd: string | undefined;
 		walk(
 			{
@@ -65,7 +65,7 @@ describe('yamllint: запуск через обход', () => {
 		);
 	});
 
-	test('YAML и канонные конфиги отслеживаются — набор из двух YAML, копия по отслеживаемым, пометка, копия убрана', () => {
+	test('YAML and canon configs are tracked: a set of two YAML files, a copy of tracked files, the note, the copy removed', () => {
 		const TRACKED = [...CANON_CONFIGS, 'a.yml', 'docs/b.yaml', 'c.txt'];
 		let list: string[] = [];
 		walk(
@@ -82,7 +82,7 @@ describe('yamllint: запуск через обход', () => {
 				},
 			},
 			({ out, tmp }) => {
-				// В наборе два YAML-файла; конфиги без суффикса .yaml/.yml и прочие файлы в набор не входят.
+				// The set has two YAML files; configs without the .yaml/.yml suffix and other files are not in it.
 				expect(toolsOf(out)).toStrictEqual([
 					{ name: 'yamllint', part: { version: YAMLLINT_VERSION, files: 2, violations: [] } },
 				]);
@@ -95,7 +95,7 @@ describe('yamllint: запуск через обход', () => {
 		);
 	});
 
-	test('версия в пометке — YAMLLINT_VERSION, не версия uv', () => {
+	test('the version in the note is YAMLLINT_VERSION, not the uv version', () => {
 		walk(
 			{
 				files: sources(['.yamllint', 'a.yml']),
@@ -112,7 +112,7 @@ describe('yamllint: запуск через обход', () => {
 		);
 	});
 
-	test('находки uv разбираются в violations', () => {
+	test('uv findings are parsed into violations', () => {
 		walk(
 			{
 				files: sources([...CANON_CONFIGS, 'dup.yml']),
@@ -149,7 +149,7 @@ describe('yamllint: запуск через обход', () => {
 		);
 	});
 
-	test('YAML нет — часть skipped, ни proto bin uv, ни вызова uv', () => {
+	test('no YAML: the part is skipped, no proto bin uv and no uv call', () => {
 		walk(
 			{ files: sources(['main.ts', '.yamllint']), tools: [yamllintTool], probes },
 			({ out, calls }) => {
@@ -159,7 +159,7 @@ describe('yamllint: запуск через обход', () => {
 		);
 	});
 
-	test('отслеживаемого конфига нет, неотслеживаемый .yamllint в корне — недоступность, uv не зовётся', () => {
+	test('no tracked config, an untracked .yamllint in the root: unavailable, uv is not called', () => {
 		walk(
 			{
 				files: sources(['a.yml', '.yamllint']),
@@ -176,7 +176,7 @@ describe('yamllint: запуск через обход', () => {
 		);
 	});
 
-	test('.prototools без пина uv — недоступность, поиска и запуска uv нет', () => {
+	test('.prototools without a uv pin: unavailable, no uv lookup and no launch', () => {
 		walk(
 			{ files: sources(['.yamllint', 'a.yml']), tools: [yamllintTool], pins: [] },
 			({ out, calls }) => {
@@ -188,7 +188,7 @@ describe('yamllint: запуск через обход', () => {
 		);
 	});
 
-	test('копию создаёт одна запись yamllint: cwd под корнем, часть прочитана, копия удалена', () => {
+	test('one yamllint entry creates the copy: cwd under the root, the part is read, the copy is removed', () => {
 		let cwd: string | undefined;
 		walk(
 			{
@@ -212,7 +212,7 @@ describe('yamllint: запуск через обход', () => {
 		);
 	});
 
-	test('сбой uv — недоступность со строкой stderr', () => {
+	test('a uv failure is unavailability with the stderr line', () => {
 		walk(
 			{
 				files: sources(['.yamllint', 'a.yml']),
@@ -237,7 +237,7 @@ describe('yamllint: запуск через обход', () => {
 		);
 	});
 
-	test('uv другой версии — недоступность, запуска нет', () => {
+	test('uv of another version: unavailable, no launch', () => {
 		walk(
 			{
 				files: sources(['.yamllint', 'a.yml']),
@@ -257,7 +257,7 @@ describe('yamllint: запуск через обход', () => {
 		);
 	});
 
-	test('причина yamllint с путём копии — путь репозитория', () => {
+	test('a yamllint reason with the copy path gets the repository path', () => {
 		walk(
 			{
 				files: sources(['.yamllint', 'a.yml']),
@@ -282,7 +282,7 @@ describe('yamllint: запуск через обход', () => {
 		);
 	});
 
-	test('сбой копии — часть copy:, uv не запущен', () => {
+	test('a copy failure gives part copy:, uv is not launched', () => {
 		walk(
 			{
 				files: sources(['.yamllint', 'a.yml']),
@@ -297,7 +297,7 @@ describe('yamllint: запуск через обход', () => {
 		);
 	});
 
-	test('поправка окружения: YAMLLINT_CONFIG_FILE прогона не доходит до запусков, остальное цело', () => {
+	test('environment adjustment: YAMLLINT_CONFIG_FILE of the run does not reach the launches, the rest is intact', () => {
 		walk(
 			{
 				files: sources(['.yamllint', 'a.yml']),

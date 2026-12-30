@@ -24,7 +24,7 @@ const HOLD = [{ file: '.prototools', reason: 'own toolchain' }];
 const codes = <F extends { code: string }>(found: F[], code: string) =>
 	found.filter((f) => f.code === code);
 
-test('Dockerfile с двумя разошедшимися копиями — одна находка и одна правка всего файла', () => {
+test('a Dockerfile with two diverged copies gives one finding and one edit of the whole file', () => {
 	const repo = testRepo(canon, { 'apps/api/Dockerfile': DOCKERFILE });
 	const found = planToolchainPins(repo, canon, {}, []);
 	expect(found.map(({ change: _change, ...rest }) => rest)).toStrictEqual([
@@ -41,14 +41,14 @@ test('Dockerfile с двумя разошедшимися копиями — о�
 	expect(plan(repo, canon).map((d) => d.code)).toStrictEqual(['toolchain-pin']);
 });
 
-test('чистые файлы и репозиторий без копий — находок нет', () => {
+test('clean files and a repository without copies have no findings', () => {
 	expect(planToolchainPins(testRepo(canon, { Dockerfile: SYNCED }), canon, {}, [])).toStrictEqual(
 		[],
 	);
 	expect(planToolchainPins(testRepo(canon), canon, {}, [])).toStrictEqual([]);
 });
 
-test('находки идут по пути файла; повторы в fix схлопнуты, в message — каждая копия', () => {
+test('findings go by file path; repeats in fix are collapsed, message names every copy', () => {
 	const repo = testRepo(canon, {
 		'b/Dockerfile': 'FROM node:24-slim AS a\nFROM node:24-slim AS b\n',
 		'.github/workflows/ci.yml': WORKFLOW,
@@ -63,7 +63,7 @@ test('находки идут по пути файла; повторы в fix с
 	expect(found[1]?.fix).toBe('b/Dockerfile: node 24 → 26');
 });
 
-test('отставший .prototools без исключения: копии сверяются с пинами канона', () => {
+test('a lagging .prototools without an exception: copies are compared with the canon pins', () => {
 	const repo = testRepo(canon, {
 		'.prototools': 'node = "26.11.1"\npnpm = "11.28.5"\n',
 		Dockerfile: DOCKERFILE,
@@ -73,7 +73,7 @@ test('отставший .prototools без исключения: копии с�
 	expect(found[0] && renderedDrift('Dockerfile', DOCKERFILE, found[0])).toBe(SYNCED);
 });
 
-test('удержанный .prototools: сверка с пинами собственного файла, инструмент без пина не сверяется', () => {
+test('a held .prototools: compared with the pins of its own file, a tool without a pin is not compared', () => {
 	const own = 'node = "24.11.0"\npnpm = "12.21.0"\n\n[plugins]\nx = "file://./x.toml"\n';
 	const repo = testRepo(canon, {
 		'.prototools': own,
@@ -88,14 +88,14 @@ test('удержанный .prototools: сверка с пинами собст�
 });
 
 test.each([
-	['файла нет', null],
-	['файл не разбирается', 'node = = "24"\n'],
-])('удержанный .prototools, %s: пинов нет — находок нет', (_name, own) => {
+	['there is no file', null],
+	['the file does not parse', 'node = = "24"\n'],
+])('a held .prototools, %s: no pins, no findings', (_name, own) => {
 	const repo = testRepo(canon, { '.prototools': own, Dockerfile: 'FROM node:24-slim\n' });
 	expect(planToolchainPins(repo, canon, {}, HOLD)).toStrictEqual([]);
 });
 
-test('файл, которым владеет канон, правило не смотрит', () => {
+test('the rule does not look at a file the canon owns', () => {
 	const dest = '.github/workflows/stack-check.yml';
 	const owned = testCanon({ pins: PINS, files: [{ dest, content: 'jobs: {}\n' }] });
 	const repo = testRepo(owned, { [dest]: WORKFLOW });
@@ -103,7 +103,7 @@ test('файл, которым владеет канон, правило не с
 	expect(plan(repo, owned).map((d) => d.code)).toStrictEqual(['file-drift']);
 });
 
-test('check: исключение на файл удерживает находку; на чистом файле оно — stale-exception', () => {
+test('check: a file exception holds the finding; on a clean file it is a stale-exception', () => {
 	const hold = [{ file: 'Dockerfile', reason: 'image is built elsewhere' }];
 	const held = check(testRepo(canon, { Dockerfile: DOCKERFILE }), canon, hold);
 	expect(codes(held, 'toolchain-pin').map((f) => f.suppressedBy?.reason)).toStrictEqual([
@@ -115,7 +115,7 @@ test('check: исключение на файл удерживает наход�
 	expect(codes(clean, 'stale-exception').map((f) => f.target)).toStrictEqual(['Dockerfile']);
 });
 
-test('check передаёт исключения в план: при удержанном .prototools сверка идёт с собственными пинами', () => {
+test('check passes the exceptions to the plan: with a held .prototools it compares with its own pins', () => {
 	const repo = testRepo(canon, {
 		'.prototools': 'node = "24.11.0"\npnpm = "12.21.0"\n',
 		Dockerfile: 'FROM node:24-slim\n',
@@ -124,7 +124,7 @@ test('check передаёт исключения в план: при удерж
 	expect(codes(check(repo, canon, []), 'toolchain-pin')).toHaveLength(1);
 });
 
-test('исключение на .prototools, суженное до package-manager, файл не держит: копии сверяются с пинами канона', () => {
+test('an exception on .prototools narrowed to package-manager does not hold the file: copies are compared with the canon pins', () => {
 	const repo = testRepo(canon, {
 		'.prototools': 'node = "24.11.0"\npnpm = "12.21.0"\n',
 		Dockerfile: 'FROM node:24-slim\n',

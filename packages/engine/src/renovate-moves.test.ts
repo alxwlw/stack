@@ -27,14 +27,14 @@ const movedCanon = (over: Partial<Canon> = {}): Canon =>
 		...over,
 	});
 
-// Репозиторий на диске, согласованный с каноном, с одним конфигом Renovate теста.
+// A repository on disk in line with the canon, with the test's single Renovate config.
 function consumer(canon: Canon, path: string, text: string): string {
 	const files = Object.fromEntries(canonRepoFiles(canon));
 	delete files['renovate.json5'];
 	return repoDir({ ...files, [path]: text });
 }
 
-// Весь круг: sync, затем второй sync и check. Возвращает текст конфига после первого sync.
+// The whole round: sync, then a second sync and check. Returns the text of the config after the first sync.
 function synced(path: string, text: string, canon = movedCanon()) {
 	const dir = consumer(canon, path, text);
 	const applied = syncRepo(dir, canon, []).applied.map((d) => d.code);
@@ -50,9 +50,9 @@ const json5Config = (
 	canon: string,
 	automerge: string,
 	night: string,
-) => `// было: ${at('old', 'canon')}
+) => `// formerly (né): ${at('old', 'canon')}
 {
-  /* и '${at('old', 'automerge')}' */
+  /* and '${at('old', 'automerge')}' */
   extends: [
     'config:recommended',
     '${canon}',
@@ -62,7 +62,7 @@ const json5Config = (
 }
 `;
 
-test('sync: в renovate.json5 меняются только строки; комментарии, отступы и кавычки прежние', () => {
+test('sync: only the strings change in renovate.json5; comments, indentation and quotes stay', () => {
 	const r = synced(
 		'renovate.json5',
 		json5Config(at('old', 'canon'), at('old', 'automerge'), at('old', 'night')),
@@ -75,7 +75,7 @@ test('sync: в renovate.json5 меняются только строки; ком
 const jsonConfig = (canon: string, automerge: string) =>
 	`{\n\t"extends": [\n\t\t"config:recommended",\n\t\t"${canon}",\n\t\t"${automerge}"\n\t]\n}\n`;
 
-test('sync: renovate.json в двойных кавычках с табами', () => {
+test('sync: renovate.json in double quotes with tabs', () => {
 	const r = synced('renovate.json', jsonConfig(at('old', 'canon'), at('old', 'automerge')));
 	expect(r.after).toBe(jsonConfig(PRESET, at('canon', 'automerge')));
 	expect(r.left).toStrictEqual([]);
@@ -84,14 +84,14 @@ test('sync: renovate.json в двойных кавычках с табами', (
 const nested = (night: string) =>
 	`{ extends: ['${PRESET}'], packageRules: [{ matchDepNames: ['a'], extends: ['${night}'] }] }\n`;
 
-test('sync: прежний адрес только в packageRules[].extends тоже заменён', () => {
+test('sync: a former address only in packageRules[].extends is replaced too', () => {
 	const r = synced('renovate.json5', nested(at('old', 'night')));
 	expect(r.applied).toStrictEqual(['renovate-preset']);
 	expect(r.after).toBe(nested(at('canon', 'night')));
 	expect(r.left).toStrictEqual([]);
 });
 
-test('sync: прежний адрес рядом с новым заменён, дубль остаётся', () => {
+test('sync: a former address next to the new one is replaced, the duplicate stays', () => {
 	const r = synced('renovate.json5', `{ extends: ['${at('old', 'canon')}', '${PRESET}'] }\n`);
 	expect(r.after).toBe(`{ extends: ['${PRESET}', '${PRESET}'] }\n`);
 	expect(r.left).toStrictEqual([]);
@@ -103,11 +103,11 @@ const mustInclude: string[] = [
 ];
 
 test.each([
-	['другой тег', `'${at('old', 'canon', '#v0')}'`],
-	['без тега', `'${at('old', 'canon', '')}'`],
-	['часть длинной строки', `'see ${at('old', 'canon')}'`],
-	['экранирование', `"${at('old', 'canon').replace('/', '\\/')}"`],
-])('sync: %s — конфиг не тронут, находка "must include" прежняя', (_name, literal) => {
+	['another tag', `'${at('old', 'canon', '#v0')}'`],
+	['without a tag', `'${at('old', 'canon', '')}'`],
+	['part of a longer string', `'see ${at('old', 'canon')}'`],
+	['escaping', `"${at('old', 'canon').replace('/', '\\/')}"`],
+])('sync: %s leaves the config alone, the "must include" finding stays', (_name, literal) => {
 	const text = `{ extends: [${literal}] }\n`;
 	const r = synced('renovate.json5', text);
 	expect(r.applied).toStrictEqual([]);
@@ -115,8 +115,8 @@ test.each([
 	expect(r.left).toStrictEqual([mustInclude]);
 });
 
-// Адрес ищется среди своих ключей карты: имя из прототипа объекта — не прежний адрес.
-test('sync: строки "constructor" и "toString" не трогаются', () => {
+// The address is looked up among the map's own keys: a name from an object's prototype is not a former address.
+test('sync: the strings "constructor" and "toString" are left alone', () => {
 	const text = `{ extends: ['${PRESET}'], labels: ['constructor', 'toString'] }\n`;
 	const r = synced('renovate.json5', text);
 	expect(r.applied).toStrictEqual([]);
@@ -124,13 +124,13 @@ test('sync: строки "constructor" и "toString" не трогаются', (
 	expect(r.left).toStrictEqual([]);
 });
 
-test('sync: прежний адрес заменён, а пресета канона нет и среди новых — остаётся "must include"', () => {
+test('sync: a former address is replaced, but the canon preset is not among the new ones either: "must include" stays', () => {
 	const r = synced('renovate.json5', `{ extends: ['${at('old', 'night')}'] }\n`);
 	expect(r.after).toBe(`{ extends: ['${at('canon', 'night')}'] }\n`);
 	expect(r.left).toStrictEqual([mustInclude]);
 });
 
-test('sync: битый JSON5 с прежним адресом — правки нет, одна unreadable-file', () => {
+test('sync: broken JSON5 with a former address gets no edit, one unreadable-file', () => {
 	const text = `{ extends: ['${at('old', 'canon')}' \n`;
 	const r = synced('renovate.json5', text);
 	expect(r.applied).toStrictEqual([]);
@@ -138,7 +138,7 @@ test('sync: битый JSON5 с прежним адресом — правки �
 	expect(r.left.map(([code]) => code)).toStrictEqual(['unreadable-file']);
 });
 
-test('sync: без moved прежний адрес не переписывается', () => {
+test('sync: without moved a former address is not rewritten', () => {
 	const canon = testCanon({
 		settings: {
 			...TEST_SETTINGS,
@@ -157,7 +157,7 @@ const seedOf = (strategy: 'create-if-absent' | 'verbatim') => ({
 	content: `{ extends: ['${PRESET}'] }\n`,
 });
 
-test('sync: конфиг из засеянного файла канона переписывается по строкам, а не целиком', () => {
+test('sync: a config from a seeded canon file is rewritten string by string, not as a whole', () => {
 	const canon = movedCanon({ files: [seedOf('create-if-absent')] });
 	const r = synced(
 		'renovate.json5',
@@ -168,7 +168,7 @@ test('sync: конфиг из засеянного файла канона пе�
 	expect(r.after).toBe(`{ extends: ['${PRESET}'], labels: ['x'] }\n`);
 });
 
-test('sync: конфиг, который канон пишет целиком, правки по строкам не получает', () => {
+test('sync: a config the canon writes as a whole gets no string edits', () => {
 	const canon = movedCanon({ files: [seedOf('verbatim')] });
 	const text = `{ extends: ['${at('old', 'canon')}'] }\n`;
 	const r = synced('renovate.json5', text, canon);
@@ -177,7 +177,7 @@ test('sync: конфиг, который канон пишет целиком, �
 	expect(r.left).toStrictEqual([]);
 });
 
-test('конфиг канона целиком с прежним адресом внутри — находка "must include", не молчание', () => {
+test('a whole canon config with a former address inside gives the "must include" finding, not silence', () => {
 	const content = `{ extends: ['${at('old', 'canon')}'] }\n`;
 	const canon = movedCanon({ files: [{ dest: 'renovate.json5', content }] });
 	const files = Object.fromEntries(canonRepoFiles(canon));
@@ -187,7 +187,7 @@ test('конфиг канона целиком с прежним адресом 
 	]);
 });
 
-test('check: у репозитория без конфига Renovate планировать нечего', () => {
+test('check: a repository without a Renovate config has nothing to plan', () => {
 	const canon = movedCanon();
 	const files = Object.fromEntries(canonRepoFiles(canon));
 	delete files['renovate.json5'];
@@ -197,14 +197,14 @@ test('check: у репозитория без конфига Renovate плани
 	]);
 });
 
-test('planRenovateMoves: прежних адресов в конфиге нет — плана нет, пустой список', () => {
+test('planRenovateMoves: no former addresses in the config means no plan, an empty list', () => {
 	const repo = testRepo(movedCanon(), { 'renovate.json5': `{ extends: ['${PRESET}'] }\n` });
 	expect(planRenovateMoves(repo, MOVED)).toStrictEqual([]);
 });
 
 const raws = (text: string) => stringLiterals(text).map((l) => l.raw);
 
-test('stringLiterals: позиции — внутри кавычек', () => {
+test('stringLiterals: the positions are inside the quotes', () => {
 	expect(stringLiterals(`["ab", 'c', '']`)).toStrictEqual([
 		{ start: 2, end: 4, raw: 'ab' },
 		{ start: 8, end: 9, raw: 'c' },
@@ -213,23 +213,23 @@ test('stringLiterals: позиции — внутри кавычек', () => {
 });
 
 test.each([
-	['кавычки другого вида', `"it's" 'say "x"' 'z'`, ["it's", 'say "x"', 'z']],
-	['экранированные кавычка и черта', `'a\\'b' "c\\\\" 'd'`, ["a\\'b", 'c\\\\', 'd']],
-	['// и /* внутри строки', `"h://x" "/*y" 'z'`, ['h://x', '/*y', 'z']],
-	['комментарии', `// 'no'\n'yes' /* "no"\n'no' */ "also"`, ['yes', 'also']],
-	['строчный комментарий кончается на \\r', `// 'no'\r'yes'`, ['yes']],
-	['строчный комментарий кончается на U+2028', `// 'no'\u2028'yes'`, ['yes']],
-	['строчный комментарий кончается на U+2029', `// 'no'\u2029'yes'`, ['yes']],
-	['комментарий впритык к строке', `'a'// 'no'\n'b'`, ['a', 'b']],
-	['пустой блочный комментарий', `/**/ 'a'`, ['a']],
-	['строчный комментарий до конца текста', `'a' // 'no'`, ['a']],
-	['блочный комментарий без закрытия', `'a' /* 'no'`, ['a']],
-	['/*/ не закрывает сам себя', `/*/ 'no' */ 'a'`, ['a']],
-	['строка без закрытия', `'a' 'open`, ['a']],
-	['черта в конце текста', `'a' "open\\`, ['a']],
-	['одиночная черта вне строки', `/ 'a' /`, ['a']],
-	['перенос строки через черту', `'a\\\nb' 'c'`, ['a\\\nb', 'c']],
-	['перенос CRLF через черту', `'a\\\r\nb' 'c'`, ['a\\\r\nb', 'c']],
+	['quotes of the other kind', `"it's" 'say "x"' 'z'`, ["it's", 'say "x"', 'z']],
+	['an escaped quote and backslash', `'a\\'b' "c\\\\" 'd'`, ["a\\'b", 'c\\\\', 'd']],
+	['// and /* inside a string', `"h://x" "/*y" 'z'`, ['h://x', '/*y', 'z']],
+	['comments', `// 'no'\n'yes' /* "no"\n'no' */ "also"`, ['yes', 'also']],
+	['a line comment ends at \\r', `// 'no'\r'yes'`, ['yes']],
+	['a line comment ends at U+2028', `// 'no'\u2028'yes'`, ['yes']],
+	['a line comment ends at U+2029', `// 'no'\u2029'yes'`, ['yes']],
+	['a comment right after a string', `'a'// 'no'\n'b'`, ['a', 'b']],
+	['an empty block comment', `/**/ 'a'`, ['a']],
+	['a line comment up to the end of the text', `'a' // 'no'`, ['a']],
+	['an unclosed block comment', `'a' /* 'no'`, ['a']],
+	['/*/ does not close itself', `/*/ 'no' */ 'a'`, ['a']],
+	['an unclosed string', `'a' 'open`, ['a']],
+	['a backslash at the end of the text', `'a' "open\\`, ['a']],
+	['a lone slash outside a string', `/ 'a' /`, ['a']],
+	['a line continuation by a backslash', `'a\\\nb' 'c'`, ['a\\\nb', 'c']],
+	['a CRLF continuation by a backslash', `'a\\\r\nb' 'c'`, ['a\\\r\nb', 'c']],
 ])('stringLiterals: %s', (_name, text, expected) => {
 	expect(raws(text)).toStrictEqual(expected);
 });

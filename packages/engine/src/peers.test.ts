@@ -13,7 +13,7 @@ import {
 	versionLine,
 } from './peers.ts';
 
-// Запись pnpm в форме замера: parents[-1] — пакет, объявивший peer.
+// A pnpm record in the measured shape: parents[-1] is the package that declares the peer.
 interface Rec {
 	parents: { name: string; version: string }[];
 	optional: boolean;
@@ -28,7 +28,7 @@ interface Importer {
 	conflicts?: string[];
 }
 
-// Ответ `pnpm peers check --lockfile-only --json`: у каждого importer все четыре поля, как у pnpm.
+// The answer of `pnpm peers check --lockfile-only --json`: every importer has all four fields, as pnpm writes them.
 function pnpmJson(importers: Record<string, Importer>): string {
 	const out: Record<string, unknown> = {};
 	for (const [name, i] of Object.entries(importers)) {
@@ -46,7 +46,7 @@ function ran(stdout: string, status = 1): PeersRun {
 	return { status, signal: null, stdout, stderr: '' };
 }
 
-// Текущие проблемы из JSON pnpm — через тот же разбор, что и в бою.
+// The current issues from pnpm's JSON, through the same parsing as in production.
 function issuesOf(importers: Record<string, Importer>): PeerIssue[] {
 	const outcome = peersOutcome(ran(pnpmJson(importers)));
 	if (!('issues' in outcome)) throw new Error(`unexpected outcome: ${JSON.stringify(outcome)}`);
@@ -58,7 +58,7 @@ const by = (name: string, version: string): { name: string; version: string } =>
 	version,
 });
 
-test('versionLine: major, 0.minor, 0.0.patch; пре-релиз и build отброшены, не-semver как есть', () => {
+test('versionLine: major, 0.minor, 0.0.patch; pre-release and build are dropped, a non-semver stays as is', () => {
 	const lines = [
 		'7.1.0-beta',
 		'19.2.6',
@@ -83,7 +83,7 @@ test('versionLine: major, 0.minor, 0.0.patch; пре-релиз и build отб�
 	]);
 });
 
-test('peersOutcome: bad, missing и conflicts становятся записями с объявившим пакетом из parents[-1]', () => {
+test('peersOutcome: bad, missing and conflicts become records with the declaring package from parents[-1]', () => {
 	const json = pnpmJson({
 		'.': {
 			missing: {
@@ -126,7 +126,7 @@ test('peersOutcome: bad, missing и conflicts становятся запися�
 	});
 });
 
-test('peersOutcome: optional bad из harness — unmet с линией found и суффиксом (optional)', () => {
+test('peersOutcome: an optional bad from harness is unmet with the line of the found version and the (optional) suffix', () => {
 	const json = pnpmJson({
 		'.': {},
 		'apps/server': {
@@ -159,7 +159,7 @@ test('peersOutcome: optional bad из harness — unmet с линией found и
 	});
 });
 
-test('peersOutcome: тот же лок с другим порядком записей и другим parents[0] даёт тот же результат', () => {
+test('peersOutcome: the same lock with another record order and another parents[0] gives the same result', () => {
 	const old = (via: string): Rec => ({
 		parents: [by(via, '3.0.0'), by('use-sync-external-store', '1.2.0')],
 		optional: false,
@@ -212,7 +212,7 @@ test('peersOutcome: тот же лок с другим порядком запи
 	expect(peersOutcome(ran(second))).toStrictEqual(a);
 });
 
-test('peersOutcome: две исходные записи одного ключа — одна запись, detail наименьший', () => {
+test('peersOutcome: two source records of one key are one record with the smallest detail', () => {
 	const json = pnpmJson({
 		'.': {
 			bad: {
@@ -249,11 +249,11 @@ test('peersOutcome: две исходные записи одного ключа
 	});
 });
 
-test('peersOutcome: код 0 и пустой объект — нет записей', () => {
+test('peersOutcome: code 0 and an empty object mean no records', () => {
 	expect(peersOutcome(ran('{}', 0))).toStrictEqual({ issues: [] });
 });
 
-test('peersOutcome: сбои запуска и не та форма — unavailable, не чисто', () => {
+test('peersOutcome: a failed run or a wrong shape is unavailable, not clean', () => {
 	const shape = 'pnpm peers check output has an unexpected shape: ';
 	const rec = {
 		parents: [{ name: 'decl', version: '1.0.0' }],
@@ -323,7 +323,7 @@ test('peersOutcome: сбои запуска и не та форма — unavaila
 			ran(imp({ missing: { peer: [{ ...rec, parents: [{ name: '', version: '1.0.0' }] }] } }), 1),
 			`${shape}importer ".": missing "peer"[0]: "parents" is not a non-empty array of {name, version}`,
 		],
-		// Битый не последний элемент parents: проверяется каждый, а не только объявивший пакет.
+		// A broken element of parents that is not the last: each one is checked, not only the declaring package.
 		[
 			ran(
 				imp({
@@ -379,7 +379,7 @@ const missingEthers: PeerEntry = {
 };
 const conflictEthers: PeerEntry = { importer: '.', peer: 'ethers', kind: 'conflict' };
 
-test('baseline: serialize и parse — круг, отсортировано, таб по умолчанию, два пробела от previous', () => {
+test('baseline: serialize and parse round-trip, sorted, tab by default, two spaces taken from previous', () => {
 	const xs: PeerEntry[] = [unmetViem, unmetZod4, missingEthers, conflictEthers];
 	const sorted = [conflictEthers, missingEthers, unmetZod4, unmetViem];
 	const text = serializePeersBaseline(xs);
@@ -419,7 +419,7 @@ test('baseline: serialize и parse — круг, отсортировано, т�
 			'',
 		].join('\n'),
 	);
-	// Поля пишутся в порядке ключа, в каком бы порядке их ни собрал вызывающий.
+	// The fields are written in the key order, whatever order the caller built them in.
 	const shuffled: PeerEntry = {
 		found: '4',
 		by: 'abitype',
@@ -435,7 +435,7 @@ test('baseline: serialize и parse — круг, отсортировано, т�
 	);
 });
 
-test('baseline: битый файл — problem, по случаю на текст', () => {
+test('baseline: a broken file is a problem, one case per text', () => {
 	const file = (peers: unknown[]): string => JSON.stringify({ version: 1, peers });
 	const cases: [string, string][] = [
 		['{"version":2,"peers":[]}', 'version must be 1'],
@@ -468,7 +468,7 @@ test('baseline: битый файл — problem, по случаю на текс
 	expect('problem' in broken && broken.problem).toStartWith('not JSON: ');
 });
 
-test('comparePeers: новое — added, исчезнувшее — stale, patch внутри линии — ни то ни другое', () => {
+test('comparePeers: new is added, gone is stale, a patch inside the line is neither', () => {
 	const baseline: PeerEntry[] = [unmetZod4, unmetViem];
 	const zodAt = (foundVersion: string): Importer => ({
 		bad: {
@@ -520,7 +520,7 @@ test('comparePeers: новое — added, исчезнувшее — stale, patc
 	});
 });
 
-test('comparePeers: версия объявившего пакета, пре-релиз и patch — тихо, 0.14 → 0.15 — новая линия', () => {
+test('comparePeers: a version of the declaring package, a pre-release and a patch are silent, 0.14 → 0.15 is a new line', () => {
 	const typescript: PeerEntry = {
 		importer: '.',
 		peer: 'typescript',
@@ -563,7 +563,7 @@ test('comparePeers: версия объявившего пакета, пре-р�
 	expect(moved.stale).toStrictEqual([unmetViem]);
 });
 
-test('comparePeers: added и stale отсортированы по ключу', () => {
+test('comparePeers: added and stale are sorted by key', () => {
 	const issue = (entry: PeerEntry): PeerIssue => ({ entry, detail: `d ${entry.peer}` });
 	expect(
 		comparePeers([issue(unmetViem), issue(unmetZod4), issue(conflictEthers)], [missingEthers]),
@@ -577,7 +577,7 @@ test('comparePeers: added и stale отсортированы по ключу', 
 	});
 });
 
-test('lowerPeersBaseline: остаётся только то, что ещё есть; новое не добавляется', () => {
+test('lowerPeersBaseline: only what still exists stays; nothing new is added', () => {
 	const issue = (entry: PeerEntry): PeerIssue => ({ entry, detail: 'd' });
 	expect(
 		lowerPeersBaseline([unmetZod4, missingEthers], [issue(missingEthers), issue(unmetViem)]),
@@ -590,7 +590,7 @@ test('lowerPeersBaseline: остаётся только то, что ещё ес
 	).toStrictEqual([unmetZod4, unmetViem]);
 });
 
-test('peersBaselineFile: файл baseline — по имени команды', () => {
+test('peersBaselineFile: the baseline file is named after the command', () => {
 	expect(peersBaselineFile('stack')).toBe('.stack-peers-baseline.json');
 	expect(peersBaselineFile('acme')).toBe('.acme-peers-baseline.json');
 });

@@ -16,7 +16,7 @@ const fails = (params: unknown, text: string, others: Record<string, unknown> = 
 	expect(() => check(params, others)).toThrow(`canon settings: ${text}`);
 };
 
-test('годный список проходит, prefix по умолчанию — пустая строка', () => {
+test('a valid list passes, prefix defaults to an empty string', () => {
 	const { prefix: _prefix, ...bare } = PIN;
 	const other = { ...PIN, tool: 'setup', action: 'owner/setup-tool', input: 'tool-version' };
 	expect(check({ pins: [bare, other] })).toStrictEqual({
@@ -25,21 +25,21 @@ test('годный список проходит, prefix по умолчанию
 });
 
 test.each([
-	['pins — не массив', { pins: {} }],
-	['pins — пустой массив', { pins: [] }],
-	['pins нет', {}],
-])('%s — ошибка с путём ключа', (_name, params) => {
+	['pins is not an array', { pins: {} }],
+	['pins is an empty array', { pins: [] }],
+	['pins is absent', {}],
+])('%s: an error with the key path', (_name, params) => {
 	fails(params, `"${AT}.pins" must be a non-empty array of objects`);
 });
 
-test('лишний ключ верхнего уровня и не объект в списке', () => {
+test('an extra top-level key and a non-object in the list', () => {
 	fails({ pins: [PIN], other: 1 }, `"${AT}" has unknown key "other"`);
 	fails({ pins: [PIN, 'x'] }, `"${AT}.pins[1]" must be an object`);
 	fails({ pins: [{ ...PIN, extra: 1 }] }, `"${AT}.pins[0]" has unknown key "extra"`);
 });
 
 test.each(['1.10', 'v1.10.1', 'latest', '1.10.1.2', 1.101, ''])(
-	'version %j — не N.N.N',
+	'version %j is not N.N.N',
 	(version) => {
 		fails(
 			{ pins: [{ ...PIN, version }] },
@@ -48,19 +48,22 @@ test.each(['1.10', 'v1.10.1', 'latest', '1.10.1.2', 1.101, ''])(
 	},
 );
 
-test('version отсутствует — та же ошибка', () => {
+test('a missing version gives the same error', () => {
 	const { version: _version, ...rest } = PIN;
 	fails({ pins: [rest] }, `"${AT}.pins[0].version" must be a version of the form N.N.N`);
 });
 
-test.each(['v 1', 'v/', "'", 'v$', 1])('prefix %j — не из букв, цифр и ".", "_", "-"', (prefix) => {
-	fails(
-		{ pins: [{ ...PIN, prefix }] },
-		`"${AT}.pins[0].prefix" must hold only letters, digits, ".", "_" and "-"`,
-	);
-});
+test.each(['v 1', 'v/', "'", 'v$', 1])(
+	'prefix %j is not made of letters, digits and ".", "_", "-"',
+	(prefix) => {
+		fails(
+			{ pins: [{ ...PIN, prefix }] },
+			`"${AT}.pins[0].prefix" must hold only letters, digits, ".", "_" and "-"`,
+		);
+	},
+);
 
-test.each(['v', 'release-', 'a.b_c', ''])('prefix %j законен', (prefix) => {
+test.each(['v', 'release-', 'a.b_c', ''])('prefix %j is valid', (prefix) => {
 	expect(check({ pins: [{ ...PIN, prefix }] })['action-input-pin']?.pins[0]?.prefix).toBe(prefix);
 });
 
@@ -71,11 +74,11 @@ test.each([
 	['action', 'owner/a b', 'must be an action name without a ref: no whitespace, no "@"'],
 	['input', 'a b', 'must be a non-empty string without whitespace'],
 	['input', undefined, 'must be a non-empty string without whitespace'],
-])('поле %s = %j — ошибка', (key, value, text) => {
+])('field %s = %j is an error', (key, value, text) => {
 	fails({ pins: [{ ...PIN, [key]: value }] }, `"${AT}.pins[0].${key}" ${text}`);
 });
 
-test('повтор action и input — ошибка с обоими индексами, другой input или action законен', () => {
+test('a repeated action and input is an error naming both indexes, a different input or action is valid', () => {
 	fails(
 		{ pins: [PIN, { ...PIN, tool: 'again', version: '1.11.0' }] },
 		`"${AT}.pins[1]" repeats "${AT}.pins[0]"`,
@@ -86,7 +89,7 @@ test('повтор action и input — ошибка с обоими индекс
 
 const BUN_PIN = { ...PIN, tool: 'bun', action: 'oven-sh/setup-bun', input: 'bun-version' };
 
-test('вход, который читает toolchain-pin (встроенный ключ), — ошибка канона', () => {
+test('an input that toolchain-pin reads (built-in key) is a canon error', () => {
 	fails(
 		{ pins: [PIN, BUN_PIN] },
 		`"${AT}.pins[1]" names the "bun-version" input, which "rules.toolchain-pin" already reads`,
@@ -94,7 +97,7 @@ test('вход, который читает toolchain-pin (встроенный 
 	);
 });
 
-test('вход из sites toolchain-pin с тем же action и input — ошибка, с другим action — нет', () => {
+test('an input from toolchain-pin sites with the same action and input is an error, with another action it is not', () => {
 	const site = { kind: 'action-input', tool: 'uv', action: PIN.action, input: 'version' };
 	fails(
 		{ pins: [PIN] },
@@ -109,11 +112,11 @@ test('вход из sites toolchain-pin с тем же action и input — ош�
 	).not.toThrow();
 });
 
-test('без toolchain-pin в настройках тот же pin законен', () => {
+test('without toolchain-pin in the settings the same pin is valid', () => {
 	expect(check({ pins: [BUN_PIN] })['action-input-pin']?.pins).toStrictEqual([BUN_PIN]);
 });
 
-test('вход с именем свойства Object.prototype не считается входом toolchain-pin', () => {
+test('an input named like an Object.prototype property does not count as a toolchain-pin input', () => {
 	const pin = { ...PIN, input: 'toString' };
 	expect(() => check({ pins: [pin] }, { 'toolchain-pin': {} })).not.toThrow();
 	expect(() =>

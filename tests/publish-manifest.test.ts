@@ -31,25 +31,25 @@ const packages = packageSides(ROOT).product;
 const packageDir = (name: string): string => join(ROOT, 'packages', name);
 
 test('the manifest gate finds the workspace packages', () => {
-	// Список стороны продукта назван здесь: пакет, выпавший из него, ушёл бы на сторону канона и выпал из этой проверки: пакетов канона в репозитории нет.
+	// The list of the product side is named here: a package that dropped out of it would go to the canon side and out of this check: the repository has no canon packages.
 	expect(packages.map((p) => p.dir)).toStrictEqual(['engine', 'repo-rules']);
 });
 
 for (const pkg of packages) {
-	test(`npm не правит манифест ${pkg.name} при публикации`, () => {
+	test(`npm does not correct the manifest of ${pkg.name} on publish`, () => {
 		expect(manifestCorrections(packageDir(pkg.dir))).toStrictEqual([]);
-		// Таймаут 30 с: npm ходит в реестр, на CI-раннере это упирается в 5 с по умолчанию.
+		// Timeout 30 s: npm goes to the registry, on a CI runner that hits the default 5 s.
 	}, 30_000);
 }
 
-test('repo-rules импортируется по имени пакета: main и run', async () => {
-	// Из tests/ пакет по имени не виден: имя разрешается от движка, который от него зависит.
+test('repo-rules is importable by package name: main and run', async () => {
+	// The package is not visible by name from tests/: the name is resolved from the engine, which depends on it.
 	const entry = Bun.resolveSync('@alxwlw/repo-rules', join(ROOT, 'packages', 'engine'));
 	const m = (await import(entry)) as Record<string, unknown>;
 	expect(Object.keys(m).sort()).toStrictEqual(['main', 'run']);
 });
 
-test('markdownlint-cli2 — точная зависимость движка, раннер входит в публикуемые файлы', () => {
+test('markdownlint-cli2 is an exact dependency of the engine, the runner is among the published files', () => {
 	const own = JSON.parse(readFileSync(join(ROOT, 'packages/engine/package.json'), 'utf8')) as {
 		dependencies: Record<string, string>;
 	};
@@ -64,9 +64,9 @@ test('markdownlint-cli2 — точная зависимость движка, р
 }, 30_000);
 
 /**
- * Замыкание тарболла: каждый импорт `.ts`/`.mjs` файла из `files` либо относительный и тоже лежит в
- * `files`, либо назван в `deps` (или это `node:*`, `bun`, `bun:*`). Возвращает строки
- * `<файл>: <спецификатор>`, отсортированные.
+ * Tarball closure: every import of a `.ts`/`.mjs` file from `files` is either relative and also lies in
+ * `files`, or is named in `deps` (or is `node:*`, `bun`, `bun:*`). Returns lines
+ * `<file>: <specifier>`, sorted.
  */
 function closureMisses(
 	files: readonly string[],
@@ -78,7 +78,7 @@ function closureMisses(
 	const misses: string[] = [];
 	for (const file of files) {
 		if (file.endsWith('.d.ts') || !(file.endsWith('.ts') || file.endsWith('.mjs'))) continue;
-		// Транспайлер не читает строку запуска бинарника.
+		// The transpiler does not read the interpreter line of a binary.
 		for (const { path: spec } of transpiler.scanImports(read(file).replace(/^#!.*\n/, ''))) {
 			if (spec.startsWith('.')) {
 				if (!inPack.has(normalize(join(dirname(file), spec)))) misses.push(`${file}: ${spec}`);
@@ -93,7 +93,7 @@ function closureMisses(
 	return misses.sort();
 }
 
-/** Пакет из одного package.json во временном каталоге. */
+/** A package of a single package.json in a temporary directory. */
 function withPackage(manifest: object, run: (dir: string) => void): void {
 	const dir = mkdtempSync(join(tmpdir(), 'packed-paths-'));
 	try {
@@ -104,33 +104,33 @@ function withPackage(manifest: object, run: (dir: string) => void): void {
 	}
 }
 
-test('packedPaths называет состав и не пакует: архива в каталоге пакета не остаётся', () => {
+test('packedPaths names the contents without packing: no archive is left in the package directory', () => {
 	withPackage({ name: 'probe', version: '1.0.0' }, (dir) => {
 		expect(packedPaths(dir)).toStrictEqual(['package.json']);
 		expect(readdirSync(dir)).toStrictEqual(['package.json']);
 	});
 }, 30_000);
 
-test('packedPaths: отказ npm pack — ошибка, а не пустой список', () => {
+test('packedPaths: a failure of npm pack is an error, not an empty list', () => {
 	withPackage({}, (dir) => {
 		expect(() => packedPaths(dir)).toThrow();
 	});
 }, 30_000);
 
 for (const pkg of packages) {
-	test(`в тарболле ${pkg.name} нет файлов тестов`, () => {
+	test(`the tarball of ${pkg.name} holds no test files`, () => {
 		const paths = packedPaths(packageDir(pkg.dir));
 		expect(paths).toContain('package.json');
 		expect(paths.filter(isTest)).toStrictEqual([]);
 	}, 30_000);
 }
 
-// Типы входа из JavaScript в node_modules TypeScript не выводит: без объявления у канона с checkJs — TS7016.
+// TypeScript does not infer the types of an entry from JavaScript in node_modules: without a declaration a canon with checkJs gets TS7016.
 test.each([
 	['engine', './start', './src/start-exports.d.mts'],
 	['repo-rules', '.', './src/main-exports.d.mts'],
 ])(
-	'%s: вход %s объявляет типы файлом из тарболла',
+	'%s: the entry %s declares its types with a file from the tarball',
 	(dir, entry, types) => {
 		const manifest = JSON.parse(
 			readFileSync(join(ROOT, 'packages', dir, 'package.json'), 'utf8'),
@@ -141,7 +141,7 @@ test.each([
 	30_000,
 );
 
-test('движок: в тарболле весь testkit с диска', () => {
+test('engine: the tarball holds the whole testkit from disk', () => {
 	const onDisk = readdirSync(join(ROOT, 'packages', 'engine', 'src'))
 		.map((f) => `src/${f}`)
 		.filter(isTestkit)
@@ -150,7 +150,7 @@ test('движок: в тарболле весь testkit с диска', () => {
 	expect(packedPaths(packageDir('engine')).filter(isTestkit).toSorted()).toStrictEqual(onDisk);
 }, 30_000);
 
-test('движок: тарболл с входом, объявлением типов входа и раннером markdownlint', () => {
+test('engine: a tarball with the entry, the entry type declaration and the markdownlint runner', () => {
 	const paths = packedPaths(packageDir('engine'));
 	for (const want of [
 		'package.json',
@@ -165,7 +165,7 @@ test('движок: тарболл с входом, объявлением ти�
 	}
 }, 30_000);
 
-test('движок: каждый импорт тарболла ведёт в тарболл или в dependencies', () => {
+test('engine: every import of the tarball leads into the tarball or into dependencies', () => {
 	const dir = join(ROOT, 'packages', 'engine');
 	const paths = packedPaths(packageDir('engine'));
 	const deps = Object.keys(
@@ -175,20 +175,20 @@ test('движок: каждый импорт тарболла ведёт в т�
 			}
 		).dependencies,
 	);
-	// template/ — не модули движка: import в нём с меткой вместо имени, его держит tests/template.test.ts.
+	// template/ holds no engine modules: its import has a placeholder for a name; it is checked by tests/template.test.ts.
 	const own = paths.filter((p) => !p.startsWith('template/'));
 	expect(own.filter((p) => p.endsWith('.ts')).length).toBeGreaterThan(50);
 	expect(own).toContain('src/testkit.ts');
 	const read = (p: string) => readFileSync(join(dir, p), 'utf8');
 	expect(closureMisses(own, read, deps)).toStrictEqual([]);
-	// Обратный контроль: динамический импорт из start.mjs фильтр видит.
+	// Reverse control: the filter sees the dynamic import from start.mjs.
 	const withoutMain = own.filter((p) => p !== 'src/main.ts');
 	expect(closureMisses(withoutMain, read, deps)).toContain('src/start.mjs: ./main.ts');
 }, 30_000);
 
-// npm сам выбрасывает из архива .gitignore и .npmrc и читает вложенные .npmignore и files: файл шаблона, которого там
-// нет, `stack-engine create` не напишет.
-test('движок: в тарболле каждый файл шаблона репозитория канона', () => {
+// npm itself drops .gitignore and .npmrc from the archive and reads nested .npmignore and files: a template file that is not
+// there will not be written by `stack-engine create`.
+test('engine: the tarball holds every template file of a canon repository', () => {
 	const root = join(ROOT, 'packages', 'engine', 'template');
 	const files = readdirSync(root, { recursive: true, withFileTypes: true })
 		.filter((e) => e.isFile())
@@ -202,7 +202,7 @@ test('движок: в тарболле каждый файл шаблона р�
 	).toStrictEqual(files);
 }, 30_000);
 
-test('closureMisses ловит файл вне тарболла и пакет вне dependencies', () => {
+test('closureMisses catches a file outside the tarball and a package outside dependencies', () => {
 	const text =
 		"import { b } from './b.ts'; import x from 'left-pad'; import { join } from 'node:path';";
 	expect(closureMisses(['src/a.ts'], () => text, [])).toStrictEqual([
@@ -212,7 +212,7 @@ test('closureMisses ловит файл вне тарболла и пакет в
 	expect(closureMisses(['src/a.ts', 'src/b.ts'], () => text, ['left-pad'])).toStrictEqual([]);
 });
 
-// Движок читает канон из пакета, который ему передали, и сам от канона не зависит.
+// The engine reads a canon from the package handed to it and does not itself depend on a canon.
 type Manifest = {
 	dependencies?: Record<string, string>;
 	devDependencies?: Record<string, string>;
@@ -225,7 +225,7 @@ const ENGINE = JSON.parse(
 ) as Manifest;
 const CANON = { name: '@alxwlw/canon' };
 
-test('движок не зависит от пакета канона', () => {
+test('the engine does not depend on a canon package', () => {
 	const fields = [
 		'dependencies',
 		'devDependencies',

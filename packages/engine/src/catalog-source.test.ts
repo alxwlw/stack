@@ -18,7 +18,7 @@ const canonWith = (names: RuleName[], catalogs: Canon['catalogs'] = CATALOGS) =>
 
 const CANON = canonWith(['catalog-source']);
 
-// Находки без дрейфа записей канона: правило ищет только чужие источники.
+// Findings without the drift of canon entries: the rule looks only for foreign sources.
 const found = (
 	files: Record<string, string | null>,
 	exceptions: Exception[] = [],
@@ -35,7 +35,7 @@ const WS = `${WS_DEV}  libs:\n    react: 19.2.7\n`;
 const pkg = (deps: string, section = 'devDependencies') =>
 	`{ "name": "a", "${section}": { ${deps} } }`;
 
-test('голое catalog: и чужой каталог — по находке на ссылку, адрес — чужой каталог', () => {
+test('a bare catalog: and a foreign catalog: a finding per reference, addressed to the foreign catalog', () => {
 	expect(
 		found({
 			'pnpm-workspace.yaml': WS,
@@ -60,7 +60,7 @@ test('голое catalog: и чужой каталог — по находке �
 	]);
 });
 
-test('catalog:default — находка с каталогом default, в сообщении ссылка как написана', () => {
+test('catalog:default: a finding with catalog default, the message shows the reference as written', () => {
 	expect(
 		found({
 			'pnpm-workspace.yaml': WS,
@@ -78,49 +78,52 @@ test('catalog:default — находка с каталогом default, в со�
 });
 
 test.each([
-	['ключ catalog', 'catalog:\n  typescript: 7.1.0-beta\n', 'default', ['catalog']],
+	['the catalog key', 'catalog:\n  typescript: 7.1.0-beta\n', 'default', ['catalog']],
 	[
 		'catalogs.default',
 		'  default:\n    typescript: 7.1.0-beta\n',
 		'default',
 		['catalogs', 'default'],
 	],
-	['другой каталог', '  legacy:\n    typescript: 7.1.0-beta\n', 'legacy', ['catalogs', 'legacy']],
+	['another catalog', '  legacy:\n    typescript: 7.1.0-beta\n', 'legacy', ['catalogs', 'legacy']],
 	[
-		'другая группа канона',
+		'another canon group',
 		'  libs:\n    react: 19.2.7\n    typescript: 7.1.0-beta\n',
 		'libs',
 		['catalogs', 'libs'],
 	],
-])('та же запись в чужом каталоге (%s) — находка с удалением записи', (_, tail, catalog, at) => {
-	const moved: Drift = {
-		code: 'catalog-source',
-		target: `catalogs.${catalog}.typescript`,
-		message: `typescript 7.1.0-beta is also an entry of catalog "${catalog}": the canon keeps it in "dev"`,
-		catalog,
-		name: 'typescript',
-		fix: `catalog ${catalog}.typescript: 7.1.0-beta → —`,
-		change: { kind: 'yaml-delete', file: 'pnpm-workspace.yaml', path: [...at, 'typescript'] },
-	};
-	expect(found({ 'pnpm-workspace.yaml': `${WS_DEV}${tail}` })).toStrictEqual([moved]);
-});
+])(
+	'the same entry in a foreign catalog (%s): a finding that deletes the entry',
+	(_, tail, catalog, at) => {
+		const moved: Drift = {
+			code: 'catalog-source',
+			target: `catalogs.${catalog}.typescript`,
+			message: `typescript 7.1.0-beta is also an entry of catalog "${catalog}": the canon keeps it in "dev"`,
+			catalog,
+			name: 'typescript',
+			fix: `catalog ${catalog}.typescript: 7.1.0-beta → —`,
+			change: { kind: 'yaml-delete', file: 'pnpm-workspace.yaml', path: [...at, 'typescript'] },
+		};
+		expect(found({ 'pnpm-workspace.yaml': `${WS_DEV}${tail}` })).toStrictEqual([moved]);
+	},
+);
 
 test.each([
 	['catalog:dev', '"typescript": "catalog:dev"'],
-	['пробелы вокруг имени', '"typescript": "catalog:  dev "'],
+	['spaces around the name', '"typescript": "catalog:  dev "'],
 	['workspace:*', '"typescript": "workspace:*"'],
-	['версия напрямую — это inline-version', '"typescript": "5.9.3"'],
-	['npm-псевдоним', '"typescript": "npm:typescript@5"'],
-	['число вместо версии', '"typescript": 5'],
-	['null вместо версии', '"typescript": null'],
-	['имя constructor', '"constructor": "catalog:"'],
-])('не находка: %s', (_, deps) => {
+	['a direct version is inline-version', '"typescript": "5.9.3"'],
+	['an npm alias', '"typescript": "npm:typescript@5"'],
+	['a number instead of a version', '"typescript": 5'],
+	['null instead of a version', '"typescript": null'],
+	['the name constructor', '"constructor": "catalog:"'],
+])('not a finding: %s', (_, deps) => {
 	expect(found({ 'pnpm-workspace.yaml': WS, 'packages/a/package.json': pkg(deps) })).toStrictEqual(
 		[],
 	);
 });
 
-test.each(['peerDependencies', 'optionalDependencies'])('%s читается', (section) => {
+test.each(['peerDependencies', 'optionalDependencies'])('%s is read', (section) => {
 	expect(
 		found({
 			'pnpm-workspace.yaml': WS,
@@ -137,7 +140,7 @@ test.each(['peerDependencies', 'optionalDependencies'])('%s читается', (
 	]);
 });
 
-test('dependencies — не словарь: пропускается без падения', () => {
+test('dependencies that are not a map are skipped without a crash', () => {
 	expect(
 		found({
 			'pnpm-workspace.yaml': WS,
@@ -147,7 +150,7 @@ test('dependencies — не словарь: пропускается без па
 	).toStrictEqual([]);
 });
 
-test('группа канона не включена: её пакеты не канон, пакеты включённой — канон', () => {
+test('a canon group that is off: its packages are not canon, those of an enabled group are', () => {
 	const only = canonWith(['catalog-source'], { dev: { typescript: '7.0.2', oxlint: '1.83.0' } });
 	const out = found(
 		{
@@ -161,7 +164,7 @@ test('группа канона не включена: её пакеты не к
 	expect(out.map((f) => f.target)).toStrictEqual(['catalogs.legacy.typescript']);
 });
 
-test('имя в двух группах канона: обе ссылки годятся, сообщения называют обе', () => {
+test('a name in two canon groups: both references fit, the messages name both', () => {
 	const c = canonWith(['catalog-source'], {
 		dev: { typescript: '7.0.2' },
 		libs: { typescript: '7.0.2' },
@@ -183,7 +186,7 @@ test('имя в двух группах канона: обе ссылки год
 	]);
 });
 
-test('группа канона default: catalog:, catalog:default и ключ catalog — не находки', () => {
+test('canon group default: catalog:, catalog:default and the catalog key are not findings', () => {
 	const c = canonWith(['catalog-source'], { default: { typescript: '7.0.2' } });
 	expect(
 		found(
@@ -198,7 +201,7 @@ test('группа канона default: catalog:, catalog:default и ключ c
 	).toStrictEqual([]);
 });
 
-test('запись без значения не находка; каталог под ссылкой YAML — находка', () => {
+test('an entry with no value is not a finding; a catalog behind a YAML alias is one', () => {
 	expect(
 		found({
 			'pnpm-workspace.yaml': `${WS_DEV}  legacy:\n    typescript:\n    oxlint: 1.0.0\n`,
@@ -211,7 +214,7 @@ test('запись без значения не находка; каталог �
 	).toStrictEqual(['catalogs.legacy.typescript']);
 });
 
-test('запись списком — находка со списком в сообщении', () => {
+test('an entry that is a list: a finding with the list in its message', () => {
 	expect(
 		found({ 'pnpm-workspace.yaml': `${WS_DEV}  legacy:\n    typescript: [7]\n` }).map(
 			(f) => f.message,
@@ -223,14 +226,14 @@ test('запись списком — находка со списком в со
 
 test.each([
 	[
-		'ссылка на несуществующий якорь',
+		'a reference to a missing anchor',
 		`${HEAD}catalogs:\n  dev:\n    typescript: 7.0.2\n  legacy: *x\n`,
 	],
-	['catalogs списком', `${HEAD}catalogs:\n  - typescript\n`],
-	['catalog числом', `${HEAD}catalog: 5\n`],
-	['верх файла списком', '- packages\n'],
-	['запись со ссылкой на несуществующий якорь', `${WS_DEV}  legacy:\n    typescript: *x\n`],
-])('сломанный каталог (%s): без падения, ссылки в package.json на месте', (_, ws) => {
+	['catalogs as a list', `${HEAD}catalogs:\n  - typescript\n`],
+	['catalog as a number', `${HEAD}catalog: 5\n`],
+	['the top of the file as a list', '- packages\n'],
+	['an entry referring to a missing anchor', `${WS_DEV}  legacy:\n    typescript: *x\n`],
+])('a broken catalog (%s): no crash, the package.json references stay', (_, ws) => {
 	expect(
 		found({ 'pnpm-workspace.yaml': ws, 'packages/a/package.json': pkg('"typescript": "catalog:"') })
 			.filter((f) => f.target.startsWith('packages/'))
@@ -238,7 +241,7 @@ test.each([
 	).toStrictEqual(['packages/a/package.json:typescript']);
 });
 
-test('нет pnpm-workspace.yaml — находок нет, файл не разобрался — unreadable-file и ссылки', () => {
+test('no pnpm-workspace.yaml: no findings; a file that does not parse: unreadable-file and the references', () => {
 	const files = { 'package.json': pkg('"typescript": "catalog:"') };
 	expect(found({ ...files, 'pnpm-workspace.yaml': null })).toStrictEqual([]);
 	expect(
@@ -249,7 +252,7 @@ test('нет pnpm-workspace.yaml — находок нет, файл не раз
 	]);
 });
 
-test('пара другого мажора — отчёт: sync ничего не пишет', () => {
+test('a pair on another major is reported only: sync writes nothing', () => {
 	const c = canonWith(['catalog-source']);
 	const dir = repoDir({
 		...catalogRefsFiles(c),
@@ -272,7 +275,7 @@ const summary = (exceptions: Exception[], files = FILES) =>
 		f.suppressedBy?.reason,
 	]);
 
-test('одно исключение чужого каталога держит ссылку и запись, дрейф записи канона открыт', () => {
+test('one exception on a foreign catalog holds the reference and the entry, canon entry drift stays open', () => {
 	expect(summary([{ catalog: 'legacy', name: 'typescript', reason: 'r' }])).toStrictEqual([
 		['catalog-drift', 'catalogs.dev.typescript', undefined],
 		['catalog-source', 'packages/a/package.json:typescript', 'r'],
@@ -280,7 +283,7 @@ test('одно исключение чужого каталога держит �
 	]);
 });
 
-test('с rule: catalog-source держит те же находки, а inline-version того же пакета открыта', () => {
+test('with rule: catalog-source it holds the same findings, inline-version of the package stays open', () => {
 	const files = { ...FILES, 'packages/b/package.json': pkg('"typescript": "5.0.0"') };
 	const e = (rule?: 'catalog-source') => [
 		{ catalog: 'legacy', name: 'typescript', reason: 'r', ...(rule && { rule }) },
@@ -298,7 +301,7 @@ test('с rule: catalog-source держит те же находки, а inline-v
 	]);
 });
 
-test('исключение записи канона держит дрейф и не держит ни одной находки catalog-source', () => {
+test('an exception on a canon entry holds its drift and none of the catalog-source findings', () => {
 	const out = summary([{ catalog: 'dev', name: 'typescript', reason: 'r' }]);
 	expect(out).toStrictEqual([
 		['catalog-drift', 'catalogs.dev.typescript', 'r'],
@@ -307,7 +310,7 @@ test('исключение записи канона держит дрейф и 
 	]);
 });
 
-test('ссылка и запись убраны — исключение чужого каталога даёт stale-exception', () => {
+test('reference and entry removed: the exception on the foreign catalog gives stale-exception', () => {
 	const files = {
 		'pnpm-workspace.yaml': FILES['pnpm-workspace.yaml'].replace(
 			'  legacy:\n    typescript: 5.9.3\n',
@@ -322,7 +325,7 @@ test('ссылка и запись убраны — исключение чуж�
 	).toStrictEqual([['stale-exception', 'catalogs.legacy.typescript', undefined]]);
 });
 
-test('ссылка на другую группу канона — находка', () => {
+test('a reference to another canon group is a finding', () => {
 	expect(
 		found({ 'pnpm-workspace.yaml': WS, 'package.json': pkg('"typescript": "catalog:libs"') }).map(
 			(f) => f.target,

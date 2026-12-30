@@ -3,19 +3,19 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-// Сторожа движка: имена и вход владельца знает только сторона канона. Имя каталога пакета канона в образцах собрано из
-// частей: этот файл сам не называет канон (layout.test.ts).
+// Engine guards: only the canon side knows the owner's names and entry. The canon package directory name in the samples is
+// assembled from parts: this file itself does not name the canon (layout.test.ts).
 const ENGINE_DIR = join(import.meta.dir, '..', 'packages', 'engine', 'src');
 const STACK = 'st' + 'ack';
-// Профили канона владельца: движку они не положены, а сторожам надо знать, что искать. Канон живёт в другом
-// репозитории, и равенство этого списка его профилям никто не сверяет.
+// Profiles of the owner's canon: the engine must not have them, and the guards need to know what to look for. The canon lives
+// in another repository, and nothing checks that this list equals its profiles.
 const PROFILES: readonly string[] = ['node', 'contracts', 'infra'];
 
-// Имена канона владельца живут в его настройках, не в исходниках движка (спецификация, «Чего нельзя допустить»).
+// The names of the owner's canon live in its settings, not in the engine sources.
 const ENGINE_SOURCES = readdirSync(ENGINE_DIR).filter(
 	(f) => /\.(?:ts|mts|mjs)$/.test(f) && !f.endsWith('.test.ts') && !f.startsWith('testkit'),
 );
-// Имена удалённых констант собраны из частей: цельным словом они в тесте были бы остатком удалённого для cite-check.
+// The names of the removed constants are assembled from parts, so a search of the repository for them does not find this test.
 const REMOVED = [
 	['PROF', 'ILES'],
 	['STACK_CONFIG_', 'FILE'],
@@ -30,8 +30,8 @@ const OWNER_NAMES = new RegExp(
 	'g',
 );
 
-// Имена из частей закреплены в обратном написании: опечатка в части, даже при той же длине, краснит тест.
-test('имена удалённых констант собраны без опечаток', () => {
+// The names made of parts are pinned in reversed spelling: a typo in a part, even of the same length, turns the test red.
+test('the names of the removed constants are assembled without typos', () => {
 	expect(REMOVED.map((s) => [...s].toReversed().join(''))).toStrictEqual([
 		'SELIFORP',
 		'ELIF_GIFNOC_KCATS',
@@ -43,12 +43,12 @@ test('имена удалённых констант собраны без оп�
 	]);
 });
 
-test('граница слова: удалённое имя внутри длинного идентификатора не ловится', () => {
+test('word boundary: a removed name inside a longer identifier is not caught', () => {
 	expect(`${REMOVED[2]}D`.match(OWNER_NAMES)).toBeNull();
 	expect(`D${REMOVED[2]}`.match(OWNER_NAMES)).toBeNull();
 });
 
-test('сторож имён видит исходники', () => {
+test('the name guard sees the sources', () => {
 	expect(ENGINE_SOURCES.length).toBeGreaterThanOrEqual(50);
 	expect(ENGINE_SOURCES).toContain('canon-settings.ts');
 	expect(ENGINE_SOURCES).toContain('start.mjs');
@@ -56,7 +56,7 @@ test('сторож имён видит исходники', () => {
 	expect(ENGINE_SOURCES).not.toContain('testkit-sources.ts');
 });
 
-test.each(ENGINE_SOURCES)('%s не называет имена канона владельца', (file) => {
+test.each(ENGINE_SOURCES)("%s does not mention the names of the owner's canon", (file) => {
 	expect(readFileSync(join(ENGINE_DIR, file), 'utf8').match(OWNER_NAMES) ?? []).toStrictEqual([]);
 });
 
@@ -68,11 +68,11 @@ test.each([
 	`${REMOVED[0]}.join`,
 	`join(repoRoot, ${REMOVED[1]})`,
 	`name.startsWith(${REMOVED[2]})`,
-])('регулярка имён канона владельца ловит: %s', (sample) => {
+])("the regex for the names of the owner's canon catches: %s", (sample) => {
 	expect(sample.match(OWNER_NAMES)).not.toBeNull();
 });
 
-// Имя владельца в тексте исходника: вне import-спецификаторов пакета repo-rules оно называет канон.
+// The owner's name in the source text: outside the import specifiers of the repo-rules package it names the canon.
 const OWNER_SCOPE = 'alx' + 'wlw';
 const REPO_RULES_IMPORT = new RegExp(
 	String.raw`from '@${OWNER_SCOPE}/repo-rules'|import\('@${OWNER_SCOPE}/repo-rules'\)`,
@@ -80,28 +80,28 @@ const REPO_RULES_IMPORT = new RegExp(
 );
 const withoutImports = (text: string): string => text.replace(REPO_RULES_IMPORT, '');
 
-test.each(ENGINE_SOURCES)('%s не называет владельца вне импорта repo-rules', (file) => {
+test.each(ENGINE_SOURCES)('%s does not name the owner outside the repo-rules import', (file) => {
 	const text = withoutImports(readFileSync(join(ENGINE_DIR, file), 'utf8'));
 	expect(text.split('\n').filter((l) => l.includes(OWNER_SCOPE))).toStrictEqual([]);
 });
 
 test.each([
 	"'github>alxwlw/stack//renovate/canon.json5#v1'",
-	'// пакет @alxwlw/repo-rules',
+	'// package @alxwlw/repo-rules',
 	"import x from '@alxwlw/tsconfig';",
-])('сторож владельца ловит: %s', (sample) => {
+])('the owner guard catches: %s', (sample) => {
 	expect(withoutImports(sample).includes(OWNER_SCOPE)).toBe(true);
 });
 
 test.each([
 	"import { runRepoRules } from '@alxwlw/repo-rules';",
 	"await import('@alxwlw/repo-rules')",
-])('сторож владельца не ловит импорт repo-rules: %s', (sample) => {
+])('the owner guard does not catch a repo-rules import: %s', (sample) => {
 	expect(withoutImports(sample).includes(OWNER_SCOPE)).toBe(false);
 });
 
-// Профили владельца: имя профиля в коде движка — строковый литерал или `--profile <имя>`.
-// `node` — ещё и пин тулчейна, поэтому слово ловится только у имён без одноимённого инструмента.
+// The owner's profiles: a profile name in engine code is a string literal or `--profile <name>`.
+// `node` is also a toolchain pin, so the bare word is caught only for names with no tool of the same name.
 const TOOL_HOMONYMS = ['node'];
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const profileHits = (text: string, name: string): string[] => {
@@ -110,31 +110,31 @@ const profileHits = (text: string, name: string): string[] => {
 	if (!TOOL_HOMONYMS.includes(name)) parts.push(String.raw`(?<![\w.])${q}(?![\w:])`);
 	return text.match(new RegExp(parts.join('|'), 'g')) ?? [];
 };
-// Три места toolchain-pins.ts, где `node` — инструмент, а не профиль.
+// Three places of toolchain-pins.ts where `node` is a tool, not a profile.
 const PINS_TOOL_FRAGMENTS = [
 	"'node' | 'bun'",
 	"'node-version': 'node'",
 	"image[1] === 'node' ? 'node' : 'bun'",
 ];
-// Места, где `node` — инструмент, а не профиль: таблица RULE_PINS, два чтения пина и имя шима proto.
+// Places where `node` is a tool, not a profile: the RULE_PINS table, two pin reads and the name of the proto shim.
 const TOOL_FRAGMENTS: Record<string, string[]> = {
 	'start.mjs': ["env['PROTO_SHIM_NAME'] !== 'node'"],
 	'toolchain-pins.ts': PINS_TOOL_FRAGMENTS,
 	'rule-settings.ts': ["['node']"],
 	'deps.ts': ["pinOf(canon.pins, 'node')", "pinOf(canon.pins, 'node')"],
-	// Бинарником node запускается npm CLI при публикации.
+	// The npm CLI is run with the node binary on publish.
 	'release.ts': ["spawnSync('node'"],
 };
 const readForProfiles = (file: string): string => {
 	let text = readFileSync(join(ENGINE_DIR, file), 'utf8');
 	for (const frag of TOOL_FRAGMENTS[file] ?? []) {
-		if (!text.includes(frag)) throw new Error(`${file}: нет фрагмента ${frag}`);
+		if (!text.includes(frag)) throw new Error(`${file}: no fragment ${frag}`);
 		text = text.replace(frag, '');
 	}
 	return text;
 };
 
-test.each(ENGINE_SOURCES)('%s не называет профили владельца', (file) => {
+test.each(ENGINE_SOURCES)("%s does not name the owner's profiles", (file) => {
 	const text = readForProfiles(file);
 	const hits = PROFILES.flatMap((p) => profileHits(text, p));
 	expect(hits).toStrictEqual([]);
@@ -145,55 +145,55 @@ test.each([
 	["['node', 'infra']", 'infra'],
 	["['node', 'infra']", 'node'],
 	['--profile node', 'node'],
-	['профиль infra', 'infra'],
-])('сторож профилей ловит: %s', (sample, name) => {
+	['profile infra', 'infra'],
+])('the profile guard catches: %s', (sample, name) => {
 	expect(profileHits(sample, name).length).toBeGreaterThan(0);
 });
 
 test.each(['node_modules', 'pins.node', "from 'node:fs'", 'engines.node'])(
-	'сторож профилей не ловит: %s',
+	'the profile guard does not catch: %s',
 	(sample) => {
 		expect(profileHits(sample, 'node')).toStrictEqual([]);
 	},
 );
 
-// Сторож сторон (решение 5): тесты движка не знают канон владельца. Граница — префикс имени файла:
-// сторона канона — owner-*.test.ts и testkit-owner*.ts, прочее — сторона движка.
+// Side guard: engine tests do not know the owner's canon. The boundary is the file name prefix:
+// the canon side is owner-*.test.ts and testkit-owner*.ts, the rest is the engine side.
 const ENGINE_SIDE: readonly string[] = readdirSync(ENGINE_DIR)
 	.filter((f) => f.endsWith('.test.ts') || (f.startsWith('testkit') && f.endsWith('.ts')))
 	.filter((f) => !f.startsWith('owner-') && !f.startsWith('testkit-owner'))
 	.toSorted();
 
-// Перечисленные фрагменты стороны движка читаются отдельно от остального текста: файл → фрагменты, по одному
-// на вхождение; фрагмент, которого в файле нет, — нарушение.
+// The listed fragments of the engine side are read apart from the rest of the text: file → fragments, one
+// per occurrence; a fragment the file does not hold is a violation.
 const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
-	// Тесты исходников: их место на диске — каталог src/ самого движка.
+	// Tests of the sources: their place on disk is the src/ directory of the engine itself.
 	'pr-base.test.ts': [
 		'scanSync(import.meta.dir)',
 		'join(import.meta.dir, f)',
 		'scanSync(import.meta.dir)',
 		'join(import.meta.dir, f)',
 	],
-	// Корень репозитория — не пакет канона.
+	// The repository root is not a canon package.
 	'repo-walk.test.ts': ["join(import.meta.dir, '..', '..', '..')"],
 	'testkit.ts': ['repoRoot(import.meta.dir, process.cwd())'],
-	// Пробный набор вне репозитория импортирует testkit по абсолютному пути.
+	// The probe set outside the repository imports testkit by an absolute path.
 	'testkit.test.ts': ["join(import.meta.dir, 'testkit.ts')"],
-	// Тест CLI читает соседний пакет repo-rules, не канон.
+	// The CLI test reads the neighbouring repo-rules package, not the canon.
 	'cli.test.ts': ["join(import.meta.dir, '../../repo-rules/src/cli.mjs')"],
-	// Подставной канон «acme» пишет вход, который зовёт start.mjs движка по абсолютному пути.
+	// The fake canon "acme" writes an entry that calls the engine's start.mjs by an absolute path.
 	'testkit-acme.ts': [
 		"join(import.meta.dir, 'start.mjs')",
 		"new URL('..', import.meta.url)",
-		// package.json самого движка: с его версией сверяется вывод --version.
+		// package.json of the engine itself: the output of --version is compared with its version.
 		"join(import.meta.dir, '..', 'package.json')",
 	],
-	// Текст пробного входа — как у пакета канона.
+	// The text of the probe entry, like that of a canon package.
 	'start.test.ts': ["new URL('..', import.meta.url)"],
-	// Ожидаемый текст входа созданного пакета канона.
+	// The expected text of the entry of a created canon package.
 	'create.test.ts': ["new URL('..', import.meta.url)"],
-	// Сторож исходников читает src/ движка; два фрагмента guardrails-markdownlint.ts, фрагменты main.ts и create.ts
-	// и пять образцов — его данные.
+	// The source guard reads the engine's src/; two fragments of guardrails-markdownlint.ts, fragments of main.ts and create.ts
+	// and five samples are its data.
 	'source-guards.test.ts': [
 		'join(import.meta.dir, file)',
 		"join(import.meta.dir, 'main.ts')",
@@ -203,7 +203,7 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 		"new URL('./markdownlint-run.ts', import.meta.url)",
 		"new URL('./markdownlint-run.bunfig.toml', import.meta.url)",
 		"new URL('../package.json', import.meta.url)",
-		// То же место у author-main.ts — образец сторожа.
+		// The same place in author-main.ts is a sample of the guard.
 		"new URL('../package.json', import.meta.url)",
 		"new URL('../template/', import.meta.url)",
 		'join(import.meta.dir, file)',
@@ -214,7 +214,7 @@ const ENGINE_OWN_PLACE: Readonly<Record<string, readonly string[]>> = {
 		"'import.meta.main'",
 	],
 };
-// Места, где `node` — инструмент (пин, engines.node), а не профиль.
+// Places where `node` is a tool (a pin, engines.node), not a profile.
 const ENGINE_TOOL_FRAGMENTS: Readonly<Record<string, readonly string[]>> = {
 	'toolchain-pins.test.ts': Array.from({ length: 5 }, () => "tool: 'node'"),
 	'check.test.ts': ['"node": "^24"', '"node": "^24"'],
@@ -226,24 +226,24 @@ const ENGINE_TOOL_FRAGMENTS: Readonly<Record<string, readonly string[]>> = {
 		"{ node: '26.8.1' }, 'node'",
 		"{}, 'node'",
 	],
-	// Бинарник node запускает вход канона.
+	// The node binary runs the canon entry.
 	'start.test.ts': ["spawnSync('node'", "join(dir, 'node')", "const TOOL = 'node'"],
-	// Бинарник node запускает вход stack-engine: под node и по ссылке без bun на PATH.
+	// The node binary runs the stack-engine entry: under node and through a link without bun on PATH.
 	'author.test.ts': ["spawnSync('node'", "join(dir, 'node')"],
 	'deps.test.ts': ['"node": "^24"', '"node": "^25"', '"node": 20'],
 	'testkit.ts': ['"node": ">=26.8.1"'],
-	// Бинарник node запускает repo-rules как отдельную программу для сравнения с проводником.
+	// The node binary runs repo-rules as a separate program to compare it with the pass-through.
 	'cli.test.ts': ["['node', RR_BIN, ...args]"],
 };
 
-// Имя владельца в тексте стороны движка, по одному фрагменту на вхождение (проверка (д)).
+// The owner's name in the text of the engine side, one fragment per occurrence (check (e)).
 const ENGINE_OWNER_FRAGMENTS: Readonly<Record<string, readonly string[]>> = {
-	// Отрицательное утверждение сквозного теста acme: вывод на каноне acme не несёт имён владельца, поэтому
-	// регулярное выражение поиска называет их само.
+	// The negative assertion of the acme end-to-end test: output on the acme canon carries no names of the owner, so
+	// the search regex names them itself.
 	'acme.test.ts': ['/alxwlw|\\.stack\\.jsonc|\\bstack\\b/g'],
 };
 
-// Вычитает фрагменты по одному вхождению; нехватку фрагмента возвращает нарушением своей проверки.
+// Removes the fragments one occurrence each; a missing fragment is returned as a violation of its own check.
 const withoutFragments = (
 	text: string,
 	frags: readonly string[],
@@ -265,16 +265,16 @@ const OWNER_TEXT =
 const IMPORT_META = /\bimport\.meta(?:\.\w+)?|\b__dirname\b|\b__filename\b/g;
 const OWNER_IMPORT_OK = /from '@alxwlw\/repo-rules'|import\('@alxwlw\/repo-rules'\)/g;
 
-// Все файлы пакета движка, по имени: сторож раскладки сверяет их со стороной канона.
+// All files of the engine package, by name: the layout guard checks them against the canon side.
 const ENGINE_FILES = readdirSync(ENGINE_DIR).toSorted();
 
-// Выход движка к пакету канона. Относительный выход из packages/engine/src закрыт целиком: рядом с движком
-// не лежит ничего, что ему нужно: канон, и владельца, и чужой, живёт в своём репозитории. Путь `../../repo-rules/…` в тексте
-// разрешён: repo-rules — пакет продукта на стороне движка (решение 7 спеки), его эта проверка не трогает.
+// A way out of the engine into a canon package. A relative exit from packages/engine/src is closed as a whole: nothing
+// it needs lies next to the engine: a canon, the owner's or someone else's, lives in its own repository. A `../../repo-rules/…` path in text is
+// allowed: repo-rules is a product package on the engine side, this check does not touch it.
 const PACKAGE_IMPORT = /\b(?:from|import|require)\s*\(?\s*(['"`])(\.\.\/[^'"`]*)\1/g;
 const PACKAGE_TEXT = /packages\/stack|\.\.\/stack\/|(['"`])(?:\.\.|packages)\1\s*,\s*\1stack\1/g;
 
-// Строки `import: <спецификатор>`, затем `text: <совпадение>`, каждый — по месту в тексте.
+// Lines `import: <specifier>`, then `text: <match>`, each in its place in the text.
 function packageEscapes(text: string): string[] {
 	return [
 		...[...text.matchAll(PACKAGE_IMPORT)].map((m) => `import: ${m[2]}`),
@@ -282,25 +282,25 @@ function packageEscapes(text: string): string[] {
 	];
 }
 
-// Нарушения файла стороны движка по проверкам (а)–(д) в этом порядке: «<проверка>: <фрагмент>».
+// Violations of an engine-side file by checks (a)–(e) in this order: "<check>: <fragment>".
 function sideViolations(file: string, text?: string): string[] {
 	const source = text ?? readFileSync(join(ENGINE_DIR, file), 'utf8');
 	const out: string[] = [];
-	// (а) импорт помощников и тестов стороны канона и входа cli.mjs
+	// (a) import of helpers and tests of the canon side and of the cli.mjs entry
 	for (const m of source.matchAll(IMPORT_OWNER)) out.push(`import: ${m[2]}`);
-	// (б) путь в пакет канона, fixtures, canonDir
+	// (b) a path into a canon package, fixtures, canonDir
 	for (const m of source.matchAll(OWNER_TEXT)) out.push(`text: ${m[0]}`);
-	// (в) import.meta — только во фрагментах ENGINE_OWN_PLACE
+	// (c) import.meta — only in the fragments of ENGINE_OWN_PLACE
 	const place = withoutFragments(source, ENGINE_OWN_PLACE[file] ?? [], 'import.meta');
 	out.push(...place.missing);
 	for (const m of place.text.matchAll(IMPORT_META)) out.push(`import.meta: ${m[0]}`);
-	// (г) имена профилей владельца, кроме `node` — инструмента в ENGINE_TOOL_FRAGMENTS
+	// (d) names of the owner's profiles, except `node` as a tool in ENGINE_TOOL_FRAGMENTS
 	const tool = withoutFragments(source, ENGINE_TOOL_FRAGMENTS[file] ?? [], 'profile');
 	out.push(...tool.missing);
 	for (const p of PROFILES) {
 		for (const hit of profileHits(tool.text, p)) out.push(`profile: ${hit}`);
 	}
-	// (д) alxwlw — только в импорте @alxwlw/repo-rules
+	// (e) alxwlw — only in an import of @alxwlw/repo-rules
 	const named = withoutFragments(
 		source.replace(OWNER_IMPORT_OK, ''),
 		ENGINE_OWNER_FRAGMENTS[file] ?? [],
@@ -313,7 +313,7 @@ function sideViolations(file: string, text?: string): string[] {
 	return out;
 }
 
-test('сторона движка: файлы перечислены, сторона канона в них не попала', () => {
+test('engine side: the files are listed, the canon side is not among them', () => {
 	expect(ENGINE_SIDE).toContain('testkit.ts');
 	expect(ENGINE_SIDE).toContain('acme.test.ts');
 	expect(ENGINE_SIDE).toContain('source-guards.test.ts');
@@ -323,14 +323,14 @@ test('сторона движка: файлы перечислены, сторо
 	expect(ENGINE_SIDE).toStrictEqual(ENGINE_SIDE.toSorted());
 });
 
-test('сторона движка не знает канон владельца: каждый файл чист', () => {
+test("the engine side does not know the owner's canon: every file is clean", () => {
 	const dirty = Object.fromEntries(
 		ENGINE_SIDE.map((f) => [f, sideViolations(f)] as const).filter(([, v]) => v.length > 0),
 	);
 	expect(dirty).toStrictEqual({});
 });
 
-test('ENGINE_OWN_PLACE, ENGINE_TOOL_FRAGMENTS и ENGINE_OWNER_FRAGMENTS называют только файлы стороны движка', () => {
+test('ENGINE_OWN_PLACE, ENGINE_TOOL_FRAGMENTS and ENGINE_OWNER_FRAGMENTS name only engine-side files', () => {
 	for (const f of [
 		...Object.keys(ENGINE_OWN_PLACE),
 		...Object.keys(ENGINE_TOOL_FRAGMENTS),
@@ -374,7 +374,7 @@ test.each([
 		"'github>alxwlw/stack//renovate/canon.json5#v1'",
 		["owner: 'github>alxwlw/stack//renovate/canon.json5#v1'"],
 	],
-])('сторож сторон ловит: %s', (sample, expected) => {
+])('the side guard catches: %s', (sample, expected) => {
 	expect(sideViolations('sample.test.ts', sample)).toStrictEqual(expected);
 });
 
@@ -388,11 +388,11 @@ test.each([
 	"join(ROOT, 'packages', 'other')",
 	"import { x } from './cli.test.ts';",
 	"'@test/stack'",
-])('сторож сторон не ловит: %s', (sample) => {
+])('the side guard does not catch: %s', (sample) => {
 	expect(sideViolations('sample.test.ts', sample)).toStrictEqual([]);
 });
 
-test('фрагмент таблицы вычитается из проверки, а его отсутствие — нарушение', () => {
+test('a table fragment is subtracted from the check, and its absence is a violation', () => {
 	const files = new Set([
 		...Object.keys(ENGINE_OWN_PLACE),
 		...Object.keys(ENGINE_TOOL_FRAGMENTS),
@@ -413,7 +413,7 @@ test('фрагмент таблицы вычитается из проверки
 
 const ACME_NEGATIVE = '/alxwlw|\\.stack\\.jsonc|\\bstack\\b/g';
 
-test('исключение (д): фрагмент acme.test.ts проходит, прочее имя владельца в нём и тот же фрагмент в другом файле — нет', () => {
+test('exception (e): the acme.test.ts fragment passes, another owner name in it and the same fragment in another file do not', () => {
 	expect(sideViolations('acme.test.ts', `t.match(${ACME_NEGATIVE})`)).toStrictEqual([]);
 	expect(
 		sideViolations('acme.test.ts', `t.match(${ACME_NEGATIVE}); '@alxwlw/canon'`),
@@ -423,7 +423,7 @@ test('исключение (д): фрагмент acme.test.ts проходит,
 	]);
 });
 
-test('раскладка: в пакете канона — вход и тесты канона, в пакете движка — ни одного из них', () => {
+test('layout: the engine package holds neither the canon entry nor the canon tests', () => {
 	expect(ENGINE_FILES).toContain('main.ts');
 	expect(ENGINE_FILES).toContain('testkit.ts');
 	expect(
@@ -433,7 +433,7 @@ test('раскладка: в пакете канона — вход и тест�
 	).toStrictEqual([]);
 });
 
-test('движок не выходит к пакету канона: ни один файл packages/engine/src', () => {
+test('the engine does not reach into a canon package: no file of packages/engine/src', () => {
 	const hits = Object.fromEntries(
 		ENGINE_FILES.map(
 			(f) => [f, packageEscapes(readFileSync(join(ENGINE_DIR, f), 'utf8'))] as const,
@@ -455,7 +455,7 @@ test.each([
 	['join(dir, "..", "stack")', ['text: "..", "stack"']],
 	[`join(ROOT, 'packages', '${STACK}')`, [`text: 'packages', '${STACK}'`]],
 	["const p = '../../stack/canon';", ['text: ../stack/']],
-])('выход к канону ловится: %s', (sample, expected) => {
+])('a way out to the canon is caught: %s', (sample, expected) => {
 	expect(packageEscapes(sample)).toStrictEqual(expected);
 });
 
@@ -467,6 +467,6 @@ test.each([
 	"join(import.meta.dir, '..', '..', '..')",
 	"join(ROOT, 'packages', 'engine')",
 	"const name = 'stack';",
-])('выход к канону не ловится: %s', (sample) => {
+])('not a way out to the canon, not caught: %s', (sample) => {
 	expect(packageEscapes(sample)).toStrictEqual([]);
 });

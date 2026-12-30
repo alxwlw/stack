@@ -17,8 +17,8 @@ import { parse as parseYaml } from 'yaml';
 import { ROOT } from '../packages/engine/src/testkit.ts';
 import { runStep } from '../packages/engine/src/testkit-step.ts';
 
-// ~/.gitconfig self-hosted раннера общий для всех репозиториев: вход git-identity пишет свой файл на
-// джобу. Шаг гоняется как есть, спрашивается настоящий git.
+// The ~/.gitconfig of a self-hosted runner is shared by all repositories: the git-identity input writes its own file per
+// job. The step runs as it is, the real git is asked.
 type Step = { if?: string; run?: string; shell?: string };
 const action = parseYaml(readFileSync(join(ROOT, '.github/actions/setup/action.yml'), 'utf8')) as {
 	inputs: Record<string, { default?: string }>;
@@ -33,7 +33,7 @@ afterEach(() => {
 
 type Job = { dir: string; home: string; temp: string; githubEnv: string };
 
-/** Свежая джоба: HOME, RUNNER_TEMP и пустой GITHUB_ENV. `homeName` — имя каталога HOME. */
+/** A fresh job: HOME, RUNNER_TEMP and an empty GITHUB_ENV. `homeName` is the name of the HOME directory. */
 function job(homeName = 'home'): Job {
 	const dir = mkdtempSync(join(tmpdir(), 'stack-identity-'));
 	dirs.push(dir);
@@ -54,7 +54,7 @@ function write(path: string, text: string): string {
 
 const own = (j: Job): string => join(j.temp, 'stack-setup.gitconfig');
 
-// Окружение — только названное: git не должен видеть настройки машины, где идут тесты.
+// The environment holds only what is named: git must not see the settings of the machine that runs the tests.
 function env(j: Job, extra: Record<string, string>): Record<string, string> {
 	return {
 		PATH: process.env.PATH ?? '',
@@ -64,7 +64,7 @@ function env(j: Job, extra: Record<string, string>): Record<string, string> {
 	};
 }
 
-/** Шаг; возвращает окружение следующих шагов: то, что было, плюс записанное в GITHUB_ENV. */
+/** The step; returns the environment of the next steps: what there was plus what was written to GITHUB_ENV. */
 function setup(j: Job, extra: Record<string, string> = {}): Record<string, string> {
 	writeFileSync(j.githubEnv, '');
 	const r = runStep(step, {
@@ -81,11 +81,11 @@ function setup(j: Job, extra: Record<string, string> = {}): Record<string, strin
 
 function git(e: Record<string, string>, cwd: string, ...args: string[]): string {
 	const r = spawnSync('git', args, { cwd, env: e, encoding: 'utf8' });
-	if (r.status !== 0) throw new Error(`git ${args.join(' ')}: код ${r.status}: ${r.stderr}`);
+	if (r.status !== 0) throw new Error(`git ${args.join(' ')}: code ${r.status}: ${r.stderr}`);
 	return r.stdout.trimEnd();
 }
 
-/** Новый репозиторий с одним коммитом: ветка и автор с коммиттером. */
+/** A new repository with one commit: the branch, the author and the committer. */
 function commit(j: Job, e: Record<string, string>, repoConfig: string[][] = []): string {
 	const repo = mkdtempSync(join(j.dir, 'repo-'));
 	git(e, repo, 'init', '-q');
@@ -99,7 +99,7 @@ const read = (j: Job, e: Record<string, string>, key: string): string =>
 	git(e, j.dir, 'config', '--get-all', key);
 
 describe('setup: git-identity', () => {
-	test('пустой HOME: коммит проходит, автор ci, ветка main, ~/.gitconfig не создан', () => {
+	test('empty HOME: the commit passes, author ci, branch main, no ~/.gitconfig is created', () => {
 		const j = job();
 		const e = setup(j);
 		expect(e.GIT_CONFIG_GLOBAL).toBe(own(j));
@@ -107,7 +107,7 @@ describe('setup: git-identity', () => {
 		expect(existsSync(join(j.home, '.gitconfig'))).toBe(false);
 	});
 
-	test('чужое имя в ~/.gitconfig перебито, остальное видно, файл не тронут', () => {
+	test('a foreign name in ~/.gitconfig is overridden, the rest is visible, the file is untouched', () => {
 		const j = job();
 		const text =
 			'[user]\n\tname = other\n\temail = other@example.invalid\n' +
@@ -121,8 +121,8 @@ describe('setup: git-identity', () => {
 
 	test.each([
 		['$XDG_CONFIG_HOME/git/config', 'xdg'],
-		['~/.config/git/config без XDG_CONFIG_HOME', undefined],
-	])('настройки видны: %s', (_, xdg) => {
+		['~/.config/git/config without XDG_CONFIG_HOME', undefined],
+	])('settings are visible: %s', (_, xdg) => {
 		const j = job();
 		const base = xdg === undefined ? join(j.home, '.config') : join(j.dir, xdg);
 		write(join(base, 'git', 'config'), '[probe]\n\tfrom = xdg\n');
@@ -130,7 +130,7 @@ describe('setup: git-identity', () => {
 		expect(read(j, e, 'probe.from')).toBe('xdg');
 	});
 
-	test('порядок как у git: ~/.gitconfig перебивает XDG-конфиг', () => {
+	test('the order is that of git: ~/.gitconfig overrides the XDG config', () => {
 		const j = job();
 		write(join(j.home, '.config', 'git', 'config'), '[probe]\n\tfrom = xdg\n');
 		write(join(j.home, '.gitconfig'), '[probe]\n\tfrom = home\n');
@@ -139,7 +139,7 @@ describe('setup: git-identity', () => {
 		expect(git(e, j.dir, 'config', '--get', 'probe.from')).toBe('home');
 	});
 
-	test('заданный GIT_CONFIG_GLOBAL: его настройки видны, ~/.gitconfig и XDG — нет', () => {
+	test('a set GIT_CONFIG_GLOBAL: its settings are visible, ~/.gitconfig and XDG are not', () => {
 		const j = job();
 		write(join(j.home, '.gitconfig'), '[probe]\n\tfrom = home\n');
 		write(join(j.home, '.config', 'git', 'config'), '[probe]\n\tfrom = xdg\n');
@@ -151,14 +151,14 @@ describe('setup: git-identity', () => {
 		expect(readFileSync(custom, 'utf8')).toBe('[probe]\n\tfrom = custom\n');
 	});
 
-	test('пустой GIT_CONFIG_GLOBAL — то же, что незаданный', () => {
+	test('an empty GIT_CONFIG_GLOBAL is the same as an unset one', () => {
 		const j = job();
 		write(join(j.home, '.gitconfig'), '[probe]\n\tfrom = home\n');
 		const e = setup(j, { GIT_CONFIG_GLOBAL: '' });
 		expect(read(j, e, 'probe.from')).toBe('home');
 	});
 
-	test('настройка самого репозитория сильнее', () => {
+	test('a setting of the repository itself is stronger', () => {
 		const j = job();
 		const e = setup(j);
 		expect(commit(j, e, [['user.name', 'local']])).toBe(
@@ -166,21 +166,21 @@ describe('setup: git-identity', () => {
 		);
 	});
 
-	test('путь HOME с пробелом: настройки видны', () => {
+	test('a HOME path with a space: the settings are visible', () => {
 		const j = job('home dir');
 		write(join(j.home, '.gitconfig'), '[probe]\n\tfrom = home\n');
 		const e = setup(j);
 		expect(read(j, e, 'probe.from')).toBe('home');
 	});
 
-	test('файл прошлой джобы в RUNNER_TEMP переписывается, а не дополняется', () => {
+	test('the file of a past job in RUNNER_TEMP is rewritten, not appended to', () => {
 		const j = job();
 		writeFileSync(own(j), '[probe]\n\tfrom = stale\n');
 		const e = setup(j);
-		expect(git(e, j.dir, 'config', '--default', 'нет', '--get', 'probe.from')).toBe('нет');
+		expect(git(e, j.dir, 'config', '--default', 'none', '--get', 'probe.from')).toBe('none');
 	});
 
-	test('повторный вызов ничего не меняет: дописанное между вызовами цело', () => {
+	test('a repeated call changes nothing: what was added between the calls survives', () => {
 		const j = job();
 		write(join(j.home, '.gitconfig'), '[probe]\n\tfrom = home\n');
 		const first = setup(j);
@@ -197,11 +197,11 @@ describe('setup: git-identity', () => {
 		);
 	});
 
-	// actions/checkout с submodules делает `git config --global include.path <файл с токеном>`.
+	// actions/checkout with submodules does `git config --global include.path <file with the token>`.
 	test.each([
-		['прежний конфиг — ~/.gitconfig', false],
-		['GIT_CONFIG_GLOBAL задан заранее', true],
-	])('после шага include.path пишется, прежние настройки целы: %s', (_, preset) => {
+		['the former config is ~/.gitconfig', false],
+		['GIT_CONFIG_GLOBAL is set beforehand', true],
+	])('after the step include.path can be written, the former settings survive: %s', (_, preset) => {
 		const j = job();
 		const previous = write(
 			preset ? join(j.dir, 'custom') : join(j.home, '.gitconfig'),
@@ -214,7 +214,7 @@ describe('setup: git-identity', () => {
 		expect(read(j, e, 'probe.token')).toBe('t');
 	});
 
-	test('имя было и в XDG, и в ~/.gitconfig: у ключа одно значение, потребитель его меняет', () => {
+	test('the name was in both XDG and ~/.gitconfig: the key has one value, the consumer changes it', () => {
 		const j = job();
 		const user = '[user]\n\tname = other\n\temail = other@example.invalid\n';
 		write(join(j.home, '.config', 'git', 'config'), `${user}[init]\n\tdefaultBranch = trunk\n`);
@@ -227,13 +227,13 @@ describe('setup: git-identity', () => {
 		expect(read(j, e, 'user.name')).toBe('mine');
 	});
 
-	test('[include] прежнего конфига с именем не перебивает ci', () => {
+	test('an [include] of the former config with a name does not override ci', () => {
 		const j = job();
 		const included = write(
 			join(j.dir, 'included'),
 			'[user]\n\tname = included\n\temail = included@example.invalid\n[probe]\n\tfrom = included\n',
 		);
-		// Секция user стоит раньше include: дописанный в неё ключ include перебил бы.
+		// The user section comes before [include]: a key appended into that section would be overridden by the include.
 		write(
 			join(j.home, '.gitconfig'),
 			`[user]\n\tsigningkey = k\n[include]\n\tpath = ${included}\n`,
@@ -244,7 +244,7 @@ describe('setup: git-identity', () => {
 		expect(read(j, e, 'user.signingkey')).toBe('k');
 	});
 
-	test('конфиг без перевода строки в конце не склеивается со следующим', () => {
+	test('a config without a trailing newline does not merge with the next one', () => {
 		const j = job();
 		write(join(j.home, '.config', 'git', 'config'), '[probe]\n\tfrom = xdg');
 		write(join(j.home, '.gitconfig'), '[other]\n\tfrom = home');
@@ -254,14 +254,14 @@ describe('setup: git-identity', () => {
 		expect(commit(j, e)).toBe(`HEAD -> main|${CI}|${CI}`);
 	});
 
-	test('файл джобы читает только владелец: в прежнем конфиге бывают учётные данные', () => {
+	test('only the owner reads the job file: a former config may hold credentials', () => {
 		const j = job();
 		writeFileSync(own(j), 'stale', { mode: 0o644 });
 		setup(j);
 		expect(statSync(own(j)).mode & 0o777).toBe(0o600);
 	});
 
-	test('прежний конфиг, который git не разбирает, — шаг падает и GIT_CONFIG_GLOBAL не ставит', () => {
+	test('a former config that git cannot parse fails the step, which does not set GIT_CONFIG_GLOBAL', () => {
 		const j = job();
 		write(join(j.home, '.gitconfig'), '[broken\n');
 		const r = runStep(step, {
@@ -272,7 +272,7 @@ describe('setup: git-identity', () => {
 		expect(readFileSync(j.githubEnv, 'utf8')).toBe('');
 	});
 
-	test('без RUNNER_TEMP шаг падает, называет переменную и GIT_CONFIG_GLOBAL не ставит', () => {
+	test('without RUNNER_TEMP the step fails, names the variable and does not set GIT_CONFIG_GLOBAL', () => {
 		const j = job();
 		const r = runStep(step, { cwd: j.dir, env: env(j, { GITHUB_ENV: j.githubEnv }) });
 		expect(r.status).not.toBe(0);
@@ -280,7 +280,7 @@ describe('setup: git-identity', () => {
 		expect(readFileSync(j.githubEnv, 'utf8')).toBe('');
 	});
 
-	test('по умолчанию выключен, шаг идёт только при true', () => {
+	test('off by default, the step runs only on true', () => {
 		expect(action.inputs['git-identity']?.default).toBe('false');
 		expect(step?.if).toBe("inputs.git-identity == 'true'");
 	});

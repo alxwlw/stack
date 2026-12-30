@@ -13,12 +13,12 @@ const collect = () => {
 	const print: Print = (stream, text) => void lines.push({ stream, text });
 	return { lines, print };
 };
-// Переменная окружения процесса тестов, которой нет в параметре adapter.
+// An environment variable of the test process that the adapter parameter does not have.
 const LEAK = 'STACK_TEST_LEAK';
 beforeEach(() => void (process.env[LEAK] = 'from-process'));
 afterEach(() => void Reflect.deleteProperty(process.env, LEAK));
 
-test('runProcess: процесс убит сигналом — код 1 и строка с именем сигнала в err', () => {
+test('runProcess: a process killed by a signal gives code 1 and a line naming the signal in err', () => {
 	const bin = fakeBin({ proto: 'kill -TERM $$' });
 	const { lines, print } = collect();
 	expect(
@@ -27,7 +27,7 @@ test('runProcess: процесс убит сигналом — код 1 и ст�
 	expect(lines).toStrictEqual([{ stream: 'err', text: 'sync-pr: proto killed by SIGTERM' }]);
 });
 
-test('runProcess: команды нет на PATH — код 127 и строка с причиной запуска в err', () => {
+test('runProcess: a command not on PATH gives code 127 and a line with the spawn reason in err', () => {
 	const { lines, print } = collect();
 	expect(
 		runProcess({ PATH: '/nonexistent' }, print)('proto', ['install'], { cwd: repoDir({}) }),
@@ -37,7 +37,7 @@ test('runProcess: команды нет на PATH — код 127 и строка
 	]);
 });
 
-test('runProcess: окружение — из параметра без GH_TOKEN, env вызова сверху; cwd — из вызова', () => {
+test('runProcess: the environment comes from the parameter without GH_TOKEN, the call env on top; cwd from the call', () => {
 	const log = join(mkdtempSync(join(tmpdir(), 'stack-log-')), 'env.log');
 	const bin = fakeBin({
 		tool: `echo "cwd=$PWD token=\${GH_TOKEN-unset} version=\${VERSION-unset} keep=\${KEEP-unset} leak=\${${LEAK}-unset}" > ${log}`,
@@ -52,7 +52,7 @@ test('runProcess: окружение — из параметра без GH_TOKEN
 	expect(lines).toStrictEqual([]);
 });
 
-test('runProcess: ненулевой код процесса возвращается как есть, строк в порт нет', () => {
+test('runProcess: a non-zero exit code of the process is returned as is, no lines go to the port', () => {
 	const bin = fakeBin({ tool: 'exit 7' });
 	const { lines, print } = collect();
 	expect(runProcess({ PATH: bin.env.PATH }, print)('tool', [], { cwd: repoDir({}) })).toBe(7);

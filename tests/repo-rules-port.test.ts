@@ -6,8 +6,8 @@ import { expect, test } from 'bun:test';
 import { inProcessRepoRules } from '../packages/engine/src/repo-rules-port.ts';
 import { ROOT } from '../packages/engine/src/testkit.ts';
 
-// Тесты и помощники движка — в его src/ и рядом с этим файлом; тесты канона смотрит «тесты не импортируют main
-// repo-rules» в owner-guards.test.ts.
+// The engine tests and helpers live in its src/ and next to this file; canon tests are guarded in the canon's own
+// repository.
 const ENGINE_DIR = join(ROOT, 'packages', 'engine', 'src');
 const imports = (path: string, kind?: string): string[] =>
 	new Bun.Transpiler({ loader: 'ts' })
@@ -15,7 +15,7 @@ const imports = (path: string, kind?: string): string[] =>
 		.filter((i) => kind === undefined || i.kind === kind)
 		.map((i) => i.path);
 const isKit = (f: string): boolean => /^testkit[^/]*\.ts$/.test(f);
-// Пути исходников без помощников тестов; тесты — вместе с помощниками (testkit*.ts): обёртка над main там же тест.
+// Source paths without the test helpers; tests come with the helpers (testkit*.ts): a wrapper over main there is a test too.
 const sources = (test: boolean): string[] =>
 	(test ? [ENGINE_DIR, import.meta.dir] : [ENGINE_DIR]).flatMap((dir) =>
 		[...new Bun.Glob('*.{ts,mjs}').scanSync(dir)]
@@ -26,7 +26,7 @@ const sources = (test: boolean): string[] =>
 			.map((f) => join(dir, f)),
 	);
 
-test('inProcessRepoRules: настоящий repo-rules в процессе, вывод — строками в ответе', () => {
+test('inProcessRepoRules: the real repo-rules in process, the output returned as lines', () => {
 	expect(inProcessRepoRules(['--version'], {})).toStrictEqual({
 		code: 0,
 		out: (
@@ -38,7 +38,7 @@ test('inProcessRepoRules: настоящий repo-rules в процессе, в�
 	});
 });
 
-test('@alxwlw/repo-rules берут ровно два файла — обёртка процесса и adapter, оба по имени пакета', () => {
+test('@alxwlw/repo-rules is imported by exactly two files, the process wrapper and the adapter, both by package name', () => {
 	const importers = sources(false).filter((f) => imports(f).includes('@alxwlw/repo-rules'));
 	expect(importers.map((f) => basename(f))).toStrictEqual(['main.ts', 'repo-rules-port.ts']);
 	for (const f of importers) {
@@ -46,7 +46,7 @@ test('@alxwlw/repo-rules берут ровно два файла — обёрт�
 	}
 });
 
-test('тесты не импортируют main repo-rules: он зовётся через inProcessRepoRules', () => {
+test('tests do not import main of repo-rules: it is called through inProcessRepoRules', () => {
 	const direct = sources(true).filter((f) =>
 		imports(f, 'import-statement').includes('@alxwlw/repo-rules'),
 	);

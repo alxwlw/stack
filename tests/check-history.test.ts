@@ -13,8 +13,8 @@ import {
 } from '../packages/engine/src/testkit.ts';
 import { historyStep } from './testkit-history.ts';
 
-// Шаг history из check.yml на PR-checkout: историю догружают обе группы, которым она нужна.
-describe('check.yml: история PR для групп guardrails и repo-rules', () => {
+// The history step of check.yml on a PR checkout: both groups that need history get it fetched.
+describe('check.yml: PR history for the guardrails and repo-rules groups', () => {
 	let restore: () => void;
 	const made: string[] = [];
 	beforeAll(() => {
@@ -28,7 +28,7 @@ describe('check.yml: история PR для групп guardrails и repo-rule
 	const cfg = (withList: string[]): string =>
 		`{ "with": [${withList.map((g) => `"${g}"`).join(', ')}] }\n`;
 
-	// origin с PR: feature на коммит от main, main ушёл вперёд, merge-коммит в refs/pull/1/merge.
+	// An origin with a PR: feature is one commit off main, main has moved on, the merge commit is in refs/pull/1/merge.
 	function prOrigin(withList: string[], files: Record<string, string> = {}): string {
 		const { dir, remote } = gitRepo({
 			'.stack.jsonc': cfg(withList),
@@ -65,7 +65,7 @@ describe('check.yml: история PR для групп guardrails и repo-rule
 	};
 
 	for (const withList of [['guardrails'], ['guardrails', 'repo-rules']]) {
-		test(`with ${JSON.stringify(withList)}: мелкий checkout догружается до полного с origin/main`, () => {
+		test(`with ${JSON.stringify(withList)}: a shallow checkout is deepened to a full one with origin/main`, () => {
 			const work = shallow(withList);
 			expect(probe(work, 'rev-parse', '--is-shallow-repository')).toBe('true');
 			expect(historyStep(work).code).toBe(0);
@@ -75,26 +75,26 @@ describe('check.yml: история PR для групп guardrails и repo-rule
 		});
 	}
 
-	test('with []: клон остаётся мелким, origin/main нет', () => {
+	test('with []: the clone stays shallow, there is no origin/main', () => {
 		const work = shallow([]);
 		expect(historyStep(work).code).toBe(0);
 		expect(probe(work, 'rev-parse', '--is-shallow-repository')).toBe('true');
 		expect(() => git(work, 'rev-parse', '--verify', '-q', 'origin/main')).toThrow();
 	});
 
-	// Вход config называет файл канона: читается он, а не .stack.jsonc.
+	// The config input names the canon's file: it is read instead of .stack.jsonc.
 	test.each([
-		['группа только в .acme.jsonc', '.acme.jsonc', [], ['guardrails'], 'false'],
-		['группа только в .stack.jsonc', '.acme.jsonc', ['guardrails'], [], 'true'],
-		['имя файла с пробелом', '.acme x.jsonc', [], ['guardrails'], 'false'],
-	])('config канона: %s (%s) — мелкий checkout', (_name, config, stack, acme, shallowAfter) => {
+		['a group only in .acme.jsonc', '.acme.jsonc', [], ['guardrails'], 'false'],
+		['a group only in .stack.jsonc', '.acme.jsonc', ['guardrails'], [], 'true'],
+		['a file name with a space', '.acme x.jsonc', [], ['guardrails'], 'false'],
+	])('canon config: %s (%s) — shallow checkout', (_name, config, stack, acme, shallowAfter) => {
 		const work = shallowPrCheckout(prOrigin(stack, { [config]: cfg(acme) }));
 		made.push(work);
 		expect(historyStep(work, 'main', config).code).toBe(0);
 		expect(probe(work, 'rev-parse', '--is-shallow-repository')).toBe(shallowAfter);
 	});
 
-	test('check.yml: history берёт CONFIG из входа config', () => {
+	test('check.yml: history takes CONFIG from the config input', () => {
 		const wf = parseYaml(
 			readFileSync(join(import.meta.dir, '../.github/workflows/check.yml'), 'utf8'),
 		) as { jobs: Record<string, { steps: { id?: string; env?: Record<string, string> }[] }> };
@@ -104,7 +104,7 @@ describe('check.yml: история PR для групп guardrails и repo-rule
 		expect(step?.env).toStrictEqual({ CONFIG: '${{ inputs.config }}' });
 	});
 
-	test('полный клон с guardrails: --unshallow не звался, ссылок не прибавилось', () => {
+	test('a full clone with guardrails: --unshallow is not called, no refs are added', () => {
 		const remote = prOrigin(['guardrails']);
 		const work = mkdtempSync(join(tmpdir(), 'stack-full-'));
 		made.push(work);
@@ -119,7 +119,7 @@ describe('check.yml: история PR для групп guardrails и repo-rule
 		expect(probe(work, 'for-each-ref')).toBe(refs);
 	});
 
-	test('контроль: тот же мелкий checkout без шага — merge-base не находится', () => {
+	test('control: the same shallow checkout without the step finds no merge-base', () => {
 		const work = shallow(['guardrails']);
 		expect(mergeBase(work)).not.toBe(0);
 	});

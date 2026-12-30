@@ -1,5 +1,5 @@
-// Общие workflow публикации и рассылки, которые зовёт репозиторий канона: договор (входы, секреты, права), порядок
-// шагов и шаг npm action canon-publish. Код они берут из чекаута того же коммита, что и сам workflow.
+// The shared publish and rollout workflows that a canon repository calls: the contract (inputs, secrets, permissions), the
+// order of steps and the npm step of the canon-publish action. They take the code from a checkout of the same commit as the workflow itself.
 import {
 	chmodSync,
 	existsSync,
@@ -65,7 +65,7 @@ const action = parseYaml(readFileSync(join(ACTION_DIR, 'action.yml'), 'utf8')) a
 
 const RUNNER = "${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}";
 
-// Всё, кроме описаний: они — свободный текст.
+// Everything but the descriptions: those are free text.
 function contractOf(wf: Workflow) {
 	const call = wf.on?.workflow_call;
 	return {
@@ -94,7 +94,7 @@ function contractOf(wf: Workflow) {
 	};
 }
 
-// Шаги без имён: порядок, входы, окружение и команды.
+// Steps without names: order, inputs, environment and commands.
 const stepsOf = (file: string): Step[] => Object.values(workflow(file).jobs ?? {})[0]?.steps ?? [];
 
 const CHECKOUTS: Step[] = [
@@ -120,8 +120,8 @@ const CANON_WORKFLOWS = [
 	'canon-rollout.yml',
 ] as const;
 
-describe('договор общих workflow канона', () => {
-	test('canon-publish.yml: без входов и секретов, OIDC, только раннер GitHub', () => {
+describe('contract of the shared canon workflows', () => {
+	test('canon-publish.yml: no inputs or secrets, OIDC, GitHub runner only', () => {
 		expect(contractOf(workflow('canon-publish.yml'))).toStrictEqual({
 			on: ['workflow_call'],
 			inputs: {},
@@ -138,7 +138,7 @@ describe('договор общих workflow канона', () => {
 		});
 	});
 
-	test('canon-publish-registry.yml: реестр и область обязательны, токен — нет', () => {
+	test('canon-publish-registry.yml: registry and scope are required, the token is not', () => {
 		expect(contractOf(workflow('canon-publish-registry.yml'))).toStrictEqual({
 			on: ['workflow_call'],
 			inputs: {
@@ -158,7 +158,7 @@ describe('договор общих workflow канона', () => {
 		});
 	});
 
-	test('canon-rollout.yml: версия и ключи приложения обязательны, волны — пустые строки', () => {
+	test('canon-rollout.yml: version and app keys are required, the waves are empty strings', () => {
 		expect(contractOf(workflow('canon-rollout.yml'))).toStrictEqual({
 			on: ['workflow_call'],
 			inputs: {
@@ -180,8 +180,8 @@ describe('договор общих workflow канона', () => {
 	});
 });
 
-describe('шаги общих workflow канона', () => {
-	test('canon-publish.yml: репозиторий, движок того же коммита, setup без install, action публикации', () => {
+describe('steps of the shared canon workflows', () => {
+	test('canon-publish.yml: repository, engine of the same commit, setup without install, publish action', () => {
 		expect(stepsOf('canon-publish.yml')).toStrictEqual([
 			...CHECKOUTS,
 			{ uses: SETUP, with: { install: false } },
@@ -189,7 +189,7 @@ describe('шаги общих workflow канона', () => {
 		]);
 	});
 
-	test('canon-publish-registry.yml: setup получает реестр и область входов', () => {
+	test('canon-publish-registry.yml: setup gets the registry and scope inputs', () => {
 		expect(stepsOf('canon-publish-registry.yml')).toStrictEqual([
 			...CHECKOUTS,
 			{
@@ -204,7 +204,7 @@ describe('шаги общих workflow канона', () => {
 		]);
 	});
 
-	test('canon-rollout.yml: шаг рассылки передаёт ровно версию, ключи приложения и волны', () => {
+	test('canon-rollout.yml: the rollout step passes exactly the version, app keys and waves', () => {
 		expect(stepsOf('canon-rollout.yml')).toStrictEqual([
 			...CHECKOUTS,
 			{ uses: SETUP, with: { install: false } },
@@ -222,7 +222,7 @@ describe('шаги общих workflow канона', () => {
 		expect(existsSync(join(ROOT, ROLLOUT_ENGINE))).toBe(true);
 	});
 
-	test('ни один джоб не ставит зависимости, не тянет пакет на лету и не берёт код с v1', () => {
+	test('no job installs dependencies, fetches a package on the fly or takes code from v1', () => {
 		const texts = [
 			...CANON_WORKFLOWS.map((file) => JSON.stringify(workflow(file).jobs)),
 			JSON.stringify(action.runs),
@@ -237,7 +237,7 @@ describe('шаги общих workflow канона', () => {
 describe('action canon-publish', () => {
 	const steps = action.runs.steps;
 
-	test('composite без входов; шаги без условий, чтобы отказ одного останавливал следующие', () => {
+	test('composite without inputs; steps without conditions, so that a failure of one stops the next', () => {
 		expect(action.runs.using).toBe('composite');
 		expect(action.inputs).toBeUndefined();
 		expect(steps).toHaveLength(3);
@@ -248,9 +248,9 @@ describe('action canon-publish', () => {
 	});
 
 	/**
-	 * Все шаги action по порядку, как их гонит раннер, до первого отказа, с заглушками: `npm root -g` печатает каталог с
-	 * файлом CLI npm, другие вызовы npm пишутся в installs; `node` на любой вызов печатает `version`; `bun` пишет
-	 * аргументы и NPM в bun и выходит с кодом `bunExit`.
+	 * All steps of the action in order, as the runner runs them, up to the first failure, with stubs: `npm root -g` prints a
+	 * directory with the npm CLI file, other npm calls are written to installs; `node` prints `version` on any call; `bun` writes
+	 * its arguments and NPM to bun and exits with code `bunExit`.
 	 */
 	function runAction(version: string, bunExit = 0) {
 		const dir = mkdtempSync(join(tmpdir(), 'canon-publish-'));
@@ -306,7 +306,7 @@ describe('action canon-publish', () => {
 
 	const ENGINE = `${ACTION_DIR}/../../../packages/engine/src/author-bin.mjs`;
 
-	// [вывод npm --version, код, фрагмент вывода]
+	// [output of npm --version, code, fragment of the output]
 	const npmVersions: [string, number, string][] = [
 		['10.9.2', 1, 'npm 10.9.2 < 11.5.1: OIDC trusted publishing will not work'],
 		['11.5.0', 1, 'npm 11.5.0 < 11.5.1'],
@@ -319,13 +319,13 @@ describe('action canon-publish', () => {
 		['12', 1, 'npm --version printed "12", not a version'],
 	];
 
-	test.each(npmVersions)('npm «%s» — код %d, в выводе «%s»', (version, status, message) => {
+	test.each(npmVersions)('npm "%s" — code %d, the output has "%s"', (version, status, message) => {
 		const r = runAction(version);
 		expect(r.status).toBe(status);
 		expect(r.installs).toStrictEqual(['i -g npm@^11.5.1']);
 		expect(r.out).toContain(message);
 		if (status === 0) {
-			// Сначала сверка тега, потом публикация тем npm, что проверен; движок — рядом с action.
+			// First the tag check, then the publish with the very npm that was checked; the engine lies next to the action.
 			expect(r.bun).toStrictEqual([
 				`${ENGINE} check-tag v1.2.3 NPM=`,
 				`${ENGINE} publish NPM=${r.cli}`,
@@ -335,13 +335,13 @@ describe('action canon-publish', () => {
 		}
 	});
 
-	test('отказ check-tag останавливает action до публикации', () => {
+	test('a check-tag failure stops the action before publishing', () => {
 		const r = runAction('11.5.1', 1);
 		expect(r.status).toBe(1);
 		expect(r.bun).toStrictEqual([`${ENGINE} check-tag v1.2.3 NPM=`]);
 	});
 
-	test('оба вызова движка берут один файл репозитория, найденный от action_path', () => {
+	test('both engine calls take one repository file, found from action_path', () => {
 		const paths = steps.flatMap((step) =>
 			step.env?.ENGINE === undefined
 				? []
@@ -352,12 +352,12 @@ describe('action canon-publish', () => {
 	});
 });
 
-describe('вызывающие workflow этого репозитория', () => {
-	test('publish.yml: имя и тег прежние, публикацию делает canon-publish.yml после selftest, право OIDC — только у неё', () => {
+describe('calling workflows of this repository', () => {
+	test('publish.yml: name and tag as before, canon-publish.yml publishes after selftest, only it has the OIDC permission', () => {
 		const wf = workflow('publish.yml');
 		expect(wf.name).toBe('publish');
 		expect(wf.on).toStrictEqual({ push: { tags: ['v[0-9]*.[0-9]*.[0-9]*'] } });
-		// selftest исполняет код node_modules: права на токен npm у него нет.
+		// selftest runs code from node_modules: it has no permission for an npm token.
 		expect(wf.permissions).toStrictEqual({ contents: 'read' });
 		expect(Object.keys(wf.jobs ?? {})).toStrictEqual(['selftest', 'publish']);
 		expect(wf.jobs?.selftest?.permissions).toBeUndefined();

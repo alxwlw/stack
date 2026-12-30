@@ -1,4 +1,4 @@
-// Релиз репозитория канона на временных деревьях; команда — входом stack-engine.
+// A release of a canon repository on temporary trees; the command runs through the stack-engine entry.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,18 +19,18 @@ import { ROOT } from './testkit.ts';
 const SRC = join(ROOT, 'packages', 'engine', 'src');
 const BIN = join(SRC, 'author-bin.mjs');
 
-test('stripTagPrefix: срезает префикс v тега перед сравнением с semver', () => {
+test("stripTagPrefix: strips the tag's v prefix before the semver comparison", () => {
 	expect(stripTagPrefix('v1.2.3')).toBe('1.2.3');
 	expect(stripTagPrefix('1.2.3')).toBe('1.2.3');
 });
 
-test('stripTagPrefix: плавающий major-тег и мусор — ошибка, а не молчаливая рассылка', () => {
+test('stripTagPrefix: a floating major tag and junk are an error, not a silent rollout', () => {
 	expect(() => stripTagPrefix('v1')).toThrow();
 	expect(() => stripTagPrefix('main')).toThrow();
 });
 
-// Ожидание строится из того, что тест сам положил во временное дерево: новый пакет в
-// настоящем packages/ не должен красить эти тесты.
+// The expectation is built from what the test itself put into the temporary tree: a new package in
+// the real packages/ must not turn these tests red.
 function packagesTree(manifests: string[]): string {
 	const root = mkdtempSync(join(tmpdir(), 'stack-dirs-'));
 	for (const name of manifests) {
@@ -40,7 +40,7 @@ function packagesTree(manifests: string[]): string {
 	return root;
 }
 
-test('releasePackages: каталоги с package.json по алфавиту, private — published: false', () => {
+test('releasePackages: directories with a package.json in alphabetical order, private is published: false', () => {
 	const root = packagesTree(['zeta', 'alpha', 'mid']);
 	writeFileSync(
 		join(root, 'packages', 'alpha', 'package.json'),
@@ -61,7 +61,7 @@ test('releasePackages: каталоги с package.json по алфавиту, p
 	]);
 });
 
-test('releasePackages: пропускает каталог без package.json и файл в packages/', () => {
+test('releasePackages: skips a directory without package.json and a file in packages/', () => {
 	const root = packagesTree(['alpha']);
 	mkdirSync(join(root, 'packages', 'no-manifest'));
 	writeFileSync(join(root, 'packages', 'stray-file'), '');
@@ -77,7 +77,7 @@ const pkg = (dir: string, over: Partial<ReleasePackage> = {}): ReleasePackage =>
 	...over,
 });
 
-test('releasePackages: needs — имена из dependencies, peer и optional, без devDependencies', () => {
+test('releasePackages: needs holds the names from dependencies, peer and optional, without devDependencies', () => {
 	const root = packagesTree(['a']);
 	writeFileSync(
 		join(root, 'packages', 'a', 'package.json'),
@@ -99,11 +99,11 @@ describe('publishOrder', () => {
 	const needs = (dir: string, ...on: string[]) => pkg(dir, { needs: on.map((d) => `@x/${d}`) });
 	const order = (...pkgs: ReleasePackage[]) => publishOrder(pkgs).map((p) => p.dir);
 
-	test('пакет идёт после своих зависимостей из репозитория, и через посредника тоже', () => {
+	test('a package comes after its dependencies from the repository, through an intermediary too', () => {
 		expect(order(needs('a', 'b'), needs('b', 'c'), needs('c'))).toStrictEqual(['c', 'b', 'a']);
 	});
 
-	test('независимые пакеты остаются в алфавитном порядке каталогов', () => {
+	test('independent packages keep the alphabetical order of the directories', () => {
 		expect(order(needs('a', 'c'), needs('b'), needs('c'), needs('d'))).toStrictEqual([
 			'b',
 			'c',
@@ -112,31 +112,31 @@ describe('publishOrder', () => {
 		]);
 	});
 
-	test('зависимости не из репозитория порядок не меняют', () => {
+	test('dependencies from outside the repository do not change the order', () => {
 		expect(order(needs('a', 'outside'), needs('b'))).toStrictEqual(['a', 'b']);
 	});
 
-	test('цикл: каждый пакет ровно один раз, в алфавитном порядке', () => {
+	test('a cycle: every package exactly once, in alphabetical order', () => {
 		expect(order(needs('a', 'b'), needs('b', 'a'), needs('c'))).toStrictEqual(['a', 'b', 'c']);
 	});
 
-	test('зависящий от цикла выходит после него', () => {
+	test('a package that depends on a cycle comes after it', () => {
 		expect(order(needs('a', 'b'), needs('b', 'c'), needs('c', 'b'))).toStrictEqual(['b', 'c', 'a']);
 	});
 
-	test('то, от чего зависит цикл, выходит раньше него', () => {
+	test('what a cycle depends on comes before it', () => {
 		expect(order(needs('a', 'b', 'd'), needs('b', 'a'), needs('d'))).toStrictEqual(['d', 'a', 'b']);
 	});
 
-	test('зависимость через private пакет учитывается', () => {
+	test('a dependency through a private package counts', () => {
 		const through = pkg('m', { published: false, needs: ['@x/z'] });
 		expect(order(needs('a', 'm'), through, needs('z'))).toStrictEqual(['z', 'm', 'a']);
 	});
 });
 
 /**
- * Фейковый реестр: `has` читает `present` («опубликовано» — версия в packument) и `hasFails`,
- * `served` — отдельное множество `served` («tarball отдаётся», состояние `'served'`, иначе `'unlisted'`) и `visibleAfter` — сколько опросов пакет «не виден».
+ * A fake registry: `has` reads `present` ("published": the version is in the packument) and `hasFails`,
+ * `served` reads a separate set `served` ("the tarball is served", state `'served'`, else `'unlisted'`) and `visibleAfter`, how many polls a package is "not visible".
  */
 function fakeRegistry(
 	opts: {
@@ -177,7 +177,7 @@ function fakeRegistry(
 }
 
 describe('publishAll', () => {
-	test('публикует только невыложенные и только published, по порядку', async () => {
+	test('publishes only packages with published: true that the registry does not have, in order', async () => {
 		const { registry, calls } = fakeRegistry({ present: ['@x/b@1.0.0'] });
 		const res = await publishAll(
 			[pkg('a'), pkg('b'), pkg('priv', { published: false }), pkg('c')],
@@ -193,21 +193,21 @@ describe('publishAll', () => {
 		]);
 	});
 
-	test('publishAll: версия в packument, tarball ещё не отдаётся — пропуск без publish', async () => {
+	test('publishAll: the version is in the packument, the tarball is not served yet: skipped without publish', async () => {
 		const { registry, calls } = fakeRegistry({ present: ['@x/a@1.0.0'], served: [] });
 		const res = await publishAll([pkg('a')], registry);
 		expect(res).toEqual({ published: [], skipped: ['@x/a'] });
 		expect(calls).toEqual(['has @x/a@1.0.0']);
 	});
 
-	test('зависимость уходит в реестр раньше зависящего пакета', async () => {
+	test('a dependency reaches the registry before the package that depends on it', async () => {
 		const { registry, calls } = fakeRegistry();
 		const res = await publishAll([pkg('a', { needs: ['@x/b'] }), pkg('b')], registry);
 		expect(res).toStrictEqual({ published: ['@x/b', '@x/a'], skipped: [] });
 		expect(calls).toStrictEqual(['has @x/b@1.0.0', 'publish b', 'has @x/a@1.0.0', 'publish a']);
 	});
 
-	test('зависимость через private пакет уходит раньше, сам private не публикуется', async () => {
+	test('a dependency through a private package goes first, the private one itself is not published', async () => {
 		const { registry } = fakeRegistry();
 		const res = await publishAll(
 			[pkg('a', { needs: ['@x/m'] }), pkg('m', { published: false, needs: ['@x/z'] }), pkg('z')],
@@ -216,7 +216,7 @@ describe('publishAll', () => {
 		expect(res).toStrictEqual({ published: ['@x/z', '@x/a'], skipped: [] });
 	});
 
-	test('публикация зависимости упала — зависящий пакет в реестр не уходит', async () => {
+	test('publishing a dependency failed: the dependent package does not reach the registry', async () => {
 		const { registry, calls } = fakeRegistry();
 		const failing: Publisher = { ...registry, publish: () => Promise.reject(new Error('npm')) };
 		await expect(publishAll([pkg('a', { needs: ['@x/b'] }), pkg('b')], failing)).rejects.toThrow(
@@ -225,7 +225,7 @@ describe('publishAll', () => {
 		expect(calls).toStrictEqual(['has @x/b@1.0.0']);
 	});
 
-	test('has бросает — publish не зовётся, ошибка с именем пакета', async () => {
+	test('has throws: publish is not called, the error names the package', async () => {
 		const { registry, calls } = fakeRegistry({ hasFails: '@x/a' });
 		await expect(publishAll([pkg('a'), pkg('b')], registry)).rejects.toThrow('@x/a');
 		expect(calls).toEqual(['has @x/a@1.0.0']);
@@ -233,7 +233,7 @@ describe('publishAll', () => {
 });
 
 describe('waitPublished', () => {
-	test('waitPublished: непубликуемый пакет не опрашивается, публикуемый — с версией релиза', async () => {
+	test('waitPublished: an unpublishable package is not polled, a publishable one is polled with the release version', async () => {
 		const { registry, calls } = fakeRegistry({ served: ['@x/a@1.2.3'] });
 		await waitPublished(
 			[pkg('a', { version: '0.0.1' }), pkg('priv', { published: false })],
@@ -244,7 +244,7 @@ describe('waitPublished', () => {
 		expect(calls).toEqual(['served @x/a@1.2.3']);
 	});
 
-	test('waitPublished: has true, served появляется на второй попытке — ждёт served', async () => {
+	test('waitPublished: has is true and served appears on the second attempt: it waits for served', async () => {
 		const { registry, calls } = fakeRegistry({
 			present: ['@x/a@1.0.0'],
 			visibleAfter: { '@x/a': 2 },
@@ -262,19 +262,19 @@ describe('CLI', () => {
 	const run = (...args: string[]) =>
 		Bun.spawnSync(['bun', BIN, ...args], { cwd: packagesTree([]) });
 
-	test('подкоманда без аргумента и неизвестная подкоманда — код 2', () => {
+	test('a subcommand without an argument and an unknown subcommand give code 2', () => {
 		expect(run('version').exitCode).toBe(2);
 		expect(run('check-tag').exitCode).toBe(2);
 		expect(run('bump', '1.2.3').exitCode).toBe(2);
 	});
 
-	test('version не по semver — код 1 и сообщение', () => {
+	test('a version that is not semver gives code 1 and a message', () => {
 		const r = run('version', 'v1.2');
 		expect(r.exitCode).toBe(1);
 		expect(r.stderr.toString()).toContain('version is not semver: "v1.2"');
 	});
 
-	test('без аргументов — usage и код 2', () => {
+	test('no arguments give usage and code 2', () => {
 		const r = run();
 		expect(r.exitCode).toBe(2);
 		expect(r.stderr.toString()).toContain('Usage: stack-engine <command>');
@@ -286,7 +286,7 @@ describe('CLI', () => {
 		return env;
 	};
 
-	test('publish без NPM — код 2', () => {
+	test('publish without NPM gives code 2', () => {
 		const r = Bun.spawnSync(['bun', BIN, 'publish'], {
 			cwd: packagesTree([]),
 			env: noNpmEnv(),
@@ -295,7 +295,7 @@ describe('CLI', () => {
 		expect(r.stderr.toString()).toContain('NPM');
 	});
 
-	test('publish при расходящихся версиях пакетов — код 1, реестр не трогается', () => {
+	test('publish with diverging package versions gives code 1, the registry is not touched', () => {
 		const root = packagesTree(['a', 'b']);
 		writeFileSync(join(root, 'packages/a/package.json'), '{"name":"@x/a","version":"1.0.0"}');
 		writeFileSync(join(root, 'packages/b/package.json'), '{"name":"@x/b","version":"1.0.1"}');
@@ -307,7 +307,7 @@ describe('CLI', () => {
 		expect(r.stderr.toString()).toContain('package versions differ: a=1.0.0, b=1.0.1');
 	});
 
-	// publish целиком: фейковый npm пишет argv и cwd в журнал, preload подменяет fetch фейковым реестром.
+	// The whole publish: the fake npm writes argv and cwd to a log, the preload replaces fetch with a fake registry.
 	function publishRun(
 		npmExit: number,
 		headStatus = 200,
@@ -335,8 +335,8 @@ describe('CLI', () => {
 			join(root, 'fake-npm.js'),
 			`require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd() }) + '\\n');\nprocess.exit(${npmExit});\n`,
 		);
-		// b уже в реестре; остальные видны после того, как фейковый npm был вызван в их каталоге. HEAD на tarball отдаёт headStatus;
-		// при отказе паузы между попытками не ждут.
+		// b is already in the registry; the others are visible once the fake npm was called in their directory. HEAD for a tarball answers headStatus;
+		// on a refusal the pauses between attempts are skipped.
 		writeFileSync(
 			join(root, 'preload.js'),
 			`const fs = require('node:fs');
@@ -374,11 +374,11 @@ globalThis.fetch = async (url, init) => {
 		};
 	}
 
-	test('publish спрашивает реестр из npmrc джобы', () => {
+	test("publish asks the registry from the job's npmrc", () => {
 		const dir = mkdtempSync(join(tmpdir(), 'release-npmrc-'));
 		const npmrc = join(dir, 'npmrc');
 		writeFileSync(npmrc, '@x:registry=https://mirror.example/\n');
-		// Фейковый fetch отвечает любому реестру: HEAD уходит на dist.tarball из его ответа, а адрес packument виден в ошибке.
+		// The fake fetch answers for any registry: HEAD goes to dist.tarball from its answer, and the packument address shows in the error.
 		writeFileSync(
 			join(dir, 'spy.js'),
 			`const fs = require('node:fs');
@@ -399,10 +399,10 @@ globalThis.fetch = async (url) => {
 		rmSync(dir, { recursive: true, force: true });
 	});
 
-	test('publish: зовёт npm publish с флагами по порядку, пропускает выложенные и private, код 0', () => {
+	test('publish: calls npm publish with the flags in order, skips the released and private ones, code 0', () => {
 		const { code, calls, heads, out } = publishRun(0);
 		expect(code).toBe(0);
-		// Ожидание публикации идёт через served: HEAD на tarball каждого неприватного пакета (а не только packument).
+		// The wait for publication goes through served: HEAD for the tarball of every non-private package (not only the packument).
 		expect(heads).toStrictEqual(
 			['a', 'b', 'd'].map((d) => `https://registry.npmjs.org/@x/${d}/-/${d}-1.0.0.tgz`),
 		);
@@ -418,11 +418,11 @@ globalThis.fetch = async (url) => {
 		]);
 	});
 
-	test('publish: npm вышел с ненулевым кодом — код 1', () => {
+	test('publish: npm exited with a non-zero code gives code 1', () => {
 		expect(publishRun(3).code).toBe(1);
 	});
 
-	test('publish: tarball так и не отдаётся — код 1, пакет и причина названы', () => {
+	test('publish: the tarball is never served: code 1, the package and the reason are named', () => {
 		const { code, err } = publishRun(0, 404);
 		expect(code).toBe(1);
 		expect(err).toContain('after 60 attempts');
@@ -430,7 +430,7 @@ globalThis.fetch = async (url) => {
 	});
 });
 
-// Обход статических импортов от входа stack-engine: import() не обходится, кроме author-main.ts.
+// A walk of the static imports from the stack-engine entry: import() is not followed, except that of author-main.ts.
 function staticGraph(entry: string): { files: string[]; outside: string[] } {
 	const files = [entry];
 	const outside: string[] = [];
@@ -448,8 +448,8 @@ function staticGraph(entry: string): { files: string[]; outside: string[] } {
 	return { files: files.toSorted(), outside };
 }
 
-// Публикация идёт без node_modules (docs/release.md, «Why the rollout job skips install»).
-test('от входа stack-engine статически импортируются только node:* и файлы движка', () => {
+// Publication runs without node_modules (docs/release.md, "Why the rollout job skips install").
+test('the stack-engine entry statically imports only node:* and engine files', () => {
 	const { files, outside } = staticGraph('author-bin.mjs');
 	expect(outside).toStrictEqual([]);
 	expect(files).toStrictEqual([

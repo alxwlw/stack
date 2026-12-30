@@ -14,7 +14,7 @@ import {
 	TEST_SETTINGS,
 } from './testkit-sources.ts';
 
-// Каталог канона: настройки, одна запись манифеста на все профили, пины и каталог dev.
+// A canon directory: settings, one manifest entry for all profiles, pins and the dev catalog.
 const canonDirWith = (settings: CanonSettings, dev: Record<string, string> = {}): string =>
 	repoDir({
 		'settings.json': JSON.stringify(settings),
@@ -32,7 +32,7 @@ const BASE: CanonSettings = {
 const read = (manifest: unknown, settings: CanonSettings = BASE, dev?: Record<string, string>) =>
 	readCanonSource({ dir: canonDirWith(settings, dev), manifest });
 
-test('readCanonPackage: dir — canon/ рядом с package.json, manifest — разобранный package.json — подставной канон', () => {
+test('readCanonPackage: dir is canon/ next to package.json, manifest is the parsed package.json of a fake canon', () => {
 	const root = repoDir({ 'package.json': JSON.stringify(ACME_PACKAGE_JSON) });
 	expect(readCanonPackage(root)).toStrictEqual({
 		dir: join(root, 'canon'),
@@ -40,14 +40,14 @@ test('readCanonPackage: dir — canon/ рядом с package.json, manifest — 
 	});
 });
 
-test('readCanonPackage: нет package.json или он не JSON — ошибка пакета канона с именем файла', () => {
+test('readCanonPackage: a missing or non-JSON package.json is a canon package error with the file name', () => {
 	expect(() => readCanonPackage(repoDir({}))).toThrow(/^canon package: .*package\.json/);
 	expect(() => readCanonPackage(repoDir({ 'package.json': '{ nope' }))).toThrow(
 		'canon package: package.json does not parse as JSON',
 	);
 });
 
-test('readCanonSource: manifest — name, version и dependencies пакета канона, прочие поля отброшены', () => {
+test('readCanonSource: manifest holds name, version and dependencies of the canon package, other fields are dropped', () => {
 	expect(read(TEST_PACKAGE_JSON).manifest).toStrictEqual({
 		name: '@test/stack',
 		version: '0.0.0',
@@ -63,27 +63,31 @@ const NAME_SHAPE = 'canon package: "name" must be a package name';
 const VERSION_SHAPE = 'canon package: "version" must be a non-empty string';
 const DEPS_SHAPE = 'canon package: "dependencies" must map package names to version strings';
 test.each([
-	['не объект', null, 'canon package: package.json must be an object'],
-	['нет name', { ...TEST_PACKAGE_JSON, name: undefined }, NAME_SHAPE],
-	['name с пробелом', { ...TEST_PACKAGE_JSON, name: 'a b' }, NAME_SHAPE],
-	['name — scope без имени', { ...TEST_PACKAGE_JSON, name: '@test/' }, NAME_SHAPE],
-	['пустая version', { ...TEST_PACKAGE_JSON, version: '' }, VERSION_SHAPE],
-	['version числом', { ...TEST_PACKAGE_JSON, version: 1 }, VERSION_SHAPE],
-	['dependencies массивом', { ...TEST_PACKAGE_JSON, dependencies: [] }, DEPS_SHAPE],
-	['версия зависимости числом', { ...TEST_PACKAGE_JSON, dependencies: { x: 1 } }, DEPS_SHAPE],
-	['нет bin', { ...TEST_PACKAGE_JSON, bin: undefined }, BIN_SHAPE],
-	['bin строкой', { ...TEST_PACKAGE_JSON, bin: 'src/cli.mjs' }, BIN_SHAPE],
-	['bin с числом', { ...TEST_PACKAGE_JSON, bin: { stack: 1 } }, BIN_SHAPE],
+	['not an object', null, 'canon package: package.json must be an object'],
+	['no name', { ...TEST_PACKAGE_JSON, name: undefined }, NAME_SHAPE],
+	['name with a space', { ...TEST_PACKAGE_JSON, name: 'a b' }, NAME_SHAPE],
+	['name is a scope without a name', { ...TEST_PACKAGE_JSON, name: '@test/' }, NAME_SHAPE],
+	['empty version', { ...TEST_PACKAGE_JSON, version: '' }, VERSION_SHAPE],
+	['version as a number', { ...TEST_PACKAGE_JSON, version: 1 }, VERSION_SHAPE],
+	['dependencies as an array', { ...TEST_PACKAGE_JSON, dependencies: [] }, DEPS_SHAPE],
 	[
-		'bin без команды настроек',
+		'a dependency version as a number',
+		{ ...TEST_PACKAGE_JSON, dependencies: { x: 1 } },
+		DEPS_SHAPE,
+	],
+	['no bin', { ...TEST_PACKAGE_JSON, bin: undefined }, BIN_SHAPE],
+	['bin as a string', { ...TEST_PACKAGE_JSON, bin: 'src/cli.mjs' }, BIN_SHAPE],
+	['bin with a number', { ...TEST_PACKAGE_JSON, bin: { stack: 1 } }, BIN_SHAPE],
+	[
+		'bin without the command of the settings',
 		{ ...TEST_PACKAGE_JSON, bin: { other: 'src/cli.mjs' } },
 		'canon package: "bin" has no "stack" command, which "command" in the canon settings names',
 	],
-])('package.json пакета канона: %s — ошибка', (_name, manifest, message) => {
+])('canon package package.json: %s is an error', (_name, manifest, message) => {
 	expect(() => read(manifest)).toThrow(message);
 });
 
-test('образец ownPackages находит имя пакета, запись dev или зависимость — иначе ошибка', () => {
+test('an ownPackages pattern finds the package name, a dev entry or a dependency, otherwise an error', () => {
 	const own = (ownPackages: string[]): CanonSettings => ({ ...BASE, ownPackages });
 	expect(() => read(TEST_PACKAGE_JSON, own(['@test/', '@tset/']))).toThrow(
 		'canon settings: "ownPackages[1]" ("@tset/") matches neither the canon package, a dev catalog entry nor a dependency of the canon package',
@@ -100,7 +104,7 @@ test('образец ownPackages находит имя пакета, запис�
 	).toHaveLength(2);
 });
 
-test('нарушение package.json — обычная Error, не StackConfigError', () => {
+test('a package.json violation is a plain Error, not a StackConfigError', () => {
 	let caught: unknown;
 	try {
 		read({ ...TEST_PACKAGE_JSON, name: undefined });
@@ -111,9 +115,9 @@ test('нарушение package.json — обычная Error, не StackConfig
 	expect(caught).not.toBeInstanceOf(StackConfigError);
 });
 
-// `toString` отсекает проверка имени команды (canon-settings.test.ts): из унаследованных имя проходит `constructor`.
+// `toString` is rejected by the command name check (canon-settings.test.ts): of inherited names `constructor` passes it.
 test.each(['constructor'])(
-	'bin: команда %s не находится среди унаследованных свойств объекта',
+	'bin: command %s is not found among the inherited object properties',
 	(command) => {
 		expect(() => read(TEST_PACKAGE_JSON, { ...BASE, command })).toThrow(
 			`canon package: "bin" has no "${command}" command, which "command" in the canon settings names`,

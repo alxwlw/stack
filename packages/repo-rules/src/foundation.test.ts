@@ -67,12 +67,12 @@ describe('git helpers', () => {
 		expect(trackedFiles(r.root)).toEqual(['a.ts']);
 	});
 	test('trackedFiles keeps non-ASCII paths unquoted', () => {
-		const r = repo({ 'тест.md': 'x\n' });
-		expect(trackedFiles(r.root)).toEqual(['тест.md']);
+		const r = repo({ 'tést.md': 'x\n' });
+		expect(trackedFiles(r.root)).toEqual(['tést.md']);
 	});
 	test('git() runs with core.quotePath=false, so ls-files keeps non-ASCII paths unquoted', () => {
-		const r = repo({ 'тест.md': 'x\n' });
-		expect(git(r.root, ['ls-files'])).toBe('тест.md\n');
+		const r = repo({ 'tést.md': 'x\n' });
+		expect(git(r.root, ['ls-files'])).toBe('tést.md\n');
 	});
 	test('trackedFiles lists an unmerged path once', () => {
 		const r = repo({ 'a.txt': 'base\n' });

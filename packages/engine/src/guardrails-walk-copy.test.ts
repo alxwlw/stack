@@ -10,8 +10,8 @@ import { cleanMade, fakeTool, keyOf, made, names, OK, ok, parts, walk } from './
 
 afterAll(cleanMade);
 
-describe('walkGuardrails: копия и HOME', () => {
-	test('cwd запуска: root — не задан, copy — под корнем временных каталогов', () => {
+describe('walkGuardrails: copy and HOME', () => {
+	test('launch cwd: not set for root, under the temp directory root for copy', () => {
 		const cwds: Record<string, string | undefined> = { alpha: 'unset', beta: 'unset' };
 		walk(
 			{
@@ -36,7 +36,7 @@ describe('walkGuardrails: копия и HOME', () => {
 		);
 	});
 
-	test('одна копия на прогон: записи place copy запускаются в одном каталоге', () => {
+	test('one copy per run: place copy entries launch in the same directory', () => {
 		const cwds: (string | undefined)[] = [];
 		const row = (cwd: string | undefined) => {
 			cwds.push(cwd);
@@ -57,7 +57,7 @@ describe('walkGuardrails: копия и HOME', () => {
 		);
 	});
 
-	test('cwd шага: у записи root launch без cwd, рядом с копией', () => {
+	test('step cwd: for a root entry launch has no cwd, next to the copy', () => {
 		let seen: string | undefined = 'unset';
 		const follow = {
 			label: 'step',
@@ -90,7 +90,7 @@ describe('walkGuardrails: копия и HOME', () => {
 		);
 	});
 
-	test('копия только когда нужна: place copy — cwd под корнем, с файлами, после прогона удалена', () => {
+	test('a copy only when needed: with place copy cwd is under the root, holds the files, is removed after the run', () => {
 		let state: { cwd: string | undefined; content: string } | undefined;
 		walk(
 			{
@@ -111,7 +111,7 @@ describe('walkGuardrails: копия и HOME', () => {
 		);
 	});
 
-	test('спутник без своих файлов копию не создаёт', () => {
+	test('a companion without its own files creates no copy', () => {
 		let during: string[] | undefined;
 		walk(
 			{
@@ -131,7 +131,7 @@ describe('walkGuardrails: копия и HOME', () => {
 		);
 	});
 
-	test('корень временных каталогов — из окружения порта, а не из окружения запуска', () => {
+	test('the temp directory root comes from the port environment, not from the launch environment', () => {
 		const corrected = fakeTool('alpha', {
 			place: 'copy',
 			emptyHome: true,
@@ -145,7 +145,7 @@ describe('walkGuardrails: копия и HOME', () => {
 		);
 	});
 
-	test('запись place copy без готового бинарника не создаёт копию', () => {
+	test('a place copy entry without a ready binary creates no copy', () => {
 		let during: string[] | undefined;
 		walk(
 			{
@@ -169,7 +169,7 @@ describe('walkGuardrails: копия и HOME', () => {
 		);
 	});
 
-	test('сбой копии — недоступность у каждой записи с place copy, root запущена', () => {
+	test('a copy failure is unavailability for every place copy entry, root ones are launched', () => {
 		walk(
 			{
 				files: { 'a.alpha': 'x', 'b.beta': 'y', 'c.gamma': 'z' },
@@ -194,7 +194,7 @@ describe('walkGuardrails: копия и HOME', () => {
 		);
 	});
 
-	test('сбой HOME — недоступность; предыдущая запись в копии прочитана', () => {
+	test('a HOME failure is unavailability; the previous entry in the copy is read', () => {
 		const dir = repoDir({ 'a.alpha': 'x', 'b.beta': 'y' });
 		made.push(dir);
 		withTmpRoot((tmp) => {
@@ -233,7 +233,7 @@ describe('walkGuardrails: копия и HOME', () => {
 		});
 	});
 
-	test('HOME: новый пустой каталог под корнем, удалён после запуска; у соседей HOME из порта', () => {
+	test('HOME: a new empty directory under the root, removed after the launch; neighbours get HOME from the port', () => {
 		let during: { home?: string; xdg?: string; exists: boolean } | undefined;
 		walk(
 			{
@@ -283,8 +283,8 @@ describe('copyTracked', () => {
 	const copies = (dir: string): string[] =>
 		readdirSync(dir).filter((n) => n.startsWith('stack-gitleaks-'));
 
-	test('ровно перечисленные файлы с содержимым, в новом каталоге под корнем окружения', () => {
-		const names = ['a.ts', 'dir/b c.ts', 'файл.ts', '-x.ts', 'deep/er/z.ts'];
+	test('exactly the listed files with their content, in a new directory under the environment root', () => {
+		const names = ['a.ts', 'dir/b c.ts', 'é.ts', '-x.ts', 'deep/er/z.ts'];
 		const src = repoDir({ ...Object.fromEntries(names.map((n) => [n, `c:${n}`])), 'skip.ts': 's' });
 		copied.push(src);
 		withTmpRoot((tmp) => {
@@ -297,7 +297,7 @@ describe('copyTracked', () => {
 		});
 	});
 
-	test('корень окружения недоступен — unavailable, а не исключение', () => {
+	test('unavailable environment root: unavailable, not an exception', () => {
 		const src = repoDir({ 'a.ts': 'a' });
 		copied.push(src);
 		const r = copyTracked(src, ['a.ts'], { TMPDIR: '/nonexistent' });
@@ -305,7 +305,7 @@ describe('copyTracked', () => {
 		expect('unavailable' in r && r.unavailable.startsWith('copy: ')).toBe(true);
 	});
 
-	test('нет файла — unavailable с путём и без нового каталога', () => {
+	test('a missing file: unavailable with the path and no new directory', () => {
 		const src = repoDir({ 'a.ts': 'a' });
 		copied.push(src);
 		withTmpRoot((tmp) => {

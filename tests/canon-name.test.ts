@@ -1,5 +1,5 @@
-// Пакет канона автора называется @alxwlw/canon. Прежнее имя остаётся только там, где речь о прежних версиях, а общие
-// workflow называют пакет лишь умолчанием входа package: остальное берётся из входов.
+// The package of the author's canon is called @alxwlw/canon. The former name stays only where a document speaks about
+// former versions, and the shared workflows name the package only as the default of the package input: the rest comes from the inputs.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
@@ -20,7 +20,7 @@ const markdownIn = (dir: string): string[] =>
 		.filter((f) => f.endsWith('.md'))
 		.map((f) => `${dir}/${f}`);
 
-/** Строки файлов, где встречается имя: «файл: строка без отступа». */
+/** Lines of the files that hold the name: "file: line without indentation". */
 const linesWith = (files: readonly string[], name: RegExp): string[] =>
 	files.flatMap((f) =>
 		read(f)
@@ -29,7 +29,7 @@ const linesWith = (files: readonly string[], name: RegExp): string[] =>
 			.map((l) => `${f}: ${l.trim()}`),
 	);
 
-test('в .github/** имя пакета канона — только умолчание входа package', () => {
+test('in .github/** the canon package name is only the default of the package input', () => {
 	const files = filesUnder('.github');
 	expect(files).toContain('.github/actions/setup/action.yml');
 	expect(linesWith(files, EITHER_NAME)).toStrictEqual([
@@ -38,7 +38,7 @@ test('в .github/** имя пакета канона — только умолч
 	]);
 });
 
-test('прежнее имя в документах — только там, где речь о прежних версиях', () => {
+test('the former name stands in documents only where they speak about former versions', () => {
 	const docs = [
 		'README.md',
 		'GLOSSARY.md',
@@ -58,12 +58,12 @@ test.each([
 	'`@alxwlw/stack`',
 	'https://www.npmjs.com/package/@alxwlw/stack',
 	'bunx @alxwlw/stack@1.29.1',
-])('прежнее имя ловится: %s', (sample) => {
+])('the former name is caught: %s', (sample) => {
 	expect(FORMER_NAME.test(sample)).toBe(true);
 });
 
 test.each(['@alxwlw/stack-engine', '@alxwlw/canon', 'github>alxwlw/stack//renovate'])(
-	'прежнее имя не ловится: %s',
+	'the former name is not caught: %s',
 	(sample) => {
 		expect(FORMER_NAME.test(sample)).toBe(false);
 	},

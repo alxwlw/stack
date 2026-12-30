@@ -29,11 +29,11 @@ const FULL = {
 
 const check = (params: unknown) => checkRules({ 'toolchain-pin': params });
 
-test('toolchain-pin: {} проходит проверку как {}', () => {
+test('toolchain-pin: {} passes the check as {}', () => {
 	expect(check({})).toStrictEqual({ 'toolchain-pin': {} });
 });
 
-test('toolchain-pin: полные параметры проходят, tagPrefix по умолчанию — пустая строка', () => {
+test('toolchain-pin: full parameters pass, tagPrefix defaults to an empty string', () => {
 	const out = check(FULL)['toolchain-pin'];
 	expect(out).toStrictEqual({
 		...FULL,
@@ -45,30 +45,30 @@ const AT = 'rules.toolchain-pin';
 const withSite = (site: unknown) => ({ sites: [SITE, site] });
 
 test.each([
-	['лишний ключ верхнего уровня', { other: 1 }, AT],
-	['latest не булево', { latest: 'yes' }, `${AT}.latest`],
-	['sites — объект', { sites: {} }, `${AT}.sites`],
-	['images — объект', { images: {} }, `${AT}.images`],
-	['у места нет kind', { sites: [{ tool: 'moon', package: 'a' }] }, `${AT}.sites[0].kind`],
-	['kind вне списка', { sites: [{ kind: 'docker', tool: 'moon' }] }, `${AT}.sites[0].kind`],
-	['url у package-literal', { sites: [{ ...SITE, url: 'https://x' }] }, `${AT}.sites[0]`],
+	['an extra top-level key', { other: 1 }, AT],
+	['latest is not a boolean', { latest: 'yes' }, `${AT}.latest`],
+	['sites is an object', { sites: {} }, `${AT}.sites`],
+	['images is an object', { images: {} }, `${AT}.images`],
+	['a site without kind', { sites: [{ tool: 'moon', package: 'a' }] }, `${AT}.sites[0].kind`],
+	['kind not in the list', { sites: [{ kind: 'docker', tool: 'moon' }] }, `${AT}.sites[0].kind`],
+	['url on a package-literal', { sites: [{ ...SITE, url: 'https://x' }] }, `${AT}.sites[0]`],
 	[
-		'пустой tool',
+		'empty tool',
 		withSite({ kind: 'installer', tool: '', url: 'https://x' }),
 		`${AT}.sites[1].tool`,
 	],
 	[
-		'tool с пробелом',
+		'tool with a space',
 		withSite({ kind: 'installer', tool: 'mo on', url: 'https://x' }),
 		`${AT}.sites[1].tool`,
 	],
 	[
-		'package не имя пакета',
+		'package is not a package name',
 		{ sites: [{ ...SITE, package: 'Bad Name' }] },
 		`${AT}.sites[0].package`,
 	],
 	[
-		'action со ссылкой',
+		'action with a ref',
 		{
 			sites: [
 				{ kind: 'action-input', tool: 'uv', action: 'astral-sh/setup-uv@v1', input: 'version' },
@@ -77,38 +77,42 @@ test.each([
 		`${AT}.sites[0].action`,
 	],
 	[
-		'input с пробелом',
+		'input with a space',
 		{ sites: [{ kind: 'action-input', tool: 'uv', action: 'a/b', input: 'a b' }] },
 		`${AT}.sites[0].input`,
 	],
 	[
-		'url не https',
+		'url is not https',
 		{ sites: [{ kind: 'installer', tool: 'moon', url: 'http://x' }] },
 		`${AT}.sites[0].url`,
 	],
-	['образ с тегом', { images: [{ ...FULL.images[0], image: 'img:v1' }] }, `${AT}.images[0].image`],
 	[
-		'образ с дайджестом',
+		'image with a tag',
+		{ images: [{ ...FULL.images[0], image: 'img:v1' }] },
+		`${AT}.images[0].image`,
+	],
+	[
+		'image with a digest',
 		{ images: [{ ...FULL.images[0], image: 'img@sha256:00' }] },
 		`${AT}.images[0].image`,
 	],
 	[
-		'у образа нет catalog',
+		'an image without catalog',
 		{ images: [{ image: 'img', package: '@playwright/test' }] },
 		`${AT}.images[0].catalog`,
 	],
 	[
-		'tagPrefix с пробелом',
+		'tagPrefix with a space',
 		{ images: [{ ...FULL.images[0], tagPrefix: 'v 1' }] },
 		`${AT}.images[0].tagPrefix`,
 	],
-])('toolchain-pin: неверные параметры (%s) — ошибка с путём', (_name, params, path) => {
+])('toolchain-pin: invalid parameters (%s) are an error with the path', (_name, params, path) => {
 	expect(() => check(params)).toThrow(`"${path}`);
 });
 
 const PINS = 'bun = "1.4.5"\nuv = "0.14.0"\n';
 
-// canon/ на диске: настройки с одним правилом, .prototools и catalogs.json.
+// canon/ on disk: settings with one rule, .prototools and catalogs.json.
 function readWith(params: object, prototools: string, catalogs: object) {
 	const dir = repoDir({
 		'settings.json': JSON.stringify({
@@ -125,13 +129,13 @@ function readWith(params: object, prototools: string, catalogs: object) {
 	return readCanonSource({ dir, manifest: TEST_PACKAGE_JSON });
 }
 
-test('чтение канона: инструмент места без пина в .prototools — ошибка с его именем', () => {
+test('reading the canon: a site tool without a pin in .prototools is an error with its name', () => {
 	const params = { sites: [SITE] };
 	expect(() => readWith(params, PINS, { dev: {} })).toThrow('needs the "moon" pin');
 	expect(() => readWith(params, `${PINS}moon = "2.6.10"\n`, { dev: {} })).not.toThrow();
 });
 
-test('чтение канона: образ, чья запись не лежит в каталоге канона, — ошибка', () => {
+test('reading the canon: an image whose entry is not in the canon catalog is an error', () => {
 	const params = { images: [FULL.images[0]] };
 	const missing = 'follows "@playwright/test" of catalog "dev"';
 	expect(() => readWith(params, PINS, {})).toThrow(missing);
@@ -139,14 +143,14 @@ test('чтение канона: образ, чья запись не лежит
 	expect(() => readWith(params, PINS, { dev: { '@playwright/test': '1.66.1' } })).not.toThrow();
 });
 
-test('чтение канона: группа и запись образа ищутся без цепочки прототипов', () => {
+test('reading the canon: the group and the entry of an image are looked up without the prototype chain', () => {
 	const params = { images: [{ image: 'i', catalog: 'constructor', package: 'name' }] };
 	expect(() => readWith(params, PINS, { dev: {} })).toThrow('does not hold');
 	const entry = { images: [{ image: 'i', catalog: 'dev', package: 'constructor' }] };
 	expect(() => readWith(entry, PINS, { dev: {} })).toThrow('does not hold');
 });
 
-test('{} даёт прежние находки: новые места не читаются', () => {
+test('{} gives the earlier findings: new sites are not read', () => {
 	const canon = testCanon({
 		pins: { bun: '1.4.5', moon: '2.6.10', uv: '0.14.0' },
 		catalogs: { dev: { '@playwright/test': '1.66.1' } },

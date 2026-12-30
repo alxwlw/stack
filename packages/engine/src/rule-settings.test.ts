@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 import { checkDeprecatedGroups, checkGroups, checkRules } from './rule-settings.ts';
 
-test('groups: имена из RULE_GROUPS в порядке настроек, пустой список законен', () => {
+test('groups: names from RULE_GROUPS in settings order, an empty list is legal', () => {
 	expect(checkGroups(['repo-rules', 'peers'])).toStrictEqual(['repo-rules', 'peers']);
 	expect(checkGroups([])).toStrictEqual([]);
 });
@@ -15,11 +15,11 @@ test.each([
 		'"groups" has unknown rule group "peer", expected one of: guardrails, peers, repo-rules',
 	],
 	[['peers', 'peers'], '"groups" lists "peers" twice'],
-])('groups %j — ошибка пакета канона', (raw, text) => {
+])('groups %j is a canon package error', (raw, text) => {
 	expect(() => checkGroups(raw)).toThrow(`canon settings: ${text}`);
 });
 
-test('deprecatedGroups: имя → причина, пустой объект законен', () => {
+test('deprecatedGroups: name → reason, an empty object is legal', () => {
 	expect(checkDeprecatedGroups({ renovate: 'why' }, ['peers'])).toStrictEqual({ renovate: 'why' });
 	expect(checkDeprecatedGroups({}, [])).toStrictEqual({});
 });
@@ -29,18 +29,18 @@ test.each([
 	[{ renovate: '' }, '"deprecatedGroups.renovate" must be a non-empty string'],
 	[{ renovate: 1 }, '"deprecatedGroups.renovate" must be a non-empty string'],
 	[{ peers: 'x' }, '"deprecatedGroups" names "peers", which the canon also offers'],
-])('deprecatedGroups %j — ошибка пакета канона', (raw, text) => {
+])('deprecatedGroups %j is a canon package error', (raw, text) => {
 	expect(() => checkDeprecatedGroups(raw, ['peers'])).toThrow(`canon settings: ${text}`);
 });
 
-test('deprecatedGroups: пустое имя группы — ошибка', () => {
+test('deprecatedGroups: an empty group name is an error', () => {
 	expect(() => checkDeprecatedGroups({ '': 'x' }, [])).toThrow(
 		'canon settings: "deprecatedGroups" has an empty group name',
 	);
 });
 
-test('renovate-preset: moved возвращается как есть, без него ключа нет', () => {
-	// Кавычка и обратная косая черта в прежнем адресе законны: в конфиг вставляется только новый.
+test('renovate-preset: moved is returned as is, without it there is no key', () => {
+	// A quote and a backslash are legal in a former address: only the new one is inserted into the config.
 	const moved = { old: 'new', 'old-night': 'new-night', "a'b\\c": 'new' };
 	const raw = { 'renovate-preset': { preset: 'new', moved } };
 	expect(checkRules(raw)).toStrictEqual(raw);
@@ -67,7 +67,7 @@ test.each([
 	[{ old: 'a"b' }, MOVED_UNSAFE],
 	[{ old: 'a\\b' }, MOVED_UNSAFE],
 	[{ old: 'a\nb' }, MOVED_UNSAFE],
-	// Порядок проверок: негодный адрес называется раньше текущего пресета среди прежних и раньше цепочки.
+	// Order of checks: an unusable address is reported before the current preset among the former ones and before a chain.
 	[{ old: "a'b", new: 'x' }, MOVED_UNSAFE],
 	[{ other: 'old', old: "a'b" }, MOVED_UNSAFE],
 	[
@@ -79,13 +79,13 @@ test.each([
 		'"rules.renovate-preset.moved" entry "a" leads to another former address "b"',
 	],
 	[{ a: 'a' }, '"rules.renovate-preset.moved" entry "a" leads to another former address "a"'],
-])('renovate-preset: moved %j — ошибка пакета канона', (moved, text) => {
+])('renovate-preset: moved %j is a canon package error', (moved, text) => {
 	expect(() => checkRules({ 'renovate-preset': { preset: 'new', moved } })).toThrow(
 		`canon settings: ${text}`,
 	);
 });
 
-test('rules: включённые правила с параметрами как есть, пустой объект законен', () => {
+test('rules: enabled rules with parameters as is, an empty object is legal', () => {
 	const raw = { 'inline-version': {}, 'renovate-preset': { preset: 'github>acme/canon#v3' } };
 	expect(checkRules(raw)).toStrictEqual(raw);
 	expect(checkRules({})).toStrictEqual({});
@@ -122,14 +122,14 @@ test.each([
 		{ 'moon-default-branch': { branch: 'main', reason: 'r', x: 1 } },
 		'"rules.moon-default-branch" has unknown key "x"',
 	],
-])('rules %j — ошибка пакета канона', (raw, text) => {
+])('rules %j is a canon package error', (raw, text) => {
 	expect(() => checkRules(raw)).toThrow(`canon settings: ${text}`);
 });
 
 const seeds = (raw: unknown) => checkRules({ 'canon-not-extended': { seeds: raw } });
 const AT = '"rules.canon-not-extended.seeds"';
 
-test('seeds: gitleaks, json-extends и module-import как есть', () => {
+test('seeds: gitleaks, json-extends and module-import as is', () => {
 	const raw = {
 		'.gitleaks.toml': { kind: 'gitleaks' },
 		'.oxlintrc.json': { kind: 'json-extends', package: '@acme/lint', message: 'extend @acme/lint' },
@@ -195,11 +195,11 @@ test.each([
 		{ a: { kind: 'module-import', package: '@acme/lint', message: 'm', x: 1 } },
 		`${AT} entry "a" has unknown key "x"`,
 	],
-])('seeds %j — ошибка пакета канона', (raw, text) => {
+])('seeds %j is a canon package error', (raw, text) => {
 	expect(() => seeds(raw)).toThrow(`canon settings: ${text}`);
 });
 
-test('canon-not-extended без seeds или с лишним ключом — ошибка пакета канона', () => {
+test('canon-not-extended without seeds or with an extra key is a canon package error', () => {
 	expect(() => checkRules({ 'canon-not-extended': {} })).toThrow(
 		`canon settings: ${AT} must be a non-empty object of dest → seed`,
 	);
@@ -208,19 +208,19 @@ test('canon-not-extended без seeds или с лишним ключом — о
 	);
 });
 
-test('deprecatedGroups: имя __proto__ из JSON остаётся собственным ключом, не теряется', () => {
+test('deprecatedGroups: the name __proto__ from JSON stays an own key and is not lost', () => {
 	const out = checkDeprecatedGroups(JSON.parse('{"__proto__": "x"}'), []);
 	expect(Object.hasOwn(out, '__proto__')).toBe(true);
 	expect(Object.getOwnPropertyDescriptor(out, '__proto__')?.value).toBe('x');
 });
 
-test('release-age: minutes — целое число минут больше нуля, как есть', () => {
+test('release-age: minutes, a whole number of minutes above zero, is returned as is', () => {
 	const raw = { 'release-age': { minutes: 1440 } };
 	expect(checkRules(raw)).toStrictEqual(raw);
 });
 
 test.each([[{}], [{ minutes: 0 }], [{ minutes: -1 }], [{ minutes: 1.5 }], [{ minutes: '1440' }]])(
-	'release-age %j — ошибка пакета канона',
+	'release-age %j is a canon package error',
 	(params) => {
 		expect(() => checkRules({ 'release-age': params })).toThrow(
 			'canon settings: "rules.release-age.minutes" must be a whole number of minutes above zero',
@@ -228,13 +228,13 @@ test.each([[{}], [{ minutes: 0 }], [{ minutes: -1 }], [{ minutes: 1.5 }], [{ min
 	},
 );
 
-test('release-age с лишним ключом — ошибка пакета канона', () => {
+test('release-age with an extra key is a canon package error', () => {
 	expect(() => checkRules({ 'release-age': { minutes: 1440, x: 1 } })).toThrow(
 		'canon settings: "rules.release-age" has unknown key "x"',
 	);
 });
 
-test('catalog-source: параметров нет, лишний ключ — ошибка пакета канона', () => {
+test('catalog-source: it has no parameters, an extra key is a canon package error', () => {
 	expect(checkRules({ 'catalog-source': {} })).toStrictEqual({ 'catalog-source': {} });
 	expect(() => checkRules({ 'catalog-source': { x: 1 } })).toThrow(
 		'canon settings: "rules.catalog-source" has unknown key "x"',

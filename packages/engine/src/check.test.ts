@@ -16,7 +16,7 @@ import {
 } from './testkit.ts';
 import { ACME_SETTINGS, TEST_RENOVATE_PRESET } from './testkit-sources.ts';
 
-// Конфиг Renovate на пресете канона: тесты исключений и каталогов не про бота.
+// A Renovate config on the canon preset: the exception and catalog tests are not about the bot.
 const RENOVATE = { 'renovate.json5': `{ extends: ['${TEST_RENOVATE_PRESET}'] }\n` };
 
 const realWrite = fs.writeFileSync;
@@ -26,7 +26,7 @@ const canon = testCanon({
 	catalogs: { dev: { oxlint: '1.83.0' } },
 });
 
-test('стенд: согласованный с каноном репозиторий — без находок', () => {
+test('fixture: a repository that agrees with the canon has no findings', () => {
 	const canon = testCanon({
 		files: [{ dest: '.editorconfig', content: 'root = true\n' }],
 		catalogs: { dev: { oxlint: '1.83.0' }, libs: { react: '19.2.7' } },
@@ -34,23 +34,23 @@ test('стенд: согласованный с каноном репозито�
 	expect(check(testRepo(canon), canon, [])).toEqual([]);
 });
 
-// Канон сам кладёт конфиг Renovate: стенд не добавляет второй, и содержимое — из канона.
-test('стенд: конфиг Renovate из канона вытесняет свой, в репозитории ровно одна версия файла', () => {
+// The canon places the Renovate config itself: the fixture adds no second one, the content is the canon's.
+test("fixture: the canon's Renovate config displaces its own, the repository has exactly one version", () => {
 	const seeded = testCanon({
 		files: [
 			{
 				dest: 'renovate.json5',
-				content: `{ extends: ['${TEST_RENOVATE_PRESET}', 'из канона'] }\n`,
+				content: `{ extends: ['${TEST_RENOVATE_PRESET}', 'from the canon'] }\n`,
 				strategy: 'create-if-absent',
 			},
 		],
 	});
 	const repo = testRepo(seeded);
-	expect(repo.renovate?.config).toEqual({ extends: [TEST_RENOVATE_PRESET, 'из канона'] });
+	expect(repo.renovate?.config).toEqual({ extends: [TEST_RENOVATE_PRESET, 'from the canon'] });
 	expect(check(repo, seeded, [])).toEqual([]);
 });
 
-test('стенд: null в правках удаляет файл — правило, которому он нужен, подаёт голос', () => {
+test('fixture: null in the overrides deletes the file, and the rule that needs it speaks up', () => {
 	expect(check(testRepo(canon, { 'renovate.json5': null }), canon, []).map((f) => f.code)).toEqual([
 		'renovate-preset',
 	]);
@@ -59,7 +59,7 @@ test('стенд: null в правках удаляет файл — прави�
 	]);
 });
 
-test('исключение на .prototools держит и packageManager — в sync и в check', () => {
+test('an exception on .prototools also holds packageManager, in sync and in check', () => {
 	const repo = repoDir({
 		...RENOVATE,
 		'.prototools': 'pnpm = "11.1.2"\n',
@@ -69,7 +69,7 @@ test('исключение на .prototools держит и packageManager — �
 		...canon,
 		files: [{ dest: '.prototools', content: 'pnpm = "10.99.0"\n' }],
 	};
-	const exceptions = [{ file: '.prototools', reason: 'новый пин ещё не проверен' }];
+	const exceptions = [{ file: '.prototools', reason: 'the new pin is not verified yet' }];
 
 	const { applied, held } = syncRepo(repo, withPrototools, exceptions);
 	expect(applied).toEqual([]);
@@ -81,51 +81,51 @@ test('исключение на .prototools держит и packageManager — �
 	expect(findings.map((f) => f.code).sort()).toEqual(['file-drift', 'package-manager']);
 });
 
-test('исключение, которое ни к чему не подошло, — единственная находка: stale-exception', () => {
+test('an exception that matched nothing is the only finding: stale-exception', () => {
 	const empty = testCanon();
-	const codes = check(testRepo(empty), empty, [{ file: '.нет-такого', reason: 'протухло' }]).map(
-		(f) => f.code,
-	);
+	const codes = check(testRepo(empty), empty, [
+		{ file: '.no-such-file', reason: 'gone stale' },
+	]).map((f) => f.code);
 	expect(codes).toEqual(['stale-exception']);
 });
 
-test('исключение, подошедшее к находке, не мешает другому остаться протухшим', () => {
+test('an exception that matched a finding does not stop another from being stale', () => {
 	const findings = check(testRepo(canon, { '.editorconfig': null }), canon, [
-		{ file: '.editorconfig', reason: 'легитимный отступ' },
-		{ file: '.нет-такого', reason: 'протухло' },
+		{ file: '.editorconfig', reason: 'legitimate indent' },
+		{ file: '.no-such-file', reason: 'gone stale' },
 	]);
 	const editorconfig = findings.find((f) => f.target === '.editorconfig');
 	expect(editorconfig?.code).toBe('file-missing');
-	expect(editorconfig?.suppressedBy?.reason).toBe('легитимный отступ');
+	expect(editorconfig?.suppressedBy?.reason).toBe('legitimate indent');
 	const stale = findings.filter((f) => f.code === 'stale-exception');
 	expect(stale).toHaveLength(1);
-	expect(stale[0]?.target).toBe('.нет-такого');
+	expect(stale[0]?.target).toBe('.no-such-file');
 });
 
 const OVERRIDES = `overrides:
   "pkg>dep": "git+https://github.com/example/some-long-fork-name.git#${'a'.repeat(40)}"
-  # длинный plain-скаляр
+  # a long plain scalar
   plain: some very long plain scalar value that goes well past the eighty column limit of yaml
 `;
 const WS_BEFORE = `packages:
   - packages/*
 
 catalogs:
-  # из канона
+  # from the canon — é
   dev:
     oxlint: 1.70.0
 
 ${OVERRIDES}`;
 
-// Ссылки на две записи dev: без ссылки запись каталога не нужна.
+// References to two dev entries: without a reference a catalog entry is not needed.
 const TWO_REFS = '{ "devDependencies": { "oxlint": "catalog:dev", "typescript": "catalog:dev" } }';
 
-// WS_BEFORE с ключом release-age: канон тестов его требует.
+// WS_BEFORE with the release-age key: the test canon requires it.
 const WS_BEFORE_AGED = WS_BEFORE.replace('catalogs:', 'minimumReleaseAge: 1440\ncatalogs:');
 
-test('check агрегирует находки из разных источников: файл и каталог одновременно', () => {
+test('check aggregates findings from different sources: a file and a catalog at once', () => {
 	const codes = check(
-		testRepo(canon, { '.editorconfig': 'сломали\n', 'pnpm-workspace.yaml': WS_BEFORE }),
+		testRepo(canon, { '.editorconfig': 'broken\n', 'pnpm-workspace.yaml': WS_BEFORE }),
 		canon,
 		[],
 	).map((f) => f.code);
@@ -133,9 +133,9 @@ test('check агрегирует находки из разных источни
 	expect(codes).toContain('catalog-drift');
 });
 
-// Порядок находок — часть вывода CLI: план (файлы, каталоги, packageManager), нечитаемые файлы,
-// inline-version, engines-node, renovate-preset, dependabot-config; протухшие исключения — в конце.
-test('check: порядок находок — план, unreadable-file, правила deps.ts, stale-exception', () => {
+// The order of findings is part of CLI output: the plan (files, catalogs, packageManager), unreadable files,
+// inline-version, engines-node, renovate-preset, dependabot-config; stale exceptions come last.
+test('check: finding order is plan, unreadable-file, deps.ts rules, stale-exception', () => {
 	const findings = check(
 		testRepo(canon, {
 			'.editorconfig': null,
@@ -146,7 +146,7 @@ test('check: порядок находок — план, unreadable-file, пра
 			'.github/dependabot.yml': 'version: 2\n',
 		}),
 		canon,
-		[{ file: '.нет-такого', reason: 'протухло' }],
+		[{ file: '.no-such-file', reason: 'gone stale' }],
 	);
 	expect(findings.map((f) => f.code)).toEqual([
 		'file-missing',
@@ -160,9 +160,9 @@ test('check: порядок находок — план, unreadable-file, пра
 	]);
 });
 
-test('check: порядок находок — порядок RULE_NAMES, а не порядок ключей rules в настройках', () => {
+test('check: finding order follows RULE_NAMES, not the order of the rules keys in settings', () => {
 	const repo = {
-		'.editorconfig': 'сломали\n',
+		'.editorconfig': 'broken\n',
 		'package.json': '{ "packageManager": "pnpm@1.0.0", "engines": { "node": "^24" } }',
 		'renovate.json5': null,
 		'.github/dependabot.yml': 'version: 2\n',
@@ -188,31 +188,31 @@ test('check: порядок находок — порядок RULE_NAMES, а н�
 	]);
 });
 
-test('sync не трогает файл, удержанный исключением, и check после него без stale-exception', () => {
-	const repo = repoDir({ ...RENOVATE, '.editorconfig': 'свой отступ\n' });
-	const exceptions = [{ file: '.editorconfig', reason: 'легитимный отступ' }];
+test('sync leaves a file held by an exception, and check after it has no stale-exception', () => {
+	const repo = repoDir({ ...RENOVATE, '.editorconfig': 'own indent é\n' });
+	const exceptions = [{ file: '.editorconfig', reason: 'legitimate indent é' }];
 	const { applied, held } = syncRepo(repo, canon, exceptions);
 	expect(applied).toEqual([]);
 	expect(held.map((f) => [f.code, f.suppressedBy?.reason])).toEqual([
-		['file-drift', 'легитимный отступ'],
+		['file-drift', 'legitimate indent é'],
 	]);
-	expect(readFileSync(join(repo, '.editorconfig'), 'utf8')).toBe('свой отступ\n');
+	expect(readFileSync(join(repo, '.editorconfig'), 'utf8')).toBe('own indent é\n');
 	expect(checkRepo(repo, canon, exceptions).findings.filter((f) => !f.suppressedBy)).toEqual([]);
 });
 
-test('sync оставляет запись каталога, удержанную catalog+name, и применяет остальное', () => {
+test('sync keeps a catalog entry held by catalog+name and applies the rest', () => {
 	const repo = repoDir({
 		...RENOVATE,
 		'pnpm-workspace.yaml': WS_BEFORE_AGED,
 		'package.json': TWO_REFS,
 	});
-	// Вторая запись dev-каталога: соседняя запись в том же файле не должна затереть удержанную
-	// (применитель пишет pnpm-workspace.yaml целиком, один раз).
+	// A second dev catalog entry: a neighbouring entry in the same file must not overwrite the held one
+	// (the applier writes pnpm-workspace.yaml whole, once).
 	const twoEntries: Canon = {
 		...canon,
 		catalogs: { dev: { oxlint: '1.83.0', typescript: '7.0.2' } },
 	};
-	const exceptions = [{ catalog: 'dev', name: 'oxlint', reason: 'ждём апстрим-фикс' }];
+	const exceptions = [{ catalog: 'dev', name: 'oxlint', reason: 'waiting for an upstream fix' }];
 	const { applied, held } = syncRepo(repo, twoEntries, exceptions);
 	expect(applied.map((d) => d.target).sort()).toEqual(['.editorconfig', 'catalogs.dev.typescript']);
 	expect(held.map((f) => f.target)).toEqual(['catalogs.dev.oxlint']);
@@ -220,22 +220,22 @@ test('sync оставляет запись каталога, удержанну�
 	const workspace = readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8');
 	expect(workspace).toContain('oxlint: 1.70.0');
 	expect(workspace).toContain('typescript: 7.0.2');
-	expect(workspace).toContain('  # из канона\n  dev:');
+	expect(workspace).toContain('  # from the canon — é\n  dev:');
 	expect(workspace.slice(workspace.indexOf('overrides:'))).toBe(OVERRIDES);
 	expect(checkRepo(repo, twoEntries, exceptions).findings.filter((f) => !f.suppressedBy)).toEqual(
 		[],
 	);
 });
 
-test('sync без исключений применяет весь план — как раньше', () => {
-	const repo = repoDir({ '.editorconfig': 'сломали\n' });
+test('sync without exceptions applies the whole plan, as before', () => {
+	const repo = repoDir({ '.editorconfig': 'broken\n' });
 	const { applied, held } = syncRepo(repo, canon, []);
 	expect(applied.map((d) => d.code)).toEqual(['file-drift']);
 	expect(held).toEqual([]);
 	expect(readFileSync(join(repo, '.editorconfig'), 'utf8')).toBe('root = true\n');
 });
 
-test('check: renovate-preset проверяется у каждого репо — без групп и без pnpm-workspace', () => {
+test('check: renovate-preset is checked in every repo, without groups or pnpm-workspace', () => {
 	const bare = testCanon();
 	const codes = check(
 		testRepo(bare, { 'renovate.json5': null, 'pnpm-workspace.yaml': null }),
@@ -245,7 +245,7 @@ test('check: renovate-preset проверяется у каждого репо �
 	expect(codes).toContain('renovate-preset');
 });
 
-test('renovate-preset и dependabot-config не подавляются исключением — исключения выходят stale-exception', () => {
+test('no exception suppresses renovate-preset and dependabot-config: the exceptions come out stale-exception', () => {
 	const bare = testCanon();
 	const findings = check(
 		testRepo(bare, {
@@ -267,7 +267,7 @@ test('renovate-preset и dependabot-config не подавляются искл�
 	expect(findings.filter((f) => f.code === 'stale-exception')).toHaveLength(2);
 });
 
-test('сломанный корневой package.json — одна находка unreadable-file, с pnpm-workspace.yaml и без', () => {
+test('a broken root package.json is one unreadable-file finding, with and without pnpm-workspace.yaml', () => {
 	const bare = testCanon();
 	for (const withWorkspace of [true, false]) {
 		const unreadable = check(
@@ -285,8 +285,8 @@ test('сломанный корневой package.json — одна находк
 	}
 });
 
-// `sync` пишет каждый файл один раз, сколько бы находок в нём ни было.
-test('syncRepo: два дрейфа каталога, packageManager и файл — по одной записи на путь', () => {
+// `sync` writes each file once, however many findings it holds.
+test('syncRepo: two catalog drifts, packageManager and a file, one write per path', () => {
 	const repo = repoDir({
 		...RENOVATE,
 		'pnpm-workspace.yaml': 'packages:\n  - packages/*\nminimumReleaseAge: 1440\n',
@@ -319,7 +319,7 @@ const RR_LONG = repoRulesRun(1, {
 	notes: [],
 });
 
-test('checkRepo: находки группы — после правил над снимком и перед stale-exception, исключение их не держит', () => {
+test('checkRepo: group findings come after the snapshot rules and before stale-exception, no exception holds them', () => {
 	const repo = repoDir({ ...RENOVATE, '.github/dependabot.yml': 'version: 2\n' });
 	const port = fakeRepoRulesReader(RR_LONG);
 	const report = checkRepo(repo, rulesCanon, [{ file: 'src/a.ts', reason: 'legacy' }], {
@@ -337,7 +337,7 @@ test('checkRepo: находки группы — после правил над 
 	]);
 });
 
-test('checkRepo: --base и окружение входов доходят до группы', () => {
+test("checkRepo: --base and the inputs' environment reach the group", () => {
 	const repo = repoDir(CLEAN_REPO);
 	const port = fakeRepoRulesReader(RR_EMPTY, RR_EMPTY);
 	const env = { X: '1' };
@@ -348,14 +348,14 @@ test('checkRepo: --base и окружение входов доходят до �
 	]);
 });
 
-test('checkRepo: группа включена, входов нет — Error обхода', () => {
+test('checkRepo: a group enabled with no inputs is a walk Error', () => {
 	expect(() => checkRepo(repoDir(CLEAN_REPO), rulesCanon, [])).toThrow(
 		new Error('rule group "repo-rules" is enabled but has no port'),
 	);
 });
 
-// Подсказки групп называют команду канона прогона: checkRepo кладёт свой канон в контекст групп.
-test('checkRepo: подсказки stale групп peers и repo-rules называют команду канона прогона', () => {
+// Group hints name the command of the run's canon: checkRepo puts its canon into the group context.
+test("checkRepo: stale hints of the peers and repo-rules groups name the run canon's command", () => {
 	const acme = testCanon({ rules: ['peers', 'repo-rules'], settings: ACME_SETTINGS });
 	const stalePeer = { importer: '.', peer: 'viem', kind: 'conflict' };
 	const repo = repoDir({

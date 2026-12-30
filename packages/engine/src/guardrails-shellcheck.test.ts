@@ -26,7 +26,7 @@ const comment = (file: string, line: number, level: string, code: number) => ({
 const json = (comments: unknown[]): string => JSON.stringify({ comments });
 const run = (code: number, out: string, err = ''): GuardrailRun => ({ code, out, err });
 
-test('shellcheckArgv: json1 и файлы как есть', () => {
+test('shellcheckArgv: json1 and the files as is', () => {
 	expect(shellcheckArgv(['a.sh', 'with space'])).toEqual([
 		'-f',
 		'json1',
@@ -36,11 +36,11 @@ test('shellcheckArgv: json1 и файлы как есть', () => {
 	]);
 });
 
-test('QUIET_LEVELS: info и style', () => {
+test('QUIET_LEVELS: info and style', () => {
 	expect([...QUIET_LEVELS].sort()).toEqual(['info', 'style']);
 });
 
-test('parseShellcheck: error и warning — находки, info и style — нет', () => {
+test('parseShellcheck: error and warning are findings, info and style are not', () => {
 	const out = json([
 		comment('a.sh', 2, 'error', 2045),
 		comment('a.sh', 3, 'warning', 2128),
@@ -53,30 +53,30 @@ test('parseShellcheck: error и warning — находки, info и style — н
 	]);
 });
 
-test('parseShellcheck: код 1 и только info — пусто', () => {
+test('parseShellcheck: code 1 with only info is empty', () => {
 	expect(parseShellcheck(run(1, json([comment('a.sh', 1, 'info', 2086)])))).toEqual([]);
 });
 
-test('parseShellcheck: код 0, пустой массив и stderr — пусто', () => {
+test('parseShellcheck: code 0, an empty array and stderr is empty', () => {
 	expect(parseShellcheck(run(0, json([]), 'noise'))).toEqual([]);
 });
 
-test('parseShellcheck: код 1 без комментариев — недоступность', () => {
+test('parseShellcheck: code 1 without comments is unavailable', () => {
 	expect(parseShellcheck(run(1, json([])))).toEqual({
 		unavailable: 'exited with 1 and reported nothing',
 	});
 });
 
-test('parseShellcheck: код 2 — первая строка stderr', () => {
+test('parseShellcheck: code 2 gives the first stderr line', () => {
 	const err = 'gone.sh: gone.sh: openBinaryFile: does not exist (No such file or directory)';
 	expect(parseShellcheck(run(2, json([]), `${err}\n`))).toEqual({ unavailable: err });
 });
 
-test('parseShellcheck: не JSON', () => {
+test('parseShellcheck: not JSON', () => {
 	expect(parseShellcheck(run(1, 'oops'))).toEqual({ unavailable: 'output is not JSON' });
 });
 
-test('parseShellcheck: форма вывода', () => {
+test('parseShellcheck: the output shape', () => {
 	const shape = { unavailable: 'output has an unexpected shape: comments' };
 	expect(parseShellcheck(run(1, '{"comments":[{"file":"a.sh"}]}'))).toEqual(shape);
 	expect(
@@ -92,19 +92,19 @@ test('parseShellcheck: форма вывода', () => {
 	expect(parseShellcheck(run(1, '{"comments":[7]}'))).toEqual(shape);
 });
 
-test('parseShellcheck: незнакомый уровень — находка', () => {
+test('parseShellcheck: an unknown level is a finding', () => {
 	expect(parseShellcheck(run(1, json([comment('a.sh', 7, 'note', 1000)])))).toEqual([
 		{ tool: 'shellcheck', rule: 'SC1000', path: 'a.sh', line: 7, message: 'message 1000' },
 	]);
 });
 
-test('shellcheckEnvironment срезает SHELLCHECK_OPTS и только его', () => {
+test('shellcheckEnvironment strips SHELLCHECK_OPTS and only it', () => {
 	const input = Object.freeze({ SHELLCHECK_OPTS: '-x', SHELLCHECK_BIN: '/x/sc', PATH: '/bin' });
 	expect(shellcheckEnvironment(input)).toStrictEqual({ SHELLCHECK_BIN: '/x/sc', PATH: '/bin' });
 });
 
 describe('shellcheckTool', () => {
-	test('форма записи', () => {
+	test('the shape of the entry', () => {
 		expect(shellcheckTool.name).toBe('shellcheck');
 		expect(shellcheckTool.place).toBe('root');
 		expect(shellcheckTool.binary.proto).toBe('shellcheck');
@@ -112,7 +112,7 @@ describe('shellcheckTool', () => {
 		expect(shellcheckTool.environment).toBe(shellcheckEnvironment);
 	});
 
-	test('версия: строка `version:`', () => {
+	test('version: the `version:` line', () => {
 		const { version } = shellcheckTool.binary;
 		expect(
 			version('ShellCheck - shell script analysis tool\nversion: 0.11.0\nlicense: GPL\n'),
@@ -120,7 +120,7 @@ describe('shellcheckTool', () => {
 		expect(version('garbage')).toBeUndefined();
 	});
 
-	test('files: расширение .sh и шебанг оболочки', () => {
+	test('files: the .sh extension and a shell shebang', () => {
 		const root = repoDir({ 'a.sh': 'echo\n', b: '#!/bin/bash\n', 'c.txt': 'x\n' });
 		try {
 			expect(shellcheckTool.files({ root, files: ['a.sh', 'b', 'c.txt'] })).toStrictEqual([
@@ -132,7 +132,7 @@ describe('shellcheckTool', () => {
 		}
 	});
 
-	test('argv: json1 и `--` перед путями', () => {
+	test('argv: json1 and `--` before the paths', () => {
 		expect(shellcheckTool.argv({ set: ['a.sh'], files: [], companion: undefined })).toStrictEqual([
 			'-f',
 			'json1',

@@ -5,7 +5,7 @@ import { parse as parseYaml } from 'yaml';
 
 import { runStep } from '../packages/engine/src/testkit-step.ts';
 
-// Шаг history из check.yml, запущенный в корне checkout потребителя. config — значение входа config.
+// The history step from check.yml, run at the root of a consumer checkout. config is the value of the config input.
 export function historyStep(
 	cwd: string,
 	baseRef = 'main',

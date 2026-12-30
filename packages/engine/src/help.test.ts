@@ -42,14 +42,14 @@ const withSettings = (over: Partial<CanonSource['settings']>): CanonSource =>
 const help = (name: keyof typeof COMMANDS, source = acmeSource()) =>
 	commandHelp(name, COMMANDS[name], source);
 
-// Абзацы справки команды между строкой Usage и блоком флагов.
+// The paragraphs of command help between the Usage line and the flag block.
 const about = (lines: string[]) => lines.slice(2, lines.indexOf('Options:') - 1);
 
-test('общая справка acme — дословно', () => {
+test('general acme help is verbatim', () => {
 	expect(generalHelp(acmeSource(), COMMANDS).join('\n')).toBe(GENERAL);
 });
 
-test('канон с группой peers: peers-baseline пишет baseline этой группы', () => {
+test('a canon with the peers group: peers-baseline writes the baseline of that group', () => {
 	const source = withSettings({ groups: ['peers', 'repo-rules'] });
 	expect(generalHelp(source, COMMANDS)).toContain(
 		'  peers-baseline  write the baseline of the peers group',
@@ -60,11 +60,11 @@ test('канон с группой peers: peers-baseline пишет baseline э�
 	]);
 });
 
-test('справка check — дословно', () => {
+test('check help is verbatim', () => {
 	expect(help('check').join('\n')).toBe(CHECK);
 });
 
-describe('справка остальных команд: Usage, флаги и коды', () => {
+describe('help of the other commands: Usage, flags and exit codes', () => {
 	const REPO = '  --repo <path>';
 	const part = (lines: string[]) => ({
 		usage: lines[0],
@@ -135,7 +135,7 @@ describe('справка остальных команд: Usage, флаги и �
 	});
 });
 
-test('абзацы справки команд', () => {
+test('the paragraphs of command help', () => {
 	expect(about(help('init'))).toStrictEqual([
 		'Creates .acme.jsonc. Refuses if the file is already there.',
 		'',
@@ -156,21 +156,21 @@ test('абзацы справки команд', () => {
 	]);
 });
 
-test('init: устаревшей группы в Groups нет', () => {
+test('init: a deprecated group is not in Groups', () => {
 	const source = withSettings({ deprecatedGroups: { renovate: 'gone' } });
 	expect(about(help('init', source))).toContain('Groups: repo-rules');
 });
 
-test('init: канон без групп — абзаца Groups нет', () => {
+test('init: a canon without groups has no Groups paragraph', () => {
 	const source = withSettings({ groups: [], deprecatedGroups: { renovate: 'gone' } });
 	expect(about(help('init', source))).toStrictEqual([
 		'Creates .acme.jsonc. Refuses if the file is already there.',
 	]);
 });
 
-test('init: длинный список групп переносится по 100 знаков', () => {
+test('init: a long group list wraps at 100 characters', () => {
 	const name = (letter: string, length: number) => letter.repeat(length);
-	// "Groups: " (8) + 45 + ", " + 44 + "," = ровно 100: вторая группа остаётся на первой строке.
+	// "Groups: " (8) + 45 + ", " + 44 + "," = exactly 100: the second group stays on the first line.
 	const files = [name('a', 45), name('b', 44), name('c', 3)];
 	const source = acmeSource({
 		settings: { ...ACME_SETTINGS, groups: [] },
@@ -182,7 +182,7 @@ test('init: длинный список групп переносится по 1
 	]);
 });
 
-test('init: строка в 101 знак уже переносится', () => {
+test('init: a line of 101 characters already wraps', () => {
 	// "Groups: " (8) + 45 + ", " + 45 + "," = 101.
 	const files = ['a'.repeat(45), 'b'.repeat(45), 'ccc'];
 	const source = acmeSource({
@@ -195,7 +195,7 @@ test('init: строка в 101 знак уже переносится', () => {
 	]);
 });
 
-test('ни у одной строки справки нет пробелов в конце', () => {
+test('no help line has trailing spaces', () => {
 	const source = acmeSource();
 	const lines = [
 		...generalHelp(source, COMMANDS),
@@ -205,7 +205,7 @@ test('ни у одной строки справки нет пробелов в 
 	expect(lines.filter((l) => l !== l.trimEnd())).toStrictEqual([]);
 });
 
-test('описание флага согласуется с тем, как флаг разбирается', () => {
+test('the flag description agrees with how the flag is parsed', () => {
 	for (const command of Object.values(COMMANDS)) {
 		for (const [flag, described] of Object.entries(command.flags)) {
 			const option: { type: string; multiple?: boolean } = FLAGS[flag as keyof typeof FLAGS];
@@ -215,6 +215,6 @@ test('описание флага согласуется с тем, как фл�
 	}
 });
 
-test('versionLine: имя и версия канона, версия движка', () => {
+test('versionLine: canon name and version, engine version', () => {
 	expect(versionLine(acmeSource(), '9.9.9')).toBe('@acme/canon 3.0.0 (engine 9.9.9)');
 });

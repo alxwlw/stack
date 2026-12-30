@@ -24,14 +24,14 @@ import { TEST_SETTINGS } from './testkit-sources.ts';
 
 const PEERS_FILE = peersBaselineFile(TEST_SETTINGS.command);
 
-// Снимок, в котором все файлы прочитаны.
+// A snapshot in which every file was read.
 const texts = (files: Map<string, string>) =>
 	new Map<string, Read>([...files].map(([path, text]) => [path, { text }]));
 const fromTexts = (files: Map<string, string>) => repoFromSnapshot(texts(files), PEERS_FILE);
 
 const byTarget = (r: { unreadable: { target: string }[] }) => r.unreadable.map((f) => f.target);
 
-test('битый корневой package.json — одна unreadable-file, с pnpm-workspace.yaml и без', () => {
+test('a broken root package.json is one unreadable-file, with pnpm-workspace.yaml and without', () => {
 	for (const files of [
 		new Map([['package.json', '{']]),
 		new Map([
@@ -46,14 +46,14 @@ test('битый корневой package.json — одна unreadable-file, с 
 	}
 });
 
-test('битый package.json — причина из message SyntaxError, без имени класса', () => {
+test('a broken package.json: the reason is the message of the SyntaxError, without the class name', () => {
 	const repo = fromTexts(new Map([['package.json', '{']]));
 	expect(repo.unreadable[0]?.message).toBe(
 		`package.json does not parse: JSON Parse error: Expected '}'`,
 	);
 });
 
-test('битый вложенный package.json — одна находка на файл, соседний разобран', () => {
+test('a broken nested package.json is one finding per file, the neighbour is parsed', () => {
 	const repo = fromTexts(
 		new Map([
 			['pnpm-workspace.yaml', 'packages: []'],
@@ -67,7 +67,7 @@ test('битый вложенный package.json — одна находка н�
 	expect(repo.packages.get('packages/a/package.json')).toEqual({ name: 'a' });
 });
 
-test('порядок unreadable: корневой, pnpm-workspace.yaml, вложенные, Renovate', () => {
+test('the order of unreadable: root, pnpm-workspace.yaml, nested, Renovate', () => {
 	const repo = fromTexts(
 		new Map([
 			['renovate.json5', '{'],
@@ -84,7 +84,7 @@ test('порядок unreadable: корневой, pnpm-workspace.yaml, влож
 	]);
 });
 
-test('битый renovate.json5 — одна unreadable-file, renovate есть, config нет', () => {
+test('a broken renovate.json5 is one unreadable-file, there is renovate, no config', () => {
 	const repo = fromTexts(new Map([['renovate.json5', '{']]));
 	expect(repo.unreadable).toEqual([
 		{
@@ -97,7 +97,7 @@ test('битый renovate.json5 — одна unreadable-file, renovate есть,
 	expect('config' in (repo.renovate ?? {})).toBe(false);
 });
 
-test('Renovate: берётся первый существующий в порядке RENOVATE_CONFIGS, комментарии JSON5 читаются', () => {
+test('Renovate: the first existing one in the order of RENOVATE_CONFIGS is taken, JSON5 comments are read', () => {
 	const repo = fromTexts(
 		new Map([
 			['.github/renovate.json5', '{extends: ["b"]}'],
@@ -114,7 +114,7 @@ const failed = (code: string, what: string): Read => ({
 const triple = (r: { unreadable: { code: string; target: string; message: string }[] }) =>
 	r.unreadable.map((f) => [f.code, f.target, f.message]);
 
-test('значения: нечитаемый корневой package.json — одна unreadable-file, в packages его нет, путь есть', () => {
+test('values: an unreadable root package.json is one unreadable-file, it is not in packages, the path exists', () => {
 	const repo = testRepo(testCanon(), {
 		'package.json': { failed: ioError('EACCES', "permission denied, open 'package.json'") },
 	});
@@ -129,7 +129,7 @@ test('значения: нечитаемый корневой package.json — �
 	expect(repo.paths.has('package.json')).toBe(true);
 });
 
-test('значения: сбой чтения и сбой разбора сортируются по rank одним списком', () => {
+test('values: a read failure and a parse failure are sorted by rank in one list', () => {
 	const repo = testRepo(testCanon(), {
 		'packages/a/package.json': '{',
 		'pnpm-workspace.yaml': failed('EACCES', 'permission denied'),
@@ -144,7 +144,7 @@ test('значения: сбой чтения и сбой разбора сор�
 	]);
 });
 
-test('значения: первый конфиг Renovate не читается — заслоняет следующий, тот не разбирается', () => {
+test('values: the first Renovate config cannot be read: it shadows the next one, which is not parsed', () => {
 	const repo = testRepo(testCanon(), {
 		'renovate.json5': null,
 		'renovate.json': failed('EISDIR', 'illegal operation on a directory'),
@@ -161,7 +161,7 @@ test('значения: первый конфиг Renovate не читается
 	expect(repo.files.get('.github/renovate.json5')).toBe('{');
 });
 
-test('значения: нечитаемый pnpm-workspace.yaml — находка, workspace нет, вложенные package.json загружены', () => {
+test('values: an unreadable pnpm-workspace.yaml gives a finding, no workspace, the nested package.json are loaded', () => {
 	const repo = testRepo(testCanon(), {
 		'pnpm-workspace.yaml': { failed: ioError('EACCES', 'permission denied') },
 		'packages/a/package.json': '{"name":"a"}',
@@ -177,7 +177,7 @@ test('значения: нечитаемый pnpm-workspace.yaml — наход�
 	expect(repo.packages.get('packages/a/package.json')).toEqual({ name: 'a' });
 });
 
-test('значения: нечитаемый путь, который никто не разбирает, — только в paths', () => {
+test('values: an unreadable path that nobody parses is only in paths', () => {
 	const repo = testRepo(testCanon(), {
 		'.editorconfig': failed('EISDIR', 'illegal operation on a directory'),
 	});
@@ -186,12 +186,12 @@ test('значения: нечитаемый путь, который никто
 	expect(repo.unreadable).toEqual([]);
 });
 
-test('значения: missing в снимке — пути нет', () => {
+test('values: missing in the snapshot means no path', () => {
 	const repo = testRepo(testCanon(), { '.editorconfig': { missing: true } });
 	expect(repo.paths.has('.editorconfig')).toBe(false);
 });
 
-test('значения: вложенный package.json без pnpm-workspace.yaml в снимке не разбирается', () => {
+test('values: without pnpm-workspace.yaml in the snapshot a nested package.json is not parsed', () => {
 	const repo = testRepo(testCanon(), {
 		'pnpm-workspace.yaml': null,
 		'packages/a/package.json': '{',
@@ -201,9 +201,9 @@ test('значения: вложенный package.json без pnpm-workspace.ya
 	expect([...repo.packages.keys()]).toEqual(['package.json']);
 });
 
-// Единственный источник unreadable-file — repo.unreadable: правила о нечитаемом файле молчат, поэтому
-// check отдаёт каждую находку загрузчика ровно один раз, с workspace и без него.
-test('check выдаёт находки загрузчика ровно по разу, с pnpm-workspace.yaml и без', () => {
+// The only source of unreadable-file is repo.unreadable: the rules are silent about an unreadable file, so
+// check gives every finding of the loader exactly once, with a workspace and without.
+test("check gives the loader's findings exactly once each, with pnpm-workspace.yaml and without", () => {
 	const canon = testCanon();
 	const targets = (dir: string) => {
 		const repo = loadRepo(dir, canon);
@@ -226,14 +226,14 @@ test('check выдаёт находки загрузчика ровно по р�
 	expect(targets(repoDir({ 'package.json': '{' }))).toEqual(['package.json']);
 });
 
-test('infra: пустой снимок — пустые packages, без находок, без Renovate', () => {
+test('infra: an empty snapshot gives empty packages, no findings, no Renovate', () => {
 	const repo = fromTexts(new Map());
 	expect(repo.packages.size).toBe(0);
 	expect(repo.unreadable).toEqual([]);
 	expect(repo.renovate).toBeUndefined();
 });
 
-test('корневой package.json идёт первым в packages, даже если в снимке он после вложенного', () => {
+test('the root package.json comes first in packages, even if the snapshot has it after a nested one', () => {
 	const repo = fromTexts(
 		new Map([
 			['packages/a/package.json', '{"name":"a"}'],
@@ -244,7 +244,7 @@ test('корневой package.json идёт первым в packages, даже 
 	expect([...repo.packages.keys()]).toEqual(['package.json', 'packages/a/package.json']);
 });
 
-test('package.json не объект (null, массив) — разобран как пустой, не находка', () => {
+test('a package.json that is not an object (null, array) is parsed as empty, not a finding', () => {
 	const repo = fromTexts(
 		new Map([
 			['pnpm-workspace.yaml', 'packages: []'],
@@ -257,7 +257,7 @@ test('package.json не объект (null, массив) — разобран �
 	expect(repo.packages.get('a/package.json')).toEqual({});
 });
 
-test('Renovate: нет файла (missing) у первого — берётся следующий, находки нет', () => {
+test('Renovate: no file (missing) for the first: the next is taken, no finding', () => {
 	const repo = testRepo(testCanon(), {
 		'renovate.json5': null,
 		'renovate.json': { missing: true },
@@ -267,7 +267,7 @@ test('Renovate: нет файла (missing) у первого — берётся
 	expect(repo.unreadable).toEqual([]);
 });
 
-test('нечитаемый (EACCES) package.json — одна unreadable-file, как у правил', () => {
+test('an unreadable (EACCES) package.json is one unreadable-file, as with the rules', () => {
 	const repo = testRepo(testCanon(), {
 		'package.json': { failed: ioError('EACCES', "permission denied, open 'package.json'") },
 	});
@@ -276,7 +276,7 @@ test('нечитаемый (EACCES) package.json — одна unreadable-file, �
 	expect(repo.packages.size).toBe(0);
 });
 
-test('нечитаемые вложенный package.json и корневой — по одной находке, порядок корень, вложенный', () => {
+test('an unreadable nested package.json and the root one give a finding each, the order is root, nested', () => {
 	const repo = testRepo(testCanon(), {
 		'packages/a/package.json': failed('EACCES', 'permission denied'),
 		'package.json': failed('EACCES', 'permission denied'),
@@ -284,7 +284,7 @@ test('нечитаемые вложенный package.json и корневой �
 	expect(byTarget(repo)).toEqual(['package.json', 'packages/a/package.json']);
 });
 
-test('нечитаемый (EACCES) pnpm-workspace.yaml — одна находка', () => {
+test('an unreadable (EACCES) pnpm-workspace.yaml is one finding', () => {
 	const repo = testRepo(testCanon(), {
 		'pnpm-workspace.yaml': failed('EACCES', 'permission denied'),
 	});
@@ -292,8 +292,8 @@ test('нечитаемый (EACCES) pnpm-workspace.yaml — одна наход�
 	expect(repo.unreadable[0]?.message).toStartWith('pnpm-workspace.yaml does not parse: EACCES');
 });
 
-// Нечитаемый вложенный package.json (читается позже разбора Renovate) всё равно идёт до конфига Renovate.
-test('нечитаемый вложенный package.json идёт до Renovate, который не разобрался', () => {
+// An unreadable nested package.json (read after Renovate is parsed) still comes before the Renovate config.
+test('an unreadable nested package.json comes before a Renovate config that did not parse', () => {
 	const repo = testRepo(testCanon(), {
 		'packages/a/package.json': failed('EACCES', 'permission denied'),
 		'renovate.json5': '{',
@@ -301,7 +301,7 @@ test('нечитаемый вложенный package.json идёт до Renovat
 	expect(byTarget(repo)).toEqual(['packages/a/package.json', 'renovate.json5']);
 });
 
-test('каталог (failed) на месте renovate.json заслоняет renovate.json5, тот остаётся в paths и files', () => {
+test('a directory (failed) in place of renovate.json shadows renovate.json5, which stays in paths and files', () => {
 	const repo = testRepo(testCanon(), {
 		'renovate.json': failed('EISDIR', 'illegal operation on a directory'),
 		'renovate.json5': '{',
@@ -318,7 +318,7 @@ test('каталог (failed) на месте renovate.json заслоняет r
 	expect(repo.files.get('renovate.json5')).toBe('{');
 });
 
-test('битый pnpm-workspace.yaml — в находке только первая строка ошибки yaml', () => {
+test('a broken pnpm-workspace.yaml: the finding holds only the first line of the yaml error', () => {
 	const repo = fromTexts(new Map([['pnpm-workspace.yaml', 'a: [\n']]));
 	expect(repo.unreadable).toHaveLength(1);
 	const message = repo.unreadable[0]?.message ?? '';
@@ -328,21 +328,21 @@ test('битый pnpm-workspace.yaml — в находке только перв
 	expect(message).not.toContain('\n');
 });
 
-test('битый moon toolchains — в находке первая строка ошибки yaml', () => {
+test('broken moon toolchains: the finding holds the first line of the yaml error', () => {
 	const repo = fromTexts(new Map([[MOON_TOOLCHAINS, 'a: [\n']]));
 	expect(repo.unreadable.map((f) => f.message)).toEqual([
 		`${MOON_TOOLCHAINS} does not parse: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:`,
 	]);
 });
 
-test('битый moon workspace — в находке первая строка ошибки yaml', () => {
+test('a broken moon workspace: the finding holds the first line of the yaml error', () => {
 	const repo = fromTexts(new Map([['.moon/workspace.yml', 'a: [\n']]));
 	expect(repo.unreadable.map((f) => f.message)).toEqual([
 		'.moon/workspace.yml does not parse: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:',
 	]);
 });
 
-test('paths: ключи files и существующие нечитаемые пути; missing пути не даёт', () => {
+test('paths: the keys of files and the existing unreadable paths; missing gives no path', () => {
 	expect(
 		repoFromSnapshot(
 			new Map<string, Read>([
@@ -355,7 +355,7 @@ test('paths: ключи files и существующие нечитаемые �
 	).toEqual(new Set(['a.txt', 'dir']));
 });
 
-test('pnpm-workspace.yaml разобран в repo.workspace; без файла и при ошибках YAML документа нет', () => {
+test('pnpm-workspace.yaml is parsed into repo.workspace; without the file and on YAML errors there is no document', () => {
 	const ok = fromTexts(
 		new Map([['pnpm-workspace.yaml', 'catalogs:\n  dev:\n    oxlint: 1.0.0\n']]),
 	);
@@ -372,7 +372,7 @@ test('pnpm-workspace.yaml разобран в repo.workspace; без файла 
 	expect(broken.unreadable[0]?.message).toStartWith('pnpm-workspace.yaml does not parse: ');
 });
 
-test('вложенные package.json без pnpm-workspace.yaml среди путей repoFromSnapshot не разбирает', () => {
+test('repoFromSnapshot does not parse nested package.json without pnpm-workspace.yaml among the paths', () => {
 	const files = new Map([
 		['package.json', '{}'],
 		['packages/a/package.json', '{'],
@@ -381,7 +381,7 @@ test('вложенные package.json без pnpm-workspace.yaml среди пу
 	const bare = fromTexts(files);
 	expect([...bare.packages.keys()]).toEqual(['package.json']);
 	expect(bare.unreadable).toEqual([]);
-	// путь есть, но не прочитан (каталог): вложенные всё равно в области
+	// the path exists but was not read (a directory): the nested ones are still in scope
 	const unreadableWorkspace = repoFromSnapshot(
 		new Map<string, Read>([
 			...texts(files),
@@ -392,7 +392,7 @@ test('вложенные package.json без pnpm-workspace.yaml среди пу
 	expect(byTarget(unreadableWorkspace)).toEqual(['pnpm-workspace.yaml', 'packages/a/package.json']);
 });
 
-test('pnpm-workspace.yaml нечитаем: одна находка, документа нет, вложенные читаются, check не плодит каталожных', () => {
+test('pnpm-workspace.yaml is unreadable: one finding, no document, the nested are read, check adds no catalog findings', () => {
 	const canon = testCanon({ catalogs: { dev: { oxlint: '1.83.0' } } });
 	const repo = testRepo(canon, {
 		'pnpm-workspace.yaml': failed('EISDIR', 'illegal operation on a directory'),
@@ -409,7 +409,7 @@ test('pnpm-workspace.yaml нечитаем: одна находка, докум�
 	).toMatchObject([{ code: 'unreadable-file', target: 'pnpm-workspace.yaml' }]);
 });
 
-test('pnpm-workspace.yaml с ошибками YAML — одна находка вместо катушки catalog-missing, sync не падает', () => {
+test('pnpm-workspace.yaml with YAML errors is one finding instead of a heap of catalog-missing, sync does not fail', () => {
 	const canon = testCanon({ catalogs: { dev: { oxlint: '1.83.0', typescript: '7.0.2' } } });
 	const broken = 'catalogs: [\n  dev: {\n';
 	expect(check(testRepo(canon, { 'pnpm-workspace.yaml': broken }), canon, [])).toMatchObject([
@@ -424,8 +424,8 @@ test('pnpm-workspace.yaml с ошибками YAML — одна находка �
 	expect(readFileSync(join(dir, 'pnpm-workspace.yaml'), 'utf8')).toBe(broken);
 });
 
-// existsSync-паритет: каталог на месте satisfiedBy — файл «есть», второй конфиг не засевается.
-test('каталог renovate.json при каноне renovate.json5 (satisfiedBy) — plan без file-missing', () => {
+// Parity with existsSync: a directory in place of satisfiedBy means the file "exists", the second config is not seeded.
+test("a renovate.json directory with the canon's renovate.json5 (satisfiedBy): a plan without file-missing", () => {
 	const canon = testCanon({
 		files: [
 			{
@@ -443,7 +443,7 @@ test('каталог renovate.json при каноне renovate.json5 (satisfied
 	expect(plan(repo, canon)).toEqual([]);
 });
 
-test('каталог на месте create-if-absent файла — не отсутствие, засева нет', () => {
+test('a directory in place of a create-if-absent file is not an absence, nothing is seeded', () => {
 	const canon = testCanon({
 		files: [{ dest: 'seed.txt', content: 'a', strategy: 'create-if-absent' }],
 	});
@@ -455,7 +455,7 @@ test('каталог на месте create-if-absent файла — не отс
 	expect(plan(repo, canon)).toEqual([]);
 });
 
-test('каталог на месте verbatim-файла остаётся file-missing — громко, как и было', () => {
+test('a directory in place of a verbatim file stays file-missing, as loudly as before', () => {
 	const canon = testCanon({ files: [{ dest: 'seed.txt', content: 'a' }] });
 	const repo = testRepo(canon, {
 		'seed.txt': failed('EISDIR', 'illegal operation on a directory'),
@@ -463,7 +463,7 @@ test('каталог на месте verbatim-файла остаётся file-m
 	expect(plan(repo, canon)).toMatchObject([{ code: 'file-missing', target: 'seed.txt' }]);
 });
 
-test('dependabot: каталог на месте конфига — существующий путь, dependabot-config как на main', () => {
+test('dependabot: a directory in place of the config is an existing path, dependabot-config as on main', () => {
 	const repo = testRepo(testCanon(), {
 		'.github/dependabot.yml': failed('EISDIR', 'illegal operation on a directory'),
 	});
@@ -472,7 +472,7 @@ test('dependabot: каталог на месте конфига — сущест
 	]);
 });
 
-test('inline-version при нечитаемом pnpm-workspace.yaml: гейт workspace — по существованию пути', () => {
+test('inline-version with an unreadable pnpm-workspace.yaml: the workspace gate goes by the existence of the path', () => {
 	const canon = testCanon({ catalogs: { dev: { oxlint: '1.83.0' } } });
 	const repo = testRepo(canon, {
 		'pnpm-workspace.yaml': failed('EISDIR', 'illegal operation on a directory'),
@@ -487,7 +487,7 @@ const PEER_ENTRIES: PeerEntry[] = [
 ];
 const baselineText = (peers: unknown[]): string => JSON.stringify({ version: 1, peers });
 
-test('baseline peers: разобранный — в peersBaseline, pnpm-lock.yaml — в paths', () => {
+test('baseline peers: a parsed one goes to peersBaseline, pnpm-lock.yaml to paths', () => {
 	const repo = fromTexts(
 		new Map([
 			[PEERS_FILE, baselineText(PEER_ENTRIES)],
@@ -497,13 +497,13 @@ test('baseline peers: разобранный — в peersBaseline, pnpm-lock.yam
 	expect(repo.peersBaseline).toStrictEqual(PEER_ENTRIES);
 	expect(repo.paths.has(LOCKFILE)).toBe(true);
 	expect(repo.unreadable).toStrictEqual([]);
-	// Нет файла — нет и поля: пустым baseline отсутствие файла не становится.
+	// No file means no field either: a missing file does not become an empty baseline.
 	const none = fromTexts(new Map([['package.json', '{}']]));
 	expect('peersBaseline' in none).toBe(false);
 	expect(none.paths.has(LOCKFILE)).toBe(false);
 });
 
-test('baseline peers: битый — ровно одна unreadable-file с причиной разбора, поля peersBaseline нет', () => {
+test('baseline peers: a broken one is exactly one unreadable-file with the parse reason, there is no peersBaseline field', () => {
 	const conflictWithFound = { importer: '.', peer: 'viem', kind: 'conflict', found: '2' };
 	for (const [text, reason] of [
 		['{', `not JSON: JSON Parse error: Expected '}'`],
@@ -522,7 +522,7 @@ test('baseline peers: битый — ровно одна unreadable-file с пр
 	}
 });
 
-test('baseline peers: сбой чтения — unreadable-file', () => {
+test('baseline peers: a read failure is unreadable-file', () => {
 	const repo = repoFromSnapshot(
 		new Map([[PEERS_FILE, { failed: new Error('EACCES') }]]),
 		PEERS_FILE,
@@ -538,14 +538,14 @@ test('baseline peers: сбой чтения — unreadable-file', () => {
 	expect(repo.paths.has(PEERS_FILE)).toBe(true);
 });
 
-// Адаптер диска: сверяем значения снимка, а не находки.
+// The disk adapter: we check the values of the snapshot, not the findings.
 const read = (snapshot: Snapshot, path: string): Read => snapshot.get(path) as Read;
 const nested = (snapshot: Snapshot) =>
 	[...snapshot.keys()].filter((p) => p.endsWith('package.json')).sort();
 
-test('readSnapshot: нет файла, ENOTDIR и ELOOP — missing; каталог — failed с EISDIR', () => {
+test('readSnapshot: no file, ENOTDIR and ELOOP are missing; a directory is failed with EISDIR', () => {
 	const dir = repoDir({
-		'.github': 'не каталог',
+		'.github': 'not a directory',
 		'renovate.json5/inner.txt': 'x',
 		'package.json': '{}',
 	});
@@ -561,7 +561,7 @@ test('readSnapshot: нет файла, ENOTDIR и ELOOP — missing; катал�
 	expect((dirRead as { failed: Error }).failed).toMatchObject({ code: 'EISDIR' });
 });
 
-test('readSnapshot: вложенные package.json читаются только при pnpm-workspace.yaml (текст или failed) и мимо SKIP', () => {
+test('readSnapshot: nested package.json are read only with pnpm-workspace.yaml (text or failed) and outside SKIP', () => {
 	const tree = {
 		'package.json': '{}',
 		'packages/a/package.json': '{}',
@@ -586,7 +586,7 @@ test('readSnapshot: вложенные package.json читаются тольк�
 	expect(nested(readSnapshot(repoDir(tree), testCanon()))).toEqual(['package.json']);
 });
 
-test('readSnapshot: кандидаты — package.json, pnpm-workspace.yaml, dest и satisfiedBy канона, Renovate, dependabot, .moon/toolchains.yml, .moon/toolchain.yml, .moon/workspace.yml, baseline peers и pnpm-lock.yaml', () => {
+test("readSnapshot: the candidates are package.json, pnpm-workspace.yaml, the canon's dest and satisfiedBy, Renovate, dependabot, .moon/toolchains.yml, .moon/toolchain.yml, .moon/workspace.yml, baseline peers and pnpm-lock.yaml", () => {
 	const dir = repoDir({
 		'.github/renovate.json5': '{}',
 		'.github/dependabot.yml': 'version: 2',

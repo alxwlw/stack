@@ -21,7 +21,7 @@ const stepsOf = (...steps: string[]) => `jobs:\n  a:\n    steps:\n${steps.join('
 const uvStep = (uses: string, version: string) =>
 	`      - uses: ${uses}\n        with:\n          version: ${version}\n`;
 
-test('dockerfile: @moonrepo/cli@<версия> → пин, точность сохраняется, комментарий и соседние имена не тронуты', () => {
+test('dockerfile: @moonrepo/cli@<version> becomes the pin, precision kept, the comment and neighbouring names untouched', () => {
 	const text = [
 		'FROM base',
 		'RUN npm install -g @moonrepo/cli@2.6.1',
@@ -39,7 +39,7 @@ test('dockerfile: @moonrepo/cli@<версия> → пин, точность со
 	expect(rewritePinCopies('dockerfile', first.text, PINS, SCAN).changes).toStrictEqual([]);
 });
 
-test('dockerfile: точка в имени пакета места — не любой символ', () => {
+test('dockerfile: a dot in the package name of a site is not any character', () => {
 	const scan: PinScan = {
 		...NO_SCAN,
 		sites: [{ kind: 'package-literal', tool: 'moon', package: '@s/a.b' }],
@@ -50,7 +50,7 @@ test('dockerfile: точка в имени пакета места — не лю
 	expect(result.changes).toStrictEqual([{ tool: 'moon', line: 1, from: '1.0.0', to: '2.6.10' }]);
 });
 
-test('action: version шага astral-sh/setup-uv → пин; по SHA тоже; version другого action и выражение — нет', () => {
+test('action: the version of an astral-sh/setup-uv step becomes the pin, by SHA too; version of another action and an expression do not', () => {
 	const text = stepsOf(
 		uvStep('astral-sh/setup-uv@v10.4.2', "'0.13.9'"),
 		uvStep(`astral-sh/setup-uv@${SHA} # v10.4.2`, '0.13.9'),
@@ -76,7 +76,7 @@ test('action: version шага astral-sh/setup-uv → пин; по SHA тоже;
 	]);
 });
 
-test('run: версия установщика после -- → пин; комментарии и вызов без версии — не копии', () => {
+test('run: the installer version after -- becomes the pin; comments and a call without a version are not copies', () => {
 	const text = [
 		'jobs:',
 		'  a:',
@@ -100,7 +100,7 @@ test('run: версия установщика после -- → пин; ком�
 	expect(rewritePinCopies('workflow', result.text, PINS, SCAN).changes).toStrictEqual([]);
 });
 
-test('latest в местах из параметров — копия только при scan.latest', () => {
+test('latest in the sites from parameters is a copy only with scan.latest', () => {
 	const docker = 'RUN npm i -g @moonrepo/cli@latest\n';
 	const action = stepsOf(uvStep('astral-sh/setup-uv@v10.4.2', 'latest'));
 	const run = stepsOf(`      - run: ${INSTALL} -s -- latest\n`);
@@ -114,7 +114,7 @@ test('latest в местах из параметров — копия тольк
 	}
 });
 
-test('место, совпавшее со встроенным, правит участок один раз', () => {
+test('a site that coincides with a built-in one edits the span once', () => {
 	const extra: PinScan = {
 		...NO_SCAN,
 		sites: [
@@ -136,7 +136,7 @@ test('место, совпавшее со встроенным, правит у�
 	}
 });
 
-test('правило: находка на файл с правками moon и uv; пины мест — из .prototools репозитория при исключении', () => {
+test('rule: a finding on a file with moon and uv edits; the site pins come from the repository .prototools under an exception', () => {
 	const canon = testCanon({ pins: PINS });
 	const repo = testRepo(canon, {
 		'apps/api/Dockerfile': 'RUN npm i -g @moonrepo/cli@2.6.1\n',
@@ -173,14 +173,14 @@ test.each([
 	['2.6.5.4', SCAN],
 	['2.6.5-rc.1', SCAN],
 	['latest-beta', LATEST_SCAN],
-])('run: версия установщика с продолжением (%s) — не копия', (version, scan) => {
+])('run: an installer version with a continuation (%s) is not a copy', (version, scan) => {
 	const text = stepsOf(`      - run: ${INSTALL} -s -- ${version}\n`);
 	const result = rewritePinCopies('workflow', text, PINS, scan);
 	expect(result.text).toBe(text);
 	expect(result.changes).toStrictEqual([]);
 });
 
-test('run: адрес длиннее адреса места — другой адрес, строка не меняется', () => {
+test('run: an address longer than the site address is another address, the line does not change', () => {
 	const text = stepsOf(
 		`      - run: curl -fsSL https://moonrepo.dev/install/moon.sh.sig | sh -s -- 1.0.0\n`,
 		`      - run: curl -fsSL https://moonrepo.dev/install/moon.sh?v=2 | sh -s -- 1.0.0\n`,
@@ -190,7 +190,7 @@ test('run: адрес длиннее адреса места — другой а
 	expect(result.changes).toStrictEqual([]);
 });
 
-test('run: адрес места после кавычки или второй раз в строке (первый — префикс длинного) — копия', () => {
+test('run: the site address after a quote or a second time in a line (the first is a prefix of a longer one) is a copy', () => {
 	const text = stepsOf(
 		`      - run: "${INSTALL} -s -- 2.6.5"\n`,
 		`      - run: curl -fsSL https://moonrepo.dev/install/moon.sh.sig && ${INSTALL} -s -- 2.6.5\n`,
@@ -200,7 +200,7 @@ test('run: адрес места после кавычки или второй �
 	expect(result.changes.map((c) => c.line)).toStrictEqual([4, 5, 6]);
 });
 
-test('run: `--` после `&&`, `||` или `;` — аргумент другой команды, не версия установщика', () => {
+test('run: `--` after `&&`, `||` or `;` is an argument of another command, not the installer version', () => {
 	const rows = [
 		`${INSTALL} && other run -- 1.2.3`,
 		`${INSTALL} || other run -- 1.2.3`,
@@ -212,7 +212,7 @@ test('run: `--` после `&&`, `||` или `;` — аргумент друго
 		expect(result.text).toBe(text);
 		expect(result.changes).toStrictEqual([]);
 	}
-	// Одиночный `|` форму установщика не обрывает.
+	// A single `|` does not cut the installer form off.
 	const piped = stepsOf(`      - run: ${INSTALL} | bash -s -- 1.2.3\n`);
 	expect(rewritePinCopies('workflow', piped, PINS, SCAN).text).toBe(
 		piped.replace('1.2.3', '2.6.10'),

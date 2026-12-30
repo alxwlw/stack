@@ -11,7 +11,7 @@ import { ROOT } from './testkit.ts';
 const names: string[] = GUARDRAIL_TOOLS.map((t) => t.name);
 
 describe('GUARDRAIL_TOOLS', () => {
-	test('порядок списка', () => {
+	test('the order of the list', () => {
 		expect(names).toStrictEqual([
 			'actionlint',
 			'shellcheck',
@@ -22,7 +22,7 @@ describe('GUARDRAIL_TOOLS', () => {
 		]);
 	});
 
-	test('proto-инструменты выводятся из списка', () => {
+	test('proto tools are derived from the list', () => {
 		expect([...PROTO_GUARDRAIL_TOOLS]).toStrictEqual([
 			'actionlint',
 			'shellcheck',
@@ -31,7 +31,7 @@ describe('GUARDRAIL_TOOLS', () => {
 		]);
 	});
 
-	test('имена уникальны, спутник — запись списка', () => {
+	test('names are unique, the companion is a list entry', () => {
 		expect(new Set(names).size).toBe(names.length);
 		const companions = GUARDRAIL_TOOLS.flatMap((t) => ('companion' in t ? [t.companion] : []));
 		expect(companions).toStrictEqual(['shellcheck']);
@@ -39,8 +39,8 @@ describe('GUARDRAIL_TOOLS', () => {
 	});
 });
 
-describe('окружение запуска полного списка', () => {
-	test('вычищаемое срезано, чужое на месте, пять нейтральных пар GIT_CONFIG_* после чужой, вход цел', () => {
+describe('launch environment of the full list', () => {
+	test('cleaned variables are stripped, foreign ones stay, five neutral GIT_CONFIG_* pairs follow a foreign one, the input is intact', () => {
 		const input = Object.freeze({
 			PATH: '/usr/bin:/bin',
 			HOME: '/home/run',
@@ -84,15 +84,15 @@ describe('окружение запуска полного списка', () => 
 	});
 });
 
-// Цикл импорта виден только в свежем процессе: `bun test` грузит modules в своём порядке и прячет
-// запись, до инициализации которой дошёл module, загруженный первым.
+// An import cycle shows only in a fresh process: `bun test` loads modules in its own order and hides
+// an entry that the first loaded module reached before its initialization.
 const SRC = join(ROOT, 'packages', 'engine', 'src');
 const modules = readdirSync(SRC)
 	.filter((f) => /^guardrails.*\.ts$/.test(f) && !f.endsWith('.test.ts'))
 	.sort();
 
-describe('каждый module группы грузится первым', () => {
-	test('список modules не пуст и содержит порт и список', () => {
+describe('every group module loads first', () => {
+	test('the module list is not empty and holds the port and the list', () => {
 		expect(modules).toContain('guardrails-port.ts');
 		expect(modules).toContain('guardrails-list.ts');
 	});

@@ -15,7 +15,7 @@ import {
 } from './testkit.ts';
 import { testSource } from './testkit-sources.ts';
 
-// У testSource() своих пакетов нет, а реестр ждёт только их: с одним пробным пакетом шаг ожидания виден в журнале.
+// testSource() has no own packages, and the registry is awaited only for them: one probe package makes the wait step visible in the journal.
 const SOURCE = testSource({ catalogs: { dev: { '@test/probe': '7.7.7' } } });
 const REGISTRY_CALLS = served(SOURCE);
 const runSyncPr: typeof runBareSyncPr = (dir, over, handlers) =>
@@ -36,7 +36,7 @@ const lowered = (n: number): string => `repo-rules baseline: lowered ${n} entr(i
 const call = (dir: string): string => `repo-rules -C ${dir} baseline --drop-fixed`;
 const onBranch = (remote: string): string => git(remote, 'show', `stack/v1.2.3:${FILE}`);
 
-// Одна запись исправлена, одна выросла, одно нарушение новое.
+// One entry is fixed, one has grown, one violation is new.
 const mixedRepo = (
 	config = WITH_GROUP,
 	manifest: Record<string, string> = { 'package.json': NODE_PKG },
@@ -51,7 +51,7 @@ const mixedRepo = (
 	});
 
 describe('syncPr: baseline repo-rules', () => {
-	test('исправленная запись уходит из baseline и попадает в коммит; рост и новое не записаны', async () => {
+	test('a fixed entry leaves the baseline and gets into the commit; growth and new ones are not recorded', async () => {
 		const { dir, remote } = mixedRepo();
 		const r = await runSyncPr(dir, {}, { repoRules: inProcessRepoRules });
 		expect(r.code).toBe(0);
@@ -69,7 +69,7 @@ describe('syncPr: baseline repo-rules', () => {
 		expect(r.err.some((l) => l.includes('repo-rules'))).toBe(false);
 	});
 
-	test('исправлять нечего — файл baseline в коммите байт в байт прежний', async () => {
+	test('nothing to fix: the baseline file in the commit is the old one byte for byte', async () => {
 		const hand =
 			'{\n    "version": 1,\n    "rules": {\n        "suppression-reason": {\n' +
 			'            "src/z.ts": 1,\n            "src/a.ts": 1\n        }\n    }\n}\n';
@@ -88,7 +88,7 @@ describe('syncPr: baseline repo-rules', () => {
 		expect(r.out.some((l) => l.includes('repo-rules baseline'))).toBe(false);
 	});
 
-	test('файла baseline нет — режим его не создаёт', async () => {
+	test('no baseline file: the mode does not create one', async () => {
 		const { dir, remote } = gitRepo({
 			'.stack.jsonc': WITH_GROUP,
 			'package.json': NODE_PKG,
@@ -102,7 +102,7 @@ describe('syncPr: baseline repo-rules', () => {
 		expect(r.github.created).toHaveLength(1);
 	});
 
-	test('baseline не разбирается — строка в stderr, файл не тронут, sync-PR идёт дальше', async () => {
+	test('a baseline that does not parse: a line in stderr, the file is untouched, sync-PR carries on', async () => {
 		const { dir, remote } = gitRepo({
 			'.stack.jsonc': WITH_GROUP,
 			'package.json': NODE_PKG,
@@ -118,7 +118,7 @@ describe('syncPr: baseline repo-rules', () => {
 		expect(r.github.created).toHaveLength(1);
 	});
 
-	test('группа выключена — порт не зовётся, файл baseline прежний', async () => {
+	test('the group is off: the port is not called, the baseline file is unchanged', async () => {
 		const { dir, remote } = mixedRepo('{ "profile": "app" }');
 		const r = await runSyncPr(
 			dir,
@@ -135,7 +135,7 @@ describe('syncPr: baseline repo-rules', () => {
 		expect(onBranch(remote)).toBe(baseline({ 'src/fixed.ts': 1, 'src/grown.ts': 1 }));
 	});
 
-	test('репозиторий без package.json — режим идёт, запись уходит в коммит', async () => {
+	test('a repository without package.json: the mode runs, the entry goes into the commit', async () => {
 		const { dir, remote } = mixedRepo('{ "profile": "ops", "with": ["repo-rules"] }', {});
 		const r = await runSyncPr(dir, {}, { repoRules: inProcessRepoRules });
 		expect(r.code).toBe(0);
@@ -143,7 +143,7 @@ describe('syncPr: baseline repo-rules', () => {
 		expect(onBranch(remote)).toBe(baseline({ 'src/grown.ts': 1 }));
 	});
 
-	test('--no-install — режим идёт', async () => {
+	test('--no-install: the mode runs', async () => {
 		const { dir, remote } = mixedRepo();
 		const r = await runSyncPr(dir, { install: false }, { repoRules: inProcessRepoRules });
 		expect(r.code).toBe(0);
@@ -151,7 +151,7 @@ describe('syncPr: baseline repo-rules', () => {
 		expect(onBranch(remote)).toBe(baseline({ 'src/grown.ts': 1 }));
 	});
 
-	test('сбой режима без текста — причина по коду; порт получает пустое окружение', async () => {
+	test('a mode failure without text: the reason comes from the code; the port gets an empty environment', async () => {
 		const seen: { argv: string[]; env: NodeJS.ProcessEnv }[] = [];
 		const { dir } = mixedRepo();
 		const r = await runSyncPr(
@@ -171,7 +171,7 @@ describe('syncPr: baseline repo-rules', () => {
 		expect(r.github.created).toHaveLength(1);
 	});
 
-	test('peers и repo-rules вместе: сначала peers, затем repo-rules', async () => {
+	test('peers and repo-rules together: peers first, then repo-rules', async () => {
 		const { dir } = gitRepo({
 			'.stack.jsonc': '{ "profile": "app", "with": ["peers", "repo-rules"] }',
 			'package.json': NODE_PKG,
@@ -183,7 +183,7 @@ describe('syncPr: baseline repo-rules', () => {
 		expect(r.journal.slice(-3)).toStrictEqual([HOOK, 'peers', call(dir)]);
 	});
 
-	test('упавший install — режим не зовётся', async () => {
+	test('a failed install: the mode is not called', async () => {
 		const { dir } = mixedRepo();
 		const r = await runSyncPr(
 			dir,

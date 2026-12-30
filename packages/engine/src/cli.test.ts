@@ -12,7 +12,7 @@ import { BARE, fakeBin, gitRepo, isolateGitConfig, repoDir, spawnIn } from './te
 import { ACME_CANON, ACME_ENTRY, runAcme } from './testkit-acme.ts';
 import { ACME_SETTINGS } from './testkit-sources.ts';
 
-test('вход: argv доходит до функции команды, код возвращается, каналы не перепутаны — подставной канон', () => {
+test('entry: argv reaches the command function, the code returns, channels do not cross, on a fake canon', () => {
 	const dir = repoDir(BARE);
 	const usage = runAcme(['sync', '--bogus', '--repo', dir], dir);
 	expect({ code: usage.code, out: usage.out }).toStrictEqual({ code: 2, out: '' });
@@ -20,20 +20,20 @@ test('вход: argv доходит до функции команды, код �
 	expect(usage.err).not.toContain('cli.mjs');
 }, 60_000);
 
-// Фальшивые бинари на PATH: адаптеры процессов и gh проверяются настоящим cli.mjs без сети.
+// Fake binaries on PATH: the process and gh adapters are checked by the real cli.mjs without network.
 const TOKEN_ENV = { GH_TOKEN: 'secret-token', STACK_APP_SLUG: 'acme-bot' };
 
 const WEB_REPO_NO_PKG = { '.acme.jsonc': '{ "profile": "web" }' };
 const WEB_REPO = { ...BARE, '.acme.jsonc': '{ "profile": "web" }' };
 
-describe('sync-pr через настоящий cli', () => {
+describe('sync-pr through the real cli', () => {
 	let restore: () => void;
 	beforeAll(() => {
 		restore = isolateGitConfig();
 	});
 	afterAll(() => restore());
 
-	test('вывод процесса наследуется, GH_TOKEN до него не доходит, сообщения шагов — в stderr', async () => {
+	test('process output is inherited, GH_TOKEN does not reach it, step messages go to stderr', async () => {
 		const bin = fakeBin({ proto: 'echo "token=${GH_TOKEN-unset}"; exit 1' });
 		const dir = repoDir(WEB_REPO);
 		const r = runAcme(['sync-pr', '--no-install', '--repo', dir], dir, {
@@ -47,7 +47,7 @@ describe('sync-pr через настоящий cli', () => {
 		expect(r.err).toContain('`proto install` exited with 1');
 	});
 
-	test('gh идёт в каталог --repo, --base доходит до gh pr create, out и err разведены', async () => {
+	test('gh runs in the --repo directory, --base reaches gh pr create, out and err are separate', async () => {
 		const { dir } = gitRepo(WEB_REPO_NO_PKG);
 		const log = join(mkdtempSync(join(tmpdir(), 'stack-log-')), 'gh.log');
 		const bin = fakeBin({
@@ -76,7 +76,7 @@ esac`,
 		expect(args).toContain('--base staging');
 	});
 
-	test('пустой --base= (потребитель без STACK_SYNC_BASE) — gh pr create с базой из gh repo view', async () => {
+	test('empty --base= (a consumer without STACK_SYNC_BASE): gh pr create takes the base from gh repo view', async () => {
 		const { dir } = gitRepo(WEB_REPO_NO_PKG);
 		const log = join(mkdtempSync(join(tmpdir(), 'stack-log-')), 'gh.log');
 		const bin = fakeBin({
@@ -108,7 +108,7 @@ esac`,
 	});
 });
 
-test('вывод check длиннее 128 КиБ доходит до канала целиком при коде 1', async () => {
+test('check output over 128 KiB reaches the pipe whole with code 1', async () => {
 	const exceptions = Array.from({ length: 2000 }, (_, i) => ({
 		file: `nope-${i}.txt`,
 		reason: 'r'.repeat(80),
@@ -125,8 +125,8 @@ test('вывод check длиннее 128 КиБ доходит до канал�
 		.reduce((n, l) => n + Buffer.byteLength(l.text) + 1, 0);
 	expect(bytes).toBeGreaterThan(200_000);
 	const rc = join(mkdtempSync(join(tmpdir(), 'stack-rc-')), 'rc');
-	// Читатель через shell-канал: Response().text() выбирает канал слишком быстро и обрезания не видит.
-	// Без --repo: корень репозитория берётся из cwd процесса, его задаёт spawnIn.
+	// Read through a shell pipe: Response().text() drains the pipe too fast and misses the truncation.
+	// No --repo: the repository root comes from the process cwd, which spawnIn sets.
 	const piped = await spawnIn(
 		['sh', '-c', '{ bun "$0" check 2>&1 >/dev/null; echo $? >"$1"; } | wc -c', ACME_ENTRY, rc],
 		dir,
@@ -150,8 +150,8 @@ describe('stack repo-rules', () => {
 	});
 	afterAll(() => restore());
 
-	test('приёмка 3: stack repo-rules baseline --init создаёт baseline без пакета в манифестах', async () => {
-		// Свой репозиторий: baseline делает общий dirty чистым для остальных тестов.
+	test('stack repo-rules baseline --init creates a baseline with no package in the manifests', async () => {
+		// Its own repository: baseline would make the shared dirty one clean for the other tests.
 		const { dir } = gitRepo({ 'a.test.ts': "test.only('x', () => {});\n" });
 		const r = await spawnIn(['bun', ACME_ENTRY, 'repo-rules', 'baseline', '--init'], dir);
 		expect(r.code).toBe(0);
@@ -160,32 +160,32 @@ describe('stack repo-rules', () => {
 		expect(existsSync(join(dir, 'package.json'))).toBe(false);
 	});
 
-	// Каждая строка: аргументы и каталог. Вывод и код проводника равны выводу и коду бинарника.
+	// Each row: arguments and directory. Output and code of the pass-through equal those of the binary.
 	const SAME: [string, () => { args: string[]; cwd: string }][] = [
 		['--version', () => ({ args: ['--version'], cwd: clean })],
 		['--help', () => ({ args: ['--help'], cwd: clean })],
-		['check, чисто', () => ({ args: ['check'], cwd: clean })],
-		['check, нарушение', () => ({ args: ['check'], cwd: dirty })],
+		['check, clean', () => ({ args: ['check'], cwd: clean })],
+		['check, violation', () => ({ args: ['check'], cwd: dirty })],
 		['check --json', () => ({ args: ['check', '--json'], cwd: dirty })],
-		['-C из другого каталога', () => ({ args: ['-C', dirty, 'check'], cwd: plain })],
+		['-C from another directory', () => ({ args: ['-C', dirty, 'check'], cwd: plain })],
 		['diff --base', () => ({ args: ['diff', '--base', 'HEAD', '--json'], cwd: clean })],
-		['без команды', () => ({ args: [], cwd: clean })],
-		['неизвестная команда', () => ({ args: ['nope'], cwd: clean })],
-		['флаг stack --repo', () => ({ args: ['--repo', clean, 'check'], cwd: clean })],
-		['вне git', () => ({ args: ['check'], cwd: plain })],
+		['no command', () => ({ args: [], cwd: clean })],
+		['unknown command', () => ({ args: ['nope'], cwd: clean })],
+		['stack flag --repo', () => ({ args: ['--repo', clean, 'check'], cwd: clean })],
+		['outside git', () => ({ args: ['check'], cwd: plain })],
 	];
-	test.each(SAME)('stack repo-rules как бинарник: %s', async (_name, make) => {
+	test.each(SAME)('stack repo-rules behaves as the binary: %s', async (_name, make) => {
 		const { args, cwd } = make();
 		const viaStack = await spawnIn(['bun', ACME_ENTRY, 'repo-rules', ...args], cwd);
 		const viaBin = await spawnIn(['node', RR_BIN, ...args], cwd);
 		expect(viaStack).toStrictEqual(viaBin);
 	});
 
-	test('большой вывод проводника доходит целиком (канал не обрывается на выходе)', async () => {
+	test('large pass-through output arrives whole (the pipe is not cut at exit)', async () => {
 		const files: Record<string, string> = {};
 		for (let i = 0; i < 3000; i++) files[`f${i}.test.ts`] = `test.only('x${i}', () => {});\n`;
 		const { dir } = gitRepo(files);
-		// Читатель через shell-канал: Response().text() выбирает канал слишком быстро и обрезания не видит.
+		// Read through a shell pipe: Response().text() drains the pipe too fast and misses the truncation.
 		const bytes = async (cmd: string) =>
 			(await spawnIn(['sh', '-c', `${cmd} | wc -c`, ACME_ENTRY, RR_BIN], dir)).out.trim();
 		const viaBin = await bytes('node "$1" check --json');
@@ -193,8 +193,8 @@ describe('stack repo-rules', () => {
 		expect(await bytes('bun "$0" repo-rules check --json')).toBe(viaBin);
 	}, 60_000);
 
-	test('сломанный stdout: проводник как бинарник — строка repo-rules: и код 2', async () => {
-		// /dev/full: запись падает с ENOSPC; код выхода и stderr сравниваются с бинарником.
+	test('broken stdout: the pass-through behaves as the binary, a repo-rules: line and code 2', async () => {
+		// /dev/full: the write fails with ENOSPC; exit code and stderr are compared with the binary.
 		const via = (cmd: string) =>
 			spawnIn(['sh', '-c', `${cmd} >/dev/full; echo "rc=$?"`, ACME_ENTRY, RR_BIN], clean);
 		const viaBin = await via('node "$1" check --json');
@@ -203,14 +203,14 @@ describe('stack repo-rules', () => {
 		expect(await via('bun "$0" repo-rules check --json')).toStrictEqual(viaBin);
 	});
 
-	test('коды проводника: чисто 0, нарушение 1, вне git 2', async () => {
+	test('pass-through codes: clean 0, violation 1, outside git 2', async () => {
 		expect((await spawnIn(['bun', ACME_ENTRY, 'repo-rules', 'check'], clean)).code).toBe(0);
 		expect((await spawnIn(['bun', ACME_ENTRY, 'repo-rules', 'check'], dirty)).code).toBe(1);
 		const outside = await spawnIn(['bun', ACME_ENTRY, 'repo-rules', 'check'], plain);
 		expect(outside.code).toBe(2);
 		expect(outside.err).toStartWith('repo-rules: git rev-parse failed');
 	});
-	test('repo-rules не первым аргументом — код 2 с подсказкой', async () => {
+	test('repo-rules not as the first argument: code 2 with a hint', async () => {
 		const r = await spawnIn(['bun', ACME_ENTRY, '--repo', clean, 'repo-rules', 'check'], clean);
 		expect(r.code).toBe(2);
 		expect(r.err).toContain('must come first: acme repo-rules [-C <dir>] <command>');

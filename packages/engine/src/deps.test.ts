@@ -5,20 +5,20 @@ import type { FindingCode } from './findings.ts';
 import { testCanon, testRepo } from './testkit.ts';
 import { ACME_WITH_PRESET, TEST_RENOVATE_PRESET } from './testkit-sources.ts';
 
-// Пин node у testCanon нарочно не совпадает с реальным каноном (26.x): иначе тест engines-node
-// не отличит canon.pins.node от зашитой константы.
+// The testCanon node pin deliberately differs from the real canon (26.x): otherwise the engines-node
+// test cannot tell canon.pins.node from a hardcoded constant.
 const canon = testCanon({ catalogs: { dev: { oxlint: '1.83.0' }, libs: { react: '19.2.7' } } });
 
-// Находки заданных кодов у репозитория, согласованного с каноном, с правками теста (null удаляет файл).
+// Findings with the given codes in a repository that agrees with the canon, with the test's edits (null deletes a file).
 const found = (over: Record<string, string | null>, ...codes: FindingCode[]) =>
 	check(testRepo(canon, over), canon, []).filter((f) => codes.includes(f.code));
 
-// Конфиг Renovate теста вместо засеянного стендом: у репозитория один конфиг.
+// The test's Renovate config instead of the fixture's seeded one: the repository has one config.
 const renovate = (over: Record<string, string>) =>
 	found({ 'renovate.json5': null, ...over }, 'renovate-preset', 'unreadable-file');
 
-test('пакет канона, объявленный версией вместо catalog:, — находка', () => {
-	// Имена берутся из всех групп канона (dev и libs), lodash в каноне нет.
+test('a canon package declared by a version instead of catalog: is a finding', () => {
+	// Names come from every canon group (dev and libs); lodash is not in the canon.
 	expect(
 		found(
 			{
@@ -33,7 +33,7 @@ test('пакет канона, объявленный версией вмест�
 	]);
 });
 
-test('inline-version: текст называет группу канона, а у пакета из двух групп — обе', () => {
+test('inline-version: the text names the canon group, and both for a package in two groups', () => {
 	const c = testCanon({
 		catalogs: { dev: { vite: '8.1.0' }, libs: { react: '19.2.7', vite: '8.1.0' } },
 	});
@@ -46,7 +46,7 @@ test('inline-version: текст называет группу канона, а 
 	]);
 });
 
-test('нестроковая версия зависимости — не падение и не находка (DP-036)', () => {
+test('a non-string dependency version is neither a crash nor a finding (DP-036)', () => {
 	expect(() =>
 		found({ 'package.json': '{"devDependencies":{"oxlint":5,"react":null}}' }, 'inline-version'),
 	).not.toThrow();
@@ -55,7 +55,7 @@ test('нестроковая версия зависимости — не пад
 	).toEqual([]);
 });
 
-test('catalog: нарушением не считается', () => {
+test('catalog: is not a violation', () => {
 	expect(
 		found(
 			{
@@ -67,7 +67,7 @@ test('catalog: нарушением не считается', () => {
 	).toEqual([]);
 });
 
-test('workspace: тоже не нарушение', () => {
+test('workspace: is not a violation either', () => {
 	expect(
 		found(
 			{
@@ -79,7 +79,7 @@ test('workspace: тоже не нарушение', () => {
 	).toEqual([]);
 });
 
-test('engines.node, не покрывающий пин, — находка', () => {
+test('engines.node that does not cover the pin is a finding', () => {
 	const engines = (json: string) => found({ 'package.json': json }, 'engines-node');
 	expect(
 		engines('{ "name": "r", "packageManager": "pnpm@10.99.0", "engines": { "node": "^24" } }').map(
@@ -91,12 +91,12 @@ test('engines.node, не покрывающий пин, — находка', () 
 			'"^24" doesn\'t cover the canon pin 25.4.1 — proto will rewrite .prototools from engines',
 		],
 	]);
-	// ^25 покрывает пин фикстуры, но не реальный 26.x — константа вместо canon.pins.node красит тест.
+	// ^25 covers the fixture pin but not the real 26.x: a constant instead of canon.pins.node fails the test.
 	expect(engines('{ "name": "r", "engines": { "node": "^25" } }')).toEqual([]);
 	expect(engines('{ "name": "r" }')).toEqual([]);
 });
 
-test('engines.node не строкой (число) — находка, как на base: сравнение идёт как есть', () => {
+test('a non-string engines.node (a number) is a finding, as before: compared as is', () => {
 	expect(
 		found({ 'package.json': '{ "name": "r", "engines": { "node": 20 } }' }, 'engines-node').map(
 			(f) => [f.code, f.message],
@@ -109,8 +109,8 @@ test('engines.node не строкой (число) — находка, как �
 	]);
 });
 
-// Порядок обхода пакетов не гарантирован: находки ищем через .find по code, а не по позиции.
-test('битый package.json — находка unreadable-file, остальные пакеты проверяются дальше', () => {
+// Package walk order is not guaranteed: findings are looked up by code with .find, not by position.
+test('a broken package.json is an unreadable-file finding, the other packages are still checked', () => {
 	const result = found(
 		{
 			'packages/broken/package.json': '{ "name": "broken", ',
@@ -127,7 +127,7 @@ test('битый package.json — находка unreadable-file, остальн
 	);
 });
 
-test('битый корневой package.json — engines-node молчит, находка одна, с pnpm-workspace.yaml и без', () => {
+test('a broken root package.json: engines-node is silent, one finding, with and without pnpm-workspace.yaml', () => {
 	for (const ws of ['packages:\n  - packages/*\n', null]) {
 		const result = found(
 			{ 'package.json': '{ "name": "r", ', 'pnpm-workspace.yaml': ws },
@@ -142,7 +142,7 @@ test('битый корневой package.json — engines-node молчит, н
 	}
 });
 
-test('без pnpm-workspace.yaml правила каталогов молчат', () => {
+test('without pnpm-workspace.yaml the catalog rules are silent', () => {
 	expect(
 		found(
 			{
@@ -154,21 +154,21 @@ test('без pnpm-workspace.yaml правила каталогов молчат'
 	).toEqual([]);
 });
 
-// renovate-preset: конфиг ищется в порядке самого Renovate (первый найденный — и есть конфиг),
-// extends должен содержать пресет канона ровно с тегом #v1.
+// renovate-preset: the config is searched in Renovate's own order (the first found is the config),
+// extends must hold the canon preset exactly with the #v1 tag.
 const WITH_PRESET = `{
-	// свои правила потребителя
+	// the consumer's own rules
 	extends: ['config:recommended', '${TEST_RENOVATE_PRESET}'],
 	packageRules: [{ groupName: 'types', matchPackageNames: ['@types/**'] }],
 }
 
 `;
 
-test('renovate-preset: renovate.json5 с пресетом — без находки', () => {
+test('renovate-preset: renovate.json5 with the preset has no finding', () => {
 	expect(renovate({ 'renovate.json5': WITH_PRESET })).toEqual([]);
 });
 
-test('renovate-preset: .github/renovate.json с пресетом — без находки', () => {
+test('renovate-preset: .github/renovate.json with the preset has no finding', () => {
 	expect(
 		renovate({
 			'.github/renovate.json': `{ "extends": ["config:recommended", "${TEST_RENOVATE_PRESET}"] }\n`,
@@ -176,8 +176,8 @@ test('renovate-preset: .github/renovate.json с пресетом — без на
 	).toEqual([]);
 });
 
-// Профиль ops: pnpm-workspace.yaml нет, а пресет всё равно нужен — он выключает proto.
-test('renovate-preset: работает и без pnpm-workspace.yaml', () => {
+// Profile ops: no pnpm-workspace.yaml, but the preset is still needed, it turns proto off.
+test('renovate-preset: works without pnpm-workspace.yaml too', () => {
 	const result = found(
 		{
 			'pnpm-workspace.yaml': null,
@@ -189,7 +189,7 @@ test('renovate-preset: работает и без pnpm-workspace.yaml', () => {
 	expect(result).toMatchObject([{ code: 'renovate-preset', target: 'renovate.json' }]);
 });
 
-test('renovate-preset: пресет без тега, с #main или с чужим мажором — находка', () => {
+test('renovate-preset: a preset without a tag, with #main or with a foreign major is a finding', () => {
 	for (const ref of [
 		'github>test/stack//renovate/canon.json5',
 		'github>test/stack//renovate/canon.json5#main',
@@ -201,7 +201,7 @@ test('renovate-preset: пресет без тега, с #main или с чужи
 	}
 });
 
-test('renovate-preset: первый конфиг в порядке поиска решает, даже если другой с пресетом', () => {
+test('renovate-preset: the first config in search order decides, even if another has the preset', () => {
 	expect(
 		renovate({
 			'renovate.json': '{ "extends": ["config:recommended"] }\n',
@@ -210,8 +210,8 @@ test('renovate-preset: первый конфиг в порядке поиска 
 	).toEqual([['renovate-preset', 'renovate.json']]);
 });
 
-// extends нет или он не массив — типичный вход при миграции с Dependabot: находка, а не TypeError.
-test('renovate-preset: конфиг без extends — находка, не исключение', () => {
+// extends absent or not an array is typical input when migrating from Dependabot: a finding, not a TypeError.
+test('renovate-preset: a config without extends is a finding, not an exception', () => {
 	for (const body of ['{ "packageRules": [] }\n', '{}\n']) {
 		expect(() => renovate({ 'renovate.json': body })).not.toThrow();
 		const result = renovate({ 'renovate.json': body });
@@ -221,27 +221,27 @@ test('renovate-preset: конфиг без extends — находка, не ис
 	}
 });
 
-test('renovate-preset: extends строкой, даже равной пресету, — находка', () => {
+test('renovate-preset: extends as a string, even one equal to the preset, is a finding', () => {
 	const result = renovate({ 'renovate.json': `{ "extends": "${TEST_RENOVATE_PRESET}" }\n` });
 	expect(result).toHaveLength(1);
 	expect(result[0]?.code).toBe('renovate-preset');
 	expect(result[0]?.target).toBe('renovate.json');
 });
 
-test('renovate-preset: конфига нет — находка с подсказкой про stack sync', () => {
+test('renovate-preset: no config is a finding with a stack sync hint', () => {
 	const [f] = renovate({});
 	expect(f?.code).toBe('renovate-preset');
 	expect(f?.target).toBe('renovate.json5');
 	expect(f?.message).toContain('stack sync');
 });
 
-test('renovate-preset: битый JSON5 — одна unreadable-file, пресет молчит', () => {
+test('renovate-preset: broken JSON5 is one unreadable-file, the preset is silent', () => {
 	expect(renovate({ 'renovate.json5': '{ extends: [ \n' }).map((f) => [f.code, f.target])).toEqual([
 		['unreadable-file', 'renovate.json5'],
 	]);
 });
 
-test('dependabot-config: .yml и .yaml — по находке на файл, без файлов — молчит', () => {
+test('dependabot-config: .yml and .yaml give a finding per file, silent without files', () => {
 	const cfg = 'version: 2\nupdates:\n  - package-ecosystem: npm\n    directory: /\n';
 	expect(found({}, 'dependabot-config')).toEqual([]);
 	expect(
@@ -255,7 +255,7 @@ test('dependabot-config: .yml и .yaml — по находке на файл, б
 	]);
 });
 
-test('renovate-preset: имя команды в сообщениях идёт из настроек канона', () => {
+test('renovate-preset: the command name in messages comes from the canon settings', () => {
 	const acme = testCanon({ settings: ACME_WITH_PRESET });
 	const none = check(testRepo(acme, { 'renovate.json5': null }), acme, []).find(
 		(f) => f.code === 'renovate-preset',
@@ -269,8 +269,8 @@ test('renovate-preset: имя команды в сообщениях идёт и
 	expect(bare?.message).toEndWith('the bot fights acme sync');
 });
 
-// Адрес пресета — параметр правила: у чужого канона свой, и пресет владельца у него не подходит.
-test('renovate-preset: пресет берётся из параметра правила канона, а не из константы', () => {
+// The preset address is a rule parameter: a foreign canon has its own, and the owner's preset does not fit it.
+test("renovate-preset: the preset comes from the canon rule's parameter, not from a constant", () => {
 	const ACME_PRESET = 'github>acme/canon//renovate/canon.json5#v3';
 	const acme = testCanon({ settings: ACME_WITH_PRESET });
 	const presets = (renovateText: string | null) =>
@@ -310,10 +310,10 @@ const movedFindings = (renovateText: string) =>
 			fix: 'fix' in f ? f.fix : undefined,
 		}));
 
-test('renovate-preset: прежние адреса — одна находка на файл с правкой, без "must include"', () => {
+test('renovate-preset: former addresses give one finding per file with a fix, without "must include"', () => {
 	const night = 'github>acme/canon//renovate/night.json5#v3';
 	const preset = 'github>acme/canon//renovate/canon.json5#v3';
-	// Адрес повторён: в тексте находки он назван один раз.
+	// An address is repeated: the finding text names it once.
 	expect(
 		movedFindings(`{ extends: ['${FORMER}', '${FORMER_NIGHT}'], ignorePresets: ['${FORMER}'] }\n`),
 	).toStrictEqual([
@@ -325,7 +325,7 @@ test('renovate-preset: прежние адреса — одна находка �
 	]);
 });
 
-test('renovate-preset: заменяется только другой прежний адрес — рядом остаётся "must include"', () => {
+test('renovate-preset: only another former address is replaced, "must include" stays beside it', () => {
 	const found = movedFindings(`{ extends: ['${FORMER_NIGHT}'] }\n`);
 	expect(found.map((f) => [f.message.split(':')[0], f.fix === undefined])).toStrictEqual([
 		['former address of a canon preset', false],
@@ -336,8 +336,8 @@ test('renovate-preset: заменяется только другой прежн
 	]);
 });
 
-// Значение после разбора равно прежнему адресу, а в тексте он записан с экранированием: sync его не заменит.
-test('renovate-preset: прежний адрес с экранированием новым не считается', () => {
+// The parsed value equals the former address, but the text writes it escaped: sync will not replace it.
+test('renovate-preset: a former address with escapes does not count as the new one', () => {
 	const escaped = FORMER.replace('/', '\\/');
 	const found = movedFindings(`{ extends: ["${escaped}"] }\n`);
 	expect(found).toHaveLength(1);

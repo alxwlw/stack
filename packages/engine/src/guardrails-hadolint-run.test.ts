@@ -32,7 +32,7 @@ import {
 
 afterAll(cleanMade);
 
-// Вывод пробы, который разбирает запись: версия 1.2.3, как у пинов `walk`.
+// Probe output that the entry parses: version 1.2.3, as in the pins of `walk`.
 const BANNER = 'Haskell Dockerfile Linter 1.2.3\n';
 const GIT = 'git ls-files -z';
 const FIND = rowKey('proto', ['bin', 'hadolint']);
@@ -45,7 +45,7 @@ const finding = (path: string): string =>
 	JSON.stringify([
 		{ code: 'DL3025', column: 1, file: path, level: 'warning', line: 4, message: 'json notation' },
 	]);
-// Часть, прочитанная по finding('Dockerfile').
+// The part read by finding('Dockerfile').
 const FOUND = [
 	{
 		name: 'hadolint',
@@ -58,7 +58,7 @@ const FOUND = [
 		},
 	},
 ];
-// Сбой mkdtemp под /nonexistent: суффикс каталога случайный, остальное — текст целиком.
+// mkdtemp fails under /nonexistent: the directory suffix is random, the rest is the whole text.
 const mkdtempFailure = (kind: string, prefix: string) => ({
 	unavailable: expect.stringMatching(
 		new RegExp(
@@ -68,10 +68,10 @@ const mkdtempFailure = (kind: string, prefix: string) => ({
 });
 const toolsOf = (out: ReturnType<typeof walkGuardrails<string>>) => parts(out).tools;
 
-describe('hadolint: запуск через обход', () => {
+describe('hadolint: run through the walk', () => {
 	const probes = { hadolint: BANNER };
 
-	test('журнал — только свои вызовы', () => {
+	test('the journal holds only its own calls', () => {
 		walk(
 			{
 				files: { Dockerfile: DOCKER, 'app/web.Dockerfile': DOCKER, 'notes.md': '# n\n' },
@@ -90,7 +90,7 @@ describe('hadolint: запуск через обход', () => {
 		);
 	});
 
-	test('cwd в копии только отслеживаемых файлов, HOME и XDG_CONFIG_HOME — новый пустой каталог', () => {
+	test('cwd is a copy of tracked files only, HOME and XDG_CONFIG_HOME are a new empty directory', () => {
 		const TRACKED = [
 			'Dockerfile',
 			'apps/api/Dockerfile.prod',
@@ -145,7 +145,7 @@ describe('hadolint: запуск через обход', () => {
 		);
 	});
 
-	test('поправка окружения: HADOLINT_* прогона не доходят до запусков, путь — из HADOLINT_BIN', () => {
+	test('environment adjustment: HADOLINT_* of the run do not reach the launches, the path comes from HADOLINT_BIN', () => {
 		const ownRun = rowKey('/x/hl', hadolintArgv(['Dockerfile']));
 		walk(
 			{
@@ -173,7 +173,7 @@ describe('hadolint: запуск через обход', () => {
 		);
 	});
 
-	test('пометка — версия из пробы, files — размер набора', () => {
+	test('the note is the version from the probe, files is the size of the set', () => {
 		walk(
 			{
 				files: { Dockerfile: DOCKER, 'svc/api.Dockerfile': DOCKER, 'main.ts': 'x\n' },
@@ -189,14 +189,14 @@ describe('hadolint: запуск через обход', () => {
 		);
 	});
 
-	test('Dockerfile нет — hadolint не ищется и не зовётся', () => {
+	test('no Dockerfile: hadolint is neither looked up nor called', () => {
 		walk({ files: { 'main.ts': 'x\n' }, tools: [hadolintTool], probes }, ({ out, calls }) => {
 			expect(toolsOf(out)).toStrictEqual([{ name: 'hadolint', part: NO_FILES }]);
 			expect(calls.map(keyOf)).toStrictEqual([GIT]);
 		});
 	});
 
-	test('нет пина hadolint — часть недоступна, поиска и запуска нет', () => {
+	test('no hadolint pin: the part is unavailable, no lookup and no launch', () => {
 		walk({ files: { Dockerfile: DOCKER }, tools: [hadolintTool], pins: [] }, ({ out, calls }) => {
 			expect(toolsOf(out)).toStrictEqual([
 				{ name: 'hadolint', part: { unavailable: '.prototools has no hadolint pin' } },
@@ -205,7 +205,7 @@ describe('hadolint: запуск через обход', () => {
 		});
 	});
 
-	test('код 0, [] и строка в stderr — недоступность; находка warning — violations', () => {
+	test('code 0, [] and a stderr line is unavailable; a warning finding gives violations', () => {
 		const line = "Error parsing your config file in '/c/.hadolint.yaml': bad";
 		const answer = (run: GuardrailRun) => ({
 			files: { Dockerfile: DOCKER },
@@ -221,7 +221,7 @@ describe('hadolint: запуск через обход', () => {
 		});
 	});
 
-	test('копию создаёт одна запись hadolint: cwd под корнем, находка разобрана, копия удалена', () => {
+	test('one hadolint entry creates the copy: cwd under the root, finding parsed, copy removed', () => {
 		let cwd: string | undefined;
 		walk(
 			{
@@ -243,7 +243,7 @@ describe('hadolint: запуск через обход', () => {
 		);
 	});
 
-	test('сбой копии — часть copy:, запуска hadolint нет', () => {
+	test('a copy failure gives part copy:, hadolint is not launched', () => {
 		walk(
 			{
 				files: { Dockerfile: DOCKER },
@@ -260,7 +260,7 @@ describe('hadolint: запуск через обход', () => {
 		);
 	});
 
-	test('сбой HOME при целой копии — часть home:, запись до него прочитана, исключения нет', () => {
+	test('a HOME failure with the copy intact gives part home:, the entry before it is read, no exception', () => {
 		const dir = repoDir({ 'a.first': 'x', Dockerfile: DOCKER });
 		made.push(dir);
 		const tools: GuardrailToolModule<string>[] = [
@@ -268,7 +268,7 @@ describe('hadolint: запуск через обход', () => {
 			hadolintTool,
 		];
 		withTmpRoot((tmp) => {
-			// Корень меняется в том объекте окружения, который тест отдал обходу: копия уже создана, HOME — нет.
+			// The root changes in the very env object the test gave the walk: the copy exists already, HOME does not yet.
 			const env: NodeJS.ProcessEnv = { TMPDIR: tmp };
 			let firstCwd: string | undefined;
 			const fake = fakeGuardrailRunner({
@@ -306,7 +306,7 @@ describe('hadolint: запуск через обход', () => {
 		});
 	});
 
-	test('порт бросил посреди hadolint — каталог HOME и копия всё равно удалены', () => {
+	test('the port throws mid-hadolint: the HOME directory and the copy are still removed', () => {
 		const dir = repoDir({ Dockerfile: DOCKER });
 		made.push(dir);
 		withTmpRoot((tmp) => {
@@ -335,7 +335,7 @@ describe('hadolint: запуск через обход', () => {
 		});
 	});
 
-	describe('пометка hadolint по копии — пути репозитория', () => {
+	describe('hadolint note on the copy uses repository paths', () => {
 		const SHORT = "Error parsing your config file in  '.hadolint.yaml':";
 		const broken = (path: string): GuardrailRun => ({
 			code: 1,
@@ -353,7 +353,7 @@ describe('hadolint: запуск через обход', () => {
 			rows: { [runKey(['Dockerfile'])]: answer },
 		});
 
-		test('путь копии (cwd вызова) заменён на путь репозитория', () => {
+		test('the copy path (the call cwd) is replaced with the repository path', () => {
 			walk(
 				setup((cwd) => broken(cwd ?? '?')),
 				({ out }) => {
@@ -362,7 +362,7 @@ describe('hadolint: запуск через обход', () => {
 			);
 		});
 
-		test('голый каталог копии в причине — точка', () => {
+		test('a bare copy directory in the reason becomes a dot', () => {
 			walk(
 				setup((cwd) => ({ code: 1, out: '', err: `cwd: ${cwd}\n` })),
 				({ out }) => {
@@ -373,9 +373,9 @@ describe('hadolint: запуск через обход', () => {
 			);
 		});
 
-		test('TMPDIR через символическую ссылку: realpath копии содержит строку копии — тот же результат', () => {
+		test('TMPDIR through a symlink: the realpath of the copy contains the copy string, same result', () => {
 			const base = mkdtempSync(join(tmpdir(), 'stack-link-'));
-			// Как macOS: копия `<base>/tmp/X`, её realpath `<base>/private<base>/tmp/X` содержит строку копии.
+			// As on macOS: the copy is `<base>/tmp/X`, its realpath `<base>/private<base>/tmp/X` contains the copy string.
 			mkdirSync(join(base, 'private', base, 'tmp'), { recursive: true });
 			symlinkSync(join(base, 'private', base, 'tmp'), join(base, 'tmp'));
 			let checked = false;
@@ -406,7 +406,7 @@ describe('hadolint: запуск через обход', () => {
 	});
 });
 
-describe('настоящий hadolint', () => {
+describe('real hadolint', () => {
 	const TIMEOUT = 30_000;
 	const DOCKERFILE = [
 		'FROM alpine:3.20',
@@ -427,7 +427,7 @@ describe('настоящий hadolint', () => {
 		for (const d of dirs) rmSync(d, { recursive: true, force: true });
 	});
 
-	// Обход [hadolint] на закоммиченных файлах: cwd, HOME и argv собирает обход; корень после него пуст.
+	// The walk of [hadolint] on committed files: the walk builds cwd, HOME and argv; the root is empty afterwards.
 	function lintRuns(files: Record<string, string>, env?: Record<string, string>) {
 		const { dir, remote } = gitRepo(files);
 		dirs.push(dir, remote);
@@ -443,17 +443,17 @@ describe('настоящий hadolint', () => {
 	}
 	const lint = (files: Record<string, string>, env?: Record<string, string>) =>
 		lintRuns(files, env).part;
-	// Часть прочитана настоящим hadolint пина корня по всему набору; находки — «правило путь:строка».
+	// The part is read by the real hadolint of the root pin over the whole set; findings are "rule path:line".
 	function hits(part: ReturnType<typeof lint>, files: number): string[] {
 		if (part === undefined || !('version' in part)) throw new Error(JSON.stringify(part));
 		const pin = ROOT_PINS.hadolint;
-		if (pin === undefined) throw new Error('.prototools корня без пина hadolint');
+		if (pin === undefined) throw new Error('the root .prototools has no hadolint pin');
 		expect([part.version, part.files]).toStrictEqual([pin, files]);
 		return part.violations.map((v) => `${v.rule} ${v.path}:${v.line}`);
 	}
 
 	test(
-		'без конфига: DL3025 на строках 4 и 5, info DL3066 порог не проходит',
+		'without config: DL3025 on lines 4 and 5, info DL3066 does not pass the threshold',
 		() => {
 			expect(hits(lint({ Dockerfile: DOCKERFILE }), 1)).toStrictEqual(TWO);
 		},
@@ -461,7 +461,7 @@ describe('настоящий hadolint', () => {
 	);
 
 	test(
-		'failure-threshold конфига состав находок не меняет',
+		'the config failure-threshold does not change the set of findings',
 		() => {
 			const part = lint({ Dockerfile: DOCKERFILE, '.hadolint.yaml': 'failure-threshold: error\n' });
 			expect(hits(part, 1)).toStrictEqual(TWO);
@@ -470,7 +470,7 @@ describe('настоящий hadolint', () => {
 	);
 
 	test(
-		'override до info и ignored гасят находку',
+		'an override to info and ignored silence a finding',
 		() => {
 			const override = lint({
 				Dockerfile: DOCKERFILE,
@@ -484,10 +484,10 @@ describe('настоящий hadolint', () => {
 	);
 
 	test(
-		'битый YAML конфига — недоступность, а не прогон с конфигом по умолчанию',
+		'broken config YAML is unavailable, not a run with the default config',
 		() => {
-			// hadolint 2.15.1 печатает сообщение одной строкой в кавычках Haskell (`"Error parsing …\n…"`)
-			// с путём в копии; пометка — до литерала `\n`, в путях репозитория.
+			// hadolint 2.15.1 prints the message as one line in Haskell quotes (`"Error parsing …\n…"`)
+			// with the path in the copy; the note runs up to the literal `\n`, in repository paths.
 			const { part, runs } = lintRuns({
 				Dockerfile: DOCKERFILE,
 				'.hadolint.yaml': 'ignored: [DL3025\n',
@@ -497,7 +497,7 @@ describe('настоящий hadolint', () => {
 					/^"?Error parsing your config file in {2}'\.hadolint\.yaml':$/,
 				),
 			});
-			// Код запуска — 0, сообщение только в stderr: поэтому разбор и смотрит в stderr при коде 0.
+			// The exit code of the launch is 0, the message is only in stderr: that is why the parser reads stderr on code 0.
 			expect(runs.map((r) => ({ argv: r.argv, code: r.code }))).toStrictEqual([
 				{ argv: ['ls-files', '-z'], code: 0 },
 				{ argv: ['--version'], code: 0 },
@@ -509,7 +509,7 @@ describe('настоящий hadolint', () => {
 	);
 
 	test(
-		'HADOLINT_IGNORE и HADOLINT_FORMAT=tty в окружении прогона не действуют',
+		'HADOLINT_IGNORE and HADOLINT_FORMAT=tty in the run environment have no effect',
 		() => {
 			const part = lint(
 				{ Dockerfile: DOCKERFILE },
@@ -521,9 +521,9 @@ describe('настоящий hadolint', () => {
 	);
 
 	test(
-		'конфиг в HOME и XDG_CONFIG_HOME окружения прогона не действует',
+		'a config in HOME and XDG_CONFIG_HOME of the run environment has no effect',
 		() => {
-			// Оба места, где hadolint ищет конфиг пользователя, гасят DL3025; запуск их не видит.
+			// Both places where hadolint looks for a user config silence DL3025; the launch does not see them.
 			const user = mkdtempSync(join(tmpdir(), 'stack-user-'));
 			dirs.push(user);
 			mkdirSync(join(user, 'xdg'));
@@ -539,7 +539,7 @@ describe('настоящий hadolint', () => {
 	);
 
 	test(
-		'имена с дефисом в начале и с пробелом разбираются как пути',
+		'names starting with a hyphen and containing a space are parsed as paths',
 		() => {
 			const part = lint({ '-x.Dockerfile': DOCKERFILE, 'with space.Dockerfile': DOCKERFILE });
 			expect(hits(part, 2)).toStrictEqual([

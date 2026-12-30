@@ -8,32 +8,32 @@ import {
 	syncWorkflow,
 } from './names.ts';
 
-test.each(['stack', 'acme', 'my-canon2'])('COMMAND_NAME: %j — подходит', (name) => {
+test.each(['stack', 'acme', 'my-canon2'])('COMMAND_NAME: %j is valid', (name) => {
 	expect(COMMAND_NAME.test(name)).toBe(true);
 });
 
 test.each(['', '1acme', 'Acme', 'a..b', 'a.lock', 'a_b', '-a', 'a-', 'a--b', 'a b', 'a/b'])(
-	'COMMAND_NAME: %j — не подходит',
+	'COMMAND_NAME: %j is not valid',
 	(name) => {
 		expect(COMMAND_NAME.test(name)).toBe(false);
 	},
 );
 
-describe('имена из команды', () => {
-	test('ветка, скрипт и workflow', () => {
+describe('names from the command', () => {
+	test('branch, script and workflow', () => {
 		expect(syncBranch('acme', '1.2.3')).toBe('acme/v1.2.3');
 		expect(postSyncScript('acme')).toBe('acme:post-sync');
 		expect(syncWorkflow('acme')).toBe('acme-sync.yml');
 	});
 
-	test('версия ветки своей команды', () => {
+	test("the version of a branch of the canon's own command", () => {
 		expect(syncBranchVersion('acme', 'acme/v1.2.3')).toBe('1.2.3');
 		expect(syncBranchVersion('acme', 'acme/v10.20.30')).toBe('10.20.30');
 	});
 
 	test.each([
 		'stack/v1.2.3',
-		// Чужая команда той же длины, что и acme: без сравнения префикса срез дал бы версию.
+		// A foreign command as long as acme: without the prefix comparison the slice would give a version.
 		'beta/v1.2.3',
 		'acme/v1.2',
 		'acme/v1.2.3-rc.1',
@@ -41,7 +41,7 @@ describe('имена из команды', () => {
 		'acme/1.2.3',
 		'acme/v1.2.3/x',
 		'acme/vv1.2.3',
-	])('%j — не ветка sync-PR команды acme', (head) => {
+	])('%j is not a sync-PR branch of the command acme', (head) => {
 		expect(syncBranchVersion('acme', head)).toBeUndefined();
 	});
 });

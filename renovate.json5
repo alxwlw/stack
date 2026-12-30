@@ -1,41 +1,41 @@
-// Renovate самого alxwlw/stack: свои зависимости и пины тулчейна, в корне и в шаблоне репозитория канона. Пресет
-// канона здесь не подключён — он выключает ровно то, что этот репо двигает; пресет automerge подключён, как у
-// потребителей канона. Обновления → merge → тег → publish.
+// Renovate of alxwlw/stack itself: own dependencies and toolchain pins, at the root and in the canon repository template. The
+// canon preset is not included here: it disables exactly what this repo moves; the automerge preset is included, as for
+// canon consumers. Updates → merge → tag → publish.
 {
 	$schema: 'https://docs.renovatebot.com/renovate-schema.json',
 	extends: ['config:recommended', 'github>alxwlw/canon//renovate/automerge.json5#v1'],
-	// Заменяет, а не дополняет ignorePaths из config:recommended.
+	// Replaces, not extends, the ignorePaths of config:recommended.
 	ignorePaths: ['**/node_modules/**'],
-	// pnpm 12 по умолчанию отвергает версии моложе суток (minimumReleaseAge 1440): без этой границы бот
-	// предлагает свежий релиз, и `pnpm install` в CI его PR падает (#54: oxfmt 0.79.0 через 3 ч после публикации).
+	// pnpm 12 by default rejects versions younger than a day (minimumReleaseAge 1440): without this bound the bot
+	// offers a fresh release, and `pnpm install` in the CI of its PR fails (#54: oxfmt 0.79.0 3 h after publication).
 	minimumReleaseAge: '1 day',
-	// minimumReleaseAge ставит на ветку статус renovate/stability-days; под прежним PAT без права на commit statuses
-	// это давало 403, и Renovate бросал весь прогон («Repository has changed during renovation»).
-	// Отбор версий по возрасту от статуса не зависит (internalChecksFilter strict по умолчанию).
+	// minimumReleaseAge puts the renovate/stability-days status on the branch; under the former PAT without commit statuses
+	// permission it gave 403, and Renovate dropped the whole run ("Repository has changed during renovation").
+	// Version selection by age does not depend on the status (internalChecksFilter is strict by default).
 	statusCheckNames: { minimumReleaseAge: null },
-	// Уязвимости из osv.dev: пресет канона, который их включает, здесь не подключён.
+	// Vulnerabilities from osv.dev: the canon preset that turns them on is not included here.
 	osvVulnerabilityAlerts: true,
 	proto: {
-		// Дополняет '**/.prototools' по умолчанию: у файлов шаблона репозитория канона (packages/engine/template) имена без
-		// точки.
+		// Extends the default '**/.prototools': the files of the canon repository template (packages/engine/template) are named without
+		// the dot.
 		managerFilePatterns: [
 			'/^packages/engine/template/common/_prototools$/',
 			'/^packages/engine/template/common/packages/canon/canon/files/prototools$/',
 		],
 	},
 	'github-actions': {
-		// Дополняет '.github/workflows' по умолчанию: в шаблоне каталог назван с подчёркиванием. В группу toolchain pins эти
-		// файлы не входят: версию action они поднимают одной веткой с .github/workflows, где группы нет, а тест держит их
-		// равными.
+		// Extends the default '.github/workflows': in the template the directory is named with an underscore. These files do not go into
+		// the toolchain pins group: they bump an action version in one branch with .github/workflows, where there is no group, and a test
+		// keeps them equal.
 		managerFilePatterns: ['/^packages/engine/template/[^/]+/_github/workflows/[^/]+\\.yml$/'],
 	},
 	customManagers: [
-		// Пины инструментов группы guardrails. Менеджер proto их не видит: инструменты из [plugins] он пропускает
-		// как unsupported-datasource (документация менеджера, «Limitations»). Значение — только с цифры: строки
-		// [plugins] с file:// в то же имя не попадают.
+		// Pins of the guardrails group tools. The proto manager does not see them: it skips tools from [plugins]
+		// as unsupported-datasource (manager documentation, "Limitations"). The value starts with a digit only: the
+		// [plugins] lines with file:// under the same name do not match.
 		{
 			customType: 'regex',
-			description: 'Пин actionlint в .prototools: релизы rhysd/actionlint на GitHub',
+			description: 'actionlint pin in .prototools: releases of rhysd/actionlint on GitHub',
 			managerFilePatterns: ['/^\\.prototools$/'],
 			matchStrings: ['(?:^|\\n)actionlint\\s*=\\s*"(?<currentValue>\\d[^"]*)"'],
 			depNameTemplate: 'actionlint',
@@ -45,7 +45,7 @@
 		},
 		{
 			customType: 'regex',
-			description: 'Пин shellcheck в .prototools: релизы koalaman/shellcheck на GitHub',
+			description: 'shellcheck pin in .prototools: releases of koalaman/shellcheck on GitHub',
 			managerFilePatterns: ['/^\\.prototools$/'],
 			matchStrings: ['(?:^|\\n)shellcheck\\s*=\\s*"(?<currentValue>\\d[^"]*)"'],
 			depNameTemplate: 'shellcheck',
@@ -55,7 +55,7 @@
 		},
 		{
 			customType: 'regex',
-			description: 'Пин gitleaks в .prototools: релизы gitleaks/gitleaks на GitHub',
+			description: 'gitleaks pin in .prototools: releases of gitleaks/gitleaks on GitHub',
 			managerFilePatterns: ['/^\\.prototools$/'],
 			matchStrings: ['(?:^|\\n)gitleaks\\s*=\\s*"(?<currentValue>\\d[^"]*)"'],
 			depNameTemplate: 'gitleaks',
@@ -65,7 +65,7 @@
 		},
 		{
 			customType: 'regex',
-			description: 'Пин hadolint в .prototools: релизы hadolint/hadolint на GitHub',
+			description: 'hadolint pin in .prototools: releases of hadolint/hadolint on GitHub',
 			managerFilePatterns: ['/^\\.prototools$/'],
 			matchStrings: ['(?:^|\\n)hadolint\\s*=\\s*"(?<currentValue>\\d[^"]*)"'],
 			depNameTemplate: 'hadolint',
@@ -75,7 +75,7 @@
 		},
 		{
 			customType: 'regex',
-			description: 'Версия yamllint: константа YAMLLINT_VERSION, релизы на PyPI',
+			description: 'yamllint version: the YAMLLINT_VERSION constant, releases on PyPI',
 			managerFilePatterns: ['/^packages/engine/src/guardrails-yamllint\\.ts$/'],
 			matchStrings: ["YAMLLINT_VERSION = '(?<currentValue>[^']+)'"],
 			depNameTemplate: 'yamllint',
@@ -83,7 +83,7 @@
 		},
 		{
 			customType: 'regex',
-			description: 'Версия pyyaml для yamllint: константа PYYAML_VERSION, релизы на PyPI',
+			description: 'pyyaml version for yamllint: the PYYAML_VERSION constant, releases on PyPI',
 			managerFilePatterns: ['/^packages/engine/src/guardrails-yamllint\\.ts$/'],
 			matchStrings: ["PYYAML_VERSION = '(?<currentValue>[^']+)'"],
 			depNameTemplate: 'pyyaml',
@@ -91,7 +91,7 @@
 		},
 		{
 			customType: 'regex',
-			description: 'Версия pathspec для yamllint: константа PATHSPEC_VERSION, релизы на PyPI',
+			description: 'pathspec version for yamllint: the PATHSPEC_VERSION constant, releases on PyPI',
 			managerFilePatterns: ['/^packages/engine/src/guardrails-yamllint\\.ts$/'],
 			matchStrings: ["PATHSPEC_VERSION = '(?<currentValue>[^']+)'"],
 			depNameTemplate: 'pathspec',
@@ -100,12 +100,12 @@
 	],
 	packageRules: [
 		{
-			description: 'Ночные 7.1.0-dev.* по семверу старше беты и rc: бот предложил бы их вместо релиза',
+			description: 'Nightly 7.1.0-dev.* are above beta and rc by semver: the bot would offer them instead of a release',
 			matchPackageNames: ['typescript'],
 			allowedVersions: '!/-dev\\./',
 		},
 		{
-			description: 'Свои пакеты и ссылки на себя и на канон: версии пакетов ставит релиз (packages/engine/src/release.ts), v1 двигают релизы этого репозитория и канона',
+			description: 'Own packages and references to itself and the canon: package versions are set by the release (packages/engine/src/release.ts), v1 is moved by releases of this repository and the canon',
 			matchPackageNames: [
 				'@alxwlw/stack-engine',
 				'@alxwlw/repo-rules',
@@ -115,7 +115,7 @@
 			enabled: false,
 		},
 		{
-			description: 'Одна группа на класс обновления: minor/patch и major идут отдельными ветками, каждая сдвигает зависимость сразу в корне и в шаблоне репозитория канона — tests/template.test.ts держит их равными',
+			description: 'One group per update class: minor/patch and major go in separate branches, each moves the dependency at once in the root and in the canon repository template; tests/template.test.ts keeps them equal',
 			groupName: 'toolchain pins',
 			matchFileNames: [
 				'.prototools',
@@ -129,7 +129,7 @@
 			],
 		},
 		{
-			description: 'Мажор Renovate во входе renovate-version: ghcr.io не отдаёт время релиза, и при minimumReleaseAge обновление навсегда ждало бы его без PR',
+			description: 'Renovate major in the renovate-version input: ghcr.io gives no release time, and with minimumReleaseAge the update would wait for it forever without a PR',
 			matchPackageNames: ['ghcr.io/renovatebot/renovate'],
 			minimumReleaseAgeBehaviour: 'timestamp-optional',
 		},

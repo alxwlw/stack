@@ -26,8 +26,8 @@ import {
 
 afterAll(cleanMade);
 
-describe('walkGuardrails: общее', () => {
-	test('git ls-files не удался — весь исход недоступен, один вызов', () => {
+describe('walkGuardrails: general', () => {
+	test('git ls-files failed: the whole outcome is unavailable, one call', () => {
 		walk(
 			{
 				files: { 'a.alpha': 'x' },
@@ -41,7 +41,7 @@ describe('walkGuardrails: общее', () => {
 		);
 	});
 
-	test('файлов нет — все части и шаги skipped (no files), вызов один', () => {
+	test('no files: all parts and steps are skipped (no files), one call', () => {
 		const follow = { label: 'step', run: () => ({ skipped: 'ran' }) };
 		walk(
 			{
@@ -62,7 +62,7 @@ describe('walkGuardrails: общее', () => {
 		);
 	});
 
-	test('набор пуст — бинарник не ищется', () => {
+	test('an empty set: the binary is not looked up', () => {
 		walk(
 			{
 				files: { 'a.alpha': 'x' },
@@ -85,7 +85,7 @@ describe('walkGuardrails: общее', () => {
 		);
 	});
 
-	test('относительный корень приводится к абсолютному', () => {
+	test('a relative root is resolved to an absolute one', () => {
 		let seen = '';
 		const follow = {
 			label: 'step',
@@ -114,7 +114,7 @@ describe('walkGuardrails: общее', () => {
 	});
 });
 
-describe('walkGuardrails: поиск бинарников и спутник', () => {
+describe('walkGuardrails: binary lookup and companion', () => {
 	const alpha = (seen: (string | undefined)[] = []): GuardrailToolModule<string> =>
 		fakeTool('alpha', {
 			companion: 'beta',
@@ -124,7 +124,7 @@ describe('walkGuardrails: поиск бинарников и спутник', ()
 			},
 		});
 
-	test('каждый бинарник ищется один раз', () => {
+	test('every binary is looked up once', () => {
 		walk(
 			{
 				files: { 'a.alpha': 'x', 'b.beta': 'y' },
@@ -146,7 +146,7 @@ describe('walkGuardrails: поиск бинарников и спутник', ()
 		);
 	});
 
-	test('спутник недоступен — часть beta unavailable даже при пустом своём наборе', () => {
+	test('companion unavailable: part beta is unavailable even with its own set empty', () => {
 		const seen: (string | undefined)[] = [];
 		walk(
 			{
@@ -165,7 +165,7 @@ describe('walkGuardrails: поиск бинарников и спутник', ()
 		);
 	});
 
-	test('спутник нужен только зависимому — свой набор пуст, запуска нет', () => {
+	test('the companion is needed only by its dependant: own set empty, no launch', () => {
 		walk(
 			{
 				files: { 'a.alpha': 'x' },
@@ -184,7 +184,7 @@ describe('walkGuardrails: поиск бинарников и спутник', ()
 		);
 	});
 
-	test('спутника нет в списке — Error до первого вызова порта', () => {
+	test('a companion missing from the list is an Error before the first port call', () => {
 		const fake = fakeGuardrailRunner({});
 		expect(() =>
 			walkGuardrails([fakeTool('alpha', { companion: 'ghost' })], {
@@ -197,7 +197,7 @@ describe('walkGuardrails: поиск бинарников и спутник', ()
 		expect(fake.calls).toStrictEqual([]);
 	});
 
-	test('условие не выполнено — бинарник не ищется', () => {
+	test('condition not met: the binary is not looked up', () => {
 		walk(
 			{
 				files: { 'a.alpha': 'x' },
@@ -212,7 +212,7 @@ describe('walkGuardrails: поиск бинарников и спутник', ()
 		);
 	});
 
-	test('версия: из разбора, иначе reportedVersion, иначе найденная', () => {
+	test('version: from the parse, else reportedVersion, else the found one', () => {
 		const reported = fakeTool('beta');
 		walk(
 			{
@@ -244,7 +244,7 @@ describe('walkGuardrails: поиск бинарников и спутник', ()
 		);
 	});
 
-	test('раннер: без поиска и пробы', () => {
+	test('runner: no lookup and no probe', () => {
 		const runner = fakeTool('run', {
 			binary: { command: () => '/runner/bin' },
 			parse: () => ({ version: '7.0.0', violations: [] }),
@@ -264,7 +264,7 @@ describe('walkGuardrails: поиск бинарников и спутник', ()
 		);
 	});
 
-	test('раннер, чей разбор не назвал версию — Error', () => {
+	test('a runner whose parse named no version is an Error', () => {
 		const runner = fakeTool('run', { binary: { command: () => '/runner/bin' } });
 		expect(() =>
 			walk(
@@ -275,8 +275,8 @@ describe('walkGuardrails: поиск бинарников и спутник', ()
 	});
 });
 
-describe('walkGuardrails: окружение', () => {
-	test('поправки всех записей у каждого запуска; окружение порта не меняется', () => {
+describe('walkGuardrails: environment', () => {
+	test('the adjustments of all entries apply to every launch; the port environment does not change', () => {
 		const original = { PATH: '/p', ALPHA_X: '1', KEEP: 'k' };
 		const frozen = Object.freeze({ ...original });
 		const dir = repoDir({ 'a.alpha': 'x', 'b.beta': 'y' });
@@ -320,7 +320,7 @@ describe('walkGuardrails: окружение', () => {
 		});
 	});
 
-	test('launchEnvironment: поправки в порядке списка, вход не меняется', () => {
+	test('launchEnvironment: adjustments in list order, the input does not change', () => {
 		const input = Object.freeze({ A: '1' });
 		const out = launchEnvironment(
 			[
@@ -334,7 +334,7 @@ describe('walkGuardrails: окружение', () => {
 		expect(input).toStrictEqual({ A: '1' });
 	});
 
-	test('<NAME>_BIN — из окружения прогона до поправок', () => {
+	test('<NAME>_BIN comes from the run environment before adjustments', () => {
 		walk(
 			{
 				files: { 'a.alpha': 'x' },
@@ -360,8 +360,8 @@ describe('walkGuardrails: окружение', () => {
 	});
 });
 
-describe('walkGuardrails: шаги', () => {
-	test('шаг прочитан: bin найденный, launch в cwd записи, launchAtRoot в корне', () => {
+describe('walkGuardrails: steps', () => {
+	test('a step is read: bin is the found one, launch in the entry cwd, launchAtRoot in the root', () => {
 		let input: Parameters<NonNullable<GuardrailToolModule['follow']>['run']>[0] | undefined;
 		const follow = {
 			label: 'commits',
@@ -394,7 +394,7 @@ describe('walkGuardrails: шаги', () => {
 		);
 	});
 
-	test('шаг при пустом наборе — skipped (no files)', () => {
+	test('a step on an empty set is skipped (no files)', () => {
 		let called = 0;
 		const follow = {
 			label: 'step',
@@ -418,7 +418,7 @@ describe('walkGuardrails: шаги', () => {
 
 	const reasons: [string, () => Setup][] = [
 		[
-			'нет пина',
+			'no pin',
 			() => ({
 				files: { 'a.alpha': 'x' },
 				tools: [fakeTool('alpha', { follow: stepNever() })],
@@ -426,7 +426,7 @@ describe('walkGuardrails: шаги', () => {
 			}),
 		],
 		[
-			'разбор отдал unavailable',
+			'the parse returned unavailable',
 			() => ({
 				files: { 'a.alpha': 'x' },
 				tools: [
@@ -439,7 +439,7 @@ describe('walkGuardrails: шаги', () => {
 			}),
 		],
 		[
-			'сбой копии',
+			'copy failure',
 			() => ({
 				files: { 'a.alpha': 'x' },
 				tools: [fakeTool('alpha', { place: 'copy', follow: stepNever() })],
@@ -452,12 +452,12 @@ describe('walkGuardrails: шаги', () => {
 		return {
 			label: 'step',
 			run: () => {
-				throw new Error('follow.run не должен быть вызван');
+				throw new Error('follow.run must not be called');
 			},
 		};
 	}
 
-	test.each(reasons)('шаг при недоступной первой части: %s', (_name, make) => {
+	test.each(reasons)('step when the first part is unavailable: %s', (_name, make) => {
 		walk(make(), ({ out }) => {
 			expect(parts(out).steps).toStrictEqual([
 				{ label: 'step', part: { skipped: 'alpha unavailable' } },
@@ -465,7 +465,7 @@ describe('walkGuardrails: шаги', () => {
 		});
 	});
 
-	test('запись нужна только как спутник: её часть и шаг — skipped (no files), шаг не запускается', () => {
+	test('an entry needed only as a companion: its part and step are skipped (no files), the step does not run', () => {
 		walk(
 			{
 				files: { 'a.alpha': 'x' },
@@ -482,7 +482,7 @@ describe('walkGuardrails: шаги', () => {
 		);
 	});
 
-	test('шаг при недоступной первой части: сбой HOME', () => {
+	test('step when the first part is unavailable: HOME failure', () => {
 		const dir = repoDir({ 'a.alpha': 'x', 'b.beta': 'y' });
 		made.push(dir);
 		withTmpRoot((tmp) => {
@@ -516,7 +516,7 @@ describe('walkGuardrails: шаги', () => {
 		});
 	});
 
-	test('шаги после всех инструментов, в порядке списка', () => {
+	test('steps come after all tools, in list order', () => {
 		const log: string[] = [];
 		const step = (n: string) => ({
 			label: `step-${n}`,
@@ -552,8 +552,8 @@ describe('walkGuardrails: шаги', () => {
 	});
 });
 
-describe('walkGuardrails: причины в путях репозитория', () => {
-	test('разбор и шаг place copy теряют путь копии, place root — не тронут', () => {
+describe('walkGuardrails: reasons in repository paths', () => {
+	test('parse and step of place copy lose the copy path, place root is untouched', () => {
 		let copyDir = '';
 		let stepDir = '';
 		const follow = {

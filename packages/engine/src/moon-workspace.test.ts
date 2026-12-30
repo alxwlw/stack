@@ -16,9 +16,9 @@ const MESSAGE = `vcs.defaultBranch is not set — moon falls back to "master", a
 const REPORT = `vcs is not a map — set vcs.defaultBranch (main, the branch the canon's stack workflow runs on) by hand`;
 const LIVE = `$schema: 'https://moonrepo.dev/schemas/workspace.json'
 
-# Проекты репозитория.
+# The projects of the repository — é.
 projects:
-  app: 'apps/app' # главное приложение
+  app: 'apps/app' # the main application
 
 vcs:
   client: 'git'
@@ -31,12 +31,12 @@ const run = (yaml: string | Error | null, exceptions: { file: string; reason: st
 	);
 const rows = (yaml: string | Error | null) => run(yaml).map((f) => [f.code, f.target, f.message]);
 
-test('vcs.defaultBranch задан (main, trunk) — находок нет', () => {
+test('vcs.defaultBranch set (main, trunk) gives no findings', () => {
 	expect(run("vcs:\n  defaultBranch: 'main'\n")).toStrictEqual([]);
 	expect(run('vcs:\n  client: git\n  defaultBranch: trunk\n')).toStrictEqual([]);
 });
 
-test('нет vcs — drift с адресом, текстом, fix и правкой yaml-set', () => {
+test('no vcs: drift with target, message, fix and a yaml-set edit', () => {
 	const drifts = plan(testRepo(canon, { [FILE]: "projects:\n  app: 'apps/app'\n" }), canon);
 	expect(drifts).toStrictEqual([
 		{
@@ -55,7 +55,7 @@ test('нет vcs — drift с адресом, текстом, fix и правк�
 	]);
 });
 
-test("vcs без defaultBranch, defaultBranch '' и defaultBranch 7 — drift", () => {
+test("vcs without defaultBranch, defaultBranch '' and defaultBranch 7 are drift", () => {
 	const fixes = (yaml: string) => plan(testRepo(canon, { [FILE]: yaml }), canon).map((d) => d.fix);
 	expect(fixes("vcs:\n  client: 'git'\n")).toStrictEqual([`${FILE} vcs.defaultBranch: — → main`]);
 	expect(fixes("vcs:\n  defaultBranch: ''\n")).toStrictEqual([
@@ -66,13 +66,13 @@ test("vcs без defaultBranch, defaultBranch '' и defaultBranch 7 — drift", 
 	]);
 });
 
-test('пустой файл — drift', () => {
+test('an empty file is drift', () => {
 	expect(rows('')).toStrictEqual([
 		['moon-default-branch', '.moon/workspace.yml:vcs.defaultBranch', MESSAGE],
 	]);
 });
 
-test('vcs без значения и vcs: git — отчёт без правки, plan пуст', () => {
+test('vcs without a value and vcs: git give a report without an edit, the plan is empty', () => {
 	for (const yaml of ['vcs:\n', 'vcs: git\n']) {
 		const repo = testRepo(canon, { [FILE]: yaml });
 		const found = check(repo, canon, []);
@@ -84,14 +84,14 @@ test('vcs без значения и vcs: git — отчёт без правки
 	}
 });
 
-test('файла нет — находок нет; sync файл не создаёт', () => {
+test('no file: no findings; sync does not create the file', () => {
 	expect(check(testRepo(canon, {}), canon, [])).toStrictEqual([]);
 	const dir = repoDir({ 'package.json': PKG });
 	syncRepo(dir, canon, []);
 	expect(fs.existsSync(join(dir, FILE))).toBe(false);
 });
 
-test('ошибка YAML, сбой чтения и список на верхнем уровне — ровно одна unreadable-file, sync файл не пишет', () => {
+test('a YAML error, a read failure and a top-level list give exactly one unreadable-file, sync writes no file', () => {
 	expect(rows('vcs: [\n')).toHaveLength(1);
 	expect(rows('vcs: [\n')[0]?.slice(0, 2)).toStrictEqual(['unreadable-file', FILE]);
 	expect(rows(ioError('EACCES', 'denied'))).toStrictEqual([
@@ -105,18 +105,18 @@ test('ошибка YAML, сбой чтения и список на верхне
 	expect(fs.readFileSync(join(dir, FILE), 'utf8')).toBe('- a\n');
 });
 
-test('sync на живом воркспейсе дописывает одну строку; второй sync без правок; check чист', () => {
+test('sync on a live workspace adds one line; a second sync edits nothing; check is clean', () => {
 	const dir = repoDir({ 'package.json': PKG, [FILE]: LIVE });
 	expect(syncRepo(dir, canon, []).applied).toHaveLength(1);
 	expect(fs.readFileSync(join(dir, FILE), 'utf8')).toBe(`${LIVE}  defaultBranch: main\n`);
 	expect(syncRepo(dir, canon, []).applied).toHaveLength(0);
-	// renovate-preset краснеет у любого репо без конфига Renovate — к этому правилу не относится.
+	// renovate-preset goes red for any repo without a Renovate config and is unrelated to this rule.
 	const after = check(loadRepo(dir, canon), canon, []).filter((f) => f.code !== 'renovate-preset');
 	expect(after).toStrictEqual([]);
 });
 
-test('исключение по файлу держит drift и отчёт; sync файл не трогает', () => {
-	const reason = 'ветка по умолчанию задаётся иначе';
+test('an exception on the file holds the drift and the report; sync does not touch the file', () => {
+	const reason = 'the default branch is set differently';
 	const exceptions = [{ file: FILE, reason }];
 	for (const yaml of ["projects:\n  app: 'apps/app'\n", 'vcs: git\n']) {
 		expect(run(yaml, exceptions).map((f) => [f.code, f.suppressedBy?.reason])).toStrictEqual([
@@ -128,17 +128,17 @@ test('исключение по файлу держит drift и отчёт; syn
 	}
 });
 
-test('исключение без находки — stale-exception', () => {
-	const found = run('vcs:\n  defaultBranch: main\n', [{ file: FILE, reason: 'не нужно' }]);
+test('an exception without a finding is stale-exception', () => {
+	const found = run('vcs:\n  defaultBranch: main\n', [{ file: FILE, reason: 'not needed' }]);
 	expect(found.map((f) => [f.code, f.target])).toStrictEqual([['stale-exception', FILE]]);
 });
 
-test('loadRepo с диска читает MOON_WORKSPACE', () => {
+test('loadRepo from disk reads MOON_WORKSPACE', () => {
 	const dir = repoDir({ [FILE]: 'vcs:\n  defaultBranch: main\n' });
 	expect(loadRepo(dir, canon).moonWorkspace).toStrictEqual({ vcs: { defaultBranch: 'main' } });
 });
 
-test('явный null на верхнем уровне (~, null) — одна unreadable-file, sync файл не пишет; комментарий и пробелы — пустой файл', () => {
+test('an explicit top-level null (~, null) gives one unreadable-file, sync writes no file; a comment and spaces make an empty file', () => {
 	for (const yaml of ['~\n', 'null\n']) {
 		expect(rows(yaml)).toStrictEqual([
 			['unreadable-file', FILE, `${FILE} does not parse: top level is not a map`],
@@ -147,14 +147,14 @@ test('явный null на верхнем уровне (~, null) — одна un
 		expect(syncRepo(dir, canon, []).applied).toStrictEqual([]);
 		expect(fs.readFileSync(join(dir, FILE), 'utf8')).toBe(yaml);
 	}
-	for (const yaml of ['# только комментарий\n', '  \n']) {
+	for (const yaml of ['# only a comment\n', '  \n']) {
 		expect(rows(yaml)).toStrictEqual([
 			['moon-default-branch', '.moon/workspace.yml:vcs.defaultBranch', MESSAGE],
 		]);
 	}
 });
 
-test('.moon/workspace.yaml — тот же конфиг: находка с его путём, sync пишет в него', () => {
+test('.moon/workspace.yaml is the same config: the finding has its path, sync writes to it', () => {
 	const YAML = '.moon/workspace.yaml';
 	const yaml = "projects:\n  app: 'apps/app'\n";
 	const dir = repoDir({ 'package.json': PKG, [YAML]: yaml });
@@ -168,7 +168,7 @@ test('.moon/workspace.yaml — тот же конфиг: находка с ег�
 	expect(fs.existsSync(join(dir, FILE))).toBe(false);
 });
 
-test('оба файла — читается и правится только .yml', () => {
+test('both files: only .yml is read and edited', () => {
 	const dir = repoDir({
 		'package.json': PKG,
 		[FILE]: 'projects: {}\n',
@@ -181,7 +181,7 @@ test('оба файла — читается и правится только .y
 	expect(fs.readFileSync(join(dir, '.moon/workspace.yaml'), 'utf8')).toBe('projects: {}\n');
 });
 
-test('исключение на пути .yaml держит находку; на .yml — нет (stale)', () => {
+test('an exception on the .yaml path holds the finding; on .yml it does not (stale)', () => {
 	const files = { '.moon/workspace.yaml': 'projects: {}\n' };
 	const hold = (file: string) =>
 		check(testRepo(canon, files), canon, [{ file, reason: 'r' }]).map((f) => [
@@ -192,13 +192,13 @@ test('исключение на пути .yaml держит находку; на
 	expect(hold(FILE).map((r) => r[0])).toStrictEqual(['moon-default-branch', 'stale-exception']);
 });
 
-// Чужой канон: ветка и пояснение идут из параметров правила, не из литералов движка.
+// A foreign canon: the branch and explanation come from the rule parameters, not from engine literals.
 const acme = testCanon({ settings: ACME_SETTINGS });
 const TRUNK_MESSAGE = `vcs.defaultBranch is not set — moon falls back to "master", and CI on a push to trunk dies with "ambiguous argument 'master'"`;
 const TRUNK_REPORT =
 	'vcs is not a map — set vcs.defaultBranch (trunk, the branch acme CI runs on) by hand';
 
-test('чужой канон: план называет его ветку в тексте, fix и правке', () => {
+test('a foreign canon: the plan names its branch in the message, fix and edit', () => {
 	const drifts = plan(testRepo(acme, { [FILE]: "projects:\n  app: 'apps/app'\n" }), acme);
 	expect(drifts.filter((d) => d.code === 'moon-default-branch')).toStrictEqual([
 		{
@@ -217,7 +217,7 @@ test('чужой канон: план называет его ветку в те
 	]);
 });
 
-test('чужой канон: checkRepo и syncRepo идут через таблицу правил — ветка и пояснение из параметров', () => {
+test('a foreign canon: checkRepo and syncRepo go through the rule table, branch and explanation from parameters', () => {
 	const noVcs = repoDir({ 'package.json': PKG, [FILE]: "projects:\n  app: 'apps/app'\n" });
 	const found = checkRepo(noVcs, acme, []).findings.filter((f) => f.code === 'moon-default-branch');
 	expect(found.map((f) => f.message)).toStrictEqual([TRUNK_MESSAGE]);

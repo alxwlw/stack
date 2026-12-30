@@ -1,5 +1,5 @@
-// `stack-engine rollout`: пакет канона и имя workflow, аргументы и коды выхода функцией runAuthor на временных
-// деревьях и процессом через вход; GitHub — фейковый порт или подменённый fetch.
+// `stack-engine rollout`: the canon package and the workflow name, arguments and exit codes through runAuthor on temporary
+// trees and as a process through the entry; GitHub is a fake port or a replaced fetch.
 import { generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,7 +21,7 @@ import {
 const NO_CANON = 'no canon package: packages/*/canon/settings.json not found';
 const settings = (command: string) => JSON.stringify({ command });
 
-// Репозиторий канона: rollout читает из пакета канона только команду. Убирать не нужно: корень прогона.
+// A canon repository: rollout reads only the command from the canon package. No cleanup needed: it is under the temp root of the test run.
 function canonRepo(files: Record<string, string>): string {
 	const root = mkdtempSync(join(tmpdir(), 'stack-rollout-repo-'));
 	for (const [path, content] of Object.entries(files)) {
@@ -57,12 +57,12 @@ const ONE = (workflow: string): WorldInstallation[] => [
 	{ id: 1, repos: [{ fullName: 'acme/app', workflow }] },
 ];
 
-describe('имя workflow — из команды канона', () => {
+describe('the workflow name comes from the canon command', () => {
 	test.each([
 		['acme', 'stack-sync.yml'],
 		['stack', 'acme-sync.yml'],
 	])(
-		'канон с командой %s, в репозитории только %s — не потребитель, спрошен свой файл',
+		'a canon with the command %s, the repository has only %s: not a consumer, its own file is asked',
 		async (command, has) => {
 			const h = harness(ONE(has));
 			const r = await rollout(h, { VERSION: '1.2.0', ...SECRETS }, [], repoOf(command));
@@ -75,14 +75,14 @@ describe('имя workflow — из команды канона', () => {
 		},
 	);
 
-	test('репозиторий со своим файлом: спрошен и вызван <команда>-sync.yml, код 0', async () => {
+	test('a repository with its own file: <command>-sync.yml is asked and dispatched, code 0', async () => {
 		const h = harness(ONE('acme-sync.yml'));
 		const r = await rollout(h, { VERSION: '1.2.0', ...SECRETS }, [], repoOf('acme'));
 		expect(r.code).toBe(0);
 		expect(h.workflows).toStrictEqual(['asked:acme-sync.yml', 'dispatched:acme-sync.yml']);
 	});
 
-	test('--list спрашивает тот же файл', async () => {
+	test('--list asks for the same file', async () => {
 		const h = harness(ONE('acme-sync.yml'));
 		const r = await rollout(h, SECRETS, ['--list'], repoOf('acme'));
 		expect(r).toStrictEqual({
@@ -94,25 +94,25 @@ describe('имя workflow — из команды канона', () => {
 	});
 });
 
-describe('отказ до первого запроса к GitHub', () => {
+describe('a refusal before the first request to GitHub', () => {
 	test.each<[string, Record<string, string>, string | RegExp]>([
-		['нет пакета канона', { 'packages/a/package.json': '{}' }, NO_CANON],
-		['нет packages/', {}, NO_CANON],
+		['no canon package', { 'packages/a/package.json': '{}' }, NO_CANON],
+		['no packages/', {}, NO_CANON],
 		[
-			'два канона',
+			'two canons',
 			{
 				'packages/a/canon/settings.json': settings('acme'),
 				'packages/b/canon/settings.json': settings('acme'),
 			},
 			'two canon packages: packages/a, packages/b',
 		],
-		['settings.json не JSON', { 'packages/a/canon/settings.json': '{' }, /JSON/],
+		['settings.json is not JSON', { 'packages/a/canon/settings.json': '{' }, /JSON/],
 		[
-			'command не проходит COMMAND_NAME',
+			'command does not pass COMMAND_NAME',
 			{ 'packages/a/canon/settings.json': settings('Acme_1') },
 			'packages/a/canon/settings.json: "command" is not a command name',
 		],
-	])('%s — код 1, и с --list тоже', async (_name, files, message) => {
+	])('%s gives code 1, with --list too', async (_name, files, message) => {
 		for (const argv of [[], ['--list']]) {
 			const h = harness();
 			const r = await rollout(h, { VERSION: '1.2.0', ...SECRETS }, argv, canonRepo(files));
@@ -126,7 +126,7 @@ describe('отказ до первого запроса к GitHub', () => {
 		}
 	});
 
-	test.each(['main', '', 'v1', undefined])('VERSION = %p — код 1', async (version) => {
+	test.each(['main', '', 'v1', undefined])('VERSION = %p gives code 1', async (version) => {
 		const h = harness();
 		const r = await rollout(h, { VERSION: version, ...SECRETS });
 		expect(r).toStrictEqual({
@@ -142,14 +142,14 @@ describe('отказ до первого запроса к GitHub', () => {
 		[['extra'], 'unexpected argument "extra". See stack-engine rollout --help'],
 		[['--list', 'extra'], 'unexpected argument "extra". See stack-engine rollout --help'],
 		[['list'], 'unexpected argument "list". See stack-engine rollout --help'],
-	])('%j — неизвестный аргумент, код 2', async (argv, message) => {
+	])('%j is an unknown argument, code 2', async (argv, message) => {
 		const h = harness();
 		const r = await rollout(h, { VERSION: '1.2.3', ...SECRETS }, argv);
 		expect(r).toStrictEqual({ code: 2, out: [], err: [message] });
 		expect(h.calls).toStrictEqual([]);
 	});
 
-	test('--list при GITHUB_ACTIONS — отказ, код 1', async () => {
+	test('--list with GITHUB_ACTIONS is refused, code 1', async () => {
 		const h = harness();
 		const r = await rollout(h, { ...SECRETS, GITHUB_ACTIONS: 'true' }, ['--list']);
 		expect(r).toStrictEqual({
@@ -161,14 +161,14 @@ describe('отказ до первого запроса к GitHub', () => {
 	});
 });
 
-test.each(['1.2.0', 'v1.2.0'])('VERSION = %s — рассылается 1.2.0', async (version) => {
+test.each(['1.2.0', 'v1.2.0'])('VERSION = %s rolls out 1.2.0', async (version) => {
 	const h = harness();
 	expect((await rollout(h, { VERSION: version, ...SECRETS })).code).toBe(0);
 	expect(h.dispatched.map((d) => d.version)).toStrictEqual(['1.2.0', '1.2.0']);
 });
 
-test('--list — список, без аргументов — рассылка', async () => {
-	// Повторённый --list — тот же список: ничего не рассылается.
+test('--list is a list, no arguments is a rollout', async () => {
+	// A repeated --list is the same list: nothing is rolled out.
 	for (const argv of [['--list'], ['--list', '--list']]) {
 		const list = harness();
 		expect(await rollout(list, SECRETS, argv)).toStrictEqual({
@@ -189,7 +189,7 @@ test('--list — список, без аргументов — рассылка'
 	expect(sent.dispatched.map((d) => d.consumer.repo)).toEqual(['acme/app', 'other-org/app']);
 });
 
-test('код 1, когда --list нашёл сбой обхода или ни одного потребителя', async () => {
+test('code 1 when --list found a discovery failure or not a single consumer', async () => {
 	const failing = harness(WORLD, {
 		getInstallationToken: async (id) => {
 			if (id === 2) throw new Error('boom');
@@ -205,9 +205,9 @@ test('код 1, когда --list нашёл сбой обхода или ни �
 	expect(empty.out).toEqual(['installations: 0, consumers: 0, failed: 0']);
 });
 
-// Боевая сборка порта и вывода — только в процессе входа: гоняем `stack-engine rollout` из репозитория канона
-// подпроцессом с `--preload`, который подменяет `fetch`. Env собран явно: секреты и
-// GITHUB_STEP_SUMMARY раннера не протекают. Режим фейка — `FAKE_MODE`.
+// The production assembly of the port and the output lives only in the entry process: we run `stack-engine rollout` from a canon
+// repository as a subprocess with `--preload`, which replaces `fetch`. Env is built explicitly: the runner's secrets and
+// GITHUB_STEP_SUMMARY do not leak in. The mode of the fake is `FAKE_MODE`.
 const FAKE_FETCH = `globalThis.fetch = (async (input: string | URL | Request) => {
 	const url = String(input);
 	const mode = process.env.FAKE_MODE;
@@ -246,7 +246,7 @@ function runScript(env: Record<string, string>, args: string[] = []) {
 		try {
 			written = readFileSync(summary, 'utf8');
 		} catch {
-			// summary не создан — рассылка не дошла до печати счётчиков.
+			// the summary was not created: the rollout did not reach printing the counters.
 		}
 		return {
 			stdout: res.stdout.toString(),
@@ -268,7 +268,7 @@ function keys(): Record<string, string> {
 	};
 }
 
-test('stack-engine rollout процессом: боевая сборка — счётчики в stdout и summary, код 0', () => {
+test('stack-engine rollout as a process: production assembly, the counters in stdout and summary, code 0', () => {
 	const res = runScript({ ...keys(), FAKE_MODE: 'ok' });
 	const line = 'installations: 1, consumers: 1, dispatched: 1, failed: 0';
 	expect(res.stdout).toContain(line);
@@ -276,33 +276,33 @@ test('stack-engine rollout процессом: боевая сборка — с�
 	expect(res.exitCode).toBe(0);
 });
 
-test('stack-engine rollout процессом: dispatch отвечает 422 — код 1, счётчики напечатаны, имени репозитория нет ни в stdout, ни в stderr', () => {
+test('stack-engine rollout as a process: dispatch answers 422: code 1, the counters are printed, the repository name is in neither stdout nor stderr', () => {
 	const res = runScript({ ...keys(), FAKE_MODE: 'dispatch422' });
 	expect(res.stdout).toContain('installations: 1, consumers: 1, dispatched: 0, failed: 1');
 	expect(res.exitCode).toBe(1);
 	expect(res.stdout + res.stderr).not.toContain('secret-internal-name');
 });
 
-test('stack-engine rollout процессом: потребителей нет — consumers: 0 и код 1', () => {
+test('stack-engine rollout as a process: no consumers give consumers: 0 and code 1', () => {
 	const res = runScript({ ...keys(), FAKE_MODE: 'none' });
 	expect(res.stdout).toContain('installations: 1, consumers: 0, dispatched: 0, failed: 0');
 	expect(res.exitCode).toBe(1);
 });
 
-test('stack-engine rollout процессом: нет секретов — ненулевой код выхода', () => {
+test('stack-engine rollout as a process: no secrets give a non-zero exit code', () => {
 	const res = runScript({ VERSION: 'v1.2.3', FAKE_MODE: 'ok' });
 	expect(res.stderr).toContain('are not set');
 	expect(res.exitCode).not.toBe(0);
 });
 
-test('stack-engine rollout процессом: --list печатает имена, /dispatches не запрошен, код 0', () => {
-	// Фейк отвечает на /dispatches 500: вызов покрасил бы код выхода.
+test('stack-engine rollout as a process: --list prints the names, /dispatches is not requested, code 0', () => {
+	// The fake answers /dispatches with 500: a call would have turned the exit code red.
 	const res = runScript({ ...keys(), FAKE_MODE: 'dispatch500' }, ['--list']);
 	expect(res.stdout).toBe('acme/secret-internal-name\ninstallations: 1, consumers: 1, failed: 0\n');
 	expect(res.exitCode).toBe(0);
 });
 
-test('stack-engine rollout процессом: --list при GITHUB_ACTIONS=true — ненулевой код, имени нет ни в stdout, ни в stderr', () => {
+test('stack-engine rollout as a process: --list with GITHUB_ACTIONS=true gives a non-zero code, the name is in neither stdout nor stderr', () => {
 	const res = runScript({ ...keys(), FAKE_MODE: 'ok', GITHUB_ACTIONS: 'true' }, ['--list']);
 	expect(res.exitCode).not.toBe(0);
 	expect(res.stderr).toContain('does not run in CI');

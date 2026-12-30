@@ -10,8 +10,8 @@ import { runStep } from '../packages/engine/src/testkit-step.ts';
 
 const ROOT = join(import.meta.dir, '..');
 
-// Reusable workflow, который зовёт канон-файл workflow-stack-check.yml пакета канона.
-test('reusable check.yml: вход gitleaks выключен по умолчанию и включает скан всей истории', () => {
+// The reusable workflow that the stack-check workflow of the canon package calls.
+test('reusable check.yml: the gitleaks input is off by default and turns on the scan of the whole history', () => {
 	const wf = parseYaml(readFileSync(join(ROOT, '.github', 'workflows', 'check.yml'), 'utf8')) as {
 		on?: { workflow_call?: { inputs?: Record<string, { type?: string; default?: unknown }> } };
 		jobs?: Record<
@@ -29,7 +29,7 @@ test('reusable check.yml: вход gitleaks выключен по умолчан
 	expect(checkout?.with?.['fetch-depth']).toBe("${{ inputs.gitleaks && '0' || '1' }}");
 });
 
-test('reusable check.yml: шаг history — только pull_request, между checkout и setup, входы — ровно эти', () => {
+test('reusable check.yml: the history step is pull_request only, between checkout and setup, with exactly these inputs', () => {
 	const wf = parseYaml(readFileSync(join(ROOT, '.github', 'workflows', 'check.yml'), 'utf8')) as {
 		on?: { workflow_call?: { inputs?: Record<string, unknown> } };
 		jobs?: Record<string, { steps?: { id?: string; uses?: string; if?: string; run?: string }[] }>;
@@ -56,8 +56,8 @@ test('reusable check.yml: шаг history — только pull_request, межд
 	expect(history?.run).not.toContain('${{');
 });
 
-// Reusable workflow, который зовёт канон-файл workflow-renovate.yml пакета канона.
-test('reusable renovate.yml: секреты необязательны, action на полной версии', () => {
+// The reusable workflow that the renovate workflow of the canon package calls.
+test('reusable renovate.yml: secrets are optional, the action is at a full version', () => {
 	const wf = parseYaml(
 		readFileSync(join(ROOT, '.github', 'workflows', 'renovate.yml'), 'utf8'),
 	) as {
@@ -65,7 +65,7 @@ test('reusable renovate.yml: секреты необязательны, action �
 		jobs?: Record<string, { steps?: { uses?: string; env?: Record<string, string> }[] }>;
 	};
 	const secrets = wf.on?.workflow_call?.secrets ?? {};
-	// token остаётся объявленным, но не используется: вызывающие файлы прежних версий канона его передают.
+	// token stays declared but unused: caller files of former canon versions pass it.
 	expect(Object.keys(secrets)).toStrictEqual([
 		'app-id',
 		'app-private-key',
@@ -76,12 +76,12 @@ test('reusable renovate.yml: секреты необязательны, action �
 		expect({ name, required: secret.required }).toEqual({ name, required: false });
 	const steps = Object.values(wf.jobs ?? {}).flatMap((j) => j.steps ?? []);
 	const action = steps.find((s) => s.uses?.startsWith('renovatebot/github-action@'));
-	// У action нет плавающего мажорного тега: нужна полная версия.
+	// The action has no floating major tag: a full version is needed.
 	expect(action?.uses).toMatch(/^renovatebot\/github-action@v\d+\.\d+\.\d+$/);
 	expect(action?.env?.RENOVATE_REPOSITORIES).toBe('${{ github.repository }}');
 });
 
-test('reusable renovate.yml: только токен GitHub App, без запасного PAT', () => {
+test('reusable renovate.yml: only the GitHub App token, without a fallback PAT', () => {
 	const wf = parseYaml(
 		readFileSync(join(ROOT, '.github', 'workflows', 'renovate.yml'), 'utf8'),
 	) as {
@@ -116,12 +116,12 @@ test('reusable renovate.yml: только токен GitHub App, без запа
 	});
 	const action = steps.find((s) => s.uses?.startsWith('renovatebot/github-action@'));
 	expect(action?.with?.token).toBe('${{ steps.app-token.outputs.token }}');
-	// Запасного PAT нет нигде в файле: ни secrets.token в выражениях, ни принудительного выключения auto-merge.
+	// There is no fallback PAT anywhere in the file: no secrets.token in expressions, no forced switch-off of auto-merge.
 	const text = readFileSync(join(ROOT, '.github', 'workflows', 'renovate.yml'), 'utf8');
 	expect(text).not.toContain('secrets.token');
 	expect(text).not.toContain('RENOVATE_FORCE');
 	expect(job?.env?.PAT).toBeUndefined();
-	// Шаг-проверку выполняем: ошибка, когда нет app-id или ключа.
+	// The check step is executed: it fails when app-id or the key is missing.
 	const guard = steps.findIndex((s) => s.run?.includes('exit 1'));
 	expect(guard).toBeGreaterThanOrEqual(0);
 	expect(guard).toBeLessThan(steps.findIndex((s) => s.id === 'app-token'));
@@ -139,9 +139,9 @@ test('reusable renovate.yml: только токен GitHub App, без запа
 	expect(run('x', '')).toStrictEqual(refused);
 	expect(run('', 'k')).toStrictEqual(refused);
 	expect(run('', '')).toStrictEqual(refused);
-	// Прежние PR и Dependency Dashboard открыты под PAT: они остаются под управлением бота App.
+	// Former PRs and the Dependency Dashboard were opened under the PAT: they stay managed by the App bot.
 	expect(action?.env?.RENOVATE_IGNORE_PR_AUTHOR).toBe('true');
-	// Коммиты веток, сделанные под прежним PAT, несут автора по умолчанию; бот App без этого считает их чужой правкой.
+	// Branch commits made under the former PAT carry the default author; without this the App bot treats them as a foreign edit.
 	expect(action?.env?.RENOVATE_GIT_IGNORED_AUTHORS).toBe('renovate@whitesourcesoftware.com');
 });
 
@@ -164,7 +164,7 @@ const readWf = (name: string) =>
 	parseYaml(readFileSync(join(ROOT, '.github', 'workflows', name), 'utf8')) as RegistryWf;
 
 test.each(['check.yml', 'sync.yml', 'renovate.yml', 'gates.yml', 'renovate-post-sync.yml'])(
-	'%s: вход registry с дефолтом "" и необязательный секрет registry-token',
+	'%s: the registry input with default "" and the optional secret registry-token',
 	(name) => {
 		const call = readWf(name).on?.workflow_call;
 		expect(call?.inputs?.registry).toMatchObject({ type: 'string', default: '' });
@@ -173,19 +173,19 @@ test.each(['check.yml', 'sync.yml', 'renovate.yml', 'gates.yml', 'renovate-post-
 	},
 );
 
-test('renovate.yml: host rule приватного реестра только при непустом registry', () => {
+test('renovate.yml: the private registry host rule only with a non-empty registry', () => {
 	const job = Object.values(readWf('renovate.yml').jobs ?? {})[0];
 	const action = job?.steps?.find((s) => s.uses?.startsWith('renovatebot/github-action@'));
 	const rules = action?.env?.RENOVATE_HOST_RULES ?? '';
 	expect(rules).toContain("inputs.registry != ''");
-	// format('<шаблон>', host, token): порядок аргументов важен, шаблон исполняем как GitHub.
+	// format('<template>', host, token): the order of arguments matters, the template is executed as GitHub does it.
 	const m = /format\('(.*)', inputs\.registry, secrets\.registry-token\)/.exec(rules);
 	expect(m).not.toBeNull();
 	const args = ['npm.example.com', 't'];
 	const rendered = (m?.[1] ?? '').replace(/\{\{|\}\}|\{(\d+)\}|[{}]/g, (tok, n?: string) => {
 		if (tok === '{{') return '{';
 		if (tok === '}}') return '}';
-		if (n === undefined) throw new Error(`неэкранированная скобка в format: ${tok}`);
+		if (n === undefined) throw new Error(`unescaped brace in format: ${tok}`);
 		return args[Number(n)] ?? 'MISSING';
 	});
 	expect(JSON.parse(rendered)).toEqual([
@@ -211,7 +211,7 @@ const canonWf = (name: string) =>
 	parseYaml(readFileSync(join(ROOT, '.github', 'workflows', name), 'utf8')) as CanonWf;
 const checkSteps = () => Object.values(canonWf('check.yml').jobs).flatMap((j) => j.steps);
 
-// Копии файлов канона до 1.29.0 package, command и config не передают: умолчания владельца живут до v2.
+// Copies of canon files before 1.29.0 pass no package, command or config: the owner defaults live until v2.
 test.each([
 	['check.yml', 'package', '@alxwlw/canon'],
 	['check.yml', 'command', 'stack'],
@@ -221,14 +221,14 @@ test.each([
 	['sync.yml', 'registry-scope', ''],
 	['renovate-post-sync.yml', 'command', 'stack'],
 	['renovate-post-sync.yml', 'registry-scope', ''],
-])('%s: вход %s — строка с умолчанием "%s"', (file, input, value) => {
+])('%s: input %s is a string with default "%s"', (file, input, value) => {
 	const declared = canonWf(file).on.workflow_call.inputs[input];
 	expect(declared).toMatchObject({ type: 'string', default: value });
 	expect(declared).toHaveProperty('description');
 });
 
 test.each(['check.yml', 'sync.yml', 'renovate-post-sync.yml'])(
-	'%s: setup получает registry-scope самого workflow, в run нет выражений',
+	'%s: setup gets the registry-scope of the workflow itself, run holds no expressions',
 	(file) => {
 		const steps = Object.values(canonWf(file).jobs).flatMap((j) => j.steps);
 		const setup = steps.filter((s) => s.uses?.startsWith('alxwlw/stack/.github/actions/setup@'));
@@ -239,7 +239,7 @@ test.each(['check.yml', 'sync.yml', 'renovate-post-sync.yml'])(
 	},
 );
 
-/** Шаг check с заглушками pnpm и bunx: что вызвано и с какими аргументами, по строке на аргумент. */
+/** The check step with stubs of pnpm and bunx: what was called and with which arguments, one line per argument. */
 function runCheck(cond: string, env: Record<string, string>): string[] {
 	const dir = mkdtempSync(join(tmpdir(), 'check-call-'));
 	const argsFile = join(dir, 'args');
@@ -261,7 +261,7 @@ function runCheck(cond: string, env: Record<string, string>): string[] {
 	return args;
 }
 
-test('check.yml: значения входов доходят до шагов проверки только через env', () => {
+test('check.yml: input values reach the check steps only through env', () => {
 	const env = (cond: string) => checkSteps().find((s) => s.if === cond)?.env;
 	expect(env('inputs.install')).toStrictEqual({ COMMAND: '${{ inputs.command }}' });
 	expect(env('${{ !inputs.install }}')).toStrictEqual({
@@ -271,7 +271,7 @@ test('check.yml: значения входов доходят до шагов п
 });
 
 test.each(['stack', 'acme', 'a b; touch x'])(
-	'check.yml: с pnpm — pnpm exec %s check',
+	'check.yml: with pnpm it runs pnpm exec %s check',
 	(command) => {
 		expect(runCheck('inputs.install', { COMMAND: command })).toStrictEqual([
 			'pnpm',
@@ -283,7 +283,7 @@ test.each(['stack', 'acme', 'a b; touch x'])(
 );
 
 test.each(['@alxwlw/canon', '@acme/canon', '@a/b; touch x'])(
-	'check.yml: без pnpm — bunx %s@1.2.3 check, пакет одним аргументом',
+	'check.yml: without pnpm it runs bunx %s@1.2.3 check, the package as one argument',
 	(pkg) => {
 		expect(runCheck('${{ !inputs.install }}', { PACKAGE: pkg, VERSION: '1.2.3' })).toStrictEqual([
 			'bunx',
@@ -293,8 +293,8 @@ test.each(['@alxwlw/canon', '@acme/canon', '@a/b; touch x'])(
 	},
 );
 
-// Без name раннер называет шаг первой строкой run: у потребителя с умолчаниями имена шагов прежние.
-test('check.yml: имена шагов проверки и history при умолчаниях прежние', () => {
+// Without a name the runner calls a step by the first line of run: a consumer on the defaults keeps the former step names.
+test('check.yml: the names of the check and history steps stay the same on the defaults', () => {
 	const inputs = canonWf('check.yml').on.workflow_call.inputs;
 	const shown = (s: CanonStep | undefined) =>
 		s?.name?.replace(/\$\{\{ inputs\.([\w-]+) \}\}/g, (_, n: string) => String(inputs[n]?.default));
@@ -314,7 +314,7 @@ describe('syncPr', () => {
 	test.each([
 		['release.md', /`stack sync-pr` waits \((\d+) attempts, (\d+) s apart\)/],
 		['cli.md', /(\d+) attempts (\d+) seconds apart/],
-	])('SYNC_PR_WAIT совпадает с docs/%s', (file, pattern) => {
+	])('SYNC_PR_WAIT matches docs/%s', (file, pattern) => {
 		const m = pattern.exec(readFileSync(join(ROOT, 'docs', file), 'utf8'));
 		expect(m).not.toBeNull();
 		expect(SYNC_PR_WAIT).toEqual({

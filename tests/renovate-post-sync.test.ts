@@ -19,8 +19,8 @@ import { parse as parseYaml } from 'yaml';
 import { fakeBin, ROOT } from '../packages/engine/src/testkit.ts';
 import { runStep } from '../packages/engine/src/testkit-step.ts';
 
-// Reusable workflow группы renovate-post-sync (канон-файл вызова держат тесты канона). Шаги с `run:` гоняются как есть на настоящем git:
-// bare-репозиторий вместо origin, клон джобы compute и отдельный клон джобы push.
+// The reusable workflow of the renovate-post-sync group (the canon file of the call is checked by the canon's tests). The `run:`
+// steps are run as they are on a real git: a bare repository instead of origin, a clone of the compute job and a separate clone of the push job.
 type Step = {
 	name?: string;
 	id?: string;
@@ -53,7 +53,7 @@ const { compute, push } = reusable.jobs;
 
 const named = (job: Job, name: string): Step => {
 	const step = job.steps.find((s) => s.name === name);
-	if (step === undefined) throw new Error(`в джобе нет шага «${name}»`);
+	if (step === undefined) throw new Error(`the job has no step "${name}"`);
 	return step;
 };
 const HOOK_STEP = 'run the ${{ inputs.command }}:post-sync hook';
@@ -62,7 +62,7 @@ const diffStep = named(compute, 'collect what the hook changed');
 const guardStep = named(push, 'require the GitHub App');
 const pushStep = named(push, 'commit and push');
 
-// Все `${{ … }}` в значениях узла YAML, по порядку.
+// All `${{ … }}` in the values of a YAML node, in order.
 function expressions(node: unknown): string[] {
 	if (typeof node === 'string') return node.match(/\$\{\{.*?\}\}/g) ?? [];
 	if (typeof node !== 'object' || node === null) return [];
@@ -107,8 +107,8 @@ const git = (env: Record<string, string>, cwd: string, ...args: string[]): strin
 	return r.stdout.trim();
 };
 
-// Origin с веткой Renovate и два checkout её головы. `config` — глобальный конфиг раннера; имени git в нём нет:
-// автора коммита задаёт сам шаг. `extra` дополняет исходный коммит.
+// An origin with a Renovate branch and two checkouts of its head. `config` is the global config of the runner; it has no git name:
+// the step itself sets the commit author. `extra` adds to the initial commit.
 function repo(
 	config = '',
 	extra: (env: Record<string, string>, seed: string) => void = () => {},
@@ -133,7 +133,7 @@ function repo(
 	write(seed, 'removed.txt', 'removed\n');
 	write(seed, 'old-name.txt', 'one\ntwo\nthree\n');
 	write(seed, 'tool.sh', 'echo tool\n');
-	// Ссылка из ветки в каталог хуков: писать сквозь неё патч не должен.
+	// A link from the branch into the hooks directory: the patch must not write through it.
 	symlinkSync('.git/hooks', join(seed, 'hooks-link'));
 	git(env, seed, 'add', '-A');
 	extra(env, seed);
@@ -144,7 +144,7 @@ function repo(
 	git(env, base, 'clone', '-q', '--bare', seed, origin);
 	git(env, origin, 'branch', BRANCH, 'main');
 	const sha = git(env, origin, 'rev-parse', BRANCH);
-	// Как actions/checkout с `ref: <sha>`: один коммит без истории и без refs/remotes/origin/*.
+	// Like actions/checkout with `ref: <sha>`: one commit without history and without refs/remotes/origin/*.
 	const checkout = (name: string): string => {
 		const dir = join(base, name);
 		mkdirSync(dir);
@@ -159,7 +159,7 @@ function repo(
 
 const head = (r: Repo): string => git(r.env, r.origin, 'rev-parse', BRANCH);
 
-/** Шаг «collect what the hook changed» в клоне compute: что он вывел и где лежит патч. */
+/** The "collect what the hook changed" step in the compute clone: what it printed and where the patch lies. */
 function collect(r: Repo) {
 	const out = join(r.base, 'github_output');
 	writeFileSync(out, '');
@@ -176,7 +176,7 @@ function collect(r: Repo) {
 	};
 }
 
-/** Шаг «commit and push» в клоне push: значения env берутся из YAML по выражениям. */
+/** The "commit and push" step in the push clone: env values are taken from the YAML by expression. */
 function apply(r: Repo, patch: string, command = 'stack') {
 	const values: Record<string, string> = {
 		'${{ github.ref_name }}': BRANCH,
@@ -187,14 +187,15 @@ function apply(r: Repo, patch: string, command = 'stack') {
 	const env = Object.fromEntries(
 		Object.entries(pushStep.env ?? {}).map(([name, expr]) => {
 			const value = values[expr];
-			if (value === undefined) throw new Error(`env ${name}: тест не знает выражение ${expr}`);
+			if (value === undefined)
+				throw new Error(`env ${name}: the test does not know the expression ${expr}`);
 			return [name, value];
 		}),
 	);
 	return runStep(pushStep, { cwd: r.push, env: { ...r.env, ...env } });
 }
 
-/** Изменения «хука» в клоне compute, патч и его применение в клоне push. */
+/** Changes of the "hook" in the compute clone, the patch and its application in the push clone. */
 function deliver(r: Repo, hook: (dir: string) => void, command = 'stack') {
 	hook(r.compute);
 	const diff = collect(r);
@@ -203,8 +204,8 @@ function deliver(r: Repo, hook: (dir: string) => void, command = 'stack') {
 	return apply(r, diff.patch, command);
 }
 
-describe('джобы reusable workflow', () => {
-	test('compute: раннер репозитория, checkout без credentials, в env джобы один ключ', () => {
+describe('jobs of the reusable workflow', () => {
+	test('compute: the repository runner, checkout without credentials, one key in the job env', () => {
 		expect(compute['runs-on']).toBe("${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}");
 		const checkout = compute.steps.find((s) => s.uses?.startsWith('actions/checkout@'));
 		expect(checkout?.with).toStrictEqual({ 'persist-credentials': false });
@@ -213,8 +214,8 @@ describe('джобы reusable workflow', () => {
 		});
 	});
 
-	test('compute: из секретов и токенов в джобе только токен чтения реестра', () => {
-		// Белый список всех выражений: secrets['…'], toJSON(secrets), github.token и toJSON(github) в него не входят.
+	test('compute: of secrets and tokens the job holds only the registry read token', () => {
+		// An allowlist of all expressions: secrets['…'], toJSON(secrets), github.token and toJSON(github) are not in it.
 		expect(expressions(compute)).toStrictEqual([
 			"${{ !github.event.deleted && github.event.head_commit.message != format('chore(deps): {0}:post-sync', inputs.command) }}",
 			"${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}",
@@ -233,7 +234,7 @@ describe('джобы reusable workflow', () => {
 		expect(reusable.env).toBeUndefined();
 	});
 
-	test('compute: шаги по порядку, патч уходит артефактом только при изменениях', () => {
+	test('compute: steps in order, the patch leaves as an artifact only when there are changes', () => {
 		expect(compute.steps.map((s) => s.uses ?? s.name)).toStrictEqual([
 			'actions/checkout@v7',
 			'alxwlw/stack/.github/actions/setup@v1',
@@ -258,7 +259,7 @@ describe('джобы reusable workflow', () => {
 		});
 	});
 
-	test('push: раннер GitHub, пять шагов, токен только на contents: write этого репозитория', () => {
+	test('push: GitHub runner, five steps, a token only for contents: write of this repository', () => {
 		expect(push['runs-on']).toBe('ubuntu-latest');
 		expect(push.needs).toBe('compute');
 		expect(push.if).toBe("needs.compute.outputs.changed == '1'");
@@ -289,7 +290,7 @@ describe('джобы reusable workflow', () => {
 		expect(JSON.stringify(push)).not.toMatch(/setup@|pnpm/);
 	});
 
-	test('очередь по ветке — только у compute', () => {
+	test('a queue per branch — only on compute', () => {
 		expect(reusable.concurrency).toBeUndefined();
 		expect(push.concurrency).toBeUndefined();
 		expect(compute.concurrency).toStrictEqual({
@@ -298,7 +299,7 @@ describe('джобы reusable workflow', () => {
 		});
 	});
 
-	test('вход command: строка, по умолчанию stack', () => {
+	test('the command input: a string, stack by default', () => {
 		const call = reusable.on.workflow_call as { inputs: Record<string, unknown> };
 		expect(call.inputs.command).toStrictEqual({
 			description:
@@ -308,7 +309,7 @@ describe('джобы reusable workflow', () => {
 		});
 	});
 
-	test('compute пропускает удаление ветки и собственный коммит workflow', () => {
+	test("compute skips a branch deletion and the workflow's own commit", () => {
 		expect(compute.if).toBe(
 			"${{ !github.event.deleted && github.event.head_commit.message != format('chore(deps): {0}:post-sync', inputs.command) }}",
 		);
@@ -316,7 +317,7 @@ describe('джобы reusable workflow', () => {
 		expect(pushStep.run).toContain('commit -m "chore(deps): $HOOK"');
 	});
 
-	test('автор коммита — тот, кого renovate.yml не считает чужой правкой', () => {
+	test('the commit author is an author whose commits renovate.yml does not treat as foreign', () => {
 		const renovate = parseYaml(read('renovate.yml')) as {
 			jobs: { renovate: { steps: Step[] } };
 		};
@@ -327,7 +328,7 @@ describe('джобы reusable workflow', () => {
 		expect(pushStep.run).toContain(`user.email=${BOT}`);
 	});
 
-	test('без секретов App шаг push падает с понятной ошибкой', () => {
+	test('without the App secrets the push step fails with a clear error', () => {
 		expect(guardStep.env).toStrictEqual({
 			APP_ID: '${{ secrets.app-id }}',
 			APP_KEY: '${{ secrets.app-private-key }}',
@@ -346,8 +347,8 @@ describe('джобы reusable workflow', () => {
 	});
 });
 
-describe('шаг хука', () => {
-	// pnpm подставной: пишет свои аргументы в calls и выходит с кодом PNPM_CODE.
+describe('the hook step', () => {
+	// pnpm is a fake: it writes its arguments to calls and exits with code PNPM_CODE.
 	function run(packageJson: string, code = 0, command = 'stack') {
 		const dir = temp();
 		writeFileSync(join(dir, 'package.json'), packageJson);
@@ -366,17 +367,17 @@ describe('шаг хука', () => {
 	}
 
 	test.each([
-		['нет scripts', '{}'],
-		['нет скрипта', '{"scripts":{"post-sync":"true"}}'],
-		['пустая строка', '{"scripts":{"stack:post-sync":""}}'],
-		['не строка', '{"scripts":{"stack:post-sync":true}}'],
-	])('%s — ошибка, pnpm не зовётся', (_name, packageJson) => {
+		['no scripts', '{}'],
+		['no script', '{"scripts":{"post-sync":"true"}}'],
+		['an empty string', '{"scripts":{"stack:post-sync":""}}'],
+		['not a string', '{"scripts":{"stack:post-sync":true}}'],
+	])('%s — an error, pnpm is not called', (_name, packageJson) => {
 		expect(run(packageJson)).toStrictEqual({ status: 1, stdout: `${NO_SCRIPT}\n`, calls: '' });
 	});
 
 	const WITH_SCRIPT = '{"scripts":{"stack:post-sync":"node gen.mjs"}}';
 
-	test('скрипт есть — pnpm run stack:post-sync один раз', () => {
+	test('the script exists — pnpm run stack:post-sync once', () => {
 		expect(run(WITH_SCRIPT)).toStrictEqual({
 			status: 0,
 			stdout: '',
@@ -384,11 +385,11 @@ describe('шаг хука', () => {
 		});
 	});
 
-	test('упавший хук роняет шаг его кодом', () => {
+	test('a failed hook fails the step with its code', () => {
 		expect(run(WITH_SCRIPT, 3).status).toBe(3);
 	});
 
-	test('команда acme: зовётся acme:post-sync, а не соседний stack:post-sync', () => {
+	test('the acme command: acme:post-sync is called, not the neighbouring stack:post-sync', () => {
 		const both = '{"scripts":{"acme:post-sync":"true","stack:post-sync":"true"}}';
 		expect(run(both, 0, 'acme')).toStrictEqual({
 			status: 0,
@@ -397,7 +398,7 @@ describe('шаг хука', () => {
 		});
 	});
 
-	test('команда acme: есть только stack:post-sync — ошибка называет скрипт acme', () => {
+	test('the acme command: only stack:post-sync exists — the error names the acme script', () => {
 		expect(run(WITH_SCRIPT, 0, 'acme')).toStrictEqual({
 			status: 1,
 			stdout: `${NO_SCRIPT.replace('stack:post-sync', 'acme:post-sync')}\n`,
@@ -406,8 +407,8 @@ describe('шаг хука', () => {
 	});
 });
 
-describe('от хука до коммита в ветке', () => {
-	test('команда acme: коммит называется chore(deps): acme:post-sync', () => {
+describe('from the hook to a commit in the branch', () => {
+	test('the acme command: the commit is called chore(deps): acme:post-sync', () => {
 		const r = repo();
 		const result = deliver(r, (dir) => write(dir, 'changed.txt', 'regenerated\n'), 'acme');
 		expect(result.status, result.stderr).toBe(0);
@@ -416,7 +417,7 @@ describe('от хука до коммита в ветке', () => {
 		);
 	});
 
-	test('хук ничего не изменил — выхода и патча нет', () => {
+	test('the hook changed nothing — no output and no patch', () => {
 		const r = repo();
 		const diff = collect(r);
 		expect({ status: diff.status, stdout: diff.stdout, output: diff.output }).toStrictEqual({
@@ -427,7 +428,7 @@ describe('от хука до коммита в ветке', () => {
 		expect(existsSync(diff.patch)).toBe(false);
 	});
 
-	test('изменения всех видов доходят до коммита без потерь', () => {
+	test('changes of every kind reach the commit without loss', () => {
 		const r = repo();
 		const result = deliver(r, (dir) => {
 			write(dir, 'changed.txt', 'regenerated\n');
@@ -437,7 +438,7 @@ describe('от хука до коммита в ветке', () => {
 			renameSync(join(dir, 'old-name.txt'), join(dir, 'new-name.txt'));
 			chmodSync(join(dir, 'tool.sh'), 0o755);
 			write(dir, 'blob.bin', new Uint8Array([0, 1, 2, 255, 0, 10, 13]));
-			write(dir, 'сборка.txt', 'кириллица\n');
+			write(dir, 'büild.txt', 'é ü ß\n');
 		});
 		expect(result.status, result.stderr).toBe(0);
 		const tree = git(r.env, r.compute, 'write-tree');
@@ -448,9 +449,9 @@ describe('от хука до коммита в ветке', () => {
 	});
 
 	test.each([
-		['только коммит', false],
-		['коммит и незакоммиченное', true],
-	])('коммит самого хука тоже доходит (%s)', (_name, more) => {
+		['only a commit', false],
+		['a commit and uncommitted changes', true],
+	])('a commit of the hook itself arrives too (%s)', (_name, more) => {
 		const r = repo();
 		const result = deliver(r, (dir) => {
 			write(dir, 'changed.txt', 'regenerated\n');
@@ -464,7 +465,7 @@ describe('от хука до коммита в ветке', () => {
 		expect(git(r.env, r.origin, 'log', '-1', '--format=%P|%s', BRANCH)).toBe(`${r.sha}|${COMMIT}`);
 	});
 
-	test('сдвинутый хуком gitlink под ignore = all доходит до коммита', () => {
+	test('a gitlink moved by the hook under ignore = all reaches the commit', () => {
 		const link = (env: Record<string, string>, dir: string, commit: string): void => {
 			git(env, dir, 'update-index', '--add', '--cacheinfo', `160000,${commit},vendor/sub`);
 		};
@@ -476,7 +477,7 @@ describe('от хука до коммита в ветке', () => {
 			);
 			git(env, seed, 'add', '.gitmodules');
 			link(env, seed, '1'.repeat(40));
-			// Пустой каталог на месте подмодуля, как после checkout: без него `git add -A` снял бы gitlink.
+			// An empty directory in place of the submodule, as after checkout: without it `git add -A` would drop the gitlink.
 			mkdirSync(join(seed, 'vendor/sub'), { recursive: true });
 		});
 		const moved = '2'.repeat(40);
@@ -487,7 +488,7 @@ describe('от хука до коммита в ветке', () => {
 		);
 	});
 
-	test('сервер отклонил push — ошибка, ветка на месте', () => {
+	test('the server rejected the push — an error, the branch stays in place', () => {
 		const r = repo();
 		writeFileSync(join(r.origin, 'hooks/pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
 		const result = deliver(r, (dir) => write(dir, 'changed.txt', 'regenerated\n'));
@@ -496,7 +497,7 @@ describe('от хука до коммита в ветке', () => {
 		expect(head(r)).toBe(r.sha);
 	});
 
-	test('игнорируемый файл в патч не попадает', () => {
+	test('an ignored file does not get into the patch', () => {
 		const r = repo();
 		const result = deliver(r, (dir) => {
 			write(dir, 'changed.txt', 'regenerated\n');
@@ -506,7 +507,7 @@ describe('от хука до коммита в ветке', () => {
 		expect(git(r.env, r.origin, 'ls-tree', '-r', '--name-only', BRANCH)).not.toContain('ignored/');
 	});
 
-	test('настройки diff и color раннера на патч не действуют', () => {
+	test('diff and color settings of the runner do not act on the patch', () => {
 		const r = repo(
 			'[diff]\n\tnoprefix = true\n\texternal = false\n\tmnemonicPrefix = true\n[color]\n\tui = always\n',
 		);
@@ -518,30 +519,33 @@ describe('от хука до коммита в ветке', () => {
 	});
 
 	const inGithub: [string, (dir: string) => void][] = [
-		['изменил файл', (dir) => write(dir, '.github/workflows/ci.yml', 'name: evil\n')],
-		['создал файл', (dir) => write(dir, '.github/workflows/evil.yml', 'name: evil\n')],
-		['удалил файл', (dir) => rmSync(join(dir, '.github/workflows/ci.yml'))],
+		['changed a file', (dir) => write(dir, '.github/workflows/ci.yml', 'name: evil\n')],
+		['created a file', (dir) => write(dir, '.github/workflows/evil.yml', 'name: evil\n')],
+		['deleted a file', (dir) => rmSync(join(dir, '.github/workflows/ci.yml'))],
 		[
-			'вынес файл из .github/',
+			'moved a file out of .github/',
 			(dir) => renameSync(join(dir, '.github/scripts/release.sh'), join(dir, 'release.sh')),
 		],
-		['имя с кириллицей', (dir) => write(dir, '.github/скрипт.sh', 'echo\n')],
+		['a non-ASCII name', (dir) => write(dir, '.github/scrípt.sh', 'echo\n')],
 	];
 
-	test.each(inGithub)('патч трогает .github/ (%s) — отказ, ветка не меняется', (_name, hook) => {
-		const r = repo();
-		const result = deliver(r, (dir) => {
-			write(dir, 'changed.txt', 'regenerated\n');
-			hook(dir);
-		});
-		expect(result.status).toBe(1);
-		expect(result.stdout.split('\n')[0]).toBe(REFUSED);
-		expect(head(r)).toBe(r.sha);
-	});
+	test.each(inGithub)(
+		'the patch touches .github/ (%s) — refusal, the branch does not change',
+		(_name, hook) => {
+			const r = repo();
+			const result = deliver(r, (dir) => {
+				write(dir, 'changed.txt', 'regenerated\n');
+				hook(dir);
+			});
+			expect(result.status).toBe(1);
+			expect(result.stdout.split('\n')[0]).toBe(REFUSED);
+			expect(head(r)).toBe(r.sha);
+		},
+	);
 
-	test('gitlink в .github/ не прячется за ignore = all в .gitmodules', () => {
+	test('a gitlink in .github/ does not hide behind ignore = all in .gitmodules', () => {
 		const r = repo();
-		// Патч собран так, как мог бы его подменить код ветки: команда шага compute такой gitlink опускает.
+		// The patch is assembled the way the code of the branch could swap it: the command of the compute step omits such a gitlink.
 		write(
 			r.compute,
 			'.gitmodules',
@@ -560,12 +564,12 @@ describe('от хука до коммита в ветке', () => {
 		expect(head(r)).toBe(r.sha);
 	});
 
-	// Патч приходит из джобы с кодом ветки, и она может подменить его любым текстом.
+	// The patch comes from a job with the code of the branch, and that code can replace it with any text.
 	test.each([
 		['.git/hooks/pre-push', '.git/hooks/pre-push'],
-		['сквозь ссылку из ветки', 'hooks-link/pre-push'],
-		['за пределы репозитория', '../outside'],
-	])('подменённый патч не пишет хук git (%s)', (_name, path) => {
+		['through a link from the branch', 'hooks-link/pre-push'],
+		['outside the repository', '../outside'],
+	])('a swapped patch does not write a git hook (%s)', (_name, path) => {
 		const r = repo();
 		const patch = join(r.base, 'evil.patch');
 		writeFileSync(
@@ -582,7 +586,7 @@ describe('от хука до коммита в ветке', () => {
 
 	const moved: [string, (r: Repo) => void, string | undefined][] = [
 		[
-			'ветка ушла вперёд',
+			'the branch moved ahead',
 			(r) => {
 				const other = join(r.base, 'other');
 				git(r.env, r.base, 'clone', '-q', '--branch', BRANCH, r.origin, other);
@@ -593,14 +597,14 @@ describe('от хука до коммита в ветке', () => {
 			'newer',
 		],
 		[
-			'ветку откатили назад',
+			'the branch was rolled back',
 			(r) => {
 				git(r.env, r.origin, 'update-ref', `refs/heads/${BRANCH}`, `${r.sha}^`);
 			},
 			'seed',
 		],
 		[
-			'ветку удалили',
+			'the branch was deleted',
 			(r) => {
 				git(r.env, r.origin, 'update-ref', '-d', `refs/heads/${BRANCH}`);
 			},
@@ -608,7 +612,7 @@ describe('от хука до коммита в ветке', () => {
 		],
 	];
 
-	test.each(moved)('%s, пока шёл хук — push отклонён', (_name, move, subject) => {
+	test.each(moved)('%s while the hook ran — the push is rejected', (_name, move, subject) => {
 		const r = repo();
 		move(r);
 		const result = deliver(r, (dir) => write(dir, 'changed.txt', 'regenerated\n'));

@@ -12,17 +12,17 @@ import { TEST_SETTINGS } from './testkit-sources.ts';
 const W = '.github/workflows/ci.yml';
 const pin: Finding = { code: 'action-input-pin', target: W, file: W, message: 'm' };
 const copy: Finding = { code: 'toolchain-pin', target: W, file: W, message: 'm' };
-const narrow: Exception = { file: W, rule: 'action-input-pin', reason: 'держим foundry' };
+const narrow: Exception = { file: W, rule: 'action-input-pin', reason: 'keeping foundry' };
 
-test('суженное исключение держит находку своего правила и не держит другую того же файла', () => {
+test('a narrowed exception holds the finding of its rule and not another one of the same file', () => {
 	expect(resolve([copy, pin], [narrow])).toStrictEqual({
 		findings: [copy, { ...pin, suppressedBy: narrow }],
 		stale: [],
 	});
 });
 
-test('исключение без поля держит обе находки файла, как раньше', () => {
-	const wide: Exception = { file: W, reason: 'всё держим' };
+test('an exception without rule holds both findings of the file, as before', () => {
+	const wide: Exception = { file: W, reason: 'keeping everything' };
 	expect(resolve([copy, pin], [wide])).toStrictEqual({
 		findings: [
 			{ ...copy, suppressedBy: wide },
@@ -32,30 +32,30 @@ test('исключение без поля держит обе находки ф
 	});
 });
 
-test('суженное исключение без находки своего правила протухает и называет правило', () => {
+test('a narrowed exception with no finding of its rule goes stale and names the rule', () => {
 	expect(resolve([copy], [narrow]).stale).toStrictEqual([
 		{
 			code: 'stale-exception',
 			target: W,
-			message: 'exception for "action-input-pin" no longer covers anything: держим foundry',
+			message: 'exception for "action-input-pin" no longer covers anything: keeping foundry',
 		},
 	]);
 });
 
-test('исключение без поля, протухшее, говорит прежним текстом', () => {
+test('a stale exception without rule keeps the former text', () => {
 	expect(resolve([], [{ file: W, reason: 'r' }]).stale.map((f) => f.message)).toStrictEqual([
 		'exception no longer covers anything: r',
 	]);
 });
 
-test('форма { file } и форма { file, rule } для одного файла: держат обе, показано первое, протухшего нет', () => {
-	const wide: Exception = { file: W, reason: 'всё' };
+test('{ file } and { file, rule } forms for one file: both hold, the first is shown, none is stale', () => {
+	const wide: Exception = { file: W, reason: 'all' };
 	const out = resolve([pin], [wide, narrow]);
 	expect(out).toStrictEqual({ findings: [{ ...pin, suppressedBy: wide }], stale: [] });
 	expect(resolve([pin], [narrow, wide]).findings).toStrictEqual([{ ...pin, suppressedBy: narrow }]);
 });
 
-test('rule, которому форма адреса не подходит, ничего не держит и протухает', () => {
+test('a rule that does not suit the address form holds nothing and goes stale', () => {
 	const odd: Exception = { file: W, rule: 'catalog-drift', reason: 'r' };
 	const out = resolve([pin, copy], [odd]);
 	expect(out.findings).toStrictEqual([pin, copy]);
@@ -78,7 +78,7 @@ const inline: Finding = {
 	name: 'vitest',
 };
 
-test('{ catalog, name, rule } держит дрейф записи и не держит inline-version того же пакета', () => {
+test('{ catalog, name, rule } holds entry drift and not inline-version of the same package', () => {
 	const only: Exception = { catalog: 'dev', name: 'vitest', rule: 'catalog-drift', reason: 'r' };
 	expect(resolve([drift, inline], [only])).toStrictEqual({
 		findings: [{ ...drift, suppressedBy: only }, inline],
@@ -91,14 +91,14 @@ test('{ catalog, name, rule } держит дрейф записи и не де�
 	]);
 });
 
-test('SUPPRESSIBLE — коды таблицы адресов без неудерживаемых, в её порядке', () => {
+test('SUPPRESSIBLE is the codes of the address table without the unholdable ones, in its order', () => {
 	expect(SUPPRESSIBLE.slice(0, 3)).toStrictEqual(['file-drift', 'file-missing', 'catalog-drift']);
 	expect(SUPPRESSIBLE).toContain('action-input-pin');
 	expect(SUPPRESSIBLE).not.toContain('engines-node');
 	expect(SUPPRESSIBLE).not.toContain('stale-exception');
 });
 
-test('holdsItem: суженное держит файл и запись только кодом их состояния', () => {
+test('holdsItem: a narrowed exception holds a file and an entry only by the code of their state', () => {
 	const at = (present: boolean) => ({ file: '.prototools', present });
 	const entry = (present: boolean) => ({ catalog: 'dev', name: 'vitest', present, needed: true });
 	const f = (rule?: FindingCode): Exception => ({ file: '.prototools', rule, reason: 'r' });
@@ -125,7 +125,7 @@ test('holdsItem: суженное держит файл и запись толь
 	expect(holdsItem([{ ...c(), name: 'other' }], entry(true))).toBe(false);
 });
 
-test('holdsItem: состояние записи неизвестно — держит исключение, суженное до любого из двух кодов', () => {
+test('holdsItem: entry state unknown, an exception narrowed to either of the two codes holds it', () => {
 	const c = (rule: FindingCode): Exception => ({ catalog: 'd', name: 'n', rule, reason: 'r' });
 	const entry = { catalog: 'd', name: 'n', present: undefined, needed: true };
 	expect(holdsItem([c('catalog-drift')], entry)).toBe(true);
@@ -141,7 +141,7 @@ test.each<[boolean | undefined, boolean | undefined, FindingCode[]]>([
 	[false, false, ['catalog-missing']],
 	[undefined, true, ['catalog-drift', 'catalog-missing']],
 	[undefined, undefined, ['catalog-drift', 'catalog-missing', 'catalog-unused']],
-])('holdsItem: запись есть — %p, нужна — %p: держат коды %j', (present, needed, codes) => {
+])('holdsItem: entry present %p, needed %p: the codes %j hold', (present, needed, codes) => {
 	const all: FindingCode[] = ['catalog-drift', 'catalog-missing', 'catalog-unused'];
 	const held = [...all, 'inline-version' as const].filter((rule) =>
 		holdsItem([{ catalog: 'd', name: 'n', rule, reason: 'r' }], {
@@ -154,7 +154,7 @@ test.each<[boolean | undefined, boolean | undefined, FindingCode[]]>([
 	expect(held).toStrictEqual(codes);
 });
 
-test('holdsItem: тот же пакет в другом каталоге запись не держит', () => {
+test('holdsItem: the same package in another catalog does not hold the entry', () => {
 	const other: Exception = { catalog: 'libs', name: 'vitest', reason: 'r' };
 	const entry = { catalog: 'dev', name: 'vitest', present: true, needed: true };
 	expect(holdsItem([other], entry)).toBe(false);
@@ -188,7 +188,7 @@ const both = () =>
 		},
 	});
 
-test('на диске: суженное исключение чинит копию bun и оставляет foundry; повторный check чист', () => {
+test('on disk: a narrowed exception fixes the bun copy and leaves foundry; a repeated check is clean', () => {
 	const dir = repoDir({ [W]: TEXT });
 	const synced = syncRepo(dir, both(), [narrow]);
 	expect(synced.applied.map((d) => d.code)).toStrictEqual(['toolchain-pin']);
@@ -199,9 +199,9 @@ test('на диске: суженное исключение чинит копи
 	expect(after.map((f) => f.code)).toStrictEqual(['action-input-pin']);
 });
 
-test('на диске: исключение без поля оставляет файл без изменений ни на байт', () => {
+test('on disk: an exception without rule leaves the file unchanged to the byte', () => {
 	const dir = repoDir({ [W]: TEXT });
-	const wide: Exception = { file: W, reason: 'всё' };
+	const wide: Exception = { file: W, reason: 'all' };
 	expect(syncRepo(dir, both(), [wide]).applied).toStrictEqual([]);
 	expect(readFileSync(join(dir, W), 'utf8')).toBe(TEXT);
 });
@@ -213,7 +213,7 @@ const TOOLCHAIN = () =>
 		settings: { ...TEST_SETTINGS, rules: { 'toolchain-pin': {} } },
 	});
 
-test('на диске: file-missing над существующим .prototools не держит его, копии идут за каноном с первого sync', () => {
+test('on disk: file-missing over an existing .prototools does not hold it, copies follow the canon from the first sync', () => {
 	const dir = repoDir({
 		'.prototools': 'node = "24.11.0"\n',
 		Dockerfile: 'FROM node:26.13.1-slim\n',
@@ -224,7 +224,7 @@ test('на диске: file-missing над существующим .prototools 
 	expect(syncRepo(dir, TOOLCHAIN(), hold).applied).toStrictEqual([]);
 });
 
-test('на диске: file-drift над отсутствующим .prototools не держит его, копии исправлены с первого sync', () => {
+test('on disk: file-drift over an absent .prototools does not hold it, copies are fixed from the first sync', () => {
 	const dir = repoDir({ Dockerfile: 'FROM node:24-slim\n' });
 	const hold: Exception[] = [{ file: '.prototools', rule: 'file-drift', reason: 'r' }];
 	syncRepo(dir, TOOLCHAIN(), hold);
@@ -244,11 +244,11 @@ const IMAGES = () =>
 		catalogs: { dev: { 'tool-pkg': '1.66.1' } },
 		settings: { ...TEST_SETTINGS, rules: { 'toolchain-pin': { images: [IMAGE] } } },
 	});
-// Ссылки на записи канона: на записи без ссылки исключения стоят в тестах catalog-unused.
+// References to canon entries: exceptions on unreferenced entries are in the catalog-unused tests.
 const REFS = catalogRefsFiles(IMAGES());
 const entryOf = (dir: string) => readFileSync(join(dir, 'pnpm-workspace.yaml'), 'utf8');
 
-test('на диске: catalog-missing над расходящейся записью её не держит, тег идёт за каталогом в том же sync', () => {
+test('on disk: catalog-missing over a differing entry does not hold it, the tag follows the catalog in that sync', () => {
 	const dir = repoDir({
 		...REFS,
 		'pnpm-workspace.yaml': 'catalogs:\n  dev:\n    tool-pkg: 1.60.0\n',
@@ -262,7 +262,7 @@ test('на диске: catalog-missing над расходящейся запи�
 	expect(readFileSync(join(dir, 'a.Dockerfile'), 'utf8')).toBe('FROM example.test/tool:v1.66.1\n');
 });
 
-test('на диске: catalog-drift над отсутствующей записью её не держит, тег идёт за каталогом в том же sync', () => {
+test('on disk: catalog-drift over an absent entry does not hold it, the tag follows the catalog in that sync', () => {
 	const dir = repoDir({
 		...REFS,
 		'pnpm-workspace.yaml': 'catalogs:\n  dev:\n    other: 1.0.0\n',
@@ -276,7 +276,7 @@ test('на диске: catalog-drift над отсутствующей запи�
 	expect(readFileSync(join(dir, 'a.Dockerfile'), 'utf8')).toBe('FROM example.test/tool:v1.66.1\n');
 });
 
-test('на диске без rule: те же четыре состояния ведут себя как раньше — файл и запись держатся', () => {
+test('on disk without rule: the same four states behave as before, the file and the entry are held', () => {
 	const whole: Exception[] = [{ file: '.prototools', reason: 'r' }];
 	const present = repoDir({
 		'.prototools': 'node = "24.11.0"\n',
@@ -314,24 +314,21 @@ test.each([
 	['catalog-drift', TAG],
 	['catalog-missing', TAG],
 	['release-age-exclude', 'FROM example.test/tool:v1.66.1\n'],
-] as const)(
-	'на диске: workspace не разобран, rule %s — состояние записи неизвестно',
-	(rule, tag) => {
-		const dir = repoDir({
-			...REFS,
-			'pnpm-workspace.yaml':
-				'<<<<<<< ours\ncatalogs:\n  dev:\n    tool-pkg: 1.60.0\n=======\n>>>>>>> theirs\n',
-			'a.Dockerfile': TAG,
-		});
-		syncRepo(dir, IMAGES(), entryHold(rule));
-		expect(readTag(dir)).toBe(tag);
-	},
-);
+] as const)('on disk: workspace not parsed, rule %s: the entry state is unknown', (rule, tag) => {
+	const dir = repoDir({
+		...REFS,
+		'pnpm-workspace.yaml':
+			'<<<<<<< ours\ncatalogs:\n  dev:\n    tool-pkg: 1.60.0\n=======\n>>>>>>> theirs\n',
+		'a.Dockerfile': TAG,
+	});
+	syncRepo(dir, IMAGES(), entryHold(rule));
+	expect(readTag(dir)).toBe(tag);
+});
 
 test.each([
 	['catalog-missing', TAG],
 	['catalog-drift', 'FROM example.test/tool:v1.66.1\n'],
-] as const)('на диске: запись с пустым значением считается отсутствующей, rule %s', (rule, tag) => {
+] as const)('on disk: an entry with an empty value counts as absent, rule %s', (rule, tag) => {
 	const dir = repoDir({
 		...REFS,
 		'pnpm-workspace.yaml': 'catalogs:\n  dev:\n    tool-pkg:\n',
@@ -341,7 +338,7 @@ test.each([
 	expect(readTag(dir)).toBe(tag);
 });
 
-test('на диске: .prototools — каталог: файл «отсутствует», суженное до file-drift его не держит, копии сверяются с каноном', () => {
+test('on disk: .prototools is a directory: the file is "absent", file-drift does not hold it, copies follow the canon', () => {
 	const dir = repoDir({ '.prototools/keep': '', Dockerfile: 'FROM node:24-slim\n' });
 	const found = checkRepo(dir, TOOLCHAIN(), [
 		{ file: '.prototools', rule: 'file-drift', reason: 'r' },
@@ -352,7 +349,7 @@ test('на диске: .prototools — каталог: файл «отсутст
 	expect(open).toContain('toolchain-pin');
 });
 
-test('на диске: репозиторий без pnpm-workspace.yaml — запись «отсутствует», catalog-drift её не держит', () => {
+test('on disk: a repository without pnpm-workspace.yaml: the entry is "absent", catalog-drift does not hold it', () => {
 	const dir = repoDir({ 'a.Dockerfile': TAG });
 	syncRepo(dir, IMAGES(), entryHold('catalog-drift'));
 	expect(readTag(dir)).toBe('FROM example.test/tool:v1.66.1\n');
@@ -360,15 +357,15 @@ test('на диске: репозиторий без pnpm-workspace.yaml — з�
 
 const NEWER = 'FROM example.test/tool:v1.66.1\n';
 
-// Записи без ссылки: `present` — файл, в котором запись есть.
+// Entries without references: `present` is a file that holds the entry.
 const present = 'catalogs:\n  dev:\n    tool-pkg: 1.60.0\n';
 const codesOf = (dir: string, exceptions: Exception[]) =>
 	checkRepo(dir, IMAGES(), exceptions).findings.map((f) => [f.code, f.suppressedBy?.reason]);
 
 test.each([
-	['без rule', { catalog: 'dev', name: 'tool-pkg', reason: 'r' }],
+	['no rule', { catalog: 'dev', name: 'tool-pkg', reason: 'r' }],
 	['rule catalog-unused', entryHold('catalog-unused')[0] as Exception],
-])('на диске: исключение %s держит catalog-unused — запись и тег на месте', (_, e) => {
+])('on disk: exception %s holds catalog-unused, the entry and the tag stay', (_, e) => {
 	const dir = repoDir({ 'pnpm-workspace.yaml': present, 'a.Dockerfile': TAG });
 	const { applied, held } = syncRepo(dir, IMAGES(), [e]);
 	expect(applied).toStrictEqual([]);
@@ -378,7 +375,7 @@ test.each([
 	expect(codesOf(dir, [e])).toStrictEqual([['catalog-unused', 'r']]);
 });
 
-test('на диске: catalog-drift над ненужной записью её не держит — запись удалена, тег ушёл в том же sync', () => {
+test('on disk: catalog-drift over an unneeded entry does not hold it: entry deleted, tag moved in that sync', () => {
 	const dir = repoDir({ 'pnpm-workspace.yaml': present, 'a.Dockerfile': TAG });
 	const hold = entryHold('catalog-drift');
 	const { applied, held } = syncRepo(dir, IMAGES(), hold);
@@ -395,7 +392,7 @@ test.each([
 	['catalog-unused', TAG],
 	['catalog-missing', NEWER],
 ] as const)(
-	'на диске: ссылки нет, но package.json не разобран, rule %s — нужна ли запись, неизвестно',
+	'on disk: no reference, but package.json did not parse, rule %s: whether the entry is needed is unknown',
 	(rule, tag) => {
 		const dir = repoDir({
 			'pnpm-workspace.yaml': present,
@@ -408,12 +405,12 @@ test.each([
 	},
 );
 
-// Ссылка могла стоять в overrides неразобранного файла: без ссылки в package.json подходит любой из трёх кодов.
+// The reference could be in overrides of the unparsed file: with none in package.json any of the three codes fits.
 test.each([
-	['ссылки нет', 'catalog-unused', {}, TAG],
-	['ссылки нет', 'catalog-drift', {}, TAG],
-	['ссылка есть', 'catalog-unused', REFS, NEWER],
-] as const)('на диске: workspace не разобран, %s, rule %s', (_, rule, refs, tag) => {
+	['no reference', 'catalog-unused', {}, TAG],
+	['no reference', 'catalog-drift', {}, TAG],
+	['a reference exists', 'catalog-unused', REFS, NEWER],
+] as const)('on disk: workspace not parsed, %s, rule %s', (_, rule, refs, tag) => {
 	const dir = repoDir({ ...refs, 'pnpm-workspace.yaml': 'a: [\n', 'a.Dockerfile': TAG });
 	syncRepo(dir, IMAGES(), entryHold(rule));
 	expect(readTag(dir)).toBe(tag);
@@ -422,10 +419,13 @@ test.each([
 test.each([
 	['catalog-drift', TAG],
 	['catalog-missing', NEWER],
-] as const)('на диске: запись под ссылкой YAML есть — тег держит её код, rule %s', (rule, tag) => {
-	const shared = 'base: &base\n  tool-pkg: 1.60.0\ncatalogs:\n  dev: *base\n';
-	const dir = repoDir({ ...REFS, 'pnpm-workspace.yaml': shared, 'a.Dockerfile': TAG });
-	syncRepo(dir, IMAGES(), entryHold(rule));
-	expect(readTag(dir)).toBe(tag);
-	expect(entryOf(dir)).toBe(shared);
-});
+] as const)(
+	'on disk: an entry behind a YAML alias exists, its code holds the tag, rule %s',
+	(rule, tag) => {
+		const shared = 'base: &base\n  tool-pkg: 1.60.0\ncatalogs:\n  dev: *base\n';
+		const dir = repoDir({ ...REFS, 'pnpm-workspace.yaml': shared, 'a.Dockerfile': TAG });
+		syncRepo(dir, IMAGES(), entryHold(rule));
+		expect(readTag(dir)).toBe(tag);
+		expect(entryOf(dir)).toBe(shared);
+	},
+);

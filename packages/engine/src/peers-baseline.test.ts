@@ -8,7 +8,7 @@ import { peersBaseline, type PeersBaselineResult } from './peers-baseline.ts';
 import { repoDir, testCanon } from './testkit.ts';
 import { ACME_SETTINGS } from './testkit-sources.ts';
 
-// Чужой канон, который группу peers предлагает: без неё peers-baseline отказывает на уровне канона.
+// A foreign canon that offers the peers group: without it peers-baseline refuses at the canon level.
 const ACME_WITH_PEERS_GROUP = {
 	...ACME_SETTINGS,
 	groups: [...ACME_SETTINGS.groups, 'peers' as const],
@@ -17,8 +17,8 @@ const ACME_WITH_PEERS_GROUP = {
 const CANON = testCanon({ rules: ['peers'] });
 const FILE = '.stack-peers-baseline.json';
 
-// Записи плана: A — unmet zod от abitype (found 4.4.3 → линия 4), B — missing ethers от
-// @typechain/hardhat, C — conflict react. Литералы, а не вывод кода под тестом.
+// Plan entries: A is an unmet zod from abitype (found 4.4.3 → line 4), B a missing ethers from
+// @typechain/hardhat, C a conflict on react. Literals, not the output of the code under test.
 const A: PeerEntry = { importer: '.', peer: 'zod', kind: 'unmet', by: 'abitype', found: '4' };
 const B: PeerEntry = { importer: '.', peer: 'ethers', kind: 'missing', by: '@typechain/hardhat' };
 const C: PeerEntry = { importer: '.', peer: 'react', kind: 'conflict' };
@@ -36,7 +36,7 @@ const REC_B = {
 	wantedRange: '^6.1.0',
 };
 
-// Ответ pnpm с заданными записями: bad zod (A), missing ethers (B), conflicts react (C).
+// A pnpm answer with the given entries: bad zod (A), missing ethers (B), conflicts react (C).
 function pnpmRun(...entries: PeerEntry[]): PeersRun {
 	const has = (e: PeerEntry): boolean => entries.includes(e);
 	const json = {
@@ -50,7 +50,7 @@ function pnpmRun(...entries: PeerEntry[]): PeersRun {
 	return { status: entries.length ? 1 : 0, signal: null, stdout: JSON.stringify(json), stderr: '' };
 }
 
-// Фальшивый порт: считает вызовы и отдаёт заданный результат.
+// A fake port: counts calls and returns the given result.
 function port(run: PeersRun): { read: PeersReader; calls: () => number } {
 	let n = 0;
 	return {
@@ -62,11 +62,11 @@ function port(run: PeersRun): { read: PeersReader; calls: () => number } {
 	};
 }
 
-// Текст baseline, построенный независимо от serializePeersBaseline.
+// Baseline text built independently of serializePeersBaseline.
 const baselineText = (entries: PeerEntry[], indent: string = '\t'): string =>
 	`${JSON.stringify({ version: 1, peers: entries }, null, indent)}\n`;
 
-// Репо с локом (если не сказано иное) и baseline (если задан).
+// A repo with a lock (unless said otherwise) and a baseline (if given).
 function repo(baseline?: string, { lock = true }: { lock?: boolean } = {}): string {
 	const files: Record<string, string> = { 'package.json': '{}' };
 	if (lock) files['pnpm-lock.yaml'] = 'lockfileVersion: x\n';
@@ -76,14 +76,14 @@ function repo(baseline?: string, { lock = true }: { lock?: boolean } = {}): stri
 
 const read = (dir: string): string => readFileSync(join(dir, FILE), 'utf8');
 
-// Время изменения в прошлом: файл, который команда не пишет, его сохраняет.
+// A modification time in the past: a file the command does not write keeps it.
 const PAST = 1_000_000_000;
 function backdate(dir: string): void {
 	utimesSync(join(dir, FILE), PAST, PAST);
 }
 const untouched = (dir: string): boolean => statSync(join(dir, FILE)).mtimeMs === PAST * 1000;
 
-test('init: пишет все текущие записи, отсортированные, табом; второй init — код 2, файл тот же', () => {
+test('init: writes all current entries, sorted, with a tab; a second init gives code 2, the file unchanged', () => {
 	const dir = repo();
 	const p = port(pnpmRun(A, B));
 	expect(peersBaseline(dir, CANON, 'init', p.read)).toStrictEqual({
@@ -109,7 +109,7 @@ test('init: пишет все текущие записи, отсортиров�
 	expect(p.calls()).toBe(1);
 });
 
-test('lower: исправленная запись уходит, файл переписан, вывод с -1 fixed', () => {
+test('lower: a fixed entry leaves, the file is rewritten, the output has -1 fixed', () => {
 	const dir = repo(baselineText([A, B]));
 	expect(peersBaseline(dir, CANON, 'lower', port(pnpmRun(B)).read)).toStrictEqual({
 		code: 0,
@@ -119,7 +119,7 @@ test('lower: исправленная запись уходит, файл пер
 	expect(read(dir)).toBe(baselineText([B]));
 });
 
-test('lower: новая запись — код 1, строки new: и подсказка --allow-grow, файл не тронут', () => {
+test('lower: a new entry gives code 1, new: lines and the --allow-grow hint, the file untouched', () => {
 	const dir = repo(baselineText([A]));
 	backdate(dir);
 	expect(peersBaseline(dir, CANON, 'lower', port(pnpmRun(A, B)).read)).toStrictEqual({
@@ -134,7 +134,7 @@ test('lower: новая запись — код 1, строки new: и подс
 	expect(untouched(dir)).toBe(true);
 });
 
-test('grow: новая запись принята, вывод +1 new', () => {
+test('grow: a new entry is accepted, the output has +1 new', () => {
 	const dir = repo(baselineText([A]));
 	expect(peersBaseline(dir, CANON, 'grow', port(pnpmRun(A, B)).read)).toStrictEqual({
 		code: 0,
@@ -144,7 +144,7 @@ test('grow: новая запись принята, вывод +1 new', () => {
 	expect(read(dir)).toBe(baselineText([B, A]));
 });
 
-test('grow: исправленная запись тоже уходит — в файле ровно текущие', () => {
+test('grow: a fixed entry leaves too, the file holds exactly the current ones', () => {
 	const dir = repo(baselineText([A, B]));
 	expect(peersBaseline(dir, CANON, 'grow', port(pnpmRun(B, C)).read)).toStrictEqual({
 		code: 0,
@@ -154,7 +154,7 @@ test('grow: исправленная запись тоже уходит — в �
 	expect(read(dir)).toBe(baselineText([B, C]));
 });
 
-test('drop-fixed: убирает исправленное, новое не добавляет и не мешает; нечего убирать — файл не тронут, вывода нет', () => {
+test('drop-fixed: removes the fixed, neither adds the new nor blocks on it; nothing to remove: file untouched, no output', () => {
 	const dir = repo(baselineText([A, B]));
 	const p = port(pnpmRun(B, C));
 	expect(peersBaseline(dir, CANON, 'drop-fixed', p.read)).toStrictEqual({
@@ -173,7 +173,7 @@ test('drop-fixed: убирает исправленное, новое не до�
 	expect(untouched(dir)).toBe(true);
 });
 
-test('drop-fixed: нет файла или группа выключена — код 0, порт не зовётся', () => {
+test('drop-fixed: no file or the group off gives code 0, the port is not called', () => {
 	const quiet: PeersBaselineResult = { code: 0, out: [], err: [] };
 	const noFile = repo();
 	const p = port(pnpmRun(A));
@@ -186,7 +186,7 @@ test('drop-fixed: нет файла или группа выключена — �
 	expect(p.calls()).toBe(0);
 });
 
-test('группа выключена — init, lower и grow: код 2, сообщение называет with, порт не зовётся', () => {
+test('group off: init, lower and grow give code 2, the message names with, the port is not called', () => {
 	const p = port(pnpmRun(A));
 	for (const mode of ['init', 'lower', 'grow'] as const) {
 		expect(peersBaseline(repo(), testCanon(), mode, p.read)).toStrictEqual({
@@ -198,7 +198,7 @@ test('группа выключена — init, lower и grow: код 2, соо�
 	expect(p.calls()).toBe(0);
 });
 
-test('lower и grow без файла — код 2 с подсказкой --init, файл не создан, порт не зовётся', () => {
+test('lower and grow without a file: code 2 with the --init hint, no file created, port not called', () => {
 	const p = port(pnpmRun(A));
 	for (const mode of ['lower', 'grow'] as const) {
 		const dir = repo();
@@ -212,7 +212,7 @@ test('lower и grow без файла — код 2 с подсказкой --ini
 	expect(p.calls()).toBe(0);
 });
 
-test('битый baseline — код 2 с причиной разбора, файл не тронут, порт не зовётся', () => {
+test('broken baseline: code 2 with the parse reason, file untouched, port not called', () => {
 	const p = port(pnpmRun(A));
 	for (const mode of ['init', 'lower', 'grow', 'drop-fixed'] as const) {
 		const dir = repo('{"version":2,"peers":[]}\n');
@@ -228,7 +228,7 @@ test('битый baseline — код 2 с причиной разбора, фа�
 	expect(p.calls()).toBe(0);
 });
 
-test('нет pnpm-lock.yaml — код 1 no pnpm-lock.yaml, порт не зовётся', () => {
+test('no pnpm-lock.yaml: code 1 no pnpm-lock.yaml, the port is not called', () => {
 	const p = port(pnpmRun(A));
 	const dir = repo(undefined, { lock: false });
 	expect(peersBaseline(dir, CANON, 'init', p.read)).toStrictEqual({
@@ -240,7 +240,7 @@ test('нет pnpm-lock.yaml — код 1 no pnpm-lock.yaml, порт не зов
 	expect(p.calls()).toBe(0);
 });
 
-test('pnpm недоступен — код 1 с причиной, файл не тронут', () => {
+test('pnpm unavailable: code 1 with the reason, the file untouched', () => {
 	const dir = repo(baselineText([A]));
 	backdate(dir);
 	const p = port({ error: 'spawn pnpm ENOENT' });
@@ -254,13 +254,13 @@ test('pnpm недоступен — код 1 с причиной, файл не 
 	expect(p.calls()).toBe(1);
 });
 
-test('файл с отступом в два пробела — после lower остаётся два пробела', () => {
+test('a file indented with two spaces keeps two spaces after lower', () => {
 	const dir = repo(baselineText([A, B], '  '));
 	expect(peersBaseline(dir, CANON, 'lower', port(pnpmRun(B)).read).code).toBe(0);
 	expect(read(dir)).toBe(baselineText([B], '  '));
 });
 
-test('чужой канон: сообщения называют его команду и файл настроек', () => {
+test('a foreign canon: messages name its command and settings file', () => {
 	const acme = testCanon({ settings: ACME_WITH_PEERS_GROUP });
 	const p = port(pnpmRun(A));
 	expect(peersBaseline(repo(), acme, 'lower', p.read)).toStrictEqual({
@@ -275,7 +275,7 @@ test('чужой канон: сообщения называют его кома
 	expect(p.calls()).toBe(0);
 });
 
-test('чужой канон: файл baseline — по имени его команды; .stack-peers-baseline.json — обычный файл', () => {
+test('a foreign canon: the baseline file is named after its command; .stack-peers-baseline.json is an ordinary file', () => {
 	const acme = testCanon({ rules: ['peers'], settings: ACME_WITH_PEERS_GROUP });
 	const ACME_FILE = '.acme-peers-baseline.json';
 	const p = port(pnpmRun(A));
@@ -284,7 +284,7 @@ test('чужой канон: файл baseline — по имени его ком
 		'pnpm-lock.yaml': 'lockfileVersion: x\n',
 		[FILE]: '{"version":2,"peers":[]}\n',
 	});
-	// Чужой файл с именем стека не база: init его не видит и пишет свой.
+	// A foreign file named after stack is not the baseline: init does not see it and writes its own.
 	expect(peersBaseline(dir, acme, 'init', p.read)).toStrictEqual({
 		code: 0,
 		out: [`wrote ${ACME_FILE}: 1 entr(ies)`],
@@ -297,12 +297,12 @@ test('чужой канон: файл baseline — по имени его ком
 		out: [],
 		err: [`${ACME_FILE} already exists`],
 	});
-	// Неразобранная база чужого канона называется её именем.
+	// An unreadable baseline of a foreign canon is reported under its own file name.
 	writeFileSync(join(dir, ACME_FILE), '{"version":2,"peers":[]}\n');
 	expect(peersBaseline(dir, acme, 'lower', p.read).err).toStrictEqual([
 		`${ACME_FILE} does not parse: version must be 1`,
 	]);
-	// drop-fixed пишет её же.
+	// drop-fixed writes that same file.
 	writeFileSync(join(dir, ACME_FILE), baselineText([A, B]));
 	expect(peersBaseline(dir, acme, 'drop-fixed', port(pnpmRun(A)).read).out).toStrictEqual([
 		`dropped 1 fixed entr(ies) from ${ACME_FILE}`,

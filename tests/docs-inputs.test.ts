@@ -8,19 +8,19 @@ import { ROOT } from '../packages/engine/src/testkit.ts';
 import { callProblems, callsOf, contractOf, WORKFLOWS } from './testkit-calls.ts';
 import { workflowsSection, yamlBlocks } from './testkit-docs.ts';
 
-// То, по чему потребитель пишет свой вызов и что без сверки расходится с кодом молча: таблицы входов
-// docs/workflows.md, примеры вызовов во всех документах, список «Docs» в README и коды находок. Порядок и умолчания
-// таблиц gates и sidecar держат docs-gates и docs-sidecar.
+// What a consumer writes their call from and what silently drifts from the code without a check: the input tables of
+// docs/workflows.md, the call examples in all documents, the "Docs" list in README and the finding codes. The order and
+// defaults of the gates and sidecar tables are checked by docs-gates and docs-sidecar.
 
 const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
 
-// Порядок сравнения обеих сторон: годится и строке, и паре.
+// Sort order of both sides of a comparison: fits a string and a pair.
 const byText = (a: unknown, b: unknown): number => String(a).localeCompare(String(b));
 
-// Workflow, которые служат любому канону: их входы называет таблица «Another canon».
+// Workflows that serve any canon: their inputs are named by the "Another canon" table.
 const ANY_CANON = ['check.yml', 'sync.yml', 'renovate-post-sync.yml'];
 
-// Ячейки строк каждой таблицы, чья шапка начинается с колонки `first`; обратные апострофы сняты.
+// Cells of the rows of every table whose header starts with the column `first`; backticks removed.
 const rowsOf = (text: string, first: string): string[][] =>
 	[...text.matchAll(new RegExp(`^\\| ${first} .*\\n(?:\\|.*\\n?)+`, 'gm'))].flatMap(([table]) =>
 		table
@@ -37,13 +37,13 @@ const rowsOf = (text: string, first: string): string[][] =>
 
 function inputRows(section: string): string[][] {
 	const rows = rowsOf(workflowsSection(section), 'Input');
-	if (rows.length === 0) throw new Error(`docs/workflows.md: нет таблицы входов в «${section}»`);
+	if (rows.length === 0) throw new Error(`docs/workflows.md: no input table in "${section}"`);
 	return rows;
 }
 
-// Как таблица пишет умолчание входа.
+// How the table writes the default of an input.
 function shown(spec: { required?: boolean; default?: unknown } | undefined): string {
-	if (spec?.default === undefined) return spec?.required === true ? 'required' : 'нет умолчания';
+	if (spec?.default === undefined) return spec?.required === true ? 'required' : 'no default';
 	return spec.default === '' ? 'empty' : String(spec.default);
 }
 
@@ -57,7 +57,7 @@ const declared = (workflow: string): [string, string][] =>
 const pairs = (rows: string[][]): [string, string][] =>
 	rows.map(([name = '', fallback = '']): [string, string] => [name, fallback]).toSorted(byText);
 
-// Строки таблицы «Another canon»: вход, workflow, которые его берут, умолчание.
+// Rows of the "Another canon" table: input, the workflows that take it, default.
 const anyCanonRows = () =>
 	inputRows('Another canon').map(([name = '', workflows = '', fallback = '']) => ({
 		name,
@@ -65,13 +65,13 @@ const anyCanonRows = () =>
 		fallback,
 	}));
 
-test('docs/workflows.md: таблицы входов стоят в известных разделах', () => {
+test('docs/workflows.md: input tables stand in the known sections', () => {
 	const titles = read('docs/workflows.md')
 		.split(/^## /m)
 		.slice(1)
 		.filter((section) => rowsOf(section, 'Input').length > 0)
 		.map((section) => section.split('\n')[0]);
-	// Новая таблица входов не должна остаться без сверки.
+	// A new input table must not stay unchecked.
 	expect(titles).toStrictEqual([
 		'Another canon',
 		'Check',
@@ -82,7 +82,7 @@ test('docs/workflows.md: таблицы входов стоят в извест�
 	]);
 });
 
-test('docs/workflows.md: таблица «Another canon» называет все workflow с таким входом и их умолчание', () => {
+test('docs/workflows.md: the "Another canon" table names all workflows with such an input and its default', () => {
 	const rows = anyCanonRows();
 	expect(rows.map((row) => row.name).toSorted(byText)).toStrictEqual([
 		'command',
@@ -106,7 +106,7 @@ test('docs/workflows.md: таблица «Another canon» называет вс�
 	}
 });
 
-test('docs/workflows.md: входы check.yml — таблица раздела «Check» и строки «Another canon»', () => {
+test('docs/workflows.md: check.yml inputs are the table of the "Check" section and the "Another canon" rows', () => {
 	const shared = anyCanonRows()
 		.filter((row) => row.workflows.includes('check.yml'))
 		.map((row): [string, string] => [row.name, row.fallback]);
@@ -115,11 +115,11 @@ test('docs/workflows.md: входы check.yml — таблица раздела 
 	);
 });
 
-test('docs/workflows.md: таблица входов sync.yml — ровно входы workflow с их умолчаниями', () => {
+test('docs/workflows.md: the sync.yml input table is exactly the workflow inputs with their defaults', () => {
 	expect(pairs(inputRows('Sync and rollout'))).toStrictEqual(declared('sync.yml'));
 });
 
-test('docs/workflows.md: таблица renovate.yml — его входы с умолчаниями и его секреты', () => {
+test('docs/workflows.md: the renovate.yml table is its inputs with defaults and its secrets', () => {
 	const rows = inputRows('Renovate');
 	const isSecret = ([, , meaning = '']: string[]) => meaning.startsWith('secret:');
 	expect(pairs(rows.filter((row) => !isSecret(row)))).toStrictEqual(declared('renovate.yml'));
@@ -136,7 +136,7 @@ const documents = (): string[] =>
 		.flatMap((pattern) => [...new Bun.Glob(pattern).scanSync(ROOT)])
 		.toSorted(byText);
 
-// Вызовы из блока yaml: целый workflow или одни его шаги.
+// Calls from a yaml block: a whole workflow or only its steps.
 function blockCalls(document: string, block: string) {
 	const parsed: unknown = parseYaml(block);
 	return callsOf(
@@ -145,11 +145,11 @@ function blockCalls(document: string, block: string) {
 	);
 }
 
-test('примеры вызовов в документах отвечают договорам workflow и actions и зовут их на v1', () => {
+test('call examples in documents meet the contracts of the workflows and actions and call them at v1', () => {
 	const calls = documents().flatMap((document) =>
 		yamlBlocks(read(document)).flatMap((block) => blockCalls(document, block)),
 	);
-	// Пример, переставший быть вызовом, иначе молча выпал бы из сверки.
+	// An example that stopped being a call would otherwise silently drop out of the check.
 	expect(
 		calls.map((call) => `${call.from} ${call.target.split('/').slice(2).join('/')}`),
 	).toStrictEqual([
@@ -170,7 +170,7 @@ test('примеры вызовов в документах отвечают д�
 	}
 });
 
-test('README: раздел «Docs» ссылается на каждый документ', () => {
+test('README: the "Docs" section links to every document', () => {
 	const section = read('README.md').split('\n## Docs\n')[1]?.split('\n## ')[0] ?? '';
 	const linked = [...section.matchAll(/\]\((?:\.\/)?([^)#]+)\)/g)].map((match) => match[1]);
 	const needed = documents().filter((document) => document !== 'README.md');
@@ -178,7 +178,7 @@ test('README: раздел «Docs» ссылается на каждый док�
 	expect(needed.filter((document) => !linked.includes(document))).toStrictEqual([]);
 });
 
-test('коды находок в docs/cli.md и docs/rules.md — ровно коды findings.ts', () => {
+test('finding codes in docs/cli.md and docs/rules.md are exactly the codes of findings.ts', () => {
 	const union = read('packages/engine/src/findings.ts')
 		.split('export type Finding =')[1]
 		?.split('export type FindingCode')[0];
@@ -188,7 +188,7 @@ test('коды находок в docs/cli.md и docs/rules.md — ровно к�
 	const findings = read('docs/cli.md').split('\n### Findings\n')[1]?.split('\n### ')[0] ?? '';
 	const inCell = (cell: string): string[] => cell.split(',').map((code) => code.trim());
 	const table = rowsOf(findings, 'Code').flatMap(([cell = '']) => inCell(cell));
-	// Две находки вне канона названы не таблицей, а фразой под ней.
+	// Two findings outside the canon are named not by the table but by a sentence under it.
 	const prose = /^Two findings .*\n(?:.+\n)*/m.exec(findings)?.[0];
 	const free = [...(prose ?? '').matchAll(/`([a-z]+-[a-z-]+)`/g)].map((m) => m[1]);
 	const groups = rowsOf(read('docs/rules.md'), 'Code').flatMap(([cell = '']) => inCell(cell));

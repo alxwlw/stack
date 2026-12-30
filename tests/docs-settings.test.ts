@@ -8,9 +8,9 @@ import { ROOT } from '../packages/engine/src/testkit.ts';
 import { contractOf, declaresWorkflowCall, ownWorkflows } from './testkit-calls.ts';
 import { workflowsSection } from './testkit-docs.ts';
 
-// Две таблицы раздела «Variables and secrets»: что reusable workflow сами берут из настроек (`vars.*` и
-// `secrets.*`, не объявленные их `workflow_call`) и какие секреты им передаёт вызывающий. Обе перечисляются
-// руками, поэтому сверяются в обе стороны. Имена, которые читают только файлы канона, здесь не называются.
+// Two tables of the "Variables and secrets" section: what the reusable workflows take from the settings themselves (`vars.*`
+// and `secrets.*` not declared by their `workflow_call`) and which secrets the caller passes to them. Both are listed by
+// hand, so they are checked in both directions. Names that only canon files read are not named here.
 
 type Workflow = {
 	on?: { workflow_call?: { secrets?: Record<string, unknown> } | null } | string | string[] | null;
@@ -18,8 +18,8 @@ type Workflow = {
 
 const SETTING = /\b(vars|secrets)(?:\.([A-Za-z_][\w-]*)|\['([^']+)'\])/g;
 
-// Имена ищутся в разобранном YAML: комментарии в него не попадают. JSON.stringify пишет перевод строки
-// как `\n`, и без замены буква `n` склеилась бы с `secrets` в начале следующей строки.
+// Names are looked for in the parsed YAML: comments do not get into it. JSON.stringify writes a line break
+// as `\n`, and without the replacement the letter `n` would stick to `secrets` at the start of the next line.
 function settingsOf(text: string): string[] {
 	const wf = parseYaml(text) as Workflow;
 	const on = typeof wf.on === 'object' && !Array.isArray(wf.on) ? wf.on : null;
@@ -35,18 +35,18 @@ function settingsOf(text: string): string[] {
 	return [...found].toSorted();
 }
 
-// Reusable workflow репозитория: пути от корня.
+// Reusable workflows of the repository: paths from the root.
 const reusableWorkflows = (): string[] =>
 	[...ownWorkflows()]
 		.filter(([, text]) => declaresWorkflowCall((parseYaml(text) as Workflow).on))
 		.map(([path]) => path);
 
-// Ячейки строк той таблицы раздела, чья шапка начинается с колонки `first`.
+// Cells of the rows of the section's table whose header starts with the column `first`.
 function rows(first: string): string[][] {
 	const table = new RegExp(`^\\| ${first} .*\\n(?:\\|.*\\n?)+`, 'm').exec(
 		workflowsSection('Variables and secrets'),
 	)?.[0];
-	if (table === undefined) throw new Error(`docs/workflows.md: нет таблицы «${first}»`);
+	if (table === undefined) throw new Error(`docs/workflows.md: no table "${first}"`);
 	return table
 		.trimEnd()
 		.split('\n')
@@ -59,27 +59,27 @@ function rows(first: string): string[][] {
 		);
 }
 
-test('docs/workflows.md: первая таблица «Variables and secrets» называет ровно то, что reusable workflow читают из настроек', () => {
+test('docs/workflows.md: the first "Variables and secrets" table names exactly what the reusable workflows read from the settings', () => {
 	const read = [
 		...new Set(
 			reusableWorkflows().flatMap((path) => settingsOf(readFileSync(join(ROOT, path), 'utf8'))),
 		),
 	].toSorted();
-	// Повторы не схлопываются: имя, названное дважды, — расхождение.
+	// Repeats are not collapsed: a name given twice is a mismatch.
 	const named = rows('Name')
 		.map(([name = '', kind = '']) => `${kind} ${name}`)
 		.toSorted();
 	expect(named).toStrictEqual(read);
 });
 
-test('docs/workflows.md: вторая таблица называет ровно секреты, которые передаёт вызывающий, и их workflow', () => {
+test('docs/workflows.md: the second table names exactly the secrets the caller passes, and their workflows', () => {
 	const takers = new Map<string, string[]>();
 	for (const path of reusableWorkflows()) {
 		for (const secret of Object.keys(contractOf(path).secrets)) {
 			takers.set(secret, [...(takers.get(secret) ?? []), basename(path)]);
 		}
 	}
-	// Сломанный обход дал бы пустую карту, и пустая таблица прошла бы.
+	// A broken walk would give an empty map, and an empty table would pass.
 	expect(takers.size).toBeGreaterThan(0);
 	const named = rows('Secret').map(([secret = '', workflows = '']) => [
 		secret,
@@ -92,7 +92,7 @@ test('docs/workflows.md: вторая таблица называет ровно
 	expect(named.toSorted(byName)).toStrictEqual([...takers].toSorted(byName));
 });
 
-test('обход видит восемь reusable workflow', () => {
+test('the walk sees eight reusable workflows', () => {
 	expect(reusableWorkflows()).toStrictEqual(
 		[
 			'canon-publish-registry.yml',
@@ -107,7 +107,7 @@ test('обход видит восемь reusable workflow', () => {
 	);
 });
 
-test('`settingsOf`: комментарий и секрет вызова — не настройки', () => {
+test('`settingsOf`: a comment and a call secret are not settings', () => {
 	const yaml = [
 		'on:',
 		'  workflow_call:',
@@ -118,7 +118,7 @@ test('`settingsOf`: комментарий и секрет вызова — не
 		'  j:',
 		'    runs-on: ${{ vars.A }}',
 		'    steps:',
-		'      # secrets.E только в комментарии',
+		'      # secrets.E only in a comment',
 		'      - if: |',
 		'          always() &&',
 		"          secrets.B != ''",

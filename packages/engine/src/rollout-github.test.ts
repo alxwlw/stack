@@ -1,4 +1,4 @@
-// GitHub adapter рассылки: запросы, страницы, сроки и подпись JWT; `fetch` подменён, сеть не трогается.
+// The GitHub adapter of the rollout: requests, pages, deadlines and the JWT signature; `fetch` is replaced, the network is not touched.
 import { createVerify, generateKeyPairSync } from 'node:crypto';
 
 import { expect, test } from 'bun:test';
@@ -21,7 +21,7 @@ interface Seen {
 	init: RequestInit | undefined;
 }
 
-// Подмена `fetch`: ответы по очереди, запросы в журнал.
+// Replaces `fetch`: answers in turn, requests go to a log.
 async function withFetch(
 	respond: (url: string, n: number) => Response,
 	run: () => Promise<void>,
@@ -43,7 +43,7 @@ async function withFetch(
 const json = (body: unknown, headers: Record<string, string> = {}) =>
 	new Response(JSON.stringify(body), { status: 200, headers });
 
-test('getRepositories: читает страницы, пока link несёт rel="next"', async () => {
+test('getRepositories: reads pages while link carries rel="next"', async () => {
 	let repos: Awaited<ReturnType<typeof getRepositories>> = [];
 	const page = (name: string, branch: string) => ({
 		total_count: 2,
@@ -70,7 +70,7 @@ test('getRepositories: читает страницы, пока link несёт r
 	]);
 });
 
-test('getInstallations: читает страницы, suspended_at → suspended', async () => {
+test('getInstallations: reads pages, suspended_at → suspended', async () => {
 	let found: Awaited<ReturnType<typeof getInstallations>> = [];
 	const seen = await withFetch(
 		(url) =>
@@ -93,9 +93,9 @@ test('getInstallations: читает страницы, suspended_at → suspende
 	]);
 });
 
-// Срок запроса: `AbortSignal.timeout` подменён на уже сработавший сигнал и записывает срок, так
-// что тест не ждёт 30 секунд; подмена `fetch` отвечает отказом, когда сигнал сработал.
-test('запрос к GitHub несёт срок 30 секунд: зависший ответ — исключение, а не ожидание', async () => {
+// The request deadline: `AbortSignal.timeout` is replaced by an already aborted signal and records the deadline, so
+// the test does not wait 30 seconds; the replaced `fetch` rejects when the signal has fired.
+test('a request to GitHub carries a 30 second deadline: a hung response is an exception, not a wait', async () => {
 	const originalTimeout = AbortSignal.timeout;
 	const deadlines: number[] = [];
 	AbortSignal.timeout = ((ms: number) => {
@@ -132,7 +132,7 @@ async function withFetchHanging(run: () => Promise<void>): Promise<void> {
 	}
 }
 
-test('isSyncActive: active — true; disabled_manually и 404 — false; 403 и 500 — исключение', async () => {
+test('isSyncActive: active is true; disabled_manually and 404 are false; 403 and 500 are an exception', async () => {
 	const ask = async (status: number, body?: unknown) => {
 		let answer: boolean | undefined;
 		let error: unknown;
@@ -157,7 +157,7 @@ test('isSyncActive: active — true; disabled_manually и 404 — false; 403 и 
 	expect(String((await ask(500)).error)).toContain('500');
 });
 
-test('dispatchSync: POST в workflow с заданным именем с ref потребителя и токеном его установки', async () => {
+test("dispatchSync: a POST to the workflow of the given name with the consumer's ref and its installation token", async () => {
 	const seen = await withFetch(
 		() => new Response(null, { status: 204 }),
 		async () => {
@@ -184,7 +184,7 @@ test('dispatchSync: POST в workflow с заданным именем с ref п�
 	expect(new Headers(seen[0]?.init?.headers).get('authorization')).toBe('Bearer t');
 });
 
-test('getInstallationToken: POST обмена токена установки', async () => {
+test('getInstallationToken: the POST that exchanges for the installation token', async () => {
 	let token = '';
 	const seen = await withFetch(
 		() => json({ token: 'abc' }),
@@ -197,7 +197,7 @@ test('getInstallationToken: POST обмена токена установки', 
 	expect(seen[0]?.init?.method).toBe('POST');
 });
 
-test('githubApi: прод-adapter — те самые шесть функций', () => {
+test('githubApi: the production adapter has the very same six functions', () => {
 	expect(githubApi.signAppJwt).toBe(signAppJwt);
 	expect(githubApi.getInstallations).toBe(getInstallations);
 	expect(githubApi.getInstallationToken).toBe(getInstallationToken);
@@ -206,7 +206,7 @@ test('githubApi: прод-adapter — те самые шесть функций'
 	expect(githubApi.dispatchSync).toBe(dispatchSync);
 });
 
-test('signAppJwt: валидная RS256-подпись, iss/iat/exp выставлены', () => {
+test('signAppJwt: a valid RS256 signature, iss/iat/exp are set', () => {
 	const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 	const privatePem = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
 	const now = 1_700_000_000;

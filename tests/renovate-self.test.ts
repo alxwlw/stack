@@ -1,4 +1,4 @@
-// Renovate самого репозитория: свои зависимости, пины тулчейна и те же пины в шаблоне репозитория канона.
+// Renovate of this repository itself: own dependencies, toolchain pins and the same pins in the canon repository template.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 
@@ -48,11 +48,11 @@ const own = JSON5.parse(readFileSync(join(ROOT, 'renovate.json5'), 'utf8')) as {
 const rules = own.packageRules ?? [];
 const read = (f: string) => readFileSync(join(ROOT, f), 'utf8');
 
-// match* внутри правила Renovate склеивает через И, exclude* вычитает: лишнее условие сузило бы правило.
+// Renovate joins the match* of a rule with AND and subtracts exclude*: an extra condition would narrow the rule.
 const conditions = (rule: Rule | undefined) =>
 	Object.keys(rule ?? {}).filter((k) => /^(match|exclude)/.test(k));
 
-// Паттерн Renovate вида '/regex/' → проверка, что он попадает в существующий файл (ловит переименование).
+// A Renovate pattern of the form '/regex/' is checked to hit an existing file (catches a rename).
 function hits(pattern: string, file: string): boolean {
 	const m = /^\/(.*)\/$/.exec(pattern);
 	expect(m).not.toBeNull();
@@ -63,22 +63,22 @@ const toolchain = () => rules.find((r) => r.groupName === TOOLCHAIN_GROUP);
 const grouped = (f: string) =>
 	(toolchain()?.matchFileNames ?? []).some((g) => new Bun.Glob(g).match(f));
 
-test('extends: config:recommended и автослияние канона, пресет канона не подключён', () => {
+test('extends: config:recommended and the canon automerge, the canon preset is not included', () => {
 	expect(own.extends).toStrictEqual(['config:recommended', AUTOMERGE_PRESET]);
 });
 
-test('уязвимости берутся из OSV', () => {
+test('vulnerabilities come from OSV', () => {
 	expect(own.osvVulnerabilityAlerts).toBe(true);
 });
 
-test('ignorePaths: только node_modules', () => {
+test('ignorePaths: only node_modules', () => {
 	expect(own.ignorePaths).toStrictEqual(['**/node_modules/**']);
 });
 
-test('свои пакеты и ссылки на себя и на канон выключены одним правилом', () => {
+test('own packages and references to itself and to the canon are disabled by one rule', () => {
 	const off = rules.filter((r) => r.enabled === false);
 	expect(off).toHaveLength(1);
-	// Точный список: '!имя' в нём отменил бы отключение.
+	// The exact list: a '!name' in it would cancel the disabling.
 	expect(off[0]?.matchPackageNames).toStrictEqual([
 		'@alxwlw/stack-engine',
 		'@alxwlw/repo-rules',
@@ -88,8 +88,8 @@ test('свои пакеты и ссылки на себя и на канон в�
 	expect(conditions(off[0])).toStrictEqual(['matchPackageNames']);
 });
 
-// Пресеты линта и tsconfig приходят из реестра точной версией: их поднимает бот.
-test.each(['@alxwlw/oxlint-config', '@alxwlw/tsconfig'])('%s не выключен', (name) => {
+// The lint and tsconfig presets come from the registry at an exact version: the bot bumps them.
+test.each(['@alxwlw/oxlint-config', '@alxwlw/tsconfig'])('%s is not disabled', (name) => {
 	const disabling = rules.filter(
 		(r) =>
 			r.enabled === false && (r.matchPackageNames ?? []).some((p) => new Bun.Glob(p).match(name)),
@@ -98,7 +98,7 @@ test.each(['@alxwlw/oxlint-config', '@alxwlw/tsconfig'])('%s не выключе
 	expect(own.ignoreDeps).toBeUndefined();
 });
 
-test('группа toolchain pins: ровно файлы корня и шаблона, все на месте', () => {
+test('the toolchain pins group: exactly the root and template files, all present', () => {
 	const files = [
 		'.prototools',
 		'pnpm-workspace.yaml',
@@ -114,9 +114,9 @@ test('группа toolchain pins: ровно файлы корня и шабл�
 	expect(conditions(toolchain())).toStrictEqual(['matchFileNames']);
 });
 
-// Пины шаблона репозитория канона равны пинам этого репозитория (tests/template.test.ts), поэтому поднимаются с ними
-// одной веткой. Файлы с пинами находит обход: новый попадает под проверку сам.
-describe('пины шаблона репозитория канона', () => {
+// The pins of the canon repository template equal the pins of this repository (tests/template.test.ts), so they move with them
+// in one branch. A directory walk finds the files with pins: a new one is checked automatically.
+describe('pins of the canon repository template', () => {
 	const DIR = 'packages/engine/template';
 	const files = readdirSync(join(ROOT, DIR), { recursive: true, withFileTypes: true })
 		.filter((e) => e.isFile())
@@ -125,7 +125,7 @@ describe('пины шаблона репозитория канона', () => {
 	const seenBy = (patterns: string[] | undefined, f: string) =>
 		(patterns ?? []).some((p) => hits(p, f));
 
-	test('версии инструментов: менеджер proto, группа toolchain pins', () => {
+	test('tool versions: the proto manager, the toolchain pins group', () => {
 		const found = withPin(/^\w+ = "\d/m);
 		expect(found).toHaveLength(2);
 		for (const f of found) {
@@ -137,7 +137,7 @@ describe('пины шаблона репозитория канона', () => {
 		}
 	});
 
-	test('packageManager: package.json менеджер npm видит сам, группа toolchain pins', () => {
+	test('packageManager: the npm manager sees package.json itself, the toolchain pins group', () => {
 		const found = withPin(/"packageManager": "\w+@\d/);
 		expect(found).toHaveLength(1);
 		for (const f of found) {
@@ -149,8 +149,8 @@ describe('пины шаблона репозитория канона', () => {
 		}
 	});
 
-	// Своя группа у шаблона разнесла бы action на две ветки, и обе были бы красными: тест держит версии равными.
-	test('чужие actions: менеджер github-actions, без группы — как .github/workflows', () => {
+	// A group of its own for the template would split an action across two branches, both red: the test keeps the versions equal.
+	test('third-party actions: the github-actions manager, without a group, as in .github/workflows', () => {
 		const found = withPin(/uses: (?!alxwlw\/stack\/|\.\/)\S+@/);
 		expect(found.length).toBeGreaterThan(0);
 		for (const f of found) {
@@ -163,11 +163,11 @@ describe('пины шаблона репозитория канона', () => {
 	});
 });
 
-// Версии инструментов группы guardrails двигают свои customManagers: менеджер proto пропускает инструменты из
-// [plugins] (unsupported-datasource). Тексты файлов берутся с диска, ожидаемые значения — из parsePins и константы.
-describe('версии инструментов guardrails', () => {
+// The tool versions of the guardrails group are moved by its own customManagers: the proto manager skips tools from
+// [plugins] (unsupported-datasource). File texts are read from disk, expected values come from parsePins and the constant.
+describe('versions of the guardrails tools', () => {
 	const managers = (own.customManagers ?? []).filter((c) => c.customType === 'regex');
-	// Renovate читает '/regex/' как RE2; именованные группы и классы здесь общие с JS.
+	// Renovate reads '/regex/' as RE2; the named groups and classes used here are common with JS.
 	const valuesIn = (c: Manager | undefined, f: string) =>
 		(c?.matchStrings ?? [])
 			.flatMap((m) => [...read(f).matchAll(new RegExp(m, 'g'))])
@@ -181,7 +181,7 @@ describe('версии инструментов guardrails', () => {
 	};
 
 	test.each(PROTO_GUARDRAIL_TOOLS)(
-		'пин %s: одна запись regex, github-releases, пин из .prototools',
+		'the %s pin: one regex entry, github-releases, the pin from .prototools',
 		(tool) => {
 			const c = only(tool);
 			expect(c?.datasourceTemplate).toBe('github-releases');
@@ -192,7 +192,7 @@ describe('версии инструментов guardrails', () => {
 			expect(covers(c, '.prototools')).toBe(true);
 			const pin = parsePins(read('.prototools'))[tool];
 			expect(pin).toBeDefined();
-			// Якоря обязательны: без них версия вырезается из середины чужого тега.
+			// Anchors are required: without them the version is cut out of the middle of another tag.
 			expect(c?.extractVersionTemplate).toMatch(/^\^v\(\?<version>.+\)\$$/);
 			const tag = new RegExp(c?.extractVersionTemplate ?? '(?!)').exec(`v${pin}`);
 			expect(tag?.groups?.version).toBe(pin);
@@ -204,7 +204,7 @@ describe('версии инструментов guardrails', () => {
 		['yamllint', YAMLLINT_VERSION],
 		['pyyaml', PYYAML_VERSION],
 		['pathspec', PATHSPEC_VERSION],
-	])('%s: одна запись pypi, константа движка', (name, version) => {
+	])('%s: one pypi entry, an engine constant', (name, version) => {
 		const c = only(name);
 		const file = 'packages/engine/src/guardrails-yamllint.ts';
 		expect(c?.datasourceTemplate).toBe('pypi');
@@ -213,12 +213,12 @@ describe('версии инструментов guardrails', () => {
 	});
 });
 
-test('typescript не поднимается на ночные сборки', () => {
+test('typescript is not bumped to nightly builds', () => {
 	const rule = rules.find(
 		(r) => JSON.stringify(r.matchPackageNames) === JSON.stringify(['typescript']),
 	);
 	expect(rule?.allowedVersions).toBeDefined();
-	// allowedVersions вида '!/regex/': версия, подходящая под regex, отвергается.
+	// allowedVersions of the form '!/regex/': a version that matches the regex is rejected.
 	const m = /^!\/(.*)\/$/.exec(rule?.allowedVersions ?? '');
 	expect(m).not.toBeNull();
 	const night = new RegExp(m?.[1] ?? '');
@@ -226,26 +226,26 @@ test('typescript не поднимается на ночные сборки', ()
 	for (const v of ['7.1.0-beta', '7.1.0-rc', '7.1.0', '7.1.1']) expect(night.test(v)).toBe(false);
 });
 
-// Мажор Renovate — тег образа ghcr.io/renovatebot/renovate (вход renovate-version). ghcr.io не отдаёт время релиза,
-// и при minimumReleaseAge без timestamp-optional обновление навсегда остаётся pending: PR на новый мажор не открыт.
-test('мажор Renovate не застревает без времени релиза', () => {
+// A Renovate major is a tag of the ghcr.io/renovatebot/renovate image (the renovate-version input). ghcr.io gives no release time,
+// and with minimumReleaseAge without timestamp-optional the update stays pending forever: no PR for the new major is opened.
+test('a Renovate major does not get stuck without a release time', () => {
 	const image = 'ghcr.io/renovatebot/renovate';
-	// Образ — умолчание action: правило нужно, пока renovate.yml задаёт версию этому action.
+	// The image is the default of the action: the rule is needed while renovate.yml sets the version for this action.
 	expect(read('.github/workflows/renovate.yml')).toMatch(
 		/uses: renovatebot\/github-action@\S+\n {8}with:\n(?: {10}.*\n)*? {10}renovate-version: /,
 	);
 	const idx = rules.findLastIndex((r) => r.matchPackageNames?.includes(image));
 	const rule = rules[idx];
 	expect(rule?.minimumReleaseAgeBehaviour).toBe('timestamp-optional');
-	// Точный список и ни одного другого match*/exclude*: лишнее условие или '!' сузили бы правило.
+	// The exact list and no other match*/exclude*: an extra condition or a '!' would narrow the rule.
 	expect(rule?.matchPackageNames).toStrictEqual([image]);
 	expect(conditions(rule)).toStrictEqual(['matchPackageNames']);
-	// Ни одно позднее правило не возвращает обязательное время релиза.
+	// No later rule brings back a required release time.
 	expect(rules.slice(idx + 1).some((r) => r.minimumReleaseAgeBehaviour !== undefined)).toBe(false);
 });
 
-// Переименованный или удалённый файл оставил бы паттерн без цели, и бот молча перестал бы двигать версию.
-describe('паттерны файлов называют то, что есть в репозитории', () => {
+// A renamed or removed file would leave a pattern without a target, and the bot would silently stop moving the version.
+describe('the file patterns name what exists in the repository', () => {
 	const tracked = Bun.spawnSync(['git', 'ls-files', '-z'], { cwd: ROOT })
 		.stdout.toString()
 		.split('\0')

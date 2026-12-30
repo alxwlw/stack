@@ -1,4 +1,4 @@
-// `stack-engine schema`: schema.json пакета канона на временном репозитории с каноном acme.
+// `stack-engine schema`: the schema file of a canon package, on a temporary repository with the acme canon.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,7 +36,7 @@ async function run(cwd: string, ...argv: string[]) {
 	return { code, lines };
 }
 
-test('schemaText: схема канона с отступом табами и переводом строки в конце', () => {
+test('schemaText: the canon schema, indented with tabs and ending with a newline', () => {
 	const { dir } = acmeRepo();
 	const source = readCanonSource(readCanonPackage(dir));
 	const text = schemaText(dir);
@@ -46,14 +46,14 @@ test('schemaText: схема канона с отступом табами и п
 	expect((JSON.parse(text) as { title: string }).title).toBe('acme config (.acme.jsonc)');
 });
 
-test('schema пишет schema.json рядом с canon/, --check на свежем файле — код 0', async () => {
+test('schema writes schema.json next to canon/, --check on a fresh file exits 0', async () => {
 	const { root, dir, schema } = acmeRepo();
 	expect(await run(root)).toStrictEqual({ code: 0, lines: [] });
 	expect(readFileSync(schema, 'utf8')).toBe(schemaText(dir));
 	expect(await run(root, '--check')).toStrictEqual({ code: 0, lines: [] });
 });
 
-test('schema --check после правки profiles — код 1, файл не изменён', async () => {
+test('schema --check after an edit of profiles exits 1, the file is unchanged', async () => {
 	const { root, dir, schema } = acmeRepo();
 	await run(root);
 	const before = readFileSync(schema, 'utf8');
@@ -64,13 +64,13 @@ test('schema --check после правки profiles — код 1, файл н�
 	expect(readFileSync(schema, 'utf8')).toBe(before);
 });
 
-test('schema --check без файла — код 1, файл не создан', async () => {
+test('schema --check without the file exits 1, the file is not created', async () => {
 	const { root, schema } = acmeRepo();
 	expect(await run(root, '--check')).toStrictEqual({ code: 1, lines: [`err: ${STALE}`] });
 	expect(existsSync(schema)).toBe(false);
 });
 
-test('schema без пакета канона — код 1 с одной строкой', async () => {
+test('schema without a canon package exits 1 with one line', async () => {
 	const root = mkdtempSync(join(tmpdir(), 'stack-schema-none-'));
 	mkdirSync(join(root, 'packages'));
 	expect(await run(root)).toStrictEqual({

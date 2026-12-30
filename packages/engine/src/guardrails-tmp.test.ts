@@ -17,7 +17,7 @@ const CASES: [NodeJS.ProcessEnv, string][] = [
 	[{}, '/tmp'],
 ];
 
-// Рантайм: что печатает os.tmpdir() у дочернего процесса с этим окружением.
+// The runtime: what os.tmpdir() prints in a child process with this environment.
 function runtimeTmpdir(env: NodeJS.ProcessEnv): string {
 	const r = spawnSync(
 		process.execPath,
@@ -30,7 +30,7 @@ function runtimeTmpdir(env: NodeJS.ProcessEnv): string {
 	return r.stdout;
 }
 
-test.each(CASES)('tmpRoot(%j) = %j и совпадает с os.tmpdir рантайма', (env, expected) => {
+test.each(CASES)('tmpRoot(%j) = %j and matches os.tmpdir of the runtime', (env, expected) => {
 	expect(tmpRoot(env)).toBe(expected);
 	expect(runtimeTmpdir(env)).toBe(expected);
 });

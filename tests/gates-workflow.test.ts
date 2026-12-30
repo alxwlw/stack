@@ -59,7 +59,7 @@ const gates = (): Gates =>
 const gatesStep = (id: string): Step | undefined =>
 	gates().jobs?.gates?.steps?.find((s) => s.id === id);
 
-test('gates.yml: входы, секрет и права — как в контракте', () => {
+test('gates.yml: inputs, secret and permissions are as in the contract', () => {
 	const wf = gates();
 	expect(Object.keys(wf.on ?? {})).toEqual(['workflow_call']);
 	const inputs = wf.on?.workflow_call?.inputs ?? {};
@@ -87,7 +87,7 @@ test('gates.yml: входы, секрет и права — как в контр
 	expect(wf.permissions).toStrictEqual({ contents: 'read' });
 });
 
-test('gates.yml: один job, без своего concurrency, черновик пропускается', () => {
+test('gates.yml: one job, no concurrency of its own, a draft is skipped', () => {
 	const wf = gates();
 	expect(Object.keys(wf.jobs ?? {})).toEqual(['gates']);
 	const job = wf.jobs?.gates;
@@ -99,7 +99,7 @@ test('gates.yml: один job, без своего concurrency, черновик
 	expect(job?.env?.STACK_REGISTRY_TOKEN).toBe('${{ secrets.registry-token }}');
 });
 
-test('gates.yml: checkout → setup → состав → запуск → отчёт', () => {
+test('gates.yml: checkout → setup → set of tasks → run → report', () => {
 	const steps = gates().jobs?.gates?.steps ?? [];
 	expect(steps.map((s) => s.uses ?? s.id)).toEqual([
 		'actions/checkout@v7',
@@ -127,13 +127,13 @@ test('gates.yml: checkout → setup → состав → запуск → отч
 		TARGETS: '${{ steps.tasks.outputs.targets }}',
 		EXPECTED: '${{ steps.tasks.outputs.expected }}',
 	});
-	// Отчёт читается только после зелёного запуска: своего if у шага нет.
+	// The report is read only after a green run: the step has no if of its own.
 	expect(report).not.toHaveProperty('if');
 	for (const s of [tasks, run, report]) {
 		expect(s?.shell).toBe('bash');
 		expect(s?.run).not.toContain('${{');
 	}
-	// Имена видны в интерфейсе: без name шаг подписан командой из run.
+	// The names are visible in the UI: without name a step is labelled with the command from run.
 	expect([tasks?.name, run?.name, report?.name]).toStrictEqual([
 		'check the set of tasks',
 		'run the tasks',
@@ -141,7 +141,7 @@ test('gates.yml: checkout → setup → состав → запуск → отч
 	]);
 });
 
-// runInCI задачи у проекта (undefined — опции нет) или поля задачи, как их отдаёт `moon query tasks`.
+// runInCI of a project's task (undefined — the option is absent) or the fields of a task, as `moon query tasks` gives them.
 type RunInCI = boolean | 'skip' | undefined;
 type MoonTask = {
 	command?: string;
@@ -161,13 +161,13 @@ const without = (...names: string[]): Record<string, RunInCI | MoonTask> =>
 
 type Inputs = { absent?: string; elsewhere?: string; concurrency?: string };
 
-// bunfig.toml вызывающего с preload, который падает: шаги не должны его исполнять.
+// A bunfig.toml of the caller with a preload that fails: the steps must not execute it.
 const writeFailingBunfig = (dir: string): void => {
 	writeFileSync(join(dir, 'bunfig.toml'), 'preload = ["./boom.ts"]\n');
-	writeFileSync(join(dir, 'boom.ts'), "throw new Error('preload вызывающего');\n");
+	writeFileSync(join(dir, 'boom.ts'), "throw new Error('preload of the caller');\n");
 };
 
-/** Шаг tasks с подменой moon: она отдаёт `projects` в форме `moon query tasks` или падает. */
+/** The tasks step with moon replaced: it gives `projects` in the shape of `moon query tasks` or fails. */
 function runTasks(
 	projects: Projects,
 	inputs: Inputs = {},
@@ -234,71 +234,71 @@ const FOREIGN_NOOP = { command: 'noop', options: { os: [FOREIGN_OS] } };
 
 type Ok = [string, Projects, Inputs, string];
 const OK: Ok[] = [
-	['все четыре у одного проекта', { a: ALL }, {}, EVERY],
+	['all four in one project', { a: ALL }, {}, EVERY],
 	[
-		'задачи разложены по проектам, format в absent',
+		'tasks spread over projects, format in absent',
 		{ a: { lint: true }, b: { test: true, typecheck: true } },
 		{ absent: 'format' },
 		outputs(':lint :typecheck :test', 'a:lint b:typecheck b:test'),
 	],
 	[
-		'вход делится по пробелам и переводам строк',
+		'the input is split on spaces and line breaks',
 		{ a: { lint: true, test: true } },
 		{ absent: ' typecheck\n format ' },
 		outputs(':lint :test', 'a:lint a:test'),
 	],
 	[
-		'повтор имени внутри входа — не ошибка',
+		'a repeated name inside an input is not an error',
 		{ a: without('format') },
 		{ absent: 'format format' },
 		outputs(':lint :typecheck :test', 'a:lint a:typecheck a:test'),
 	],
 	[
-		'absent и elsewhere вместе',
+		'absent and elsewhere together',
 		{ a: without('typecheck') },
 		{ absent: 'typecheck', elsewhere: 'test' },
 		outputs(':lint :format', 'a:lint a:format'),
 	],
 	[
-		'runInCI false у одного проекта, true у другого',
+		'runInCI false in one project, true in another',
 		{ a: { ...ALL, test: false }, b: { test: true } },
 		{},
 		outputs(':lint :format :typecheck :test', 'a:lint a:format a:typecheck b:test'),
 	],
 	[
-		'runInCI false названа в absent',
+		'runInCI false named in absent',
 		{ a: { ...ALL, test: false } },
 		{ absent: 'test' },
 		outputs(':lint :format :typecheck', 'a:lint a:format a:typecheck'),
 	],
 	[
-		'runInCI false названа в elsewhere',
+		'runInCI false named in elsewhere',
 		{ a: { ...ALL, test: false } },
 		{ elsewhere: 'test' },
 		outputs(':lint :format :typecheck', 'a:lint a:format a:typecheck'),
 	],
-	['опции runInCI нет — задача идёт', { a: { ...ALL, test: undefined } }, {}, EVERY],
+	['no runInCI option — the task runs', { a: { ...ALL, test: undefined } }, {}, EVERY],
 	[
-		'noop с deps — агрегатор',
+		'noop with deps — an aggregator',
 		{ a: { ...ALL, test: { ...NOOP, deps: [{ target: 'a:u' }] } } },
 		{},
 		EVERY,
 	],
-	['noop со script', { a: { ...ALL, test: { ...NOOP, script: 'noop && true' } } }, {}, EVERY],
+	['noop with a script', { a: { ...ALL, test: { ...NOOP, script: 'noop && true' } } }, {}, EVERY],
 	[
-		'os чужой системы названа в absent',
+		'os of another system named in absent',
 		{ a: { ...ALL, test: FOREIGN_NOOP } },
 		{ absent: 'test' },
 		outputs(':lint :format :typecheck', 'a:lint a:format a:typecheck'),
 	],
 	[
-		'os чужой системы названа в elsewhere',
+		'os of another system named in elsewhere',
 		{ a: { ...ALL, test: FOREIGN_NOOP } },
 		{ elsewhere: 'test' },
 		outputs(':lint :format :typecheck', 'a:lint a:format a:typecheck'),
 	],
 	[
-		'os чужой системы у одного проекта, своей у другого',
+		'os of another system in one project, own in another',
 		{
 			a: { ...ALL, test: FOREIGN_NOOP },
 			b: { test: { command: 'echo', options: { os: [OWN_OS] } } },
@@ -306,28 +306,28 @@ const OK: Ok[] = [
 		{},
 		outputs(':lint :format :typecheck :test', 'a:lint a:format a:typecheck b:test'),
 	],
-	['noop другого проекта не входит в expected', { a: ALL, b: { test: NOOP } }, {}, EVERY],
+	['a noop of another project does not enter expected', { a: ALL, b: { test: NOOP } }, {}, EVERY],
 	[
-		'задача в двух проектах — в expected обе',
+		'a task in two projects — both in expected',
 		{ a: ALL, b: { test: true } },
 		{},
 		outputs(':lint :format :typecheck :test', 'a:lint a:format a:typecheck a:test b:test'),
 	],
 	[
-		'os списком, своя система не первая',
+		'os as a list, own system not first',
 		{ a: { ...ALL, test: { command: 'echo', options: { os: [FOREIGN_OS, OWN_OS] } } } },
 		{},
 		EVERY,
 	],
 	[
-		'noop без deps названа в absent',
+		'noop without deps named in absent',
 		{ a: { ...ALL, test: NOOP } },
 		{ absent: 'test' },
 		outputs(':lint :format :typecheck', 'a:lint a:format a:typecheck'),
 	],
 ];
 
-test.each(OK)('шаг tasks: %s', (_name, projects, inputs, output) => {
+test.each(OK)('tasks step: %s', (_name, projects, inputs, output) => {
 	const r = runTasks(projects, inputs);
 	expect({ status: r.status, errors: r.errors, output: r.output }).toStrictEqual({
 		status: 0,
@@ -339,79 +339,79 @@ test.each(OK)('шаг tasks: %s', (_name, projects, inputs, output) => {
 type Red = [string, Projects, Inputs, string[]];
 const RED: Red[] = [
 	[
-		'os чужой системы у единственной задачи',
+		'os of another system on the only task',
 		{ a: { ...ALL, test: FOREIGN_NOOP } },
 		{},
 		[skipped('test')],
 	],
 	[
-		'os чужой системы, а команду moon показывает',
+		'os of another system, though moon shows the command',
 		{ a: { ...ALL, test: { command: 'echo', options: { os: [FOREIGN_OS] } } } },
 		{},
 		[skipped('test')],
 	],
-	['задачи нет', { a: without('test') }, {}, [missing('test')]],
+	['the task is missing', { a: without('test') }, {}, [missing('test')]],
 	['runInCI false', { a: { ...ALL, test: false } }, {}, [skipped('test')]],
-	['noop без script и deps', { a: { ...ALL, test: NOOP } }, {}, [missing('test')]],
+	['noop without script and deps', { a: { ...ALL, test: NOOP } }, {}, [missing('test')]],
 	[
-		'noop с os своей системы',
+		'noop with os of this system',
 		{ a: { ...ALL, test: { command: 'noop', options: { os: [OWN_OS] } } } },
 		{},
 		[missing('test')],
 	],
 	['runInCI skip', { a: { ...ALL, test: 'skip' } }, {}, [skipped('test')]],
 	[
-		'в absent названа задача, которая идёт',
+		'absent names a task that runs',
 		{ a: ALL },
 		{ absent: 'test' },
 		['::error::gates: "test" is named in absent, but the task exists; remove it from the input'],
 	],
 	[
-		'в elsewhere названа задача, которой нет',
+		'elsewhere names a task that does not exist',
 		{ a: without('test') },
 		{ elsewhere: 'test' },
 		['::error::gates: "test" is named in elsewhere, but no project has the task'],
 	],
-	['неизвестное имя в absent', { a: ALL }, { absent: 'build' }, [unknown('absent', 'build')]],
+	['an unknown name in absent', { a: ALL }, { absent: 'build' }, [unknown('absent', 'build')]],
 	[
-		'неизвестное имя в elsewhere',
+		'an unknown name in elsewhere',
 		{ a: ALL },
 		{ elsewhere: 'Lint' },
 		[unknown('elsewhere', 'Lint')],
 	],
 	[
-		'имя в обоих входах',
+		'a name in both inputs',
 		{ a: ALL },
 		{ absent: 'test', elsewhere: 'test' },
 		['::error::gates: "test" is named in both absent and elsewhere'],
 	],
 	[
-		'целей не осталось',
+		'no targets left',
 		{ a: ALL },
 		{ elsewhere: 'lint format typecheck test' },
 		['::error::gates: nothing to run: all four tasks are named in absent or elsewhere'],
 	],
 	[
-		'проектов с задачами нет',
+		'no projects with tasks',
 		{},
 		{},
 		[missing('lint'), missing('format'), missing('typecheck'), missing('test')],
 	],
 	...['0', '', 'four', '1.5'].map((value): Red => [
-		`concurrency «${value}»`,
+		`concurrency "${value}"`,
 		{ a: ALL },
 		{ concurrency: value },
 		[concurrencyError(value)],
 	]),
 	[
-		'все проблемы за один прогон',
+		'all problems in one run',
 		{ a: without('test') },
 		{ absent: 'build', concurrency: '0' },
 		[unknown('absent', 'build'), missing('test'), concurrencyError('0')],
 	],
 ];
 
-test.each(RED)('шаг tasks краснеет: %s', (_name, projects, inputs, errors) => {
+test.each(RED)('tasks step turns red: %s', (_name, projects, inputs, errors) => {
 	const r = runTasks(projects, inputs);
 	expect({
 		status: r.status,
@@ -421,7 +421,7 @@ test.each(RED)('шаг tasks краснеет: %s', (_name, projects, inputs, er
 	}).toStrictEqual({ status: 1, errors, output: '', summary: '' });
 });
 
-test('шаг tasks: moon упал — шаг падает с его сообщением', () => {
+test('tasks step: moon failed — the step fails with its message', () => {
 	const r = runTasks({}, {}, 'echo boom >&2\nexit 1');
 	expect(r.status).not.toBe(0);
 	expect(r.stderr).toContain('boom');
@@ -429,12 +429,12 @@ test('шаг tasks: moon упал — шаг падает с его сообще
 	expect(r.errors).toEqual([]);
 });
 
-test('шаг tasks: preload из bunfig.toml вызывающего не исполняется', () => {
+test('tasks step: the preload from the bunfig.toml of the caller is not executed', () => {
 	const r = runTasks({ a: ALL }, {}, undefined, true);
 	expect({ status: r.status, output: r.output }).toStrictEqual({ status: 0, output: EVERY });
 });
 
-test('шаг tasks: сводка называет запущенные, отсутствующие и чужие', () => {
+test('tasks step: the summary names the run, absent and elsewhere tasks', () => {
 	const full = runTasks({ a: without('format') }, { absent: 'format', elsewhere: 'test' });
 	expect(full.summary.split('\n').filter((l) => l.startsWith('- '))).toEqual([
 		'- run: lint, typecheck',
@@ -449,7 +449,7 @@ test('шаг tasks: сводка называет запущенные, отсу
 
 type Action = [target: string, status: string];
 
-/** Шаг report в каталоге с отчётом `report`; null — отчёта нет. */
+/** The report step in a directory with the report `report`; null — there is no report. */
 function runReport(
 	targets: string,
 	expected: string,
@@ -466,7 +466,7 @@ function runReport(
 		cwd: dir,
 		env: { ...process.env, TARGETS: targets, EXPECTED: expected },
 	});
-	// Шаг печатает путь отчёта от своего cwd — каталога без симлинков.
+	// The step prints the report path from its cwd — the directory without symlinks.
 	const cwd = realpathSync(dir);
 	rmSync(dir, { recursive: true, force: true });
 	return {
@@ -478,7 +478,7 @@ function runReport(
 	};
 }
 
-// Отчёт формы moon: кроме задач в нём есть действия без цели.
+// A report in moon's shape: besides tasks it holds actions without a target.
 const reportOf = (actions: Action[]): string =>
 	JSON.stringify({
 		actions: [
@@ -501,7 +501,7 @@ const REPORTS: Report[] = [
 	['passed', ':test', 'a:test', reportOf([['a:test', 'passed']]), []],
 	['cached', ':test', 'a:test', reportOf([['a:test', 'cached']]), []],
 	[
-		'у одного проекта пропущена, у другого выполнена',
+		'skipped in one project, done in another',
 		':test',
 		'a:test b:test',
 		reportOf([
@@ -511,7 +511,7 @@ const REPORTS: Report[] = [
 		[],
 	],
 	[
-		'passed у задачи вне EXPECTED цель не засчитывает',
+		'a passed task outside EXPECTED does not count for the target',
 		':test',
 		'a:test',
 		reportOf([
@@ -521,15 +521,15 @@ const REPORTS: Report[] = [
 		[notRun('test')],
 	],
 	[
-		'пропущена у всех проектов',
+		'skipped in all projects',
 		':test',
 		'a:test',
 		reportOf([['a:test', 'skipped']]),
 		[notRun('test')],
 	],
-	['действия у цели нет', ':lint', 'a:lint', reportOf([['a:test', 'passed']]), [notRun('lint')]],
+	['target has no action', ':lint', 'a:lint', reportOf([['a:test', 'passed']]), [notRun('lint')]],
 	[
-		'из двух целей пропущена одна',
+		'one of two targets is skipped',
 		':lint :test',
 		'a:lint a:test',
 		reportOf([
@@ -538,9 +538,9 @@ const REPORTS: Report[] = [
 		]),
 		[notRun('test')],
 	],
-	['упавшая цель', ':test', 'a:test', reportOf([['a:test', 'failed']]), [hidden('a:test')]],
+	['a failed target', ':test', 'a:test', reportOf([['a:test', 'failed']]), [hidden('a:test')]],
 	[
-		'упавшая задача вне EXPECTED',
+		'a failed task outside EXPECTED',
 		':test',
 		'a:test',
 		reportOf([
@@ -550,7 +550,7 @@ const REPORTS: Report[] = [
 		[hidden('b:test')],
 	],
 	[
-		'упавшая задача из deps и пропущенная цель разом',
+		'a failed task from deps and a skipped target at once',
 		':test',
 		'a:test',
 		reportOf([
@@ -559,23 +559,23 @@ const REPORTS: Report[] = [
 		]),
 		[notRun('test'), hidden('a:build')],
 	],
-	['отчёта нет', ':test', 'a:test', null, [NO_REPORT]],
-	['отчёт не JSON', ':test', 'a:test', 'not json', [NO_REPORT]],
+	['no report', ':test', 'a:test', null, [NO_REPORT]],
+	['the report is not JSON', ':test', 'a:test', 'not json', [NO_REPORT]],
 ];
 
-test.each(REPORTS)('шаг report: %s', (_name, targets, expected, report, errors) => {
+test.each(REPORTS)('report step: %s', (_name, targets, expected, report, errors) => {
 	expect(runReport(targets, expected, report)).toStrictEqual({
 		status: errors.length === 0 ? 0 : 1,
 		errors,
 	});
 });
 
-test('шаг report: preload из bunfig.toml вызывающего не исполняется', () => {
+test('report step: the preload from the bunfig.toml of the caller is not executed', () => {
 	const report = reportOf([['a:test', 'passed']]);
 	expect(runReport(':test', 'a:test', report, true)).toStrictEqual({ status: 0, errors: [] });
 });
 
-describe('на настоящем moon', () => {
+describe('on the real moon', () => {
 	let restore: () => void;
 	const temp: string[] = [];
 	beforeAll(() => {
@@ -591,7 +591,7 @@ describe('на настоящем moon', () => {
 		temp.push(d);
 		return d;
 	};
-	// Репозиторий с пином moon из корня стека: проект `a` и, если задан `b`, второй.
+	// A repository with the moon pin from the stack root: project `a` and, if `b` is given, a second one.
 	const moonRepo = (moonYml: string, b?: string): { dir: string; remote: string } => {
 		const pin = readFileSync(join(ROOT, '.prototools'), 'utf8')
 			.split('\n')
@@ -607,7 +607,7 @@ describe('на настоящем moon', () => {
 		temp.push(repo.dir, repo.remote);
 		return repo;
 	};
-	// Окружение PR-джоба: своё окружение CI и MOON_* из него убрано.
+	// The environment of a PR job: the CI and MOON_* environment of the test run is removed from it.
 	const prEnv = (): NodeJS.ProcessEnv => ({
 		...Object.fromEntries(
 			Object.entries(process.env).filter(([k]) => !/^(CI|GITHUB_\w+|RUNNER_\w+|MOON_\w+)$/.test(k)),
@@ -619,7 +619,7 @@ describe('на настоящем moon', () => {
 		GITHUB_REF: 'refs/pull/1/merge',
 		PATH: `${dirname(protoBin('moon'))}:${process.env.PATH}`,
 	});
-	// Шаги tasks → run → report по очереди, как в job: следующий получает цели первого.
+	// The tasks → run → report steps one after another, as in the job: the next one gets the targets of the first.
 	const gatesRun = (cwd: string) => {
 		const env = prEnv();
 		const output = join(tempDir('gates-out-'), 'output');
@@ -663,14 +663,14 @@ describe('на настоящем moon', () => {
 		].join('\n');
 
 	test.each([
-		['обычный набор', ["  test: {command: 'echo test'}"]],
-		['агрегатор из deps', ["  unit: {command: 'echo unit'}", "  test: {deps: ['unit']}"]],
+		['the ordinary set', ["  test: {command: 'echo test'}"]],
+		['an aggregator of deps', ["  unit: {command: 'echo unit'}", "  test: {deps: ['unit']}"]],
 		[
-			'expectFailure на упавшей команде',
+			'expectFailure on a failing command',
 			["  test: {script: 'exit 1', options: {expectFailure: true}}"],
 		],
 	])(
-		'настоящий moon, зелёный: %s',
+		'real moon, green: %s',
 		(_name, lines) => {
 			const r = gatesRun(moonRepo(withTest(lines)).dir);
 			expect(r.statuses, r.ctx).toEqual([0, 0, 0]);
@@ -682,10 +682,10 @@ describe('на настоящем moon', () => {
 	const NOOP_PROJECT = "tasks:\n  test: {command: 'noop'}\n";
 
 	test.each([
-		['в одном проекте', undefined],
-		['а у другого проекта test — noop', NOOP_PROJECT],
+		['in one project', undefined],
+		['and test of another project is a noop', NOOP_PROJECT],
 	])(
-		'настоящий moon, tasks красный: os чужой системы, %s',
+		'real moon, tasks red: os of another system, %s',
 		(_name, b) => {
 			const r = gatesRun(moonRepo(withTest([foreignTest]), b).dir);
 			expect(r.statuses[0], r.ctx).toBe(1);
@@ -694,7 +694,7 @@ describe('на настоящем moon', () => {
 		60_000,
 	);
 
-	test('настоящий moon, report красный: пропуск по checks не закрывает noop другого проекта', () => {
+	test('real moon, report red: a skip by checks is not closed by a noop of another project', () => {
 		const line = "  test: {script: 'exit 1', checks: [{check: 'condition', script: 'true'}]}";
 		const r = gatesRun(moonRepo(withTest([line]), NOOP_PROJECT).dir);
 		expect(r.statuses, r.ctx).toEqual([0, 0, 1]);
@@ -703,17 +703,17 @@ describe('на настоящем moon', () => {
 
 	test.each([
 		[
-			'checks с условием',
+			'checks with a condition',
 			"  test: {script: 'exit 1', checks: [{check: 'condition', script: 'true'}]}",
 			notRun('test'),
 		],
 		[
-			'allowFailure на упавшей команде',
+			'allowFailure on a failing command',
 			"  test: {script: 'exit 1', options: {allowFailure: true}}",
 			hidden('a:test'),
 		],
 	])(
-		'настоящий moon, run зелёный, report красный: %s',
+		'real moon, run green, report red: %s',
 		(_name, line, error) => {
 			const r = gatesRun(moonRepo(withTest([line])).dir);
 			expect(r.statuses, r.ctx).toEqual([0, 0, 1]);
@@ -722,8 +722,8 @@ describe('на настоящем moon', () => {
 		60_000,
 	);
 
-	// printf, а не echo: маркер «RAN-<имя>» есть только в выводе выполненной задачи, не в тексте команды,
-	// который moon тоже печатает.
+	// printf, not echo: the "RAN-<name>" marker is only in the output of an executed task, not in the text of the command,
+	// which moon prints too.
 	const task = (name: string, extra: string[] = [], tail = '') =>
 		[`  ${name}:`, `    script: 'printf "RAN-%s\\n" ${name}${tail}'`, ...extra].join('\n');
 	const project = (lintTail: string) =>
@@ -736,7 +736,7 @@ describe('на настоящем moon', () => {
 			'',
 		].join('\n');
 
-	test('шаги gates.yml на настоящем moon: мелкий клон PR, runInCI и упавшая проверка', () => {
+	test('gates.yml steps on the real moon: shallow PR clone, runInCI and a failed check', () => {
 		const { dir, remote } = moonRepo(project('; exit 1'));
 		git(dir, 'checkout', '-b', 'feature');
 		writeFileSync(join(dir, 'a', 'note'), 'x\n');

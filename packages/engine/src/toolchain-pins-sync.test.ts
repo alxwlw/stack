@@ -26,7 +26,7 @@ const crlf = (text: string) => text.replaceAll('\n', '\r\n');
 
 const read = (dir: string, path: string) => readFileSync(join(dir, path), 'utf8');
 
-test('снимок читает Dockerfile и workflow по шаблонам и не читает остальное', () => {
+test('the snapshot reads Dockerfiles and workflows by the patterns and nothing else', () => {
 	const yes = [
 		'Dockerfile',
 		'apps/api/Dockerfile',
@@ -53,7 +53,7 @@ test('снимок читает Dockerfile и workflow по шаблонам и 
 	expect(read.sort()).toStrictEqual([...yes].sort());
 });
 
-test('sync на диске с CRLF: правятся только цифры, второй sync пуст', () => {
+test('sync on disk with CRLF: only the digits are edited, a second sync is empty', () => {
 	const dir = repoDir({
 		'apps/api/Dockerfile': crlf(DOCKERFILE),
 		'.github/workflows/ci.yml': crlf(WORKFLOW),
@@ -75,7 +75,7 @@ const withPrototools = testCanon({
 	files: [{ dest: '.prototools', content: PROTOTOOLS }],
 });
 
-test('отставший .prototools: один sync двигает и его, и Dockerfile, второй пуст', () => {
+test('a lagging .prototools: one sync moves both it and the Dockerfile, the second is empty', () => {
 	const dir = repoDir({
 		'.prototools': 'node = "26.11.1"\npnpm = "11.28.5"\n',
 		Dockerfile: DOCKERFILE,
@@ -87,7 +87,7 @@ test('отставший .prototools: один sync двигает и его, и
 	expect(syncRepo(dir, withPrototools, []).applied).toStrictEqual([]);
 });
 
-test('удержанный .prototools: Dockerfile идёт за собственными пинами файла', () => {
+test('a held .prototools: the Dockerfile follows the pins of the file itself', () => {
 	const own = 'node = "24.11.0"\npnpm = "12.21.0"\n';
 	const dir = repoDir({ '.prototools': own, Dockerfile: 'FROM node:26-slim\n' });
 	const { applied, held } = syncRepo(dir, withPrototools, [HOLD]);
@@ -97,7 +97,7 @@ test('удержанный .prototools: Dockerfile идёт за собстве�
 	expect(held.map((d) => d.code)).toStrictEqual(['file-drift']);
 });
 
-test('исключение на файл: Dockerfile не тронут, находка удержана', () => {
+test('a file exception: the Dockerfile is untouched, the finding is held', () => {
 	const dir = repoDir({ 'apps/api/Dockerfile': DOCKERFILE });
 	const { applied, held } = syncRepo(dir, canon, [
 		{ file: 'apps/api/Dockerfile', reason: 'image is built elsewhere' },
@@ -107,7 +107,7 @@ test('исключение на файл: Dockerfile не тронут, нахо
 	expect(held.map((d) => d.code)).toStrictEqual(['toolchain-pin']);
 });
 
-test('файл канона с ключом версии: после sync текст канона, находки нет', () => {
+test('a canon file with a version key: after sync it holds the canon text, no finding', () => {
 	const dest = '.github/workflows/stack-check.yml';
 	const owned = testCanon({ pins: PINS, files: [{ dest, content: 'jobs: {}\n' }] });
 	const dir = repoDir({ [dest]: WORKFLOW });

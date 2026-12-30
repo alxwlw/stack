@@ -557,14 +557,14 @@ describe('countPairs / judge', () => {
 	});
 	test('non-ASCII paths are reported as written', () => {
 		const diff = [
-			'diff --git a/тест.test.ts b/тест.test.ts',
-			'--- a/тест.test.ts',
-			'+++ b/тест.test.ts',
+			'diff --git a/tést.test.ts b/tést.test.ts',
+			'--- a/tést.test.ts',
+			'+++ b/tést.test.ts',
 			'@@ -1 +0,0 @@',
 			'-expect(1);',
 		].join('\n');
 		expect(judge(countPairs(diff, isTest))).toEqual([
-			{ path: 'тест.test.ts', removed: 1, added: 0 },
+			{ path: 'tést.test.ts', removed: 1, added: 0 },
 		]);
 	});
 	test('each JS call form counts; words that only contain or start with a name do not', () => {
