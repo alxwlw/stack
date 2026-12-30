@@ -3,3 +3,5 @@ proto = "0.65.3"
 node = "26.15.1"
 pnpm = "12.31.0"
 bun = "1.5.0"
+# `npm trust` in README.md needs 11.15.0 or later.
+npm = "12.2.3"

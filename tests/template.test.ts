@@ -718,9 +718,11 @@ describe.each<['public' | 'closed', string | undefined]>([
 		const rootPins = parsePins(readFileSync(join(ROOT, '.prototools'), 'utf8'));
 		const { proto, node, pnpm, bun } = rootPins;
 		const shared = { proto, node, pnpm, bun } as typeof rootPins;
-		for (const path of ['.prototools', `${CANON_FILES}prototools`]) {
-			expect(parsePins(text(path))).toStrictEqual(shared);
-		}
+		// `npm trust --allow-publish` of the README appeared in 11.15.0; only the canon repository needs it.
+		const { npm, ...own } = parsePins(text('.prototools'));
+		expect(Bun.semver.satisfies(npm ?? '0.0.0', '>=11.15.0'), `npm ${npm}`).toBe(true);
+		expect(own).toStrictEqual(shared);
+		expect(parsePins(text(`${CANON_FILES}prototools`))).toStrictEqual(shared);
 		const catalogs = JSON.parse(text('packages/canon/canon/catalogs.json')) as {
 			dev: Record<string, string>;
 		};
