@@ -19,7 +19,7 @@ import {
 
 afterAll(cleanMade);
 
-// Вывод пробы, который разбирает запись: версия 1.2.3, как у пинов `walk`.
+// Probe output that the entry parses: version 1.2.3, as in the pins of `walk`.
 const PROBES = {
 	shellcheck: 'ShellCheck - shell script analysis tool\nversion: 1.2.3\nlicense: GPL\n',
 };
@@ -31,8 +31,8 @@ const tracked = (...paths: string[]): GuardrailRun => OK(paths.map((p) => `${p}\
 const toolsOf = (out: Parameters<typeof parts>[0]) => parts(out).tools;
 const CLEAN = [{ name: 'shellcheck', part: { version: '1.2.3', files: 1, violations: [] } }];
 
-describe('shellcheck: запуск через обход', () => {
-	test('журнал — только свои вызовы; запуск в корне, находка разобрана', () => {
+describe('shellcheck: run through the walk', () => {
+	test('the journal holds only own calls; the launch is in the root, the finding is parsed', () => {
 		walk(
 			{
 				files: { 'a.sh': 'echo $x\n', 'notes.md': '# n\n' },
@@ -65,13 +65,13 @@ describe('shellcheck: запуск через обход', () => {
 					PROBE,
 					'/bin/shellcheck -f json1 -- a.sh',
 				]);
-				// place root: cwd не задан, порт запускает в корне репозитория.
+				// place root: cwd is not set, the port launches in the repository root.
 				expect(calls.at(-1)?.cwd).toBeUndefined();
 			},
 		);
 	});
 
-	test('код 2 — часть недоступна с первой строкой stderr', () => {
+	test('code 2: the part is unavailable with the first stderr line', () => {
 		walk(
 			{
 				files: { 'a.sh': 'echo\n' },
@@ -96,7 +96,7 @@ describe('shellcheck: запуск через обход', () => {
 		);
 	});
 
-	test('скрипт без расширения с шебангом считается, без шебанга — нет', () => {
+	test('a script without extension with a shebang counts, without a shebang it does not', () => {
 		walk(
 			{
 				files: { 'bin/run': '#!/usr/bin/env bash\necho\n', 'bin/data': 'plain\n' },
@@ -114,7 +114,7 @@ describe('shellcheck: запуск через обход', () => {
 		);
 	});
 
-	test('отслеживаемый скрипт, которого нет на диске, не уходит', () => {
+	test('a tracked script that is not on disk is not passed', () => {
 		walk(
 			{
 				files: { 'a.sh': 'echo\n' },
@@ -134,7 +134,7 @@ describe('shellcheck: запуск через обход', () => {
 		);
 	});
 
-	test('SHELLCHECK_OPTS прогона не доходит до запусков', () => {
+	test('SHELLCHECK_OPTS of the run does not reach the launches', () => {
 		walk(
 			{
 				files: { 'a.sh': 'echo\n' },
@@ -160,7 +160,7 @@ describe('shellcheck: запуск через обход', () => {
 	});
 });
 
-describe('настоящий shellcheck', () => {
+describe('real shellcheck', () => {
 	const TIMEOUT = 30_000;
 	const BASH_SCRIPT = [
 		'#!/bin/bash',
@@ -180,7 +180,7 @@ describe('настоящий shellcheck', () => {
 		for (const d of dirs) rmSync(d, { recursive: true, force: true });
 	});
 
-	// Обход [shellcheck] на закоммиченных файлах; корень после обхода пуст.
+	// The walk of [shellcheck] on committed files; the root is empty after the walk.
 	function check(files: Record<string, string>, env?: Record<string, string>) {
 		const { dir, remote } = gitRepo(files);
 		dirs.push(dir, remote);
@@ -194,11 +194,11 @@ describe('настоящий shellcheck', () => {
 		expect(tools.map((t) => t.name)).toStrictEqual(['shellcheck']);
 		return { part: tools[0]?.part, runs };
 	}
-	// Часть прочитана настоящим shellcheck пина корня по всему набору; находки — правило, путь, строка.
+	// The part is read by the real shellcheck of the root pin over the whole set; findings are rule, path, line.
 	function hits(part: ReturnType<typeof check>['part'], files: number) {
 		if (part === undefined || !('version' in part)) throw new Error(JSON.stringify(part));
 		const pin = ROOT_PINS.shellcheck;
-		if (pin === undefined) throw new Error('.prototools корня без пина shellcheck');
+		if (pin === undefined) throw new Error('the root .prototools has no shellcheck pin');
 		expect([part.version, part.files]).toStrictEqual([pin, files]);
 		return part.violations.map(({ rule, path, line }) => ({ rule, path, line }));
 	}
@@ -206,7 +206,7 @@ describe('настоящий shellcheck', () => {
 		runs.find((r) => r.argv[0] === '-f');
 
 	test(
-		'error и warning, info и style молчат',
+		'error and warning; info and style stay silent',
 		() => {
 			const { part, runs } = check({ 'x.sh': BASH_SCRIPT });
 			expect(hits(part, 1)).toStrictEqual([
@@ -221,26 +221,26 @@ describe('настоящий shellcheck', () => {
 	);
 
 	test(
-		'.shellcheckrc и директива действуют',
+		'.shellcheckrc and a directive take effect',
 		() => {
 			const x = BASH_SCRIPT.replace('for f', '# shellcheck disable=SC2045\nfor f');
 			const { part, runs } = check({ 'x.sh': x, '.shellcheckrc': 'disable=SC2128\n' });
 			expect(hits(part, 1)).toStrictEqual([]);
-			// Код 1: info и style (SC2086, SC2006) остались, ниже порога разбора; находок нет.
+			// Code 1: info and style (SC2086, SC2006) remain, below the parse threshold; no findings.
 			expect(shellcheckRun(runs)?.code).toBe(1);
 		},
 		TIMEOUT,
 	);
 
 	test(
-		'файл без расширения и имя с пробелом',
+		'a file without extension and a name with a space',
 		() => {
 			const { part } = check({
 				'bin/run': '#!/bin/sh -e\na=(x); echo "$a"\n',
 				'with space': '#!/bin/bash\narr=(a b); echo $arr\n',
 			});
 			const rows = hits(part, 2);
-			// bin/run — диалект sh из шебанга: SC3030 (массивы в sh); SC2128 на тех же строках — тоже находка.
+			// bin/run is the sh dialect from the shebang: SC3030 (arrays in sh); SC2128 on the same lines is a finding too.
 			expect(rows.filter((r) => r.path === 'bin/run').map((r) => r.rule)).toContain('SC3030');
 			expect(rows.filter((r) => r.path === 'with space')).toStrictEqual([
 				{ rule: 'SC2128', path: 'with space', line: 2 },
@@ -250,7 +250,7 @@ describe('настоящий shellcheck', () => {
 	);
 
 	test(
-		'файл с именем флага в корне проверяется',
+		'a file named like a flag in the root is checked',
 		() => {
 			const { part } = check({ '-x': '#!/bin/bash\ncd dir\n' });
 			expect(hits(part, 1)).toStrictEqual([{ rule: 'SC2164', path: '-x', line: 2 }]);
@@ -259,9 +259,9 @@ describe('настоящий shellcheck', () => {
 	);
 
 	test(
-		'source без -x — info, не находка',
+		'source without -x is info, not a finding',
 		() => {
-			// Источник без расширения и шебанга в набор не входит: shellcheck получает один a.sh и видит SC1091 (info).
+			// A source without extension and shebang is not in the set: shellcheck gets only a.sh and sees SC1091 (info).
 			const { part, runs } = check({
 				'a.sh': '#!/bin/bash\nsource ./lib/other\n',
 				'lib/other': 'true\n',
@@ -273,9 +273,9 @@ describe('настоящий shellcheck', () => {
 	);
 
 	test(
-		'SHELLCHECK_OPTS прогона не гасит находки: поправка записи срезает переменную',
+		'SHELLCHECK_OPTS of the run does not silence findings: the entry adjustment strips the variable',
 		() => {
-			// -S error спрятал бы warning SC2128, если бы переменная дошла до запуска.
+			// -S error would hide warning SC2128 if the variable reached the launch.
 			const { part } = check({ 'x.sh': BASH_SCRIPT }, { SHELLCHECK_OPTS: '-S error' });
 			expect(hits(part, 1).map((r) => r.rule)).toStrictEqual(['SC2045', 'SC2128']);
 		},

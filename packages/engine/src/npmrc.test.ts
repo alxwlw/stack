@@ -13,24 +13,24 @@ const GITHUB = [
 ].join('\n');
 
 describe('parseNpmrc', () => {
-	test('пустой файл — реестр npm без токена', () => {
+	test('an empty file means the npm registry without a token', () => {
 		expect(parseNpmrc('', {}).forPackage('@acme/canon')).toStrictEqual(NPM);
 	});
 
-	test('область со своим реестром: url без косой черты и значение токена из окружения', () => {
+	test('a scope with its own registry: url without a slash and the token value from the environment', () => {
 		expect(parseNpmrc(GITHUB, { T: 's' }).forPackage('@acme/canon')).toStrictEqual({
 			url: 'https://npm.pkg.github.com',
 			token: 's',
 		});
 	});
 
-	test('чужая область и пакет без области — npm без токена', () => {
+	test('a foreign scope and a package without scope use npm without a token', () => {
 		const npmrc = parseNpmrc(GITHUB, { T: 's' });
 		expect(npmrc.forPackage('@acmex/y')).toStrictEqual(NPM);
 		expect(npmrc.forPackage('left-pad')).toStrictEqual(NPM);
 	});
 
-	test('переменная токена не задана или пуста — url есть, токена нет', () => {
+	test('token variable unset or empty: url present, no token', () => {
 		const url = { url: 'https://npm.pkg.github.com' };
 		expect(parseNpmrc(GITHUB, {}).forPackage('@acme/canon')).toStrictEqual(url);
 		expect(parseNpmrc(GITHUB, { T: '' }).forPackage('@acme/canon')).toStrictEqual(url);
@@ -42,12 +42,12 @@ describe('parseNpmrc', () => {
 		});
 	});
 
-	test('незаданная переменная в адресе реестра не уводит закрытый пакет в npm', () => {
+	test('an unset variable in the registry address does not send a private package to npm', () => {
 		const npmrc = parseNpmrc('@acme:registry=https://${HOST}/', {});
 		expect(npmrc.forPackage('@acme/canon')).toStrictEqual({ url: 'https://${HOST}' });
 	});
 
-	test('две строки одного ключа — побеждает последняя', () => {
+	test('two lines of one key: the last one wins', () => {
 		const text = [
 			'@acme:registry=https://one.example',
 			'@acme:registry=https://two.example',
@@ -60,7 +60,7 @@ describe('parseNpmrc', () => {
 		});
 	});
 
-	test('registry= — зеркало для всего, со своим токеном', () => {
+	test('registry= is a mirror for everything, with its own token', () => {
 		const text = 'registry=https://mirror.example/npm/\n//mirror.example/npm/:_authToken=m\n';
 		expect(parseNpmrc(text, {}).forPackage('left-pad')).toStrictEqual({
 			url: 'https://mirror.example/npm',
@@ -68,7 +68,7 @@ describe('parseNpmrc', () => {
 		});
 	});
 
-	test('из двух токенов берётся токен более длинного пути; чужой путь и чужой порт его не получают', () => {
+	test('of two tokens the one of the longer path is taken; a foreign path and port do not get it', () => {
 		const npmrc = parseNpmrc(
 			[
 				'//mirror.example/npm/:_authToken=long',
@@ -90,13 +90,13 @@ describe('parseNpmrc', () => {
 		expect(npmrc.forUrl('https://ported.example:4873/a/b').token).toBe('ported');
 	});
 
-	test('ключ без косой черты перед двоеточием тоже подходит, как у npm', () => {
+	test('a key without a slash before the colon matches too, as in npm', () => {
 		const npmrc = parseNpmrc('//a.example/npm:_authToken=x\n//b.example:_authToken=y\n', {});
 		expect(npmrc.forUrl('https://a.example/npm/').token).toBe('x');
 		expect(npmrc.forUrl('https://b.example').token).toBe('y');
 	});
 
-	test('пробелы вокруг =, комментарии # и ; и кавычки читаются как у npm', () => {
+	test('spaces around =, # and ; comments and quotes are read as in npm', () => {
 		const text = [
 			'# @acme:registry=https://hash.example',
 			'  ; @acme:registry=https://semi.example',
@@ -121,7 +121,7 @@ describe('parseNpmrc', () => {
 });
 
 describe('jobNpmrc', () => {
-	test('читает файл из NPM_CONFIG_USERCONFIG; без переменной и без файла — npm', () => {
+	test('reads the file from NPM_CONFIG_USERCONFIG; without the variable and the file, npm', () => {
 		const dir = mkdtempSync(join(tmpdir(), 'job-npmrc-'));
 		try {
 			const file = join(dir, 'npmrc');

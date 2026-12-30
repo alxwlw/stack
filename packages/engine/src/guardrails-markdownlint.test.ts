@@ -40,8 +40,8 @@ const run = (body: unknown, over: Partial<GuardrailRun> = {}): GuardrailRun => (
 	...over,
 });
 
-describe('команда, файлы', () => {
-	test('markdownlintCommand: bun-процесс с раннером stack, файл раннера существует', () => {
+describe('command, files', () => {
+	test('markdownlintCommand: a bun process with the stack runner, the runner file exists', () => {
 		expect(markdownlintCommand()).toStrictEqual({
 			cmd: process.execPath,
 			argv: ['--no-install', `--config=${MARKDOWNLINT_BUNFIG}`, MARKDOWNLINT_RUNNER],
@@ -52,7 +52,7 @@ describe('команда, файлы', () => {
 		expect(existsSync(MARKDOWNLINT_RUNNER)).toBe(true);
 	});
 
-	test('markdownFiles: .md и .mdx по basename, регистр важен, порядок входа', () => {
+	test('markdownFiles: .md and .mdx by basename, case matters, input order', () => {
 		expect(markdownFiles(['a.md', 'b/c.mdx', 'd.MD', 'e.md.bak', 'f.markdown'])).toStrictEqual([
 			'a.md',
 			'b/c.mdx',
@@ -61,7 +61,7 @@ describe('команда, файлы', () => {
 });
 
 describe('parseMarkdownlint', () => {
-	test('результат error: правило — первое имя, сообщение с деталью в скобках', () => {
+	test('an error result: rule is the first name, the message has the detail in parentheses', () => {
 		expect(parseMarkdownlint(run(report()))).toStrictEqual({
 			version: '9.8.7',
 			violations: [
@@ -76,21 +76,21 @@ describe('parseMarkdownlint', () => {
 		});
 	});
 
-	test('errorDetail null — сообщение без скобок', () => {
+	test('errorDetail null gives a message without parentheses', () => {
 		const parsed = parseMarkdownlint(run(report({ results: [result({ lineNumber: 7 })] })));
 		expect(parsed).toMatchObject({
 			violations: [{ line: 7, message: 'Fenced code blocks should have a language specified' }],
 		});
 	});
 
-	test('результат warning при коде 0 — находка', () => {
+	test('a warning result on code 0 is a finding', () => {
 		const parsed = parseMarkdownlint(
 			run(report({ code: 0, results: [result({ severity: 'warning', fileName: 'w.md' })] })),
 		);
 		expect(parsed).toMatchObject({ violations: [{ rule: 'MD040', path: 'w.md', line: 3 }] });
 	});
 
-	test('нет результатов и код 0 — пустой список, порядок результатов сохранён', () => {
+	test('no results and code 0 give an empty list, the order of results is kept', () => {
 		expect(parseMarkdownlint(run(report({ code: 0, results: [] })))).toStrictEqual({
 			version: '9.8.7',
 			violations: [],
@@ -103,7 +103,7 @@ describe('parseMarkdownlint', () => {
 		expect(parsed.violations.map((v) => `${v.path}:${v.line}`)).toStrictEqual(['b.md:5', 'a.md:3']);
 	});
 
-	test('код процесса не 0 — недоступность со строкой stderr', () => {
+	test('a non-zero process code is unavailable with the stderr line', () => {
 		const err =
 			"Unable to use configuration file '/c/.markdownlint-cli2.jsonc'; Unable to parse JSONC content\n";
 		expect(parseMarkdownlint(run('', { code: 2, err }))).toStrictEqual({
@@ -113,11 +113,11 @@ describe('parseMarkdownlint', () => {
 		expect(parseMarkdownlint(run('', { code: 3 }))).toStrictEqual({ unavailable: 'exited with 3' });
 	});
 
-	test('stdout не JSON', () => {
+	test('stdout is not JSON', () => {
 		expect(parseMarkdownlint(run('garbage'))).toStrictEqual({ unavailable: 'output is not JSON' });
 	});
 
-	test('не та форма отчёта или результата', () => {
+	test('a wrong shape of the report or a result', () => {
 		const shape = { unavailable: 'output has an unexpected shape: report' };
 		expect(parseMarkdownlint(run([]))).toStrictEqual(shape);
 		expect(parseMarkdownlint(run({ ...report(), version: 1 }))).toStrictEqual(shape);
@@ -134,25 +134,25 @@ describe('parseMarkdownlint', () => {
 		).toStrictEqual(shape);
 	});
 
-	test('code 2 — нет globs', () => {
+	test('code 2 means no globs', () => {
 		expect(parseMarkdownlint(run(report({ code: 2, results: [] })))).toStrictEqual({
 			unavailable: 'no globs: the markdownlint-cli2 config is missing or lists none',
 		});
 	});
 
-	test('code вне 0, 1 и 2', () => {
+	test('a code other than 0, 1 and 2', () => {
 		expect(parseMarkdownlint(run(report({ code: 3, results: [] })))).toStrictEqual({
 			unavailable: 'markdownlint-cli2 returned 3',
 		});
 	});
 
-	test('formatted false — отчёта о результатах нет', () => {
+	test('formatted false: there is no result report', () => {
 		expect(
 			parseMarkdownlint(run(report({ formatted: false, code: 0, results: [] }))),
 		).toStrictEqual({ unavailable: 'markdownlint-cli2 did not report results' });
 	});
 
-	test('несогласованность: код 1 без error и код 0 с error', () => {
+	test('inconsistency: code 1 without an error and code 0 with one', () => {
 		expect(parseMarkdownlint(run(report({ code: 1, results: [] })))).toStrictEqual({
 			unavailable: 'markdownlint-cli2 exited with 1 and reported nothing',
 		});
@@ -166,14 +166,14 @@ describe('parseMarkdownlint', () => {
 });
 
 describe('markdownlintTool', () => {
-	test('форма записи: бинарник — раннер без proto', () => {
+	test('the shape of the entry: the binary is the runner without proto', () => {
 		expect(markdownlintTool.name).toBe('markdownlint-cli2');
 		expect(markdownlintTool.place).toBe('copy');
 		expect(markdownlintTool.binary.command()).toBe(process.execPath);
 		expect('proto' in markdownlintTool.binary).toBe(false);
 	});
 
-	test('argv — команда раннера, files — Markdown', () => {
+	test('argv is the runner command, files are Markdown', () => {
 		expect(markdownlintTool.argv()).toStrictEqual(markdownlintCommand().argv);
 		expect(
 			markdownlintTool.files({ root: '/r', files: ['a.md', 'b.txt', 'c/d.mdx'] }),

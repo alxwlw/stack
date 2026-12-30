@@ -8,7 +8,7 @@ import { initConfig } from './init.ts';
 import { repoDir } from './testkit.ts';
 import { acmeSource, TEST_SETTINGS, testSource } from './testkit-sources.ts';
 
-test('создаёт .stack.jsonc, который читается обратно', () => {
+test('creates a .stack.jsonc that reads back', () => {
 	const dir = repoDir({});
 	const path = initConfig(dir, testSource(), { profile: 'app', with: ['libs'] });
 	expect(readFileSync(path, 'utf8')).toContain('"$schema"');
@@ -21,7 +21,7 @@ test('создаёт .stack.jsonc, который читается обратн�
 // oxfmt (printWidth 100) collapses one this short onto one line. A repo's first `stack init`
 // used to fail its own just-seeded `oxfmt --check` before a single line of product code changed.
 // Mutation: reverting withLine's inline join back to a multi-line template turns this red.
-test('.stack.jsonc: короткий "with" — одной строкой, как отформатировал бы oxfmt', () => {
+test('.stack.jsonc: a short "with" goes on one line, as oxfmt would format it', () => {
 	const dir = repoDir({});
 	const path = initConfig(dir, testSource(), {
 		profile: 'app',
@@ -32,8 +32,8 @@ test('.stack.jsonc: короткий "with" — одной строкой, ка�
 	expect(text).not.toMatch(/"with": \[\s*\n/);
 });
 
-// Ширина строки `with` с табуляцией в две колонки: 100 — ещё одна строка, 101 — уже перенос.
-test.each([100, 101])('.stack.jsonc: "with" шириной %i колонок', (width) => {
+// Width of the `with` line with a tab of two columns: 100 is one line, 101 already wraps.
+test.each([100, 101])('.stack.jsonc: "with" %i columns wide', (width) => {
 	const names = ['a', 'x'.repeat(width - '  "with": ["a", ""],'.length)];
 	const path = initConfig(repoDir({}), testSource(), { profile: 'app', with: names });
 	const inline = `\t"with": ["a", "${names[1]}"],\n`;
@@ -41,13 +41,13 @@ test.each([100, 101])('.stack.jsonc: "with" шириной %i колонок', (
 	expect(readFileSync(path, 'utf8')).toContain(width > 100 ? wrapped : inline);
 });
 
-test('не перезаписывает существующий файл', () => {
+test('does not overwrite an existing file', () => {
 	const dir = repoDir({});
 	initConfig(dir, testSource(), { profile: 'app' });
 	expect(() => initConfig(dir, testSource(), { profile: 'ops' })).toThrow(StackConfigError);
 });
 
-test('init пишет файл с именем из настроек и $schema по имени пакета канона', () => {
+test('init writes a file named from the settings and $schema by the canon package name', () => {
 	const dir = repoDir({});
 	const path = initConfig(dir, acmeSource(), { profile: 'web', with: ['x'] });
 	expect(path).toBe(join(dir, '.acme.jsonc'));

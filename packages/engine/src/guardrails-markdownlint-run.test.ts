@@ -48,14 +48,14 @@ const FOUND = {
 };
 const toolsOf = (out: Parameters<typeof parts>[0]) => parts(out).tools;
 
-describe('markdownlint-cli2: запуск через обход', () => {
+describe('markdownlint-cli2: run through the walk', () => {
 	const TRACKED = ['README.md', 'docs/a.md', 'docs/b.mdx', 'c.txt'];
 	const files = {
 		...Object.fromEntries(TRACKED.map((p) => [p, '# x\n'])),
 		'local.md': 'x\n',
 	};
 
-	test('журнал — только свои вызовы: список файлов и раннер в копии', () => {
+	test('the journal holds only own calls: the file list and the runner in the copy', () => {
 		let cwd: string | undefined;
 		walk(
 			{
@@ -77,7 +77,7 @@ describe('markdownlint-cli2: запуск через обход', () => {
 		);
 	});
 
-	test('Markdown есть — версия из отчёта, files — кандидаты, в копии только отслеживаемые, копия убрана', () => {
+	test('with Markdown: version from the report, files are the candidates, only tracked ones in the copy, the copy is removed', () => {
 		let list: string[] = [];
 		walk(
 			{
@@ -102,7 +102,7 @@ describe('markdownlint-cli2: запуск через обход', () => {
 		);
 	});
 
-	test('Markdown нет — раннер не вызван, часть skipped', () => {
+	test('no Markdown: the runner is not called, the part is skipped', () => {
 		walk(
 			{
 				files: { 'a.txt': 'x\n', 'b.markdown': '# x\n', 'C.MD': '# x\n' },
@@ -115,7 +115,7 @@ describe('markdownlint-cli2: запуск через обход', () => {
 		);
 	});
 
-	test('раннер недоступен (код 2, stderr) — часть недоступна с этой строкой', () => {
+	test('runner unavailable (code 2, stderr): the part is unavailable with that line', () => {
 		walk(
 			{
 				files: { 'README.md': '# x\n' },
@@ -139,7 +139,7 @@ describe('markdownlint-cli2: запуск через обход', () => {
 		);
 	});
 
-	test('раннер недоступен — соседняя запись прочитана своей частью', () => {
+	test('runner unavailable: the neighbouring entry reads its own part', () => {
 		walk(
 			{
 				files: { 'README.md': '# x\n', 'b.beta': 'x\n' },
@@ -158,7 +158,7 @@ describe('markdownlint-cli2: запуск через обход', () => {
 		);
 	});
 
-	test('нет конфига — код отчёта 2, недоступность no globs', () => {
+	test('no config: the report code is 2, unavailable with no globs', () => {
 		walk(
 			{
 				files: { 'README.md': '# x\n' },
@@ -178,7 +178,7 @@ describe('markdownlint-cli2: запуск через обход', () => {
 		);
 	});
 
-	test('причина markdownlint: путь копии — путь репозитория, голый каталог — точка', () => {
+	test('markdownlint reason: the copy path becomes the repo path, the bare directory becomes a dot', () => {
 		walk(
 			{
 				files: { 'README.md': '# x\n' },
@@ -193,7 +193,7 @@ describe('markdownlint-cli2: запуск через обход', () => {
 		);
 	});
 
-	test('сбой копии — часть copy:, раннер не запущен', () => {
+	test('a copy failure gives part copy:, the runner is not launched', () => {
 		walk(
 			{
 				files: { 'README.md': '# x\n' },

@@ -49,15 +49,15 @@ const finding = (over: Record<string, unknown> = {}, commit = ''): string =>
 	]);
 const toolsOf = (out: Parameters<typeof parts>[0]) => parts(out).tools;
 const stepsOf = (out: Parameters<typeof parts>[0]) => parts(out).steps;
-// Сбой mkdtemp под /nonexistent: суффикс каталога случайный, остальное — текст целиком.
+// mkdtemp fails under /nonexistent: the directory suffix is random, the rest is the whole text.
 const copyFailure = {
 	unavailable: expect.stringMatching(
 		/^copy: ENOENT: no such file or directory, mkdtemp '\/nonexistent\/stack-gitleaks-[A-Za-z0-9]{6}'$/,
 	),
 };
 
-describe('gitleaks: запуск через обход, файлы', () => {
-	test('журнал — только свои вызовы; шаг коммитов при локальном прогоне — skipped', () => {
+describe('gitleaks: run through the walk, files', () => {
+	test('the journal holds only own calls; the commit step is skipped on a local run', () => {
 		walk(
 			{
 				files: sources('README.txt'),
@@ -73,7 +73,7 @@ describe('gitleaks: запуск через обход, файлы', () => {
 		);
 	});
 
-	test('копия отслеживаемых файлов в корне прогона; неотслеживаемый .env в неё не попадает, после прогона её нет', () => {
+	test('tracked files are copied to the run root; an untracked .env does not get in, the copy is gone after the run', () => {
 		let seen: { cwd: string | undefined; listing: string[] } | undefined;
 		walk(
 			{
@@ -98,7 +98,7 @@ describe('gitleaks: запуск через обход, файлы', () => {
 		);
 	});
 
-	test('код 3 с находкой — нарушение gitleaks, files по числу скопированных', () => {
+	test('code 3 with a finding is a gitleaks violation, files equals the number copied', () => {
 		walk(
 			{
 				files: sources('README.txt', 'a.txt'),
@@ -123,7 +123,7 @@ describe('gitleaks: запуск через обход, файлы', () => {
 		);
 	});
 
-	test('пустой Description — сообщение secret detected', () => {
+	test('an empty Description gives the message secret detected', () => {
 		walk(
 			{
 				files: sources('README.txt'),
@@ -154,7 +154,7 @@ describe('gitleaks: запуск через обход, файлы', () => {
 		);
 	});
 
-	test('отслеживаемых файлов нет — часть и шаг skipped, пины не читаются, зовётся один git', () => {
+	test('no tracked files: part and step are skipped, pins are not read, only one git call', () => {
 		walk(
 			{
 				files: {},
@@ -170,7 +170,7 @@ describe('gitleaks: запуск через обход, файлы', () => {
 		);
 	});
 
-	test('причина gitleaks по файлам: путь копии — путь репозитория, голый каталог — точка', () => {
+	test('gitleaks reason for files: the copy path becomes the repo path, the bare directory becomes a dot', () => {
 		walk(
 			{
 				files: sources('README.txt'),
@@ -186,7 +186,7 @@ describe('gitleaks: запуск через обход, файлы', () => {
 		);
 	});
 
-	test('порт бросил посреди скана — исключение выходит, каталог копии удалён', () => {
+	test('the port throws mid-scan: the exception propagates, the copy directory is removed', () => {
 		let cwd: string | undefined;
 		withTmpRoot((mine) => {
 			expect(() =>
@@ -212,8 +212,8 @@ describe('gitleaks: запуск через обход, файлы', () => {
 	});
 });
 
-describe('gitleaks: запуск через обход, шаг коммитов', () => {
-	// Сторона шага при недоступной первой части: по одному случаю на причину; merge-base не зовётся.
+describe('gitleaks: run through the walk, commit step', () => {
+	// The step side when the first part is unavailable: one case per reason; merge-base is not called.
 	const unavailableCases: {
 		name: string;
 		over: Partial<Setup>;
@@ -221,7 +221,7 @@ describe('gitleaks: запуск через обход, шаг коммитов'
 		calls: string[];
 	}[] = [
 		{
-			name: 'разбор: FTL в stderr',
+			name: 'parse: FTL in stderr',
 			over: {
 				rows: {
 					[DIR]: { code: 1, out: '', err: '12:00AM FTL unable to load gitleaks config\n' },
@@ -231,20 +231,20 @@ describe('gitleaks: запуск через обход, шаг коммитов'
 			calls: [GIT, FIND, PROBE, DIR],
 		},
 		{
-			name: 'нет пина gitleaks',
+			name: 'no gitleaks pin',
 			over: { pins: [] },
 			part: { unavailable: '.prototools has no gitleaks pin' },
 			calls: [GIT],
 		},
 		{
-			name: 'сбой копии (TMPDIR)',
+			name: 'copy failure (TMPDIR)',
 			over: { env: { TMPDIR: '/nonexistent' } },
 			part: copyFailure,
 			calls: [GIT, FIND, PROBE],
 		},
 	];
 	test.each(unavailableCases)(
-		'часть недоступна ($name) — шаг skipped, merge-base не зовётся',
+		'part unavailable ($name): the step is skipped, merge-base is not called',
 		({ over, part, calls }) => {
 			walk(
 				{
@@ -265,10 +265,10 @@ describe('gitleaks: запуск через обход, шаг коммитов'
 		},
 	);
 
-	test('нет .prototools — часть недоступна, шаг skipped, поиска и пробы нет, вызов один (git)', () => {
+	test('no .prototools: part unavailable, step skipped, no lookup and no probe, one call (git)', () => {
 		const dir = repoDir(sources('README.txt'));
 		made.push(dir);
-		// Строки поиска, пробы и скана в таблице есть: вызов был бы возможен.
+		// The table has rows for lookup, probe and scan: a call would be possible.
 		const fake = fakeGuardrailRunner({
 			[GIT]: tracked('README.txt'),
 			[FIND]: OK('/bin/gitleaks\n'),
@@ -294,65 +294,71 @@ describe('gitleaks: запуск через обход, шаг коммитов'
 	});
 
 	test.each([
-		['конфиг в наборе', ['README.txt', '.gitleaks.toml'], true],
-		['конфига нет', ['README.txt'], false],
-	] as const)('PR: gitleaks git в каталоге копии, как dir — %s', (_name, paths, withConfig) => {
-		const leak = finding({ StartLine: 3, File: 'leak.ts', Commit: 'f'.repeat(40) }, 'f'.repeat(40));
-		let existed = false;
-		walk(
-			{
-				files: sources(...paths),
-				tools: [gitleaksTool],
-				prBase: { base: 'origin/main' },
-				rows: (dir) => ({
-					[MB]: OK(`${SHA}\n`),
-					[gitRun(dir, withConfig)]: (cwd) => {
-						existed = cwd !== undefined && existsSync(join(cwd, 'README.txt'));
-						return { code: 3, out: leak, err: '' };
-					},
-					[DIR]: OK(),
-				}),
-			},
-			({ out, calls, tmp, dir }) => {
-				expect(calls.map(keyOf)).toStrictEqual([
-					GIT,
-					FIND,
-					PROBE,
-					DIR,
-					MB,
-					gitRun(dir, withConfig),
-				]);
-				expect(stepsOf(out)).toStrictEqual([
-					{
-						label: 'gitleaks commits',
-						part: {
-							heading: HEADING,
-							violations: [
-								{
-									tool: 'gitleaks',
-									rule: RULE,
-									path: 'leak.ts',
-									line: 3,
-									message: `${DESCRIPTION} (commit ${'f'.repeat(12)})`,
-								},
-							],
+		['config in the set', ['README.txt', '.gitleaks.toml'], true],
+		['no config', ['README.txt'], false],
+	] as const)(
+		'PR: gitleaks git runs in the copy directory, like dir — %s',
+		(_name, paths, withConfig) => {
+			const leak = finding(
+				{ StartLine: 3, File: 'leak.ts', Commit: 'f'.repeat(40) },
+				'f'.repeat(40),
+			);
+			let existed = false;
+			walk(
+				{
+					files: sources(...paths),
+					tools: [gitleaksTool],
+					prBase: { base: 'origin/main' },
+					rows: (dir) => ({
+						[MB]: OK(`${SHA}\n`),
+						[gitRun(dir, withConfig)]: (cwd) => {
+							existed = cwd !== undefined && existsSync(join(cwd, 'README.txt'));
+							return { code: 3, out: leak, err: '' };
 						},
-					},
-				]);
-				// merge-base идёт в корне репозитория, оба запуска gitleaks — в одной и той же копии.
-				const [, , , dirCall, mbCall, gitCall] = calls;
-				expect(mbCall?.cwd).toBe(dir);
-				expect(dirCall?.cwd?.startsWith(join(tmp, 'stack-gitleaks-'))).toBe(true);
-				expect(gitCall?.cwd).toBe(dirCall?.cwd);
-				expect(gitCall?.cwd).not.toBe(dir);
-				expect(gitCall?.argv.includes('--config')).toBe(withConfig);
-				expect(existed).toBe(true);
-				expect(readdirSync(tmp)).toStrictEqual([]);
-			},
-		);
-	});
+						[DIR]: OK(),
+					}),
+				},
+				({ out, calls, tmp, dir }) => {
+					expect(calls.map(keyOf)).toStrictEqual([
+						GIT,
+						FIND,
+						PROBE,
+						DIR,
+						MB,
+						gitRun(dir, withConfig),
+					]);
+					expect(stepsOf(out)).toStrictEqual([
+						{
+							label: 'gitleaks commits',
+							part: {
+								heading: HEADING,
+								violations: [
+									{
+										tool: 'gitleaks',
+										rule: RULE,
+										path: 'leak.ts',
+										line: 3,
+										message: `${DESCRIPTION} (commit ${'f'.repeat(12)})`,
+									},
+								],
+							},
+						},
+					]);
+					// merge-base runs in the repo root, both gitleaks launches in the same copy.
+					const [, , , dirCall, mbCall, gitCall] = calls;
+					expect(mbCall?.cwd).toBe(dir);
+					expect(dirCall?.cwd?.startsWith(join(tmp, 'stack-gitleaks-'))).toBe(true);
+					expect(gitCall?.cwd).toBe(dirCall?.cwd);
+					expect(gitCall?.cwd).not.toBe(dir);
+					expect(gitCall?.argv.includes('--config')).toBe(withConfig);
+					expect(existed).toBe(true);
+					expect(readdirSync(tmp)).toStrictEqual([]);
+				},
+			);
+		},
+	);
 
-	test('--base при push: merge-base от него, копия одна и удаляется после обоих запусков', () => {
+	test('--base on push: merge-base from it, one copy, removed after both launches', () => {
 		const MB_DEV = rowKey('git', mergeBaseArgv('origin/dev'));
 		const seen: (string | undefined)[] = [];
 		walk(
@@ -368,7 +374,7 @@ describe('gitleaks: запуск через обход, шаг коммитов'
 					[MB_DEV]: OK(`${SHA}\n`),
 					[gitRun(dir)]: (cwd) => {
 						seen.push(cwd);
-						// Копия ещё жива, пока идёт второй запуск.
+						// The copy is still alive while the second launch runs.
 						expect(existsSync(join(cwd ?? dir, 'README.txt'))).toBe(true);
 						return OK();
 					},
@@ -386,7 +392,7 @@ describe('gitleaks: запуск через обход, шаг коммитов'
 		);
 	});
 
-	test('merge-base упал — шаг недоступен с причиной, gitleaks git не зовётся', () => {
+	test('merge-base fails: the step is unavailable with the reason, gitleaks git is not called', () => {
 		walk(
 			{
 				files: sources('README.txt'),
@@ -412,7 +418,7 @@ describe('gitleaks: запуск через обход, шаг коммитов'
 		);
 	});
 
-	test('gitleaks git: ERR в stderr — шаг недоступен, часть файлов цела', () => {
+	test('gitleaks git: ERR in stderr makes the step unavailable, the files part is intact', () => {
 		walk(
 			{
 				files: sources('README.txt'),
@@ -433,7 +439,7 @@ describe('gitleaks: запуск через обход, шаг коммитов'
 		);
 	});
 
-	test('причина gitleaks по коммитам: путь копии — путь репозитория, голый каталог — точка', () => {
+	test('gitleaks reason for commits: the copy path becomes the repo path, the bare directory becomes a dot', () => {
 		walk(
 			{
 				files: sources('README.txt'),
@@ -454,9 +460,9 @@ describe('gitleaks: запуск через обход, шаг коммитов'
 	});
 
 	test.each([
-		['локальный прогон без --base', NO_BASE],
-		['push, не pull request', { skipped: 'not a pull request' }],
-	] as const)('%s — шаг skipped с той же причиной, второго запуска нет', (_name, prBase) => {
+		['local run without --base', NO_BASE],
+		['push, not a pull request', { skipped: 'not a pull request' }],
+	] as const)('%s: the step is skipped with the same reason, no second launch', (_name, prBase) => {
 		walk(
 			{ files: sources('README.txt'), tools: [gitleaksTool], prBase, rows: { [DIR]: OK() } },
 			({ out, calls }) => {
@@ -466,7 +472,7 @@ describe('gitleaks: запуск через обход, шаг коммитов'
 		);
 	});
 
-	test('база PR недоступна — шаг недоступен с той же причиной, merge-base не зовётся', () => {
+	test('unavailable PR base: the step is unavailable with the same reason, merge-base is not called', () => {
 		const reason = 'GITHUB_BASE_REF is empty in a pull_request job';
 		walk(
 			{

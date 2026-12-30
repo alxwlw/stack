@@ -18,7 +18,7 @@ const out = (items: unknown[]): string => JSON.stringify(items);
 const SHAPE = { unavailable: 'output has an unexpected shape: errors' };
 const sc = (text: string) => `shellcheck reported issue in this script: ${text}`;
 
-test('actionlintArgv: флаги до файлов, shellcheck пиненный', () => {
+test('actionlintArgv: flags come before files, shellcheck is pinned', () => {
 	expect(actionlintArgv('/x/sc', ['.github/workflows/b c.yml'])).toEqual([
 		'-format',
 		'{{json .}}',
@@ -28,43 +28,43 @@ test('actionlintArgv: флаги до файлов, shellcheck пиненный'
 	]);
 });
 
-test('actionlintArgv: без shellcheck — явно выключен', () => {
+test('actionlintArgv: without shellcheck it is explicitly off', () => {
 	expect(actionlintArgv(undefined, ['a.yml'])).toContain('-shellcheck=');
 	expect(actionlintArgv(undefined, ['a.yml'])).not.toContain('-shellcheck=undefined');
 });
 
-test('parseActionlint: код 0 и пустой stdout — пусто', () => {
+test('parseActionlint: code 0 with empty stdout is empty', () => {
 	expect(parseActionlint(run(0, ''))).toEqual([]);
 });
 
-test('parseActionlint: код 0 и пустой массив — пусто', () => {
+test('parseActionlint: code 0 with an empty array is empty', () => {
 	expect(parseActionlint(run(0, '[]\n'))).toEqual([]);
 });
 
-test('parseActionlint: код 1 и пустой массив — недоступность', () => {
+test('parseActionlint: code 1 with an empty array is unavailable', () => {
 	expect(parseActionlint(run(1, '[]'))).toEqual({
 		unavailable: 'exited with 1 and reported nothing',
 	});
 });
 
-test('parseActionlint: код 1 и пустой stdout — не JSON', () => {
+test('parseActionlint: code 1 with empty stdout is not JSON', () => {
 	expect(parseActionlint(run(1, ''))).toEqual({ unavailable: 'output is not JSON' });
 });
 
-test('parseActionlint: не JSON', () => {
+test('parseActionlint: not JSON', () => {
 	expect(parseActionlint(run(1, 'oops'))).toEqual({ unavailable: 'output is not JSON' });
 });
 
-test('parseActionlint: код 3 — первая строка stderr', () => {
+test('parseActionlint: code 3 gives the first stderr line', () => {
 	const err = 'could not read "x.yml": open x.yml: no such file or directory';
 	expect(parseActionlint(run(3, '', `${err}\n`))).toEqual({ unavailable: err });
 });
 
-test('parseActionlint: код 2 без stderr', () => {
+test('parseActionlint: code 2 without stderr', () => {
 	expect(parseActionlint(run(2, ''))).toEqual({ unavailable: 'exited with 2' });
 });
 
-test('parseActionlint: прочие kind — правило kind, сообщение как есть', () => {
+test('parseActionlint: other kinds give rule = kind, the message as is', () => {
 	expect(parseActionlint(run(1, out([item()])))).toEqual([
 		{
 			tool: 'actionlint',
@@ -76,17 +76,17 @@ test('parseActionlint: прочие kind — правило kind, сообщен
 	]);
 });
 
-test('parseActionlint: shellcheck уровня info — не находка', () => {
+test('parseActionlint: shellcheck at info level is not a finding', () => {
 	const m = sc('SC2086:info:1:6: Double quote to prevent globbing and word splitting');
 	expect(parseActionlint(run(1, out([item({ kind: 'shellcheck', message: m })])))).toEqual([]);
 });
 
-test('parseActionlint: shellcheck уровня style — не находка', () => {
+test('parseActionlint: shellcheck at style level is not a finding', () => {
 	const m = sc('SC2006:style:1:6: Use $(...) notation instead of legacy backticks.');
 	expect(parseActionlint(run(1, out([item({ kind: 'shellcheck', message: m })])))).toEqual([]);
 });
 
-test('parseActionlint: shellcheck уровня warning — SC-код и текст без префикса', () => {
+test('parseActionlint: shellcheck at warning level gives the SC code and the text without prefix', () => {
 	const m = sc("SC2164:warning:1:1: Use 'cd … || exit' in case cd fails.\nmore");
 	expect(parseActionlint(run(1, out([item({ kind: 'shellcheck', message: m })])))).toEqual([
 		{
@@ -99,13 +99,13 @@ test('parseActionlint: shellcheck уровня warning — SC-код и текс
 	]);
 });
 
-test('parseActionlint: shellcheck уровня error — находка', () => {
+test('parseActionlint: shellcheck at error level is a finding', () => {
 	const m = sc('SC2045:error:1:10: Iterating over ls output is fragile.');
 	const v = parseActionlint(run(1, out([item({ kind: 'shellcheck', message: m })])));
 	expect(Array.isArray(v) ? v.map((x) => x.rule) : v).toEqual(['SC2045']);
 });
 
-test('parseActionlint: shellcheck без префикса — правило shellcheck, сообщение целиком', () => {
+test('parseActionlint: shellcheck without prefix gives rule shellcheck and the whole message', () => {
 	expect(
 		parseActionlint(run(1, out([item({ kind: 'shellcheck', message: 'something odd' })]))),
 	).toEqual([
@@ -119,7 +119,7 @@ test('parseActionlint: shellcheck без префикса — правило she
 	]);
 });
 
-test('parseActionlint: форма — каждое обязательное поле и не-объекты', () => {
+test('parseActionlint: shape — each required field and non-objects', () => {
 	for (const bad of [{ message: 5 }, { filepath: null }, { line: '7' }, { kind: 3 }]) {
 		expect(parseActionlint(run(1, out([item(bad)])))).toEqual(SHAPE);
 	}
@@ -129,18 +129,18 @@ test('parseActionlint: форма — каждое обязательное по
 	}
 });
 
-test('parseActionlint: форма — null и число в массиве', () => {
+test('parseActionlint: shape — null and a number in the array', () => {
 	expect(parseActionlint(run(1, '[null]'))).toEqual(SHAPE);
 	expect(parseActionlint(run(1, '[7]'))).toEqual(SHAPE);
 });
 
-test('parseActionlint: форма — не массив', () => {
+test('parseActionlint: shape — not an array', () => {
 	expect(parseActionlint(run(1, '{}'))).toEqual(SHAPE);
 	expect(parseActionlint(run(1, 'null'))).toEqual(SHAPE);
 	expect(parseActionlint(run(0, '{"a":1}'))).toEqual(SHAPE);
 });
 
-test('parseActionlint: порядок как у инструмента', () => {
+test('parseActionlint: keeps the order of the tool', () => {
 	const v = parseActionlint(
 		run(1, out([item({ line: 9, kind: 'syntax-check' }), item({ line: 2, kind: 'expression' })])),
 	);
@@ -151,7 +151,7 @@ test('parseActionlint: порядок как у инструмента', () => {
 });
 
 describe('actionlintTool', () => {
-	test('форма записи', () => {
+	test('the shape of the entry', () => {
 		expect(actionlintTool.name).toBe('actionlint');
 		expect(actionlintTool.place).toBe('root');
 		expect(actionlintTool.companion).toBe('shellcheck');
@@ -162,7 +162,7 @@ describe('actionlintTool', () => {
 		}
 	});
 
-	test('files: только workflow верхнего уровня', () => {
+	test('files: only top-level workflows', () => {
 		expect(
 			actionlintTool.files({
 				root: '/r',
@@ -171,7 +171,7 @@ describe('actionlintTool', () => {
 		).toStrictEqual(['.github/workflows/ci.yml']);
 	});
 
-	test('argv: спутник — путь shellcheck, без него флаг пуст', () => {
+	test('argv: the sidecar is the path to shellcheck, without it the flag is empty', () => {
 		const set = ['.github/workflows/ci.yml'];
 		expect(actionlintTool.argv({ set, files: [], companion: '/x/sc' })).toStrictEqual([
 			'-format',
@@ -183,7 +183,7 @@ describe('actionlintTool', () => {
 		expect(actionlintTool.argv({ set, files: [], companion: undefined })[2]).toBe('-shellcheck=');
 	});
 
-	test('версия: голая первая строка', () => {
+	test('version: a bare first line', () => {
 		const { version } = actionlintTool.binary;
 		expect(
 			version(

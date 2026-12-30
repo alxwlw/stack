@@ -20,8 +20,8 @@ const run = (out: string, over: Partial<GuardrailRun> = {}): GuardrailRun => ({
 	...over,
 });
 
-describe('аргументы, конфиг и файлы', () => {
-	test('argv собран из YAMLLINT_VERSION, PYYAML_VERSION и PATHSPEC_VERSION', () => {
+describe('arguments, config and files', () => {
+	test('argv is built from YAMLLINT_VERSION, PYYAML_VERSION and PATHSPEC_VERSION', () => {
 		expect(yamllintArgv('.yamllint')).toStrictEqual([
 			'tool',
 			'run',
@@ -42,9 +42,9 @@ describe('аргументы, конфиг и файлы', () => {
 		expect(yamllintArgv('.yamllint.yml').at(-2)).toBe('.yamllint.yml');
 	});
 
-	test('версии — точные x.y.z', () => {
+	test('versions are exact x.y.z', () => {
 		expect(YAMLLINT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
-		// PyPI-пакеты выходят и как x.y (6.1), и как x.y.z: форма точной версии, не диапазона.
+		// PyPI packages are released both as x.y (6.1) and as x.y.z: the form of an exact version, not of a range.
 		const EXACT_PYPI = /^\d+(\.\d+)+$/;
 		expect(PYYAML_VERSION).toMatch(EXACT_PYPI);
 		expect(PATHSPEC_VERSION).toMatch(EXACT_PYPI);
@@ -52,7 +52,7 @@ describe('аргументы, конфиг и файлы', () => {
 		for (const bad of ['>=6', '^6.0.4', '6.*']) expect(bad).not.toMatch(EXACT_PYPI);
 	});
 
-	test('конфиг — первый из списка, что есть среди файлов', () => {
+	test('the config is the first from the list that is among the files', () => {
 		expect(yamllintConfig(['.yamllint.yaml', '.yamllint'])).toBe('.yamllint');
 		expect(yamllintConfig(['.yamllint.yml'])).toBe('.yamllint.yml');
 		expect(yamllintConfig(['.yamllint.yml', '.yamllint.yaml'])).toBe('.yamllint.yaml');
@@ -61,7 +61,7 @@ describe('аргументы, конфиг и файлы', () => {
 		expect(yamllintConfig(['apps/api/.yamllint', 'a.yml'])).toBeUndefined();
 	});
 
-	test('yamlFiles: .yaml и .yml по basename, регистр важен, порядок входа', () => {
+	test('yamlFiles: .yaml and .yml by basename, case matters, input order', () => {
 		expect(yamlFiles(['a.yml', 'b/c.yaml', 'd.YML', 'e.yml.txt', '.f.yml'])).toStrictEqual([
 			'a.yml',
 			'b/c.yaml',
@@ -71,11 +71,11 @@ describe('аргументы, конфиг и файлы', () => {
 });
 
 describe('parseYamllint', () => {
-	test('код 0 и пустой stdout — нет находок', () => {
+	test('code 0 with empty stdout means no findings', () => {
 		expect(parseYamllint(run(''))).toStrictEqual([]);
 	});
 
-	test('warning при коде 0 — находка', () => {
+	test('a warning on code 0 is a finding', () => {
 		expect(
 			parseYamllint(
 				run('./truthy.yaml:1:4: [warning] truthy value should be one of [false, true] (truthy)\n'),
@@ -91,7 +91,7 @@ describe('parseYamllint', () => {
 		]);
 	});
 
-	test('error при коде 1 — находка, путь без ведущего ./', () => {
+	test('an error on code 1 is a finding, the path without a leading ./', () => {
 		expect(
 			parseYamllint(
 				run('./dup.yml:2:1: [error] duplication of key "a" in mapping (key-duplicates)\n', {
@@ -109,7 +109,7 @@ describe('parseYamllint', () => {
 		]);
 	});
 
-	test('путь с двоеточием и сообщение со скобками', () => {
+	test('a path with a colon and a message with parentheses', () => {
 		expect(
 			parseYamllint(
 				run(
@@ -123,20 +123,20 @@ describe('parseYamllint', () => {
 		]);
 	});
 
-	test('порядок находок — порядок строк', () => {
+	test('the order of findings is the order of lines', () => {
 		const out = './b.yml:5:1: [warning] w (truthy)\n./a.yml:2:1: [error] e (syntax)\n';
 		const parsed = parseYamllint(run(out, { code: 1 }));
 		if (!Array.isArray(parsed)) throw new Error(JSON.stringify(parsed));
 		expect(parsed.map((v) => `${v.path}:${v.line}`)).toStrictEqual(['b.yml:5', 'a.yml:2']);
 	});
 
-	test('traceback Python — недоступность с последней строкой stderr', () => {
+	test('a Python traceback is unavailability with the last stderr line', () => {
 		const last = "FileNotFoundError: [Errno 2] No such file or directory: '.yamllint-ignores'";
 		const err = `Traceback (most recent call last):\n  File "x.py", line 1, in <module>\n${last}\n`;
 		expect(parseYamllint(run('', { code: 1, err }))).toStrictEqual({ unavailable: last });
 	});
 
-	test('ошибка uv — недоступность со строкой error:', () => {
+	test('a uv error is unavailability with the error: line', () => {
 		const err = [
 			'error: No solution found when resolving tool dependencies:',
 			'  ╰─▶ Because yamllint was not found in the cache and you require yamllint==1.38.0',
@@ -148,28 +148,28 @@ describe('parseYamllint', () => {
 		});
 	});
 
-	test('код 255 — недоступность со строкой stderr', () => {
+	test('code 255 is unavailability with the stderr line', () => {
 		const err = "[Errno 2] No such file or directory: 'missing.yml'\n";
 		expect(parseYamllint(run('', { code: 255, err }))).toStrictEqual({
 			unavailable: "[Errno 2] No such file or directory: 'missing.yml'",
 		});
 	});
 
-	test('код вне 0 и 1 без stderr — exited with <код>', () => {
+	test('a code other than 0 and 1 without stderr gives exited with <code>', () => {
 		expect(parseYamllint(run('', { code: 2 }))).toStrictEqual({ unavailable: 'exited with 2' });
 	});
 
-	test('непустой stderr при коде 0 — недоступность', () => {
+	test('a non-empty stderr on code 0 is unavailability', () => {
 		expect(parseYamllint(run('', { err: 'warn: x\n' }))).toStrictEqual({ unavailable: 'warn: x' });
 	});
 
-	test('мусор в stdout — неожиданная форма', () => {
+	test('garbage in stdout is an unexpected shape', () => {
 		expect(parseYamllint(run('garbage'))).toStrictEqual({
 			unavailable: 'output has an unexpected shape: lines',
 		});
 	});
 
-	test('код 1 только с warning и код 0 с error — несогласованность', () => {
+	test('code 1 with only a warning and code 0 with an error are inconsistent', () => {
 		expect(parseYamllint(run('./a.yml:1:1: [warning] w (truthy)\n', { code: 1 }))).toStrictEqual({
 			unavailable: 'exited with 1 and reported no error',
 		});
@@ -183,14 +183,14 @@ describe('parseYamllint', () => {
 });
 
 describe('yamllintEnvironment', () => {
-	test('срезает YAMLLINT_CONFIG_FILE и только его', () => {
+	test('strips YAMLLINT_CONFIG_FILE and only it', () => {
 		const input = Object.freeze({ YAMLLINT_CONFIG_FILE: 'c', UV_OFFLINE: '1', PATH: '/bin' });
 		expect(yamllintEnvironment(input)).toStrictEqual({ UV_OFFLINE: '1', PATH: '/bin' });
 	});
 });
 
 describe('yamllintTool', () => {
-	test('форма записи: бинарник — uv, версия в пометке — константа', () => {
+	test('the shape of the entry: the binary is uv, the note version is a constant', () => {
 		expect(yamllintTool.name).toBe('yamllint');
 		expect(yamllintTool.place).toBe('copy');
 		expect(yamllintTool.binary.proto).toBe('uv');
@@ -199,7 +199,7 @@ describe('yamllintTool', () => {
 		expect(yamllintTool.environment).toBe(yamllintEnvironment);
 	});
 
-	test('версия uv: первая строка uv <версия> (…)', () => {
+	test('uv version: the first line is uv <version> (…)', () => {
 		const { version } = yamllintTool.binary;
 		expect(version('uv 0.13.9 (x86_64-unknown-linux-gnu)\n')).toBe('0.13.9');
 		expect(version('uv 0.13.9\n')).toBe('0.13.9');
@@ -207,14 +207,14 @@ describe('yamllintTool', () => {
 		expect(version('noise\nuv 0.13.9\n')).toBeUndefined();
 	});
 
-	test('precondition: без конфига среди файлов — недоступность', () => {
+	test('precondition: no config among the files is unavailability', () => {
 		expect(yamllintTool.precondition(['a.yml'])).toStrictEqual({
 			unavailable: 'no yamllint config among tracked files (.yamllint)',
 		});
 		expect(yamllintTool.precondition(['a.yml', '.yamllint.yml'])).toBeUndefined();
 	});
 
-	test('argv: конфиг по порядку YAMLLINT_CONFIG_FILES; без конфига — бросает', () => {
+	test('argv: the config by the order of YAMLLINT_CONFIG_FILES; without a config it throws', () => {
 		expect(
 			yamllintTool.argv({
 				set: ['a.yml'],
@@ -227,7 +227,7 @@ describe('yamllintTool', () => {
 		).toThrow(Error);
 	});
 
-	test('files — YAML по basename', () => {
+	test('files are YAML by basename', () => {
 		expect(yamllintTool.files({ root: '/r', files: ['a.yml', 'b.txt', 'c/d.yaml'] })).toStrictEqual(
 			['a.yml', 'c/d.yaml'],
 		);

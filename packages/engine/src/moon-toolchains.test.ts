@@ -16,11 +16,11 @@ const run = (yaml: string | Error | null, exceptions: { file: string; reason: st
 		exceptions,
 	);
 
-test('pnpm: {} и node: {} — находок нет', () => {
+test('pnpm: {} and node: {} give no findings', () => {
 	expect(run('pnpm: {}\nnode: {}\n')).toEqual([]);
 });
 
-test('pnpm.version на другой версии — находка с адресом и текстом', () => {
+test('pnpm.version at another version is a finding with target and message', () => {
 	const findings = run("pnpm:\n  version: '9.0.0'\nnode: {}\n");
 	expect(findings.map((f) => [f.code, f.target, f.message])).toEqual([
 		[
@@ -31,23 +31,23 @@ test('pnpm.version на другой версии — находка с адре
 	]);
 });
 
-test('версия, равная пину .prototools, — тоже находка', () => {
+test('a version equal to the .prototools pin is a finding too', () => {
 	const findings = run("node:\n  version: '25.4.1'\n");
 	expect(findings.map((f) => [f.code, f.target])).toEqual([
 		['moon-toolchain-version', '.moon/toolchains.yml:node.version'],
 	]);
 });
 
-test('ключ, которого нет в пинах канона (rust.version), — не находка; toString не считается пином', () => {
+test('a key absent from the canon pins (rust.version) is not a finding; toString does not count as a pin', () => {
 	expect(run("rust:\n  version: '1.80.0'\ntoString:\n  version: '1'\n")).toEqual([]);
 });
 
-test('несколько инструментов — по находке на каждый, version не строкой — не находка', () => {
+test('several tools give one finding each, a non-string version is not a finding', () => {
 	const findings = run("node:\n  version: '24.0.0'\npnpm:\n  version: 10\n");
 	expect(findings.map((f) => f.target)).toEqual(['.moon/toolchains.yml:node.version']);
 });
 
-test('битый YAML — одна unreadable-file, правило молчит', () => {
+test('broken YAML gives one unreadable-file, the rule is silent', () => {
 	const findings = run("node:\n  version: '24.0.0'\n  : [\n");
 	expect(findings.map((f) => f.code)).toEqual(['unreadable-file']);
 	expect(findings[0]?.target).toBe(FILE);
@@ -55,34 +55,34 @@ test('битый YAML — одна unreadable-file, правило молчит'
 	expect(findings[0]?.message).not.toContain('\n');
 });
 
-test('каталог на месте файла (EISDIR) — одна unreadable-file, правило молчит', () => {
+test('a directory in place of the file (EISDIR) gives one unreadable-file, the rule is silent', () => {
 	const findings = run(ioError('EISDIR', 'illegal operation on a directory'));
 	expect(findings.map((f) => [f.code, f.target, f.message])).toEqual([
 		['unreadable-file', FILE, `${FILE} does not parse: EISDIR: illegal operation on a directory`],
 	]);
 });
 
-test('пустой файл и не-словарь — находок нет, moonToolchains — пустой словарь', () => {
+test('an empty file and a non-map give no findings, moonToolchains is an empty map', () => {
 	expect(run('')).toEqual([]);
 	expect(run('- node\n- pnpm\n')).toEqual([]);
 	expect(testRepo(canon, { [FILE]: '- node\n' }).moonToolchains).toEqual({});
 	expect(testRepo(canon, { [FILE]: '' }).moonToolchains).toEqual({});
 });
 
-test('node: без значения (null) — находок нет', () => {
+test('node: without a value (null) gives no findings', () => {
 	expect(run('node:\npnpm:\n')).toEqual([]);
 });
 
-test('исключение { file } держит находку; без находки — stale-exception', () => {
-	const exception = { file: FILE, reason: 'moon качает свой node' };
+test('an exception { file } holds the finding; without a finding it is stale-exception', () => {
+	const exception = { file: FILE, reason: 'moon downloads its own node' };
 	const held = run("node:\n  version: '24.0.0'\n", [exception]);
 	expect(held.map((f) => [f.code, f.suppressedBy?.reason])).toEqual([
-		['moon-toolchain-version', 'moon качает свой node'],
+		['moon-toolchain-version', 'moon downloads its own node'],
 	]);
 	expect(run('node: {}\n', [exception]).map((f) => f.code)).toEqual(['stale-exception']);
 });
 
-test('sync не трогает .moon/toolchains.yml: находка не Drift', () => {
+test('sync does not touch .moon/toolchains.yml: the finding is not Drift', () => {
 	const yaml = "node:\n  version: '24.0.0'\n";
 	expect(plan(testRepo(canon, { [FILE]: yaml }), canon)).toEqual([]);
 	const dir = repoDir({
@@ -93,7 +93,7 @@ test('sync не трогает .moon/toolchains.yml: находка не Drift',
 	expect(fs.readFileSync(join(dir, FILE), 'utf8')).toBe(yaml);
 });
 
-test('loadRepo с диска читает .moon/toolchains.yml', () => {
+test('loadRepo from disk reads .moon/toolchains.yml', () => {
 	const dir = repoDir({
 		'package.json': JSON.stringify({ name: 'r', packageManager: 'pnpm@10.99.0' }),
 		[FILE]: "pnpm:\n  version: '9.0.0'\n",
@@ -109,10 +109,10 @@ const v1 = (
 ) => check(testRepo(canon, files), canon, exceptions);
 
 test.each([
-	['схема moon 1', 'node:\n  packageManager: pnpm\n  pnpm:\n    version: 11.1.2\n'],
-	['пустой файл', ''],
-	['невалидный YAML', 'node: [\n'],
-])('конфиг под именем moon 1 (%s) — одна находка с адресом и текстом', (_name, text) => {
+	['moon 1 schema', 'node:\n  packageManager: pnpm\n  pnpm:\n    version: 11.1.2\n'],
+	['an empty file', ''],
+	['invalid YAML', 'node: [\n'],
+])('config under the moon 1 name (%s) gives one finding with target and message', (_name, text) => {
 	const findings = v1({ [MOON_TOOLCHAIN_V1]: text });
 	expect(findings.map((f) => [f.code, f.target, f.message])).toStrictEqual([
 		['moon-v1-toolchain', '.moon/toolchain.yml', V1_MESSAGE],
@@ -120,7 +120,7 @@ test.each([
 	expect(findings[0]).toHaveProperty('file', '.moon/toolchain.yml');
 });
 
-test('оба файла: версия в новом и старое имя — две независимые находки', () => {
+test('both files: a version in the new one and the old name are two separate findings', () => {
 	const findings = v1({
 		[FILE]: "node:\n  version: '24.0.0'\n",
 		[MOON_TOOLCHAIN_V1]: 'node: {}\n',
@@ -131,18 +131,18 @@ test('оба файла: версия в новом и старое имя — �
 	]);
 });
 
-test('исключение { file } держит moon-v1-toolchain; без файла — stale-exception', () => {
-	const exception = { file: MOON_TOOLCHAIN_V1, reason: 'остаёмся на moon 1' };
+test('an exception { file } holds moon-v1-toolchain; without the file it is stale-exception', () => {
+	const exception = { file: MOON_TOOLCHAIN_V1, reason: 'we stay on moon 1' };
 	const held = v1({ [MOON_TOOLCHAIN_V1]: 'node: {}\n' }, [exception]);
 	expect(held.map((f) => [f.code, f.suppressedBy?.reason])).toStrictEqual([
-		['moon-v1-toolchain', 'остаёмся на moon 1'],
+		['moon-v1-toolchain', 'we stay on moon 1'],
 	]);
 	expect(v1({}, [exception]).map((f) => f.code)).toStrictEqual(['stale-exception']);
 });
 
-test('исключение на новое имя старое не держит', () => {
+test('an exception on the new name does not hold the old one', () => {
 	const findings = v1({ [MOON_TOOLCHAIN_V1]: 'node: {}\n' }, [
-		{ file: FILE, reason: 'не тот файл' },
+		{ file: FILE, reason: 'the wrong file' },
 	]);
 	expect(
 		findings
@@ -154,7 +154,7 @@ test('исключение на новое имя старое не держит
 	]);
 });
 
-test('sync не трогает и не удаляет файл под именем moon 1; с диска он попадает в снимок', () => {
+test('sync does not touch or delete a file under the moon 1 name; from disk it gets into the snapshot', () => {
 	const text = 'node:\n  packageManager: pnpm\n';
 	expect(plan(testRepo(canon, { [MOON_TOOLCHAIN_V1]: text }), canon)).toStrictEqual([]);
 	const dir = repoDir({

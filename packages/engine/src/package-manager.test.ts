@@ -6,11 +6,11 @@ import { expect, test } from 'bun:test';
 import { check, plan, syncRepo } from './check.ts';
 import { planRepo, repoDir, testCanon, testRepo } from './testkit.ts';
 
-// Пин pnpm у testCanon (10.99.0) не равен реальному пину канона: иначе зашитая в package-manager.ts
-// константа осталась бы незамеченной. Ожидания ниже зависят от него — задаём явно.
+// The pnpm pin of testCanon (10.99.0) differs from the real canon pin: otherwise a constant hardcoded
+// in package-manager.ts would go unnoticed. The expectations below depend on it, so it is set explicitly.
 const canon = testCanon({ pins: { node: '26.8.1', pnpm: '10.99.0' } });
 
-// Дрейф packageManager репозитория, у которого package.json — packageJson (null — файла нет).
+// The packageManager drift of a repository whose package.json is packageJson (null means no file).
 const drift = (packageJson: string | null) =>
 	plan(testRepo(canon, { 'package.json': packageJson }), canon).filter(
 		(f) => f.code === 'package-manager',
@@ -22,13 +22,13 @@ function packageManagerOf(dir: string): unknown {
 	).packageManager;
 }
 
-test('packageManager на другой версии pnpm — дрейф, sync ставит пин канона', () => {
+test('packageManager at another pnpm version is drift, sync sets the canon pin', () => {
 	const json = '{ "name": "r", "packageManager": "pnpm@11.1.2" }\n';
 	expect(
 		drift(json).map((d) => [
 			d.code,
 			d.target,
-			// Предметных полей нет: адрес .prototools даёт таблица в exceptions.ts.
+			// There are no subject fields: the table in exceptions.ts gives the .prototools address.
 			['file', 'catalog', 'name'].filter((k) => k in d),
 		]),
 	).toEqual([['package-manager', 'package.json:packageManager', []]]);
@@ -40,17 +40,17 @@ test('packageManager на другой версии pnpm — дрейф, sync с
 	expect(planRepo(dir, canon)).toEqual([]);
 });
 
-test('суффикс +sha512 у той же версии — не дрейф', () => {
+test('a +sha512 suffix on the same version is not drift', () => {
 	expect(drift('{ "packageManager": "pnpm@10.99.0+sha512.abc123" }')).toEqual([]);
 });
 
-test('поля нет, другой менеджер пакетов, нет package.json — правило молчит', () => {
+test('no field, another package manager, no package.json: the rule is silent', () => {
 	expect(drift('{ "name": "r" }')).toEqual([]);
 	expect(drift('{ "packageManager": "bun@1.4.2" }')).toEqual([]);
 	expect(drift(null)).toEqual([]);
 });
 
-test('нечитаемый package.json — правило молчит, находка одна: unreadable-file из загрузчика', () => {
+test('unreadable package.json: the rule is silent, the only finding is unreadable-file from the loader', () => {
 	const repo = testRepo(canon, { 'package.json': '{ nope' });
 	expect(plan(repo, canon)).toEqual([]);
 	expect(check(repo, canon, []).map((f) => [f.code, f.target])).toEqual([
@@ -58,7 +58,7 @@ test('нечитаемый package.json — правило молчит, нах�
 	]);
 });
 
-test('sync меняет одну строку: 4-пробельные отступы и порядок ключей сохранены', () => {
+test('sync changes one line: 4-space indentation and key order are kept', () => {
 	const before =
 		'{\n    "name": "r",\n    "packageManager": "pnpm@11.1.2",\n    "private": true\n}\n';
 	const dir = repoDir({ 'package.json': before });

@@ -22,7 +22,7 @@ const viol = (
 
 const NO_FILES = { skipped: 'no files' } as const;
 
-test('checkGuardrails: порядок — инструмент, путь, строка; цель без :0, сообщение с инструментом и правилом', () => {
+test('checkGuardrails: order is tool, path, line; target without :0, message with tool and rule', () => {
 	const outcome: GuardrailsOutcome<GuardrailTool> = {
 		tools: [
 			{
@@ -96,7 +96,7 @@ test('checkGuardrails: порядок — инструмент, путь, стр
 	expect(got).toHaveLength(7);
 });
 
-test('checkGuardrails: порядок находок — порядок частей исхода', () => {
+test('checkGuardrails: the order of findings is the order of the outcome parts', () => {
 	const outcome: GuardrailsOutcome<GuardrailTool> = {
 		tools: [
 			{
@@ -128,7 +128,7 @@ test('checkGuardrails: порядок находок — порядок част
 	]);
 });
 
-test('checkGuardrails: недоступность всей группы, части и skipped', () => {
+test('checkGuardrails: unavailability of the whole group, of a part, and skipped', () => {
 	expect(checkGuardrails({ unavailable: 'fatal: not a git repository' })).toStrictEqual([
 		{
 			code: 'guardrails-unavailable',
@@ -199,7 +199,7 @@ test('checkGuardrails: недоступность всей группы, час�
 	).toStrictEqual([]);
 });
 
-test('guardrailsNotes: строка на инструмент в порядке GUARDRAIL_TOOLS', () => {
+test('guardrailsNotes: one line per tool in the order of GUARDRAIL_TOOLS', () => {
 	expect(
 		guardrailsNotes({
 			tools: [
@@ -276,8 +276,8 @@ test('guardrailsNotes: строка на инструмент в порядке 
 	expect(guardrailsNotes({ unavailable: 'x' })).toStrictEqual([]);
 });
 
-test('guardrailsGroup: .prototools репозитория доходит до обхода, находки и пометки в отчёте', () => {
-	// Канон ведёт .prototools, поэтому загрузчик его читает; пины берутся из файла репозитория.
+test('guardrailsGroup: the repo .prototools reaches the walk, findings and notes are in the report', () => {
+	// The canon manages .prototools, so the loader reads it; the pins come from the repository file.
 	const gitleaksPin = parsePins(readFileSync(join(ROOT, '.prototools'), 'utf8')).gitleaks;
 	const prototools = `shellcheck = "0.11.0"\ngitleaks = "${gitleaksPin}"\n`;
 	const owned = testCanon({
@@ -336,7 +336,7 @@ test('guardrailsGroup: .prototools репозитория доходит до о
 	expect(runner.calls).toHaveLength(5);
 });
 
-describe('находки и пометки по шагу gitleaks commits', () => {
+describe('findings and notes of the gitleaks commits step', () => {
 	const RULE = 'eth-private-key-no-prefix';
 	const DESCRIPTION = 'Ethereum private key (32 bytes hex, with or without 0x prefix)';
 	const TOOL = { version: '8.30.1', files: 1, violations: [] };
@@ -362,7 +362,7 @@ describe('находки и пометки по шагу gitleaks commits', () =
 		message,
 	});
 
-	test('нарушения шага после находок инструментов, порядок путь, строка', () => {
+	test('step violations follow tool findings, ordered by path and line', () => {
 		const got = outcome(
 			{ ...TOOL, violations: [gl('z.ts', 1, 'in tree')] },
 			{
@@ -389,7 +389,7 @@ describe('находки и пометки по шагу gitleaks commits', () =
 		);
 	});
 
-	test('шаг недоступен — одна находка guardrails-unavailable и пометка', () => {
+	test('an unavailable step gives one guardrails-unavailable finding and a note', () => {
 		const got = outcome(TOOL, { unavailable: 'ERR boom' });
 		expect(checkGuardrails(got)).toStrictEqual([
 			{ code: 'guardrails-unavailable', target: 'gitleaks commits', message: 'ERR boom' },
@@ -397,7 +397,7 @@ describe('находки и пометки по шагу gitleaks commits', () =
 		expect(guardrailsNotes(got).at(-1)).toBe('guardrails gitleaks commits: unavailable');
 	});
 
-	test('шаг пропущен — без находок, пометка с причиной', () => {
+	test('a skipped step gives no findings, a note with the reason', () => {
 		const got = outcome(TOOL, { skipped: 'not a pull request' });
 		expect(checkGuardrails(got)).toStrictEqual([]);
 		expect(guardrailsNotes(got)).toStrictEqual([
@@ -411,7 +411,7 @@ describe('находки и пометки по шагу gitleaks commits', () =
 		]);
 	});
 
-	test('нулевое число находок в диапазоне — пометка с диапазоном', () => {
+	test('zero findings in the range give a note with the range', () => {
 		const got = outcome(TOOL, { heading: 'abcdefabcdef..HEAD', violations: [] });
 		expect(checkGuardrails(got)).toStrictEqual([]);
 		expect(guardrailsNotes(got).at(-1)).toBe(

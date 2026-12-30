@@ -9,7 +9,7 @@ const manifest = {
 	dependencies: { '@test/repo-rules': '1.0.7', yaml: '^2.9.1' },
 };
 
-test('ownPackages: записи @test/* каталога dev, затем зависимости @test/* пакета в записанной там точной версии', () => {
+test('ownPackages: @test/* entries of the dev catalog, then the @test/* dependencies of the package at the exact version written there', () => {
 	const dev = { '@test/stack': '1.2.3', oxlint: '1.94.0', '@test/tsconfig': '1.2.3' };
 	expect(ownPackages(dev, manifest, TEST_SETTINGS.ownPackages)).toStrictEqual([
 		{ name: '@test/stack', version: '1.2.3' },
@@ -18,7 +18,7 @@ test('ownPackages: записи @test/* каталога dev, затем зав�
 	]);
 });
 
-test('ownPackages: не точная строка из dependencies — версия пакета', () => {
+test('ownPackages: a non-exact string in dependencies gives the package version', () => {
 	const m = {
 		name: '@test/stack',
 		version: '1.2.3',
@@ -36,7 +36,7 @@ const depending = (spec: string) => ({
 });
 
 test.each(['1.0.7', '1.0.7-rc.1'])(
-	'ownPackages: точная версия %p в dependencies — версия своего пакета',
+	'ownPackages: an exact version %p in dependencies is the own package version',
 	(spec) => {
 		expect(ownPackages({}, depending(spec), TEST_SETTINGS.ownPackages)).toStrictEqual([
 			{ name: '@test/repo-rules', version: spec },
@@ -45,7 +45,7 @@ test.each(['1.0.7', '1.0.7-rc.1'])(
 );
 
 test.each(['^1.0.7', '~1.0.7', '1.x', 'workspace:*', 'workspace:1.0.7', 'catalog:dev', ''])(
-	'ownPackages: %p в dependencies не точная версия — берётся версия пакета',
+	'ownPackages: %p in dependencies is not an exact version, the package version is taken',
 	(spec) => {
 		expect(ownPackages({}, depending(spec), TEST_SETTINGS.ownPackages)).toStrictEqual([
 			{ name: '@test/repo-rules', version: '1.2.3' },
@@ -53,13 +53,13 @@ test.each(['^1.0.7', '~1.0.7', '1.x', 'workspace:*', 'workspace:1.0.7', 'catalog
 	},
 );
 
-test('ownPackages: имя и в каталоге, и в зависимостях — одна запись с версией каталога', () => {
+test('ownPackages: a name in the catalog and in dependencies is one entry with the catalog version', () => {
 	expect(
 		ownPackages({ '@test/repo-rules': '1.0.0' }, depending('1.0.7'), TEST_SETTINGS.ownPackages),
 	).toStrictEqual([{ name: '@test/repo-rules', version: '1.0.0' }]);
 });
 
-test('ownPackages: нет каталога dev, нет dependencies', () => {
+test('ownPackages: no dev catalog, no dependencies', () => {
 	expect(
 		ownPackages(undefined, { name: '@test/stack', version: '1.2.3' }, TEST_SETTINGS.ownPackages),
 	).toStrictEqual([]);
@@ -68,7 +68,7 @@ test('ownPackages: нет каталога dev, нет dependencies', () => {
 	]);
 });
 
-test('свои пакеты — по образцам канона: префикс scope и точное имя', () => {
+test('own packages follow the canon patterns: a scope prefix and an exact name', () => {
 	const dev = {
 		'@acme/lint': '1.0.0',
 		'acme-engine': '2.0.0',
@@ -85,7 +85,7 @@ test('свои пакеты — по образцам канона: префик
 	expect(own).toHaveLength(3);
 });
 
-test('пустой список образцов — своих пакетов нет', () => {
+test('an empty pattern list means no own packages', () => {
 	expect(ownPackages({ '@acme/lint': '1.0.0' }, ACME_MANIFEST, [])).toStrictEqual([]);
 });
 

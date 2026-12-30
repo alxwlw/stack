@@ -7,8 +7,8 @@ import { cleanMade, fakeTool, OK, parts, walk } from './testkit-walk.ts';
 
 afterAll(cleanMade);
 
-// Добавление инструмента — одна запись в списке: правило и пометки не меняются, новые строки и находки
-// встают после прежних.
+// Adding a tool is one entry in the list: the rule and the notes do not change, new lines and findings
+// come after the earlier ones.
 
 const FILES = { 'a.alpha': 'x', 'b.beta': 'x', 'c.gamma': 'x' };
 const hit = (path: string, rule: string) =>
@@ -21,7 +21,7 @@ const ROWS = {
 };
 const PROTOTOOLS = 'alpha = "1.2.3"\nbeta = "1.2.3"\ngamma = "1.0.0"\n';
 
-test('добавление инструмента: строка и находка новой записи после прежних, прежние не меняются', () => {
+test('adding a tool: the line and finding of the new entry follow the earlier ones, which do not change', () => {
 	const before: { notes: string[]; findings: Finding[] } = { notes: [], findings: [] };
 	walk(
 		{
@@ -77,7 +77,7 @@ function withStep(
 	);
 }
 
-test('шаг записи: строка с heading и находки идут после всех инструментов', () => {
+test('entry step: the line with heading and its findings come after all tools', () => {
 	withStep(
 		{
 			heading: 'h1..h2',
@@ -96,14 +96,14 @@ test('шаг записи: строка с heading и находки идут п
 	);
 });
 
-test('шаг записи: skipped — строка с причиной, находок нет', () => {
+test('entry step: skipped gives a line with the reason and no findings', () => {
 	withStep({ skipped: 'not a pull request' }, ({ notes, f }) => {
 		expect(notes.at(-1)).toBe('guardrails beta step: skipped (not a pull request)');
 		expect(f).toHaveLength(3);
 	});
 });
 
-test('шаг записи: недоступен — строка и находка недоступности с целью-меткой последними', () => {
+test('entry step: unavailable gives the line and the unavailability finding with the label target last', () => {
 	withStep({ unavailable: 'ERR boom' }, ({ notes, f }) => {
 		expect(notes.at(-1)).toBe('guardrails beta step: unavailable');
 		expect(f.at(-1)).toStrictEqual({
