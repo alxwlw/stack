@@ -75,7 +75,7 @@ test('the guard finds Cyrillic in a line appended to a copy of a file and names 
 });
 
 test('the guard finds Cyrillic in a file name and names the file', () => {
-	expect(guard(['docs/a.md', 'docs/\u0436.md'])).toStrictEqual(['docs/\u0436.md']);
+	expect(guard(['a.md', '\u0436.md'])).toStrictEqual(['\u0436.md']);
 });
 
 test('no tracked file holds Cyrillic, in its name or its content', () => {
