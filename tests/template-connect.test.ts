@@ -122,6 +122,57 @@ describe.each<['public' | 'closed', string | undefined]>([
 		expect(read(dir, '.editorconfig')).toBe(OWN['.editorconfig']);
 	});
 
+	// Between the first command block and the first fragment of the config file: what is read before `sync`.
+	const warning = section
+		.slice(section.indexOf('pnpm exec acme check\n'), section.indexOf('```jsonc'))
+		.replaceAll('\n', ' ');
+
+	test('before sync: the files written whole, packageManager and the way to keep something are named', () => {
+		for (const words of [
+			'`sync` writes each file of the canon whole',
+			'`.editorconfig` or `.oxlintrc.json`',
+			'raises `packageManager`',
+			'`exceptions` list of `.acme.jsonc`',
+		]) {
+			expect(warning).toContain(words);
+		}
+	});
+
+	test('what sync does not fix is left for the hand: engines.node stays red, and the text says so before sync', () => {
+		const dir = consumer();
+		const manifest = JSON.parse(read(dir, 'package.json')) as object;
+		writeFileSync(
+			join(dir, 'package.json'),
+			JSON.stringify({ ...manifest, engines: { node: '22.x' } }),
+		);
+		must(dir, 'sync');
+		const r = cli(dir, 'check');
+		expect(r.status, r.ctx).toBe(1);
+		expect(r.stderr).toContain('engines-node: ');
+		expect(r.stderr).toContain('acme sync does not fix these');
+		expect(warning).toContain('an `engines.node` that differs from the canon');
+		expect(warning).toContain('fix that by hand before the last `check`');
+	});
+
+	// The advice for a repository that holds .prototools and has none yet, and no packageManager either.
+	test('the copy of the canon file, without its first line and with another pnpm, is held and check is green', () => {
+		const dir = mkdtempSync(join(tmpdir(), 'stack-template-connect-'));
+		writeFileSync(join(dir, 'package.json'), '{ "name": "app", "private": true }\n');
+		must(dir, 'init', '--profile', 'node');
+		hold(dir, entries(0));
+		const [header = '', ...rest] = text('packages/canon/canon/files/prototools').split('\n');
+		expect(header).toStartWith('# Written by `acme sync`');
+		const copy = rest.join('\n').replace(/^pnpm = .*$/m, 'pnpm = "10.12.1"');
+		expect(parsePins(copy)).toMatchObject({ pnpm: '10.12.1' });
+		writeFileSync(join(dir, '.prototools'), copy);
+		must(dir, 'sync');
+		expect(read(dir, '.prototools')).toBe(copy);
+		must(dir, 'check');
+		const advice = section.replaceAll('\n', ' ');
+		expect(advice).toContain('delete its first line');
+		expect(advice).toContain('set its `pnpm` to the version the repository uses');
+	});
+
 	test('both fragments before sync: the files of the repository and packageManager stay, check is green', () => {
 		const dir = consumer();
 		expect(blocks('jsonc')).toHaveLength(2);

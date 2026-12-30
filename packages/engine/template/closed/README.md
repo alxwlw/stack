@@ -107,10 +107,12 @@ pnpm exec __COMMAND__ check
 
 In the root of a pnpm workspace `pnpm add` also takes `-w`.
 
-This `check` is red, and nothing has changed yet: it lists what `sync` is going to change. `sync` writes each file of the
-canon whole, over your `.editorconfig` or `.oxlintrc.json` if you have one (in `AGENTS.md` or `CLAUDE.md` only the block
-of the canon), and raises `packageManager` to the pnpm of the canon. To keep something of your own, name it with a reason
-in the `exceptions` list of `.__COMMAND__.jsonc`, which `init` wrote empty, before `sync`. For example:
+This `check` is red, and nothing has changed yet: it lists what `sync` is going to change. What its last line counts as
+"to fix by hand" `sync` leaves alone, an `engines.node` that differs from the canon for one: fix that by hand before the
+last `check`. `sync` writes each file of the canon whole, over your `.editorconfig` or `.oxlintrc.json` if you have one
+(in `AGENTS.md` or `CLAUDE.md` only the block of the canon), and raises `packageManager` to the pnpm of the canon. To
+keep something of your own, name it with a reason in the `exceptions` list of `.__COMMAND__.jsonc`, which `init` wrote
+empty, before `sync`. For example:
 
 ```jsonc
 {
@@ -123,7 +125,8 @@ in the `exceptions` list of `.__COMMAND__.jsonc`, which `init` wrote empty, befo
 
 The exception on `.prototools` holds `packageManager` too. The repository then keeps its own `.prototools`, and CI
 installs the tools from it, so it has to name `node`, `pnpm` and `bun`. If there is none, copy
-`packages/canon/canon/files/prototools` of this repository there and set its `pnpm` to the version in `packageManager`.
+`packages/canon/canon/files/prototools` of this repository there, delete its first line, which says that `sync` writes the
+file, and set its `pnpm` to the version the repository uses.
 [Exceptions](https://github.com/alxwlw/stack/blob/main/docs/cli.md#exceptions) says what else can be held.
 
 ```bash

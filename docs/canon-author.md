@@ -100,7 +100,8 @@ Follow the README. Two points behind its commands:
 
 - For a private canon the scope line goes into the `.npmrc` of the repository and is committed. The token goes into
   `~/.npmrc` of your machine, so that it is not committed.
-- `--save-catalog-name=dev` puts the version into the catalog. A plain range would turn the first check red.
+- `--save-catalog-name=dev` puts the version into the catalog. With a plain range, in a repository with a
+  `pnpm-workspace.yaml`, `check` reports `inline-version`, and `sync` does not fix it.
 
 A repository takes part in rollouts when the bot is installed on it and `<command>-sync.yml` is on its default branch. Its
 secrets must be set, or the sync run fails.
