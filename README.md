@@ -21,6 +21,9 @@ The files, pinned versions and rule settings that the rules of the engine hold a
 The defaults of the inputs `package`, `command` and `config` of the workflows name the author's canon, so another canon
 passes its own.
 
+A canon can also carry instructions for coding agents: a block about its stack and style that `sync` keeps in AGENTS.md
+or CLAUDE.md, see [Instructions for agents](docs/canon-author.md#instructions-for-agents).
+
 ## Packages
 
 Both have one version number and are released together.

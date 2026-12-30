@@ -190,6 +190,7 @@ const pathsFor = (command: string): string[] =>
 		'packages/canon/canon/catalogs.json',
 		`packages/canon/canon/files/${command}-check.yml`,
 		`packages/canon/canon/files/${command}-sync.yml`,
+		'packages/canon/canon/files/agents.md',
 		'packages/canon/canon/files/editorconfig',
 		'packages/canon/canon/files/prototools',
 		'packages/canon/canon/manifest.json',

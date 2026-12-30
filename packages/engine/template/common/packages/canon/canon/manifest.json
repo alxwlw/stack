@@ -1,5 +1,12 @@
 {
 	"files": [
+		{
+			"src": "files/agents.md",
+			"dest": "AGENTS.md",
+			"strategy": "block",
+			"satisfiedBy": ["CLAUDE.md"],
+			"appliesTo": ["node"]
+		},
 		{ "src": "files/editorconfig", "dest": ".editorconfig", "appliesTo": ["node"] },
 		{ "src": "files/prototools", "dest": ".prototools", "appliesTo": ["node"] },
 		{

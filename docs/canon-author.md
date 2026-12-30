@@ -120,6 +120,118 @@ minimumReleaseAgeExclude:
   - '@alxwlw/repo-rules'
 ```
 
+## Instructions for agents
+
+A coding agent learns a canon late: it writes code, and `check` or CI turns red afterwards. An entry of the manifest with
+`"strategy": "block"` puts your style and stack into the instruction file of each repository, so that the agent reads them
+first. You need both halves. A sentence that no tool checks is only a request, and a rule that the agent has not read
+costs a round of fixes.
+
+### The entry and the markers
+
+The canon from `create` has the entry and its text, `files/agents.md`:
+
+```json
+{
+	"src": "files/agents.md",
+	"dest": "AGENTS.md",
+	"strategy": "block",
+	"satisfiedBy": ["CLAUDE.md"],
+	"appliesTo": ["node"]
+}
+```
+
+A canon created earlier gets them by adding both, after an [update of the engine](#updating-the-engine) to a release that
+knows `block`. The next release of the canon then brings the block to every consumer in its rollout pull request.
+
+The text file holds the text alone. `sync` writes it between two markers, named after your command:
+
+```markdown
+<!-- BEGIN:acme - written by `acme sync`, edits here are overwritten -->
+
+…the text of files/agents.md…
+
+<!-- END:acme -->
+```
+
+A marker is a whole line that starts in the first column. The canon owns what is between the markers, the repository owns
+every byte outside them.
+
+- **Which file.** `sync` updates the block in every file of the entry, `dest` and `satisfiedBy`, that holds it. When none
+  does, it adds the block at the end of the first that exists and reads as UTF-8, `dest` first. When none of the paths
+  exists, it creates `dest` with the block alone.
+- **What a repository can move.** The block with its markers, anywhere in the file: `sync` keeps its place.
+- **What `sync` restores.** Any change between the markers, the words of the `BEGIN` line included. A formatter that
+  rewrites a line of the block turns `check` red, so keep the text in the form your formatter leaves as it is.
+- **Manifest.** `dest` and `satisfiedBy` end in `.md`, and within a profile no other entry names these paths. The text
+  has no marker lines.
+
+| Finding        | When                                                                | `sync`             |
+| -------------- | ------------------------------------------------------------------- | ------------------ |
+| `file-missing` | none of the paths exists                                            | creates `dest`     |
+| `file-drift`   | a file has no block, or its block differs from the canon            | writes the block   |
+| `canon-block`  | the markers are broken, or no path that exists is readable as UTF-8 | leaves it to a fix |
+
+A repository declines the block with an [exception](cli.md#exceptions) on the file that the finding names:
+
+```jsonc
+// .acme.jsonc
+"exceptions": [{ "file": "AGENTS.md", "reason": "this repository writes its own instructions" }]
+```
+
+Without `rule` it holds all findings of the file, a missing one too.
+
+### What to write
+
+Write statements that a tool can check, and name the rule to yourself before you write the sentence:
+
+| Statement                                               | The rule that catches the deviation |
+| ------------------------------------------------------- | ----------------------------------- |
+| Do not write `any`                                      | `typescript/no-explicit-any`        |
+| Await every promise                                     | `typescript/no-floating-promises`   |
+| A package that the canon pins is declared `catalog:dev` | `inline-version`                    |
+
+The first two are rules of oxlint: your canon ships the linter config, and a repository runs the linter in its CI. The
+second needs type-aware linting. The third is a rule of `check`, on when `rules` in `settings.json` lists it.
+
+- A statement holds in every repository that gets the block. One that does not is written with its condition
+  ("where the repository has a formatter, run it") or left out.
+- Keep it to 30 lines: every session of an agent in every repository reads them.
+- The process of the team (plans, branches, reviews) and the peculiarities of one repository do not belong here. The
+  latter go into the rest of its own file.
+- The block of `create` names `pnpm exec`, so it applies to `node`. A profile
+  [without `package.json`](#repositories-without-packagejson) needs an entry and a text of its own.
+
+### Which agent reads which file
+
+Checked against the documentation of each agent on 2026-12-30:
+
+| Agent          | What it reads in a repository                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------- |
+| Claude Code    | CLAUDE.md; by default AGENTS.md only without a CLAUDE.md ([memory](https://code.claude.com/docs/en/memory)) |
+| Codex          | AGENTS.md; other names only as configured ([AGENTS.md][codex])                                              |
+| opencode       | AGENTS.md; CLAUDE.md in a directory that has no AGENTS.md ([rules](https://opencode.ai/docs/rules/))        |
+| GitHub Copilot | AGENTS.md, or one CLAUDE.md in the root, in some of its features ([support][copilot])                       |
+
+[codex]: https://learn.chatgpt.com/docs/agent-configuration/agents-md
+[copilot]: https://docs.github.com/en/copilot/reference/custom-instructions-support
+
+For Copilot it depends on the feature and the editor: Copilot Chat on github.com reads neither file, and Copilot Chat in
+VS Code reads AGENTS.md only.
+
+Two traps:
+
+- **Claude Code does not read AGENTS.md when there is a CLAUDE.md** in the working directory or above it
+  (the one in a .claude directory and CLAUDE.local.md count too). A CLAUDE.md next to AGENTS.md pulls it in with the line
+  `@AGENTS.md`. Where a CLAUDE.md lies above your repositories, say in a directory that holds all your clones, name
+  CLAUDE.md in `dest` and AGENTS.md in `satisfiedBy`. A repository that has only AGENTS.md still gets the block
+  there, so it needs a CLAUDE.md with that line.
+- **Codex stops at 32 KiB** of instructions by default, all its files together. In a large file move the block up, so that
+  it lies within that.
+
+Claude Code takes the markers out of what the agent sees, since they are HTML comments. Say in the text itself whatever
+the agent has to know about the section, such as that `sync` overwrites it.
+
 ## Rollouts
 
 The `rollout` workflow starts `<command>-sync.yml` in the consumers in waves: 4 at a time, 15 minutes apart.
