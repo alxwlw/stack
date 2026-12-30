@@ -58,7 +58,7 @@ test.each(['a.lock', 'Acme', 'my stack', '1acme', 'a--b', 'toString'])(
 	},
 );
 
-test('command: an empty string gives the same message as before', () => {
+test('command: an empty string keeps the message of a non-empty string', () => {
 	expect(() => checkSettings({ ...valid(), command: '' })).toThrow(
 		new Error('canon settings: "command" must be a non-empty string'),
 	);

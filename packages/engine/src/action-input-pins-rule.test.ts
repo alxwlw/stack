@@ -182,7 +182,7 @@ const TOGETHER = [
 	'    steps:',
 	'      - uses: oven-sh/setup-bun@v2',
 	'        with:',
-	'          bun-version: 1.4.1 # old',
+	'          bun-version: 1.4.1 # ólder é',
 	'      - uses: foundry-rs/foundry-toolchain@v1',
 	'        with:',
 	'          version: v1.10.0',

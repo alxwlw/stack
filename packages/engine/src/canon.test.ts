@@ -83,14 +83,14 @@ test('canonFor: the profile files with content and strategy; another profile and
 	]);
 });
 
-test('canonFor: a group file arrives only with with', () => {
+test('canonFor: a group file arrives only when `with` names its group', () => {
 	const source = fixtureSource();
 	const dests = (c: StackConfig) => canonFor(source, c).files.map((f) => f.dest);
 	expect(dests(cfg())).not.toContain('.moon/tasks/stack.yml');
 	expect(dests(cfg({ with: ['moon-tasks'] }))).toContain('.moon/tasks/stack.yml');
 });
 
-test('canonFor: catalogs: dev always, a group only with with', () => {
+test('canonFor: catalogs: dev always, a group only when `with` names its group', () => {
 	const source = fixtureSource();
 	const dev = { oxlint: '1.83.0', typescript: '7.0.2' };
 	expect(canonFor(source, cfg()).catalogs).toEqual({ dev });

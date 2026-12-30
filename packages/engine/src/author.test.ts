@@ -1,5 +1,5 @@
 // The stack-engine canon author command: help, arguments, the canon package and the registry choice, through runAuthor on
-// temporary trees; launched as a process, only what node, the shebang and PATH do.
+// temporary trees; the process tests cover only what node, the shebang and PATH do.
 import { spawnSync } from 'node:child_process';
 import {
 	existsSync,
@@ -432,7 +432,7 @@ describe('package registry', () => {
 		{},
 	);
 
-	test('publishTargets: the package own registry with a token, without one by npmrc', () => {
+	test('publishTargets: the package own registry with a token, without a registry of its own, by the npmrc', () => {
 		const own = { ...pkg, dir: 'b', name: 'b', registry: 'https://own.example/' };
 		const targets = publishTargets([pkg, own], npmrc);
 		expect(targets('b')).toStrictEqual({ url: 'https://own.example', token: 't' });
