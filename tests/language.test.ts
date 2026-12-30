@@ -8,7 +8,8 @@ import { ROOT } from '../packages/engine/src/testkit.ts';
 import { cyrillicLines as findings } from '../packages/engine/src/testkit-language.ts';
 
 // Language guard: every file tracked by git is written in English, with no exceptions: code, tests, documents,
-// workflows and configs. A finding is `file:line`; a test that needs Cyrillic itself writes it as a `\u` escape.
+// workflows and configs. A finding is `file:line`, or the file name when the name itself holds Cyrillic; a test that
+// needs Cyrillic writes it as a `\u` escape.
 const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
 
 // `-z`: a name with a non-ASCII character arrives as it is, not quoted. The list comes from the index, so a file
@@ -16,7 +17,14 @@ const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
 const files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' })
 	.split('\0')
 	.filter((f) => f.length > 0);
-const onDisk = files.filter((f) => existsSync(join(ROOT, f)));
+const present = (file: string): boolean => existsSync(join(ROOT, file));
+const onDisk = files.filter(present);
+
+// The names come from the whole list of git, the content from the files on disk.
+const guard = (names: string[]): string[] => [
+	...names.filter((f) => findings(f, f).length > 0),
+	...names.filter(present).flatMap((f) => findings(f, read(f))),
+];
 
 // The list must not go silently empty: a file from each source, all workflows and actions.
 test('the guard sees the packages, actions, all workflows, documents, tests and configs', () => {
@@ -53,7 +61,6 @@ test('the guard sees the packages, actions, all workflows, documents, tests and 
 	]) {
 		expect(onDisk).toContain(want);
 	}
-	expect(files.filter((f, i) => files.indexOf(f) !== i)).toStrictEqual([]);
 });
 
 test('the guard finds Cyrillic in a line appended to a copy of a file and names its number', () => {
@@ -67,6 +74,10 @@ test('the guard finds Cyrillic in a line appended to a copy of a file and names 
 	]);
 });
 
-test('no tracked file holds Cyrillic', () => {
-	expect(onDisk.flatMap((file) => findings(file, read(file)))).toStrictEqual([]);
+test('the guard finds Cyrillic in a file name and names the file', () => {
+	expect(guard(['docs/a.md', 'docs/\u0436.md'])).toStrictEqual(['docs/\u0436.md']);
+});
+
+test('no tracked file holds Cyrillic, in its name or its content', () => {
+	expect(guard(files)).toStrictEqual([]);
 });
