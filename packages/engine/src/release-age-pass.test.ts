@@ -78,7 +78,7 @@ test('an exception on the same file with rule file-drift does not hold the key',
 	);
 });
 
-test("one package is held: the key and the other's entry are written, the exception is not stale", () => {
+test("one package is held: the key and the other package's entry are written, the exception is not stale", () => {
 	const e: Exception = { catalog: 'dev', name: '@test/stack', reason: 'r' };
 	expect(rendered(TEXT, canon, [e])).toBe(
 		`${TEXT}minimumReleaseAge: 1440\nminimumReleaseAgeExclude:\n  - '@test/other@2.0.0'\n`,

@@ -116,7 +116,7 @@ describe('waitVisible', () => {
 		expect(calls).toEqual(['served @x/a@1.0.0', 'served @x/b@1.0.0']);
 	});
 
-	test('a package that appears on the third attempt does not make the visible ones polled again', async () => {
+	test('a package appears on the third attempt: the visible ones are not polled again', async () => {
 		const { registry, calls } = fakeRegistry({
 			present: ['@x/a@1.0.0'],
 			visibleAfter: { '@x/b': 3 },

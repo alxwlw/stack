@@ -197,7 +197,7 @@ test('getInstallationToken: the POST that exchanges for the installation token',
 	expect(seen[0]?.init?.method).toBe('POST');
 });
 
-test('githubApi: the production adapter has exactly the six functions', () => {
+test('githubApi: the production adapter has the very same six functions', () => {
 	expect(githubApi.signAppJwt).toBe(signAppJwt);
 	expect(githubApi.getInstallations).toBe(getInstallations);
 	expect(githubApi.getInstallationToken).toBe(getInstallationToken);

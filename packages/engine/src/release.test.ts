@@ -177,7 +177,7 @@ function fakeRegistry(
 }
 
 describe('publishAll', () => {
-	test('publishes only the unreleased and only the published ones, in order', async () => {
+	test('publishes only packages with published: true that the registry does not have, in order', async () => {
 		const { registry, calls } = fakeRegistry({ present: ['@x/b@1.0.0'] });
 		const res = await publishAll(
 			[pkg('a'), pkg('b'), pkg('priv', { published: false }), pkg('c')],

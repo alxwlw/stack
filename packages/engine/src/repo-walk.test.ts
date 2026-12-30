@@ -75,7 +75,7 @@ test('the walk does not enter hidden directories and SKIP, but reads the workflo
 	}
 });
 
-test('the nested package.json of the repository are the same that Glob gave', () => {
+test('the nested package.json of the repository are the same as Glob returned', () => {
 	const old = [...new Glob('**/package.json').scanSync({ cwd: ROOT })]
 		.filter((f) => !SKIP.test(f))
 		.sort();

@@ -71,7 +71,7 @@ test('checkRepoRules: an unavailable PR base is a finding at diff with the reaso
 	]);
 });
 
-test('repoRulesNotes: the diff notes and the trailer hint appear only on violations', () => {
+test('repoRulesNotes: the diff notes, and the trailer hint only on violations', () => {
 	const violation = { rule: 'removed-assertions', path: 'a.test.ts', line: 0, message: 'm' };
 	expect(
 		repoRulesNotes({ check: EMPTY, diff: { violations: [violation], stale: [], notes: ['n1'] } }),
@@ -137,8 +137,8 @@ test('repoRulesGroup: the base is skipped: one call, the check findings and a no
 	expect(port.calls).toHaveLength(1);
 });
 
-// The second named difference of the output: repo-rules does not start outside a PR, check fails:
-// the finding is at check, and the note on the skipped diff names the reason of the base.
+// repo-rules does not start outside a PR, check fails: the finding is at check, and the note on the
+// skipped diff names the reason of the base.
 test('repoRulesGroup: outside a pull request check is unavailable: a finding and a note with the skip reason', () => {
 	const port = fakeRepoRulesReader({ code: 2, out: '', err: 'repo-rules: boom' });
 	const ctx = groupContext(testRepo(testCanon()), { prBase: { skipped: 'not a pull request' } });

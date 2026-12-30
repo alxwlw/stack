@@ -76,7 +76,7 @@ test.each(RULE_GROUPS)(
 	},
 );
 
-// The test is empty: its "assertion" is that the file passes `tsc --build`.
+// What the test really asserts is that the file passes `tsc --build`.
 test('a group name without a sample and without an entry in the table does not compile', () => {
 	const { guardrails: _sample, ...twoSamples } = SAMPLES;
 	// @ts-expect-error — the samples lack guardrails

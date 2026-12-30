@@ -52,7 +52,7 @@ const json5Config = (
 	night: string,
 ) => `// formerly (né): ${at('old', 'canon')}
 {
-    /* and, naïvely, '${at('old', 'automerge')}' */
+  /* and né '${at('old', 'automerge')}' */
   extends: [
     'config:recommended',
     '${canon}',
@@ -227,7 +227,7 @@ test.each([
 	['/*/ does not close itself', `/*/ 'no' */ 'a'`, ['a']],
 	['an unclosed string', `'a' 'open`, ['a']],
 	['a backslash at the end of the text', `'a' "open\\`, ['a']],
-	['a lone backslash or slash outside a string', `/ 'a' /`, ['a']],
+	['a lone slash outside a string', `/ 'a' /`, ['a']],
 	['a line continuation by a backslash', `'a\\\nb' 'c'`, ['a\\\nb', 'c']],
 	['a CRLF continuation by a backslash', `'a\\\r\nb' 'c'`, ['a\\\r\nb', 'c']],
 ])('stringLiterals: %s', (_name, text, expected) => {
