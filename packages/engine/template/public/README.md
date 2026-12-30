@@ -139,17 +139,17 @@ pnpm exec oxlint --disable-nested-config
 pnpm exec __COMMAND__ check
 ```
 
-Fix what the linter finds before you commit. If that is too much for now, hold both files of the linter until the code is
-fixed. `sync` has written them, so in the same change delete `.github/workflows/__COMMAND__-lint.yml`, and restore your
+Fix what the linter finds before you commit. If that is too much for now, hold both linter files of the canon until the code
+is fixed. `sync` has written them, so in the same change delete `.github/workflows/__COMMAND__-lint.yml`, and restore your
 own `.oxlintrc.json` or delete the new one:
 
 ```jsonc
 {
 	"exceptions": [
-		{ "file": ".oxlintrc.json", "reason": "the findings are not fixed yet" },
+		{ "file": ".oxlintrc.json", "reason": "the linter of the canon still finds problems here" },
 		{
 			"file": ".github/workflows/__COMMAND__-lint.yml",
-			"reason": "the findings are not fixed yet",
+			"reason": "the linter of the canon still finds problems here",
 		},
 	],
 }
