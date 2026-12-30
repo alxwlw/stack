@@ -13,11 +13,11 @@ import {
 	repoRoot,
 	ROOT,
 	runTool,
+	testCanon,
 	testEnv,
+	testRepo,
 	toolJson,
 	withTmpRoot,
-	testCanon,
-	testRepo,
 } from './testkit.ts';
 
 test('fakeGuardrailRunner: строка-функция получает cwd и env, журнал держит cwd и env, чужой вызов бросает', () => {
