@@ -7,9 +7,9 @@ import { ROOT } from '../packages/engine/src/testkit.ts';
 import { cyrillicLines as findings } from '../packages/engine/src/testkit-language.ts';
 import { packedPaths, PRODUCT_DIRS } from '../packages/engine/src/testkit-pack.ts';
 
-// Сторож языка: то, что уезжает пользователю (пакеты npm, reusable workflow, actions) и читается им
-// (документы и все workflow репозитория), написано по-английски. Находка — `файл:строка`, исключений нет. То, что
-// уезжает в пакетах канона, смотрит тест канона.
+// Language guard: what ships to the user (npm packages, reusable workflows, actions) and is read by them
+// (documents and all workflows of the repository) is written in English. A finding is `file:line`, there are no exceptions. What
+// ships in canon packages is checked by the canon's test.
 const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
 
 const filesUnder = (dir: string): string[] =>
@@ -22,7 +22,7 @@ function guardedFiles(): string[] {
 		packedPaths(join(ROOT, 'packages', pkg)).map((p) => `packages/${pkg}/${p}`),
 	);
 	const workflows = filesUnder('.github/workflows').filter((f) => /\.ya?ml$/.test(f));
-	// README пакета приходит и из `npm pack`: без повторов.
+	// A package README comes from `npm pack` too: no repeats.
 	const all = [
 		...packed,
 		...filesUnder('.github/actions'),
@@ -35,14 +35,14 @@ function guardedFiles(): string[] {
 	return [...new Set(all)];
 }
 
-// По `npm pack` на пакет, раз на файл тестов.
+// One `npm pack` per package, once per test file.
 let files: string[] = [];
 beforeAll(() => {
 	files = guardedFiles();
 }, 30_000);
 
-// Список не должен молча опустеть: по файлу из каждого источника, все workflow и actions.
-test('сторож видит пакеты, вход канона, actions, все workflow и документы', () => {
+// The list must not go silently empty: a file from each source, all workflows and actions.
+test('the guard sees the packages, the canon entry, actions, all workflows and documents', () => {
 	for (const want of [
 		'packages/engine/src/main.ts',
 		'packages/engine/src/start.mjs',
@@ -59,7 +59,7 @@ test('сторож видит пакеты, вход канона, actions, вс
 		'.github/workflows/sync.yml',
 		'.github/workflows/renovate.yml',
 		'.github/workflows/renovate-post-sync.yml',
-		// Свои workflow репозитория, без workflow_call.
+		// Own workflows of the repository, without workflow_call.
 		'.github/workflows/ci.yml',
 		'.github/workflows/publish.yml',
 		'.github/workflows/renovate-self.yml',
@@ -73,15 +73,17 @@ test('сторож видит пакеты, вход канона, actions, вс
 	expect(files.filter((f, i) => files.indexOf(f) !== i)).toStrictEqual([]);
 });
 
-test('сторож находит кириллицу в дописанной строке копии файла и называет её номер', () => {
+test('the guard finds Cyrillic in a line appended to a copy of a file and names its number', () => {
 	const file = '.github/workflows/gates.yml';
 	const text = read(file);
 	expect(findings(file, text)).toStrictEqual([]);
-	// Файл кончается переводом строки: дописанное встаёт последней строкой копии.
+	// The file ends with a line break: what is appended becomes the last line of the copy.
 	const last = text.split('\n').length;
-	expect(findings(file, `${text}# строка`)).toStrictEqual([`${file}:${last}`]);
+	expect(findings(file, `${text}# \u0441\u0442\u0440\u043e\u043a\u0430`)).toStrictEqual([
+		`${file}:${last}`,
+	]);
 });
 
-test('в пакетах, workflow, actions и документах нет кириллицы', () => {
+test('there is no Cyrillic in packages, workflows, actions and documents', () => {
 	expect(files.flatMap((file) => findings(file, read(file)))).toStrictEqual([]);
 });

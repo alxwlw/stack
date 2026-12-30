@@ -1,5 +1,5 @@
-// Договор с каноном владельца в CI: его файлы зовут workflow и actions этого репозитория. Джоб берёт канон на v1
-// и гоняет его тесты вызовов против коммита PR; сломанный договор краснеет здесь, а не у потребителей после переноса v1.
+// The contract with the owner's canon in CI: its files call the workflows and actions of this repository. The job takes the canon
+// at v1 and runs its call tests against the PR commit; a broken contract turns red here, not at consumers after v1 moves.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -16,18 +16,18 @@ const ci = parseYaml(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8'
 	>;
 };
 
-test('ci.yml идёт на каждом pull request, без фильтров', () => {
+test('ci.yml runs on every pull request, without filters', () => {
 	expect(Object.hasOwn(ci.on, 'pull_request')).toBe(true);
 	expect(ci.on.pull_request).toBeNull();
 });
 
-// Весь джоб целиком: порядок чекаутов (чекаут в корень очищает каталог), отсутствие if и continue-on-error и есть
-// договор. Канон ставится в корень, этот коммит — в .product.
-test('джоб canon-contract: канон на v1 в корне, этот коммит в .product, тесты вызовов канона', () => {
-	// Версию checkout двигает бот: она сверяется с джобом ci, а не записана здесь числом.
+// The whole job: the order of the checkouts (a checkout into the root empties the directory) and the absence of if and
+// continue-on-error are the contract. The canon goes into the root, this commit into .product.
+test('the canon-contract job: canon at v1 in the root, this commit in .product, the canon call tests', () => {
+	// The bot moves the checkout version: it is compared with the ci job, not written here as a number.
 	const checkout = ci.jobs.ci?.steps.find((s) => s.uses?.startsWith('actions/checkout@'))?.uses;
 	expect(checkout).toBeDefined();
-	// По файлу на шаг: имена — фильтры, и при двух пропавший файл молча не идёт.
+	// One file per step: the names are filters, and with two of them a missing file is silently not run.
 	const call = (file: string) => ({
 		run: `bun test tests/${file}`,
 		env: { STACK_PRODUCT_DIR: '${{ github.workspace }}/.product' },

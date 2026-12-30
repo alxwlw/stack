@@ -8,8 +8,8 @@ import { ROOT } from '../packages/engine/src/testkit.ts';
 import { ACTIONS } from './testkit-calls.ts';
 import { workflowsSection, yamlBlocks } from './testkit-docs.ts';
 
-// Раздел «Service containers» docs/workflows.md — то, по чему потребитель пишет свой вызов action sidecar: таблица
-// входов и пример сверяются с манифестом action, цитаты таблицы «What you see» — с текстами из его кода.
+// The "Service containers" section of docs/workflows.md is what a consumer writes their call of the sidecar action from: the
+// input table and the example are checked against the action manifest, the quotes of the "What you see" table against the texts in its code.
 
 type Action = {
 	inputs: Record<string, { required: boolean; default?: string }>;
@@ -22,15 +22,15 @@ const SIDECAR = `${ACTIONS}sidecar`;
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 const action = (): Action => parseYaml(read(`${SIDECAR}/action.yml`)) as Action;
 
-// Комментарии съедаются тем же проходом, что и строки: иначе цитата нашлась бы в комментарии, а обратная кавычка или
-// апостроф в нём открыли бы ложную строку.
+// Comments are consumed by the same pass as strings: otherwise a quote would be found in a comment, and a backtick or
+// an apostrophe in it would open a false string.
 const TOKEN =
 	/\/\/.*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|\$\{(?:[^{}`]|\{[^{}]*\})*\}|[^`\\])*`|\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n])+\//g;
-// Знак на месте подстановки `${…}`.
+// The sign standing where a `${…}` substitution was.
 const SLOT = '\uE000';
 
-test('docs/workflows.md: таблица входов sidecar — ровно входы action.yml, по порядку, с их умолчаниями', () => {
-	// В разделе несколько таблиц: входы — та, что начинается с колонки Input.
+test('docs/workflows.md: the sidecar input table is exactly the inputs of action.yml, in order, with their defaults', () => {
+	// The section has several tables: the inputs are the one that starts with the Input column.
 	const table =
 		/^\| Input .*\n(?:\|.*\n)+/m.exec(workflowsSection('Service containers'))?.[0] ?? '';
 	const rows = table
@@ -50,7 +50,7 @@ test('docs/workflows.md: таблица входов sidecar — ровно вх
 	expect(rows).toStrictEqual(expected);
 });
 
-test('docs/workflows.md: пример джобы с sidecar — рабочий', async () => {
+test('docs/workflows.md: the job example with sidecar works', async () => {
 	const blocks = yamlBlocks(workflowsSection('Service containers'));
 	expect(blocks).toHaveLength(1);
 	const yaml = blocks[0] ?? '';
@@ -63,7 +63,7 @@ test('docs/workflows.md: пример джобы с sidecar — рабочий',
 	expect(Object.keys(passed).filter((name) => !Object.hasOwn(inputs, name))).toStrictEqual([]);
 	const required = Object.keys(inputs).filter((name) => inputs[name]?.required);
 	expect(required.filter((name) => !Object.hasOwn(passed, name))).toStrictEqual([]);
-	// Разбор самого action: ровно одна проверка готовности, годные port и env, допустимые options.
+	// What the action itself parses: exactly one readiness check, valid port and env, allowed options.
 	const env = Object.fromEntries(
 		Object.entries(inputs).map(([name, spec]) => [
 			`INPUT_${name.toUpperCase()}`,
@@ -74,8 +74,8 @@ test('docs/workflows.md: пример джобы с sidecar — рабочий',
 		readInputs: (env: Record<string, string | undefined>) => unknown;
 	};
 	expect(() => lib.readInputs(env)).not.toThrow();
-	// Каждое выражение примера целиком: опечатка вида `step.pg…` или `steps.pg.output…` не подошла бы под образец
-	// годной ссылки и прошла бы мимо.
+	// Every expression of the example as a whole: a typo like `step.pg…` or `steps.pg.output…` would not match the pattern
+	// of a valid reference and would slip past.
 	const used = [...yaml.matchAll(/\$\{\{\s*(.*?)\s*\}\}/g)].map(([, ref]) => ref ?? '');
 	expect(used.length).toBeGreaterThan(0);
 	const known = new Set(
@@ -84,7 +84,7 @@ test('docs/workflows.md: пример джобы с sidecar — рабочий',
 	expect(used.filter((ref) => !known.has(ref))).toStrictEqual([]);
 });
 
-test('docs/workflows.md: цитаты таблицы «What you see» — тексты action', () => {
+test('docs/workflows.md: the quotes of the "What you see" table are texts of the action', () => {
 	const messages = ['lib.mjs', 'main.mjs'].flatMap((file) =>
 		[...read(`${SIDECAR}/${file}`).matchAll(TOKEN)]
 			.map(([token]) => token)
@@ -93,7 +93,7 @@ test('docs/workflows.md: цитаты таблицы «What you see» — тек
 	);
 	const table =
 		/^\| What you see .*\n(?:\|.*\n)+/m.exec(workflowsSection('Service containers'))?.[0] ?? '';
-	// Имена входа, шага, программы и код выхода — не тексты action.
+	// The names of an input, a step, a program and an exit code are not texts of the action.
 	const names = new Set(['Post', 'health-cmd', 'docker', '1']);
 	const quotes = table
 		.split('\n')
@@ -101,10 +101,10 @@ test('docs/workflows.md: цитаты таблицы «What you see» — тек
 		.flatMap((row) => [...(row.split('|')[1] ?? '').matchAll(/`([^`]+)`/g)])
 		.map(([, quote]) => quote ?? '')
 		.filter((quote) => !names.has(quote));
-	// Сломанный разбор таблицы не нашёл бы ни одной цитаты и прошёл молча.
+	// A broken table parse would find no quote and pass silently.
 	expect(quotes.length).toBeGreaterThanOrEqual(9);
-	// `<…>` в цитате стоит на месте подстановки, `…` — на месте обрезанного хвоста; буквы по краям цитаты значат,
-	// что слово в тексте action длиннее.
+	// `<…>` in a quote stands for a substitution, `…` for a cut-off tail; letters at the edges of a quote mean
+	// that the word in the text of the action is longer.
 	const found = (quote: string) => {
 		const body = quote
 			.split(/(<[^>]+>|…)/)

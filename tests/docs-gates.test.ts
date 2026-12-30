@@ -8,8 +8,8 @@ import { ROOT } from '../packages/engine/src/testkit.ts';
 import { contractOf, WORKFLOWS } from './testkit-calls.ts';
 import { workflowsSection, yamlBlocks } from './testkit-docs.ts';
 
-// Раздел «Gates» docs/workflows.md сверяется с самим workflow: таблица входов — с его входами, пример вызова — с
-// файлом вызова, который пишет `create`, и теми же входами.
+// The "Gates" section of docs/workflows.md is checked against the workflow itself: the input table against its inputs, the
+// call example against the call file that `create` writes, and the same inputs.
 
 type Caller = {
 	on?: { pull_request?: { types?: string[] }; push?: unknown };
@@ -23,7 +23,7 @@ const TEMPLATE_CHECK =
 
 const inputs = () => contractOf(`${WORKFLOWS}gates.yml`).inputs;
 
-test('docs/workflows.md: таблица входов gates.yml — ровно входы workflow, по порядку, с их умолчаниями', () => {
+test('docs/workflows.md: the gates.yml input table is exactly the workflow inputs, in order, with their defaults', () => {
 	const rows = workflowsSection('Gates')
 		.split('\n')
 		.filter((line) => line.startsWith('|'))
@@ -41,11 +41,11 @@ test('docs/workflows.md: таблица входов gates.yml — ровно в
 	expect(rows).toStrictEqual(expected);
 });
 
-test('docs/workflows.md: пример вызова gates.yml — рабочий', () => {
+test('docs/workflows.md: the gates.yml call example works', () => {
 	const blocks = yamlBlocks(workflowsSection('Gates'));
 	expect(blocks).toHaveLength(1);
 	const caller = parseYaml(blocks[0] ?? '') as Caller;
-	// Без ready_for_review PR, выведенный из черновика, не получил бы ни одного прогона.
+	// Without ready_for_review a PR taken out of draft would not get a single run.
 	expect(caller.on?.pull_request?.types).toStrictEqual([
 		'opened',
 		'synchronize',

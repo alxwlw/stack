@@ -1,5 +1,5 @@
-// Выпуск этого репозитория, только продукт: пакеты engine и repo-rules, publish.yml, action canon-publish и
-// docs/release.md. Команды релиза на временных деревьях — в packages/engine/src (release, set-version, author).
+// The release of this repository, product only: the engine and repo-rules packages, publish.yml, the canon-publish action and
+// docs/release.md. The release commands on temporary trees are tested in packages/engine/src (release, set-version, author).
 import { generateKeyPairSync } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,13 +30,13 @@ const manifest = (dir: string): Manifest =>
 const ENGINE = manifest('engine');
 const RULES = manifest('repo-rules');
 
-test('WAIT_BUDGET: бюджет ожидания реестра совпадает с docs/release.md', () => {
+test('WAIT_BUDGET: the budget of waiting for the registry matches docs/release.md', () => {
 	const m = /the job waits \((\d+) attempts, (\d+) s apart\)/.exec(read('docs/release.md'));
 	expect(m).not.toBeNull();
 	expect(WAIT_BUDGET).toEqual({ attempts: Number(m?.[1]), intervalMs: Number(m?.[2]) * 1000 });
 });
 
-// Объявления пакетов этого репозитория в манифесте, по всем полям зависимостей: «<поле> <имя>» и спецификатор.
+// Declarations of this repository's packages in a manifest, across all dependency fields: "<field> <name>" and the specifier.
 function ownDeps(of: Manifest): { at: string; spec: string }[] {
 	const names = new Set(releasePackages(ROOT).map((p) => p.name));
 	return DEP_FIELDS.flatMap((field) =>
@@ -46,23 +46,23 @@ function ownDeps(of: Manifest): { at: string; spec: string }[] {
 	);
 }
 
-describe('связность релиза', () => {
-	test('все пакеты репозитория на одной версии', () => {
+describe('release consistency', () => {
+	test('all packages of the repository are on one version', () => {
 		const versions = releasePackages(ROOT).map((p) => p.version);
 		expect(versions).toStrictEqual(versions.map(() => ENGINE.version));
 		expect(versions.length).toBeGreaterThanOrEqual(2);
 	});
 
-	test('из пакетов репозитория движок объявляет только repo-rules в dependencies, ровно своей версией', () => {
+	test('of the repository packages the engine declares only repo-rules in dependencies, at exactly its own version', () => {
 		expect(ENGINE.version).toBe(RULES.version);
 		expect(ownDeps(ENGINE)).toStrictEqual([
 			{ at: `dependencies ${RULES.name}`, spec: ENGINE.version },
 		]);
 	});
 
-	test('pnpm-lock: repo-rules у движка взят из workspace, а не из реестра', () => {
+	test('pnpm-lock: repo-rules of the engine is taken from the workspace, not from the registry', () => {
 		type Lock = { importers: Record<string, { dependencies?: Record<string, unknown> }> };
-		// pnpm 12 пишет lockfile из двух документов: окружение (packageManager) и проект; нужен второй.
+		// pnpm 12 writes a lockfile of two documents: the environment (packageManager) and the project; the second is needed.
 		const lock = parseAllDocuments(read('pnpm-lock.yaml'))
 			.map((d) => d.toJS() as Lock)
 			.find((d) => d.importers['packages/engine'] !== undefined);
@@ -72,24 +72,24 @@ describe('связность релиза', () => {
 		});
 	});
 
-	test('repo-rules не зависит ни от одного пакета репозитория, движка тоже', () => {
+	test('repo-rules depends on no package of the repository, the engine included', () => {
 		expect(ownDeps(RULES)).toStrictEqual([]);
 	});
 });
 
-test('пакеты репозитория — engine и repo-rules, repo-rules публикуется раньше движка', () => {
+test('the packages of the repository are engine and repo-rules, repo-rules is published before the engine', () => {
 	expect(publishOrder(releasePackages(ROOT)).map((p) => p.dir)).toStrictEqual([
 		'repo-rules',
 		'engine',
 	]);
 });
 
-// Движок зависит от repo-rules точной версией, поэтому repo-rules выходит первым: прерванная публикация не оставляет
-// в реестре версию движка, которую нельзя поставить. Довыкладывает остальное повтор того же тега.
-describe('порядок публикации', () => {
+// The engine depends on repo-rules at an exact version, so repo-rules goes out first: an interrupted publish leaves no
+// engine version in the registry that cannot be installed. A rerun of the same tag publishes the rest.
+describe('publish order', () => {
 	const product = () => releasePackages(ROOT);
 
-	test('падение между ними: repo-rules уже в реестре, повтор тега довыкладывает движок', async () => {
+	test('a failure between them: repo-rules is already in the registry, a rerun of the tag publishes the engine', async () => {
 		const present = new Set<string>();
 		let failing = true;
 		const registry: Publisher = {
@@ -111,25 +111,25 @@ describe('порядок публикации', () => {
 	});
 });
 
-describe('publish.yml и action canon-publish', () => {
+describe('publish.yml and the canon-publish action', () => {
 	const action = read('.github/actions/canon-publish/action.yml');
 	const publish = read('.github/workflows/publish.yml');
 	const lines = (line: string): number =>
 		action.split('\n').filter((l) => l.trim() === line).length;
 
-	test('publish.yml публикует через canon-publish.yml', () => {
+	test('publish.yml publishes through canon-publish.yml', () => {
 		expect(publish).toContain('uses: ./.github/workflows/canon-publish.yml');
 	});
 
-	test('публикует одна строка action — stack-engine publish', () => {
+	test('one line of the action publishes — stack-engine publish', () => {
 		expect(lines('run: bun "$ENGINE" publish')).toBe(1);
 	});
 
-	test('тег проверяется в action через stack-engine check-tag', () => {
+	test('the tag is checked in the action through stack-engine check-tag', () => {
 		expect(lines('run: bun "$ENGINE" check-tag "$GITHUB_REF_NAME"')).toBe(1);
 	});
 
-	test('ни action, ни publish.yml не перечисляют пакеты и не спрашивают реестр сами', () => {
+	test('neither the action nor publish.yml lists packages or queries the registry itself', () => {
 		for (const text of [publish, action]) {
 			expect(text).not.toContain('for p in');
 			expect(text).not.toContain('npm view');
@@ -138,8 +138,8 @@ describe('publish.yml и action canon-publish', () => {
 	});
 });
 
-// Job рассылки идёт без node_modules (docs/release.md, «Why the rollout job skips install»).
-test('rollout.ts тянет только node:* и release.ts движка', () => {
+// The rollout job runs without node_modules (docs/release.md, "Why the rollout job skips install").
+test('rollout.ts pulls only node:* and release.ts of the engine', () => {
 	const imports = new Bun.Transpiler({ loader: 'ts' })
 		.scanImports(read('packages/engine/src/rollout.ts'))
 		.map((i) => i.path)
@@ -147,11 +147,11 @@ test('rollout.ts тянет только node:* и release.ts движка', () 
 	expect(imports).toStrictEqual(['./release.ts']);
 });
 
-// Канона здесь нет, значит выпуск этого репозитория никого не рассылает.
-describe('выпуск никого не рассылает', () => {
+// There is no canon here, so a release of this repository rolls out to nobody.
+describe('a release rolls out to nobody', () => {
 	const own = [...ownWorkflows()];
 
-	test('ни один свой workflow не запускается по workflow_run', () => {
+	test('no own workflow is triggered by workflow_run', () => {
 		expect(own.map(([path]) => path)).toContain(`${WORKFLOWS}publish.yml`);
 		const after = own.filter(([, text]) => {
 			const { on } = parse(text) as { on?: unknown };
@@ -162,7 +162,7 @@ describe('выпуск никого не рассылает', () => {
 		expect(after.map(([path]) => path)).toStrictEqual([]);
 	});
 
-	test('ни один свой workflow не зовёт canon-rollout.yml', () => {
+	test('no own workflow calls canon-rollout.yml', () => {
 		const calls = own.flatMap(([path, text]) => callsOf(path, text));
 		expect(calls.map((c) => c.target)).toContain(`${WORKFLOWS}canon-publish.yml`);
 		expect(
@@ -170,8 +170,8 @@ describe('выпуск никого не рассылает', () => {
 		).toStrictEqual([]);
 	});
 
-	test('stack-engine rollout в корне репозитория отказывает до первого запроса: пакета канона нет', () => {
-		// Подменённый fetch оставляет след: рассылка, дошедшая до запроса, видна и без сети.
+	test('stack-engine rollout in the repository root refuses before the first request: there is no canon package', () => {
+		// The replaced fetch leaves a trace: a rollout that reached a request is visible even without a network.
 		const dir = repoDir({
 			'fetch.ts': `import { writeFileSync } from 'node:fs';
 globalThis.fetch = (async (input: string | URL | Request) => {

@@ -6,20 +6,20 @@ import { parse as parseYaml } from 'yaml';
 
 import { ROOT } from '../packages/engine/src/testkit.ts';
 
-// Граница с каноном: механизмы описаны здесь, поэтому документы не ссылаются на разделы и файлы README канона —
-// они оттуда уходят. И сайт пересобирается на правку любого документа.
+// The boundary with the canon: the mechanisms are described here, so documents do not link to sections and files of the
+// canon's README — those are leaving it. And the site is rebuilt on an edit of any document.
 const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
 
 const documents = (): string[] =>
 	['README.md', 'GLOSSARY.md', 'docs/**/*.md', 'packages/*/README.md']
 		.flatMap((pattern) => [...new Bun.Glob(pattern).scanSync(ROOT)])
-		// Записи решений — история: их ссылки не переписывают.
+		// Decision records are history: their links are not rewritten.
 		.filter((file) => !file.startsWith('docs/adr/'))
 		.toSorted();
 
-test('документы не ссылаются ни на раздел, ни на файл репозитория канона', () => {
+test('documents link to neither a section nor a file of the canon repository', () => {
 	const checked = documents();
-	// Сторож не должен молча опустеть.
+	// The guard must not go silently empty.
 	for (const file of ['README.md', 'GLOSSARY.md', 'docs/cli.md', 'packages/engine/README.md']) {
 		expect(checked).toContain(file);
 	}
@@ -30,7 +30,7 @@ test('документы не ссылаются ни на раздел, ни н
 	).toStrictEqual([]);
 });
 
-test('README ссылается на репозиторий канона один раз — в разделе о каноне автора', () => {
+test('README links to the canon repository once — in the section about the canon of the author', () => {
 	const linking = read('README.md')
 		.split(/^## /m)
 		.flatMap((section) =>
@@ -41,7 +41,7 @@ test('README ссылается на репозиторий канона оди�
 	expect(linking).toStrictEqual(['The canon of the author']);
 });
 
-test('`push.paths` сайта называет каждый его документ и сам workflow', () => {
+test('`push.paths` of the site names each of its documents and the workflow itself', () => {
 	const workflow = '.github/workflows/site-docs.yml';
 	const { paths } = (parseYaml(read(workflow)) as { on: { push: { paths: string[] } } }).on.push;
 	const docs = readdirSync(join(ROOT, 'docs'))

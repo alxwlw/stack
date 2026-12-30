@@ -5,7 +5,7 @@ import { expect, test } from 'bun:test';
 
 import { ROOT } from '../packages/engine/src/testkit.ts';
 
-// Сторож ссылок: относительная ссылка документа репозитория ведёт на существующий файл, а её якорь — на заголовок.
+// Link guard: a relative link of a repository document leads to an existing file, and its anchor to a heading.
 const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
 
 const markdownIn = (dir: string): string[] =>
@@ -22,7 +22,7 @@ const documents = (): string[] => [
 		.filter((file) => existsSync(join(ROOT, file))),
 ];
 
-// Строки вне блоков кода: в блоке нет ни заголовков, ни ссылок.
+// Lines outside code blocks: a block holds neither headings nor links.
 function prose(text: string): string[] {
 	let fence: string | undefined;
 	return text.split('\n').filter((line) => {
@@ -36,7 +36,7 @@ function prose(text: string): string[] {
 	});
 }
 
-// Правило GitHub: нижний регистр, пробелы → `-`, знаки кроме `-` и `_` убраны, повтор получает `-1`, `-2`, …
+// The GitHub rule: lower case, spaces → `-`, punctuation but `-` and `_` removed, a repeat gets `-1`, `-2`, …
 function anchors(text: string): Set<string> {
 	const found = new Set<string>();
 	const seen = new Map<string, number>();
@@ -55,9 +55,9 @@ function anchors(text: string): Set<string> {
 	return found;
 }
 
-// Адреса ссылок без схемы; `[…](…)` внутри кода в строке — не ссылка. Код в строке не выходит за абзац: одинокий
-// обратный апостроф иначе сошёлся бы с обратным апострофом дальше и спрятал ссылки между ними. Пункт списка — тоже
-// граница абзаца: в плотном списке пустых строк между пунктами нет.
+// Link addresses without a scheme; `[…](…)` inside inline code is not a link. Inline code does not leave its paragraph:
+// a lone backtick would otherwise pair with a later backtick and hide the links between them. A list item is a paragraph
+// boundary too: a tight list has no blank lines between its items.
 const links = (text: string): string[] =>
 	prose(text)
 		.join('\n')
@@ -68,21 +68,21 @@ const links = (text: string): string[] =>
 		.map((match) => match[1] ?? '')
 		.filter((url) => !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(url));
 
-// Почему ссылка не ведёт никуда; undefined — ведёт.
+// Why the link leads nowhere; undefined — it leads somewhere.
 function broken(document: string, url: string): string | undefined {
 	const [path = '', anchor] = url.split('#');
 	const target = path === '' ? document : relative(ROOT, join(ROOT, dirname(document), path));
-	if (target.startsWith('..') || !existsSync(join(ROOT, target))) return 'нет файла';
+	if (target.startsWith('..') || !existsSync(join(ROOT, target))) return 'no such file';
 	if (anchor === undefined) return undefined;
 	const isFile = statSync(join(ROOT, target)).isFile();
-	return isFile && anchors(read(target)).has(anchor) ? undefined : 'нет заголовка';
+	return isFile && anchors(read(target)).has(anchor) ? undefined : 'no such heading';
 }
 
-test('относительная ссылка документа ведёт на файл репозитория, а её якорь — на заголовок', () => {
+test('a relative link of a document leads to a repository file, and its anchor to a heading', () => {
 	const checked = documents().flatMap((document) =>
 		links(read(document)).map((url) => ({ document, url })),
 	);
-	// Сторож не должен молча опустеть: документы и из корня, и из пакетов, ссылки есть и в корне, и в docs.
+	// The guard must not go silently empty: documents both from the root and from packages, links both in the root and in docs.
 	expect(documents()).toContain('GLOSSARY.md');
 	expect(documents()).toContain('packages/engine/README.md');
 	expect(checked).toContainEqual({ document: 'README.md', url: 'docs/release.md' });
@@ -95,7 +95,7 @@ test('относительная ссылка документа ведёт на
 	).toStrictEqual([]);
 });
 
-test('`docs/cli.md` есть и называет все разделы', () => {
+test('`docs/cli.md` exists and names all sections', () => {
 	const sections = prose(read('docs/cli.md')).filter((line) => line.startsWith('## '));
 	expect(sections).toStrictEqual([
 		'## Commands',
@@ -109,7 +109,7 @@ test('`docs/cli.md` есть и называет все разделы', () => {
 	]);
 });
 
-test('`docs/rules.md` есть и называет все разделы', () => {
+test('`docs/rules.md` exists and names all sections', () => {
 	const sections = prose(read('docs/rules.md')).filter((line) => /^###? /.test(line));
 	expect(sections).toStrictEqual([
 		'## Peer dependencies',
@@ -127,7 +127,7 @@ test('`docs/rules.md` есть и называет все разделы', () =>
 	]);
 });
 
-test('`docs/workflows.md` есть и называет все разделы', () => {
+test('`docs/workflows.md` exists and names all sections', () => {
 	const sections = prose(read('docs/workflows.md')).filter((line) => line.startsWith('## '));
 	expect(sections).toStrictEqual([
 		'## Another canon',
@@ -144,7 +144,7 @@ test('`docs/workflows.md` есть и называет все разделы', (
 	]);
 });
 
-test('якорь и ссылку сторож читает так же, как GitHub', () => {
+test('the guard reads anchors and links the way GitHub does', () => {
 	const text = [
 		'## The `.a_b` file, again: yes-no',
 		'## Twice',
@@ -154,7 +154,7 @@ test('якорь и ссылку сторож читает так же, как G
 		'## Inside a block',
 		'[inside](gone.md)',
 		'```',
-		// Блок из четырёх обратных апострофов строка из трёх не закрывает.
+		// A block of four backticks is not closed by a line of three.
 		'````md',
 		'```',
 		'[nested](gone.md)',
@@ -170,23 +170,23 @@ test('якорь и ссылку сторож читает так же, как G
 	expect(links(text)).toStrictEqual(['x.md', 'a.md#b']);
 });
 
-test('одинокий обратный апостроф не прячет ссылки следующего абзаца', () => {
+test('a lone backtick does not hide the links of the next paragraph', () => {
 	const text = ['A lone ` mark.', '', '[x](gone.md) and `code`.'].join('\n');
 	expect(links(text)).toStrictEqual(['gone.md']);
 });
 
-test('одинокий обратный апостроф не прячет ссылки следующего пункта плотного списка', () => {
+test('a lone backtick does not hide the links of the next item of a tight list', () => {
 	for (const mark of ['-', '*', '+', '1.', '2)']) {
 		const text = [`${mark} a lone \` tick`, `${mark} [x](gone.md) and \`code\``].join('\n');
 		expect(links(text)).toStrictEqual(['gone.md']);
 	}
 });
 
-test('сторож отличает файл вне репозитория, пропавший файл и пропавший заголовок', () => {
-	expect(broken('README.md', 'gone.md')).toBe('нет файла');
-	// Каталог над репозиторием есть на диске, но файлом репозитория не является.
-	expect(broken('README.md', '..')).toBe('нет файла');
-	expect(broken('docs/release.md', '../packages#x')).toBe('нет заголовка');
-	expect(broken('docs/release.md', '#no-such')).toBe('нет заголовка');
+test('the guard tells apart a file outside the repository, a missing file and a missing heading', () => {
+	expect(broken('README.md', 'gone.md')).toBe('no such file');
+	// The directory above the repository exists on disk but is not a file of the repository.
+	expect(broken('README.md', '..')).toBe('no such file');
+	expect(broken('docs/release.md', '../packages#x')).toBe('no such heading');
+	expect(broken('docs/release.md', '#no-such')).toBe('no such heading');
 	expect(broken('docs/release.md', '#a-new-major')).toBeUndefined();
 });

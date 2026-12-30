@@ -8,9 +8,9 @@ import { releasePackages } from '../packages/engine/src/release.ts';
 import { ROOT } from '../packages/engine/src/testkit.ts';
 import { ACTIONS, declaresWorkflowCall, WORKFLOWS } from './testkit-calls.ts';
 
-// README — лицо продукта: его таблицы называют ровно то, что репозиторий выпускает и отдаёт по `@v1`.
+// README is the face of the product: its tables name exactly what the repository releases and serves at `@v1`.
 
-// Первая колонка всех таблиц README: заголовок → ячейки строк.
+// The first column of all README tables: header → cells of the rows.
 function tables(): Record<string, string[]> {
 	const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
 	const found: Record<string, string[]> = {};
@@ -26,7 +26,7 @@ function tables(): Record<string, string[]> {
 
 const quoted = (names: string[]): string[] => names.map((name) => `\`${name}\``).toSorted();
 
-test('README называет каждый пакет, каждый reusable workflow и каждый action, и ничего лишнего', () => {
+test('README names every package, every reusable workflow and every action, and nothing extra', () => {
 	const published = releasePackages(ROOT).filter((p) => p.published);
 	expect(published.map((p) => p.dir)).toStrictEqual(['engine', 'repo-rules']);
 	const packages = published.map((p) => p.name);
@@ -47,8 +47,8 @@ test('README называет каждый пакет, каждый reusable wor
 	});
 });
 
-// Первый экран обоих репозиториев один: эти строки дословно стоят и в README канона.
-test('сразу под заголовком README таблица двух репозиториев, дословно', () => {
+// The first screen of both repositories is one: these lines stand verbatim in the canon's README too.
+test('right under the README title is the table of the two repositories, verbatim', () => {
 	const [title, blank, ...rest] = readFileSync(join(ROOT, 'README.md'), 'utf8').split('\n');
 	expect([title, blank]).toStrictEqual(['# stack', '']);
 	const table = rest.slice(0, rest.indexOf(''));

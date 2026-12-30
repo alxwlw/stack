@@ -1,10 +1,10 @@
-// Продукт не читает канон: канон владельца живёт в alxwlw/canon, и ни один файл tests/ и scripts/ не импортирует его
-// и не называет путь в него, а в packages/ нет пакета канона. Пакеты продукта, в свою очередь, не импортируют tests/.
+// The product does not read the canon: the owner's canon lives in alxwlw/canon, and no file of tests/ or scripts/ imports it
+// or names a path into it, and packages/ has no canon package. The product packages, in turn, do not import tests/.
 //
-// Правила читают текст и импорты, не исполняя код. Не видны: путь, собранный из переменных без литерала каталога
-// (`join(base, name)`, где base и name приходят снаружи); корень под именем без ROOT; glob от ROOT с общим шаблоном
-// вроде `**/*`; чтение из запущенного процесса (git, bun, npm) и через чужой помощник; имя пакета канона, переданное
-// не в packageDir; каталог литералом, отданный своему помощнику (`filesUnder('fixtures')`).
+// The rules read text and imports without executing code. Not seen: a path assembled from variables without a directory literal
+// (`join(base, name)`, where base and name come from outside); a root under a name without ROOT; a glob from ROOT with a broad pattern
+// like `**/*`; reading from a spawned process (git, bun, npm) and through someone else's helper; a canon package name passed
+// somewhere other than packageDir; a directory given as a literal to one's own helper (`filesUnder('fixtures')`).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
@@ -20,9 +20,9 @@ const sourcesUnder = (dir: string): string[] =>
 		.map((f) => join(dir, f));
 const read = (path: string): string => readFileSync(path, 'utf8');
 
-// Что файл импортирует. Транспайлер видит код, а не строки фикстур, но выбрасывает импорты типов: слово `type`
-// перед этим снимается, и из `import type` остаётся обычный импорт. `import('…')` в позиции типа транспайлер
-// выбрасывает без остатка: любой `import('…')` ищется ещё и по тексту, в фикстурах и комментариях тоже.
+// What a file imports. The transpiler sees code, not fixture strings, but drops type imports: the word `type`
+// is stripped before it, and an `import type` becomes an ordinary import. An `import('…')` in a type position the transpiler
+// drops without a trace: every `import('…')` is also looked for by text, in fixtures and comments too.
 function specifiers(text: string): string[] {
 	const source = text
 		.replace(/^#!.*\n/, '')
@@ -37,21 +37,21 @@ function specifiers(text: string): string[] {
 	return [...new Set([...imported, ...called])].toSorted();
 }
 
-// Пакет канона — пакет с каталогом canon/: так его читает и движок.
+// A canon package is a package with a canon/ directory: that is how the engine reads it too.
 const canonPackages = (): string[] =>
 	readdirSync(PACKAGES).filter((name) => existsSync(join(PACKAGES, name, 'canon')));
 
-// Пакеты канона и его корневые каталоги. Имя пакета канона в тексте — не путь и разрешено.
+// The canon packages and their root directories. A canon package name in text is not a path and is allowed.
 const CANON_PATH =
 	/packages\/(?:stack|oxlint-config|tsconfig)(?![\w-])|(['"`])packages\1\s*,\s*(['"`])(?:stack|oxlint-config|tsconfig)\2/g;
 const CANON_IMPORT = /^@alxwlw\/(?:canon|stack|oxlint-config|tsconfig)(?:\/|$)/;
-// Фикстуры канона: чтение, а не слово. Каталог renovate/ свой: в нём переадресации прежних адресов пресетов.
+// Canon fixtures: a read, not a word. The renovate/ directory is our own: it holds the forwards of former preset addresses.
 const CANON_DIR_READ =
 	/\b(?:join|resolve)\(\s*(?:\w*ROOT\w*|import\.meta\.dir\s*,\s*(['"`])\.\.\1)\s*,\s*(['"`])fixtures(?:\2|\/)[^)]*\)|(['"`])(?:\.\.\/)*fixtures\/[^'"`\n]*\3/g;
-// Имя пакета канона там, где ждут каталог пакета.
+// A canon package name where a package directory is expected.
 const CANON_PACKAGE_DIR = /\bpackageDir\(\s*(['"`])(?:stack|oxlint-config|tsconfig)\1\s*\)/g;
 
-// Нарушения файла продукта: «import: <спецификатор>», затем «text: <совпадение>».
+// Violations of a product file: "import: <specifier>", then "text: <match>".
 function productViolations(text: string): string[] {
 	return [
 		...specifiers(text)
@@ -63,7 +63,7 @@ function productViolations(text: string): string[] {
 	];
 }
 
-// Импорты файла пакета продукта, ведущие в tests/: пакет публикуется без них.
+// Imports of a product package file that lead into tests/: the package is published without them.
 function testsImports(file: string, text: string): string[] {
 	const tests = join(ROOT, 'tests');
 	return specifiers(text).filter(
@@ -80,25 +80,25 @@ const dirty = (files: readonly string[], violations: (file: string) => string[])
 			.filter(([, found]) => found.length > 0),
 	);
 
-// Имена канона в образцах собраны из частей: этот файл сам подчиняется правилу продукта.
+// The canon names in the samples are assembled from parts: this file itself obeys the product rule.
 const STACK = 'st' + 'ack';
 const FIXTURES = 'fix' + 'tures';
 const PRESETS = 'reno' + 'vate';
 
-test('канона в репозитории нет: ни у одного пакета нет каталога canon/', () => {
+test('there is no canon in the repository: no package has a canon/ directory', () => {
 	expect(readdirSync(PACKAGES)).toContain('engine');
 	expect(canonPackages()).toStrictEqual([]);
 });
 
-describe('продукт не читает канон', () => {
-	test('файлы tests/ и scripts/ перечислены', () => {
+describe('the product does not read the canon', () => {
+	test('the files of tests/ and scripts/ are listed', () => {
 		const names = productFiles.map((f) => relative(ROOT, f));
 		expect(names).toContain('tests/layout.test.ts');
 		expect(names).toContain('tests/testkit-calls.ts');
 		expect(names).toContain('scripts/publish-guard.test.ts');
 	});
 
-	test('ни один файл tests/ и scripts/ не называет и не читает канон', () => {
+	test('no file of tests/ or scripts/ names or reads the canon', () => {
 		expect(dirty(productFiles, (f) => productViolations(read(f)))).toStrictEqual({});
 	});
 
@@ -115,7 +115,7 @@ describe('продукт не читает канон', () => {
 		],
 		[`read('${FIXTURES}/node/package.json')`, [`text: '${FIXTURES}/node/package.json'`]],
 		[`packedPaths(packageDir('${STACK}'))`, [`text: packageDir('${STACK}')`]],
-	])('правило ловит: %s', (sample, expected) => {
+	])('the rule catches: %s', (sample, expected) => {
 		expect(productViolations(sample)).toStrictEqual(expected);
 	});
 
@@ -131,31 +131,34 @@ describe('продукт не читает канон', () => {
 		"packedPaths(packageDir('engine'))",
 		`readdirSync(join(ROOT, '${PRESETS}'))`,
 		`read('${PRESETS}/automerge.json5')`,
-	])('правило пропускает: %s', (sample) => {
+	])('the rule lets through: %s', (sample) => {
 		expect(productViolations(sample)).toStrictEqual([]);
 	});
 });
 
-describe('пакеты продукта не импортируют tests/', () => {
+describe('product packages do not import tests/', () => {
 	const files = ['engine', 'repo-rules'].flatMap((p) => sourcesUnder(join(PACKAGES, p, 'src')));
 
-	test('файлы engine и repo-rules перечислены', () => {
+	test('the files of engine and repo-rules are listed', () => {
 		expect(files).toContain(join(PACKAGES, 'engine', 'src', 'main.ts'));
 		expect(files).toContain(join(PACKAGES, 'repo-rules', 'src', 'main.mjs'));
 	});
 
-	test('ни один импорт не ведёт в tests/', () => {
+	test('no import leads into tests/', () => {
 		expect(dirty(files, (f) => testsImports(f, read(f)))).toStrictEqual({});
 	});
 
 	const from = join(PACKAGES, 'engine', 'src', 'x.ts');
 
-	test.each(['../../../tests/testkit-calls.ts', '../../../tests'])('правило ловит: %s', (spec) => {
-		expect(testsImports(from, `import { a } from '${spec}';`)).toStrictEqual([spec]);
-	});
+	test.each(['../../../tests/testkit-calls.ts', '../../../tests'])(
+		'the rule catches: %s',
+		(spec) => {
+			expect(testsImports(from, `import { a } from '${spec}';`)).toStrictEqual([spec]);
+		},
+	);
 
 	test.each(['./testkit.ts', '../../repo-rules/src/main.mjs', 'node:test'])(
-		'правило пропускает: %s',
+		'the rule lets through: %s',
 		(spec) => {
 			expect(testsImports(from, `import { a } from '${spec}';`)).toStrictEqual([]);
 		},
