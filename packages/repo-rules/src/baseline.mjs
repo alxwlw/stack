@@ -1,5 +1,5 @@
 // @ts-check
-/** `.repo-rules-baseline.json` (spec § 3). */
+/** The .repo-rules-baseline.json file of a repository. */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 

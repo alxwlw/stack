@@ -32,7 +32,7 @@ describe('source', () => {
 		expect(commentStart('   * continuation', 'js')).toBe(3);
 		expect(commentStart(`const q = 'it\\'s // no';`, 'js')).toBe(-1);
 	});
-	test('lineOf strips CR and cuts comments by the DP-030 rule', () => {
+	test('lineOf strips CR and cuts only real comments', () => {
 		const hasExpect = (s: string) => lineOf(s, 'js').code.includes('expect(');
 		// code after a closed block comment is code
 		expect(hasExpect('/* note */ expect(f(2)).toBe(4);')).toBe(true);
@@ -54,7 +54,7 @@ describe('source', () => {
 
 describe('suppression-reason', () => {
 	const js = (...src: string[]) => flagged(suppressionReason(src, 'js'));
-	test('eslint/oxlint directives need « -- reason»', () => {
+	test('eslint/oxlint directives need " -- reason"', () => {
 		expect(js('// eslint-disable-next-line no-console')).toEqual([1]);
 		expect(js('// eslint-disable-next-line no-console -- CLI prints')).toEqual([]);
 		expect(js('/* eslint-disable */')).toEqual([1]);
@@ -140,12 +140,12 @@ describe('focused-skipped-tests', () => {
 		expect(t('test.todo(name);')).toEqual([1]);
 	});
 	test('a reason on the same line or the comment line above', () => {
-		expect(t(`it.skip('a', () => {}); // -- flaky upstream, MR-12`)).toEqual([]);
+		expect(t(`it.skip('a', () => {}); // -- flaky upstream, #12`)).toEqual([]);
 		expect(t('// -- needs a live node', `it.skip('a', () => {});`)).toEqual([]);
 		expect(t('const x = 1; // -- not a comment line', `it.skip('a', () => {});`)).toEqual([2]);
 	});
 	test('CRLF on a focused/skipped line keeps its reason', () => {
-		expect(t(`it.skip('a', () => {}); // -- flaky upstream, MR-12\r`)).toEqual([]);
+		expect(t(`it.skip('a', () => {}); // -- flaky upstream, #12\r`)).toEqual([]);
 		expect(t(`it.skip('a', () => {});\r`)).toEqual([1]);
 	});
 	test('conditional skips are allowed', () => {

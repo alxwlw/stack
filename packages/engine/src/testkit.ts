@@ -261,7 +261,7 @@ export function fakeRepoRulesReader(...runs: RepoRulesRun[]): {
 	};
 }
 
-// The guardrails port: the table key is «cmd argv…»; a row is a ready answer or a function of the cwd and environment
+// The guardrails port: the table key is "cmd argv…"; a row is a ready answer or a function of the cwd and environment
 // of the call. The journal keeps the cwd and environment of every call; a call outside the table is recorded and throws.
 export type GuardrailRow =
 	| GuardrailRun

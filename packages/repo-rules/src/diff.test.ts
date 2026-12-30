@@ -379,7 +379,7 @@ describe('removedAssertions', () => {
 		);
 	});
 
-	test('log.showSignature does not turn a «Good signature» line into a Tests-Removed reason', () => {
+	test('log.showSignature does not turn a "Good signature" line into a Tests-Removed reason', () => {
 		const keys = mkdtempSync(join(tmpdir(), 'repo-rules-key-'));
 		try {
 			execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', join(keys, 'k')]);

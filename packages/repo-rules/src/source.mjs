@@ -1,5 +1,5 @@
 // @ts-check
-/** Language families and the comment/code split of one line (spec § 2). */
+/** Language families and the comment/code split of one line. */
 
 /** @typedef {'js' | 'sol' | 'py'} Family */
 
@@ -79,7 +79,7 @@ export function commentStart(line, family) {
 /** @typedef {{ text: string, code: string, comment: string }} Line */
 
 /**
- * The views of one raw line: `text` without the trailing CR, `code` with its comments cut out (DP-030),
+ * The views of one raw line: `text` without the trailing CR, `code` with its comments cut out,
  * `comment` from the comment opener to the end (`''` when there is none). A `/* … *\/` closed on the
  * same line is whitespace and the code after it stays; `//`, an unclosed `/*`, a leading `*` and
  * Python `#` cut to the end.

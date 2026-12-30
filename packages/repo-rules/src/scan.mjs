@@ -1,5 +1,5 @@
 // @ts-check
-/** Run the § 2 rules over every tracked file. */
+/** Run the whole-repo rules over every tracked file. */
 import { MAX_LINES_EXCLUDE } from './config.mjs';
 import { countLines, readText, trackedFiles } from './git.mjs';
 import { matcher } from './glob.mjs';

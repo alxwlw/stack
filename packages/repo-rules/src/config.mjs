@@ -7,7 +7,7 @@ import { globToRegExp } from './glob.mjs';
 
 export const CONFIG_FILE = '.repo-rules.json';
 
-/** Rules that scan the whole repository (spec § 2). */
+/** Rules that scan the whole repository. */
 export const REPO_RULES = /** @type {const} */ ([
 	'max-lines',
 	'suppression-reason',
@@ -17,12 +17,12 @@ export const REPO_RULES = /** @type {const} */ ([
 
 /** @typedef {(typeof REPO_RULES)[number]} RepoRule */
 
-/** `exclude` also takes the `diff` rule (spec § 5): it is not a whole-repo rule, so not in `REPO_RULES`. */
+/** `exclude` also takes the `diff` rule: it is not a whole-repo rule, so not in `REPO_RULES`. */
 const EXCLUDE_KEYS = ['*', 'removed-assertions', ...REPO_RULES];
 
 export const DEFAULT_MAX_LINES = 800;
 
-/** Spec § 2, `max-lines` default exclusions. */
+/** `max-lines` default exclusions. */
 export const MAX_LINES_EXCLUDE = [
 	'docs/**/plans/**',
 	'**/pnpm-lock.yaml',
@@ -48,7 +48,7 @@ export const MAX_LINES_EXCLUDE = [
 	'**/migrations/**/*.sql',
 ];
 
-/** Spec § 5, default `testGlobs`. */
+/** Default `testGlobs`. */
 export const DEFAULT_TEST_GLOBS = [
 	'**/*.{test,spec}.*',
 	'**/__tests__/**',

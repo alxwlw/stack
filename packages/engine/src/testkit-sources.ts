@@ -48,7 +48,7 @@ export const ACME_SEEDS: Readonly<Record<string, SeedSpec>> = {
 	'.oxlintrc.json': { kind: 'json-extends', package: '@acme/lint', message: 'extend @acme/lint' },
 };
 
-// The rules of the test canon mirror the canon of the owner (owner-canon.test.ts checks that); the order of the keys
+// The rules of the test canon mirror the canon of the owner (a test in the repository of the author's canon checks that); the order of the keys
 // is that of settings.json: the test compares the JSON text.
 const MIRROR_RULES = {
 	'release-age': { minutes: 1440 },

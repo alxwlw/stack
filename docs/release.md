@@ -7,7 +7,7 @@ how it reaches the consumers is described in [Rollouts](canon-author.md#rollouts
 
 ## Versioning
 
-The two packages under `packages/*` (see «Lockstep version» in [GLOSSARY.md](../GLOSSARY.md)) share one version. It is a
+The two packages under `packages/*` (see "Lockstep version" in [GLOSSARY.md](../GLOSSARY.md)) share one version. It is a
 row of its own: the canon of the author has another one. A release is a tag `vX.Y.Z` on the commit that carries that
 version. Prerelease tags (`vX.Y.Z-rc.N`) are not supported. `publish.yml` runs `npm publish` without `--tag`, and npm 11
 refuses a prerelease version without one, so the `publish` job fails at its first package and nothing is published.
@@ -90,7 +90,7 @@ with `npm view <name> dist-tags`.
 trusted publishing (OIDC, no npm token). A version that is already in the registry is skipped, so a re-run after a
 partial publish finishes the rest. A package with `publishConfig.registry` (neither of these two) goes to that registry
 instead, with the token of the npmrc of the job and without `--provenance`. When the registry answers a 5xx or the
-network fails during that «already published» check, the script does not publish blindly: the job fails naming the
+network fails during that "already published" check, the script does not publish blindly: the job fails naming the
 package, and a re-run is safe for the same reason. After publishing, the job waits (60 attempts, 10 s apart) until the
 registry lists every published version and a HEAD request on its tarball (`dist.tarball`) answers 200, and goes green
 only then: a version in the packument whose tarball still answers 404 is not ready (seen at 1.12.0).

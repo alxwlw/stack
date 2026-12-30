@@ -41,7 +41,7 @@ test('every docs/*.md link leads to an existing file', () => {
 });
 
 // Package tests are read here too: a comment in them links to a section like any other.
-test('every link docs/release.md, «section» or docs/release.md, "section" names an existing heading', () => {
+test('every link docs/release.md, "section" names an existing heading', () => {
 	const release = readFileSync(join(ROOT, 'docs', 'release.md'), 'utf8');
 	const headings = new Set([...release.matchAll(/^#{2,3} (.+)$/gm)].map((m) => m[1]));
 	const checked: string[] = [];
@@ -49,10 +49,10 @@ test('every link docs/release.md, «section» or docs/release.md, "section" name
 	for (const file of trackedFiles()) {
 		const text = textOf(file);
 		if (text === undefined) continue;
-		for (const m of text.matchAll(/docs\/release\.md, (?:«([^»]+)»|"([^"]+)")/g)) {
-			const link = `${file}: ${m[1] ?? m[2]}`;
+		for (const m of text.matchAll(/docs\/release\.md, "([^"]+)"/g)) {
+			const link = `${file}: ${m[1]}`;
 			checked.push(link);
-			if (!headings.has(m[1] ?? m[2])) broken.push(link);
+			if (!headings.has(m[1])) broken.push(link);
 		}
 	}
 	expect(broken).toEqual([]);

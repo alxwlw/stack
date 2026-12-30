@@ -22,7 +22,7 @@ runs:
         [ -f "$NPM" ] || { echo "no npm CLI at $NPM"; exit 1; }
 
         v=$(node "$NPM" --version)
-        # sort -V -C lets «abc» and «v11.6.0» through (letters sort after digits), so the form is checked first.
+        # sort -V -C lets "abc" and "v11.6.0" through (letters sort after digits), so the form is checked first.
         case "$v" in
           [0-9]*.[0-9]*.[0-9]*) ;;
           *) echo "npm --version printed \"$v\", not a version"; exit 1 ;;
