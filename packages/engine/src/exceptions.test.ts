@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
+import { blockFile } from './block.ts';
 import { check, syncRepo } from './check.ts';
 import { addressOf, type Exception, exceptionProblem, isHeld, resolve } from './exceptions.ts';
 import type { Finding, FindingCode } from './findings.ts';
@@ -281,6 +282,12 @@ test.each<[string, Record<string, string>, Exception, FindingCode]>([
 		'file-drift',
 	],
 	['отсутствие файла', {}, { file: 'AGENTS.md', reason: 'r' }, 'file-missing'],
+	[
+		'старый блок',
+		{ 'CLAUDE.md': blockFile('old\n', 'stack') },
+		{ file: 'CLAUDE.md', rule: 'file-drift', reason: 'r' },
+		'file-drift',
+	],
 	[
 		'сломанные метки',
 		{ 'CLAUDE.md': '<!-- BEGIN:stack -->\n' },
