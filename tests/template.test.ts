@@ -224,8 +224,8 @@ describe.each<['public' | 'closed', string | undefined]>([
 		});
 
 		test('there is only CLAUDE.md: the block is appended to it, AGENTS.md is not created', () => {
-			const dir = connect({ 'CLAUDE.md': '# Own\n' });
-			expect(read(dir, 'CLAUDE.md')).toBe(`# Own\n\n${block()}`);
+			const dir = connect({ 'CLAUDE.md': '# Ówn\n' });
+			expect(read(dir, 'CLAUDE.md')).toBe(`# Ówn\n\n${block()}`);
 			expect(existsSync(join(dir, 'AGENTS.md'))).toBe(false);
 			const r = cli(dir, 'check');
 			expect(r.status, r.ctx).toBe(0);

@@ -9,7 +9,7 @@ export function workflowsSection(title: string): string {
 	const found = readFileSync(join(ROOT, 'docs', 'workflows.md'), 'utf8')
 		.split(`\n## ${title}\n`)[1]
 		?.split(/\n## /)[0];
-	if (found === undefined) throw new Error(`docs/workflows.md: no section «${title}»`);
+	if (found === undefined) throw new Error(`docs/workflows.md: no section "${title}"`);
 	return found;
 }
 

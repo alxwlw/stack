@@ -233,7 +233,7 @@ describe('setup: git-identity', () => {
 			join(j.dir, 'included'),
 			'[user]\n\tname = included\n\temail = included@example.invalid\n[probe]\n\tfrom = included\n',
 		);
-		// The user section comes before include: an include key appended into it would win.
+		// The user section comes before [include]: a key appended into that section would be overridden by the include.
 		write(
 			join(j.home, '.gitconfig'),
 			`[user]\n\tsigningkey = k\n[include]\n\tpath = ${included}\n`,

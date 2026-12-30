@@ -10,7 +10,7 @@ import { runStep } from '../packages/engine/src/testkit-step.ts';
 
 const ROOT = join(import.meta.dir, '..');
 
-// The reusable workflow called by the canon file workflow-stack-check.yml of the canon package.
+// The reusable workflow that the stack-check workflow of the canon package calls.
 test('reusable check.yml: the gitleaks input is off by default and turns on the scan of the whole history', () => {
 	const wf = parseYaml(readFileSync(join(ROOT, '.github', 'workflows', 'check.yml'), 'utf8')) as {
 		on?: { workflow_call?: { inputs?: Record<string, { type?: string; default?: unknown }> } };
@@ -56,7 +56,7 @@ test('reusable check.yml: the history step is pull_request only, between checkou
 	expect(history?.run).not.toContain('${{');
 });
 
-// The reusable workflow called by the canon file workflow-renovate.yml of the canon package.
+// The reusable workflow that the renovate workflow of the canon package calls.
 test('reusable renovate.yml: secrets are optional, the action is at a full version', () => {
 	const wf = parseYaml(
 		readFileSync(join(ROOT, '.github', 'workflows', 'renovate.yml'), 'utf8'),

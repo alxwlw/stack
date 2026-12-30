@@ -6,8 +6,8 @@ import { expect, test } from 'bun:test';
 import { inProcessRepoRules } from '../packages/engine/src/repo-rules-port.ts';
 import { ROOT } from '../packages/engine/src/testkit.ts';
 
-// The engine tests and helpers live in its src/ and next to this file; canon tests are covered by "tests do not import main of
-// repo-rules" in owner-guards.test.ts.
+// The engine tests and helpers live in its src/ and next to this file; canon tests are guarded in the canon's own
+// repository.
 const ENGINE_DIR = join(ROOT, 'packages', 'engine', 'src');
 const imports = (path: string, kind?: string): string[] =>
 	new Bun.Transpiler({ loader: 'ts' })

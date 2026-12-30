@@ -8,7 +8,7 @@ import { parse as parseYaml } from 'yaml';
 import { ROOT } from '../packages/engine/src/testkit.ts';
 import { runStep } from '../packages/engine/src/testkit-step.ts';
 
-// moon downloads toolchain plugins from ghcr.io/moonrepo, and it answers 403. The variable moves it to GitHub releases.
+// moon downloads toolchain plugins from ghcr.io/moonrepo, and ghcr.io answers 403. The variable moves it to GitHub releases.
 type Step = { name?: string; uses?: string; run?: string; shell?: string };
 
 const { steps } = (
