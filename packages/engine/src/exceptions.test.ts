@@ -308,3 +308,18 @@ test.each<[string, Record<string, string>, Exception, FindingCode]>([
 	// Ни stale-exception, ни неудержанных находок: только сама удержанная.
 	expect(found.map((f) => [f.code, isHeld(f)])).toStrictEqual([[code, true]]);
 });
+
+// Отказ от блока, который уже в файле: одного исключения мало — блок убирают тем же изменением.
+test('block: свежий блок с исключением — stale-exception, без блока — только удержанная находка', () => {
+	const exception: Exception = { file: 'CLAUDE.md', reason: 'r' };
+	const findings = (dir: string) =>
+		check(loadRepo(dir, blockCanon), blockCanon, [exception])
+			.filter((f) => f.code !== 'renovate-preset')
+			.map((f) => [f.code, f.target, isHeld(f)]);
+	const fresh = repoDir({ 'CLAUDE.md': `# Own\n\n${blockFile('text\n', 'stack')}` });
+	expect(findings(fresh)).toStrictEqual([['stale-exception', 'CLAUDE.md', false]]);
+
+	const removed = repoDir({ 'CLAUDE.md': '# Own\n' });
+	expect(syncRepo(removed, blockCanon, [exception]).applied).toStrictEqual([]);
+	expect(findings(removed)).toStrictEqual([['file-drift', 'CLAUDE.md', true]]);
+});

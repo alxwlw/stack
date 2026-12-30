@@ -175,7 +175,10 @@ owns every byte outside them.
 | `file-drift`   | a file of the entry reads as UTF-8 and none has a marker, or a block differs from the canon | writes the block   |
 | `canon-block`  | the markers of a file are broken, or paths exist and none of them reads as UTF-8            | leaves it to a fix |
 
-A repository declines the block with an [exception](cli.md#exceptions) on each file that a finding names:
+A repository declines the block with an [exception](cli.md#exceptions) on each file that a finding names. Before the
+first `sync` brings the block, that is enough. Once the block is in a file, delete it with its markers and add the
+exception in one change: next to a fresh block the exception alone is a `stale-exception` finding. Name the file that
+`check` reports after the deletion: it is `dest` when that file exists, whichever file held the block.
 
 ```jsonc
 // .acme.jsonc
