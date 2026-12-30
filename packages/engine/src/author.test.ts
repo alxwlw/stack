@@ -61,13 +61,14 @@ const GENERAL_HELP = `Usage: stack-engine <command> [options]
 Creates a canon repository and releases it. Every command but create runs from its root.
 
 Commands:
-  create        write the repository of a new canon
-  version       write one version into every package
-  sync-version  carry the version of the packages into the rest
-  check-tag     refuse a tag that disagrees with a package
-  publish       publish the packages and wait for the registry
-  rollout       dispatch the sync workflow to every consumer
-  schema        write schema.json of the canon package
+  create         write the repository of a new canon
+  version        write one version into every package
+  sync-version   carry the version of the packages into the rest
+  check-tag      refuse a tag that disagrees with a package
+  publish        publish the packages and wait for the registry
+  release-notes  print the text of a GitHub Release
+  rollout        dispatch the sync workflow to every consumer
+  schema         write schema.json of the canon package
 
 Options:
   -h, --help  show this help; "stack-engine <command> --help" describes a command
@@ -85,6 +86,7 @@ describe('help and arguments', () => {
 		'sync-version',
 		'check-tag',
 		'publish',
+		'release-notes',
 		'rollout',
 		'schema',
 	];
@@ -129,6 +131,15 @@ describe('help and arguments', () => {
 			[
 				'every package has that version',
 				'a version differs, the tag is not a version tag, or there are two canon packages',
+				'usage error',
+			],
+		],
+		[
+			'release-notes',
+			'release-notes <tag>',
+			[
+				'the text is printed',
+				'no package says anything about that version, or the tag is not a version tag',
 				'usage error',
 			],
 		],
@@ -205,6 +216,7 @@ describe('help and arguments', () => {
 		[['create', '--repo', 'a/b'], 'create needs <dir>. See stack-engine create --help'],
 		[['check-tag'], 'check-tag needs <tag>. See stack-engine check-tag --help'],
 		[['check-tag', ''], 'check-tag needs <tag>. See stack-engine check-tag --help'],
+		[['release-notes'], 'release-notes needs <tag>. See stack-engine release-notes --help'],
 		[['version', ''], 'version needs <X.Y.Z>. See stack-engine version --help'],
 		[['publish', 'dry-run'], 'unexpected argument "dry-run". See stack-engine publish --help'],
 		[['version', '1.2.3', '4.5.6'], 'unexpected argument "4.5.6". See stack-engine version --help'],
@@ -306,6 +318,23 @@ describe('commands on a repository tree', () => {
 			code: 1,
 			out: '',
 			err: 'tag v2.0.0; package versions: lib=1.0.0',
+		});
+	});
+
+	test('release-notes: the text on stdout with code 0, a version nobody wrote about with code 1', async () => {
+		const root = tree({
+			'packages/lib/package.json': { name: '@acme/lib', version: '1.30.0' },
+			'packages/lib/CHANGELOG.md': '# @acme/lib\n\n## 1.30.0\n\n- 1111111: New.\n',
+		});
+		expect(await run(['release-notes', 'v1.30.0'], root)).toStrictEqual({
+			code: 0,
+			out: '## @acme/lib\n\n- 1111111: New.',
+			err: '',
+		});
+		expect(await run(['release-notes', 'v1.31.0'], root)).toStrictEqual({
+			code: 1,
+			out: '',
+			err: 'no changelog of packages/* says anything about 1.31.0',
 		});
 	});
 

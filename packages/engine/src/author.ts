@@ -23,6 +23,7 @@ import {
 	WAIT_BUDGET,
 	waitPublished,
 } from './release.ts';
+import { releaseNotes } from './release-notes.ts';
 import { consoleOutput, exitCode, type GitHubApi, listConsumers, runRollout } from './rollout.ts';
 
 const PROGRAM = 'stack-engine';
@@ -198,6 +199,25 @@ export const AUTHOR_COMMANDS: Record<string, AuthorCommand> = {
 			await publishAll(pkgs, registry);
 			await waitPublished(pkgs, version, registry, WAIT_BUDGET);
 			return 0;
+		},
+	},
+	'release-notes': {
+		args: '<tag>',
+		flags: {},
+		summary: 'print the text of a GitHub Release',
+		about: [
+			'Puts together what the changelog of every package of packages/* that is not private says about the version of the tag, "v1.2.3" or "1.2.3", each under the name of its package.',
+			'A package without a CHANGELOG.md, without a section for the version, or whose section names updated dependencies only is left out.',
+			'The text goes to stdout. Nothing is sent or written.',
+		],
+		exits: {
+			0: 'the text is printed',
+			1: 'no package says anything about that version, or the tag is not a version tag',
+			2: USAGE_EXIT,
+		},
+		run({ args, cwd, ports }) {
+			ports.print('out', releaseNotes(cwd, argument(args)));
+			return Promise.resolve(0);
 		},
 	},
 	rollout: {
