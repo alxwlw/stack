@@ -11,13 +11,13 @@ const SELF = relative(ROOT, import.meta.path);
 // (its specs and plans), not a link to the documents of this repository.
 const FIXTURE_TESTS = /^packages\/.+\.test\.ts$/;
 
+// `-z`: a name with a non-ASCII character would otherwise arrive quoted and stay unread.
 function trackedFiles(): string[] {
-	const out = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' });
+	const out = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' });
 	return out
-		.split('\n')
+		.split('\0')
 		.filter((f) => f.length > 0)
-		.filter((f) => f !== SELF) // the sample patterns in the test names of this file are not links
-		.filter((f) => !FIXTURE_TESTS.test(f));
+		.filter((f) => f !== SELF); // the sample patterns in the test names of this file are not links
 }
 
 function textOf(file: string): string | undefined {
@@ -30,7 +30,7 @@ function textOf(file: string): string | undefined {
 
 test('every docs/*.md link leads to an existing file', () => {
 	const broken: string[] = [];
-	for (const file of trackedFiles()) {
+	for (const file of trackedFiles().filter((f) => !FIXTURE_TESTS.test(f))) {
 		const text = textOf(file);
 		if (text === undefined) continue;
 		for (const m of text.matchAll(/\bdocs\/[\w./-]+\.md\b/g)) {
@@ -40,20 +40,29 @@ test('every docs/*.md link leads to an existing file', () => {
 	expect(broken).toEqual([]);
 });
 
-test('every "docs/release.md, «section»" link names an existing heading', () => {
+// Package tests are read here too: a comment in them links to a section like any other.
+test('every link docs/release.md, «section» or docs/release.md, "section" names an existing heading', () => {
 	const release = readFileSync(join(ROOT, 'docs', 'release.md'), 'utf8');
 	const headings = new Set([...release.matchAll(/^#{2,3} (.+)$/gm)].map((m) => m[1]));
+	const checked: string[] = [];
 	const broken: string[] = [];
-	let checked = 0;
 	for (const file of trackedFiles()) {
 		const text = textOf(file);
 		if (text === undefined) continue;
-		for (const m of text.matchAll(/docs\/release\.md, «([^»]+)»/g)) {
-			checked += 1;
-			if (!headings.has(m[1])) broken.push(`${file}: «${m[1]}»`);
+		for (const m of text.matchAll(/docs\/release\.md, (?:«([^»]+)»|"([^"]+)")/g)) {
+			const link = `${file}: ${m[1] ?? m[2]}`;
+			checked.push(link);
+			if (!headings.has(m[1] ?? m[2])) broken.push(link);
 		}
 	}
 	expect(broken).toEqual([]);
-	// Control: without any link the test would pass vacuously.
-	expect(checked).toBeGreaterThan(0);
+	// Control: a pattern that stops seeing a quote style or a file loses one of these links and would pass vacuously.
+	expect(checked).toEqual(
+		expect.arrayContaining([
+			'packages/engine/src/release.test.ts: Why the rollout job skips install',
+			'tests/release.test.ts: Why the rollout job skips install',
+			'.github/workflows/sync.yml: Rollout',
+			'.github/workflows/publish.yml: Move the floating v1 tag',
+		]),
+	);
 });
