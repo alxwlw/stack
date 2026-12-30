@@ -32,7 +32,7 @@ const WS_WITH_COMMENT = `packages:
   - packages/*
 
 catalogs:
-  # tool versions come from the canón
+  # tool versions come from the canon — é
   dev:
     oxlint: 1.74.0
   product:
@@ -44,7 +44,7 @@ test('sets the dev versions and keeps comments and foreign catalogs', () => {
 	const repo = wsDir(WS_WITH_COMMENT);
 	sync(repo);
 	const out = readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8');
-	expect(out).toContain('# tool versions come from the canón');
+	expect(out).toContain('# tool versions come from the canon — é');
 	expect(out).toContain('oxlint: 1.83.0');
 	expect(out).toContain('typescript: 7.0.2');
 	expect(out).toContain('lodash: 4.17.21');
@@ -64,7 +64,7 @@ const LONG_URL = `"git+https://github.com/example/some-long-fork-name.git#${'a'.
 const WS_WITH_LONG_LINES = `${WS_WITH_COMMENT}
 overrides:
   "pkg>dep": ${LONG_URL}
-  # a long plain scalár
+  # a long plain scalar — é
   plain: some very long plain scalar value that goes well past the eighty column limit of yaml
 `;
 const fromOverrides = (s: string) => s.slice(s.indexOf('\noverrides:'));

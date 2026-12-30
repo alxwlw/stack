@@ -111,7 +111,7 @@ const WS_BEFORE = `packages:
   - packages/*
 
 catalogs:
-  # from the canón
+  # from the canon — é
   dev:
     oxlint: 1.70.0
 
@@ -189,14 +189,14 @@ test('check: finding order follows RULE_NAMES, not the order of the rules keys i
 });
 
 test('sync leaves a file held by an exception, and check after it has no stale-exception', () => {
-	const repo = repoDir({ ...RENOVATE, '.editorconfig': 'own indént\n' });
-	const exceptions = [{ file: '.editorconfig', reason: 'legitimate indént' }];
+	const repo = repoDir({ ...RENOVATE, '.editorconfig': 'own indent é\n' });
+	const exceptions = [{ file: '.editorconfig', reason: 'legitimate indent é' }];
 	const { applied, held } = syncRepo(repo, canon, exceptions);
 	expect(applied).toEqual([]);
 	expect(held.map((f) => [f.code, f.suppressedBy?.reason])).toEqual([
-		['file-drift', 'legitimate indént'],
+		['file-drift', 'legitimate indent é'],
 	]);
-	expect(readFileSync(join(repo, '.editorconfig'), 'utf8')).toBe('own indént\n');
+	expect(readFileSync(join(repo, '.editorconfig'), 'utf8')).toBe('own indent é\n');
 	expect(checkRepo(repo, canon, exceptions).findings.filter((f) => !f.suppressedBy)).toEqual([]);
 });
 
@@ -220,7 +220,7 @@ test('sync keeps a catalog entry held by catalog+name and applies the rest', () 
 	const workspace = readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8');
 	expect(workspace).toContain('oxlint: 1.70.0');
 	expect(workspace).toContain('typescript: 7.0.2');
-	expect(workspace).toContain('  # from the canón\n  dev:');
+	expect(workspace).toContain('  # from the canon — é\n  dev:');
 	expect(workspace.slice(workspace.indexOf('overrides:'))).toBe(OVERRIDES);
 	expect(checkRepo(repo, twoEntries, exceptions).findings.filter((f) => !f.suppressedBy)).toEqual(
 		[],

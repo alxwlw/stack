@@ -195,14 +195,14 @@ describe('runCommand', () => {
 	test('sync: held items on err come before the fixes on out, ordering across channels', async () => {
 		const dir = repoDir({
 			...BARE,
-			'.editorconfig': 'ówn\n',
+			'.editorconfig': 'own é\n',
 			'.acme.jsonc':
-				'{ "profile": "web", "exceptions": [{ "file": ".editorconfig", "reason": "own indént" }] }',
+				'{ "profile": "web", "exceptions": [{ "file": ".editorconfig", "reason": "own indent é" }] }',
 		});
 		const r = await runStack(['sync'], dir, { canon: ACME_CANON });
 		expect(r.code).toBe(0);
 		expect(r.lines[0]?.stream).toBe('err');
-		expect(r.lines[0]?.text).toStartWith('allowed (own indént): .editorconfig — ');
+		expect(r.lines[0]?.text).toStartWith('allowed (own indent é): .editorconfig — ');
 		expect(r.lines.slice(1).every((l) => l.stream === 'out')).toBe(true);
 		expect(r.lines.at(-1)).toStrictEqual({ stream: 'out', text: 'canon applied' });
 	});
