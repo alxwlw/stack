@@ -68,7 +68,7 @@ pinning.
 
 ## The canon of the author
 
-`@alxwlw/stack`, with its oxlint and TypeScript presets, is the author's canon. It lives in
+`@alxwlw/canon`, with its oxlint and TypeScript presets, is the author's canon. It lives in
 [alxwlw/canon](https://github.com/alxwlw/canon), and its README is the guide for a repository that adopts it.
 
 ## Docs

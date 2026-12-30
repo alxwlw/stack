@@ -1,5 +1,5 @@
 // Страница пакета на npm собирается из самого пакета: README.md рядом с package.json, `description`, `keywords`
-// и `repository`. Корневой README туда не попадает — без этой проверки `@alxwlw/stack` и движок вышли с пустыми
+// и `repository`. Корневой README туда не попадает — без этой проверки пакет канона и движок вышли с пустыми
 // страницами.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

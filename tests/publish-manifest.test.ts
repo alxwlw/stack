@@ -223,7 +223,7 @@ type Manifest = {
 const ENGINE = JSON.parse(
 	readFileSync(join(ROOT, 'packages', 'engine', 'package.json'), 'utf8'),
 ) as Manifest;
-const CANON = { name: '@alxwlw/stack' };
+const CANON = { name: '@alxwlw/canon' };
 
 test('движок не зависит от пакета канона', () => {
 	const fields = [

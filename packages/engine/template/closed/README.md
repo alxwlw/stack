@@ -2,13 +2,13 @@
 
 A canon: the config files, CI workflows and pinned versions a family of repositories shares. A repository takes them with
 `__COMMAND__ sync`, `__COMMAND__ check` turns its CI red when it drifts from them, and every release opens a pull request
-in each connected repository.
+in each consumer, a repository that takes the canon.
 
 The canon itself is `packages/canon/canon`: the files in `files/`, where each one goes in `manifest.json`, versions of
 packages in `catalogs.json`, rules in `settings.json`. After a change there run `pnpm exec stack-engine schema`: it
-rewrites the JSON schema of the config file that a connected repository gets, and CI compares it.
+rewrites the JSON schema of the config file that a consumer gets, and CI compares it.
 
-The steps below lead to the first release and the first connected repository. You need git, Node, pnpm, Bun and the
+The steps below lead to the first release and the first consumer. You need git, Node, pnpm, Bun and the
 [GitHub CLI](https://cli.github.com), signed in with `gh auth login`. With [proto](https://moonrepo.dev/proto)
 `proto install` brings Node, pnpm and Bun at the versions of `.prototools`.
 
@@ -55,7 +55,7 @@ git push origin v0.1.0
 ```
 
 The `publish` workflow repeats the checks, publishes the version and waits until it can be installed. Then the `rollout`
-workflow sends it to the connected repositories. This first time it ends red with `consumers: 0`, because there are none
+workflow sends it to the consumers. This first time it ends red with `consumers: 0`, because there are none
 yet.
 
 For a later release run `pnpm exec stack-engine version 0.2.0`, commit and push that, then tag `v0.2.0`.

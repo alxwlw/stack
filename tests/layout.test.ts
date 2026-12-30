@@ -44,7 +44,7 @@ const canonPackages = (): string[] =>
 // Пакеты канона и его корневые каталоги. Имя пакета канона в тексте — не путь и разрешено.
 const CANON_PATH =
 	/packages\/(?:stack|oxlint-config|tsconfig)(?![\w-])|(['"`])packages\1\s*,\s*(['"`])(?:stack|oxlint-config|tsconfig)\2/g;
-const CANON_IMPORT = /^@alxwlw\/(?:stack|oxlint-config|tsconfig)(?:\/|$)/;
+const CANON_IMPORT = /^@alxwlw\/(?:canon|stack|oxlint-config|tsconfig)(?:\/|$)/;
 // Фикстуры канона: чтение, а не слово. Каталог renovate/ свой: в нём переадресации прежних адресов пресетов.
 const CANON_DIR_READ =
 	/\b(?:join|resolve)\(\s*(?:\w*ROOT\w*|import\.meta\.dir\s*,\s*(['"`])\.\.\1)\s*,\s*(['"`])fixtures(?:\2|\/)[^)]*\)|(['"`])(?:\.\.\/)*fixtures\/[^'"`\n]*\3/g;
@@ -107,6 +107,7 @@ describe('продукт не читает канон', () => {
 		[`join(ROOT, 'packages', '${STACK}')`, [`text: 'packages', '${STACK}'`]],
 		[`// packages/${'ts' + 'config'}/base.json`, [`text: packages/${'ts' + 'config'}`]],
 		[`import x from '@alxwlw/${STACK}';`, [`import: @alxwlw/${STACK}`]],
+		[`import x from '@alxwlw/${'ca' + 'non'}';`, [`import: @alxwlw/${'ca' + 'non'}`]],
 		[`join(ROOT, '${FIXTURES}', name)`, [`text: join(ROOT, '${FIXTURES}', name)`]],
 		[
 			`join(import.meta.dir, '..', '${FIXTURES}', 'node')`,
@@ -122,7 +123,7 @@ describe('продукт не читает канон', () => {
 		"import { ROOT } from '../packages/engine/src/testkit.ts';",
 		"import { run } from '@alxwlw/repo-rules';",
 		"join(ROOT, 'packages', 'engine')",
-		"'@alxwlw/stack'",
+		"'@alxwlw/canon'",
 		"on: { push: { branches: ['renovate/**'] } }",
 		"const BRANCH = 'renovate/dep-1.x';",
 		"join(ROOT, '.github/workflows/renovate.yml')",

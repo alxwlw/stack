@@ -213,11 +213,11 @@ const checkSteps = () => Object.values(canonWf('check.yml').jobs).flatMap((j) =>
 
 // Копии файлов канона до 1.29.0 package, command и config не передают: умолчания владельца живут до v2.
 test.each([
-	['check.yml', 'package', '@alxwlw/stack'],
+	['check.yml', 'package', '@alxwlw/canon'],
 	['check.yml', 'command', 'stack'],
 	['check.yml', 'config', '.stack.jsonc'],
 	['check.yml', 'registry-scope', ''],
-	['sync.yml', 'package', '@alxwlw/stack'],
+	['sync.yml', 'package', '@alxwlw/canon'],
 	['sync.yml', 'registry-scope', ''],
 	['renovate-post-sync.yml', 'command', 'stack'],
 	['renovate-post-sync.yml', 'registry-scope', ''],
@@ -282,7 +282,7 @@ test.each(['stack', 'acme', 'a b; touch x'])(
 	},
 );
 
-test.each(['@alxwlw/stack', '@acme/canon', '@a/b; touch x'])(
+test.each(['@alxwlw/canon', '@acme/canon', '@a/b; touch x'])(
 	'check.yml: без pnpm — bunx %s@1.2.3 check, пакет одним аргументом',
 	(pkg) => {
 		expect(runCheck('${{ !inputs.install }}', { PACKAGE: pkg, VERSION: '1.2.3' })).toStrictEqual([
@@ -306,7 +306,7 @@ test('check.yml: имена шагов проверки и history при умо
 	]).toStrictEqual([
 		`Run if grep -qE '"(repo-rules|guardrails)"' .stack.jsonc 2>/dev/null && [ "$(git rev-parse --is-shallow-repository)" = true ]; then`,
 		'Run pnpm exec stack check',
-		'Run bunx "@alxwlw/stack@$VERSION" check',
+		'Run bunx "@alxwlw/canon@$VERSION" check',
 	]);
 });
 

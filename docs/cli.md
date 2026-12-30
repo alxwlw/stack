@@ -213,6 +213,10 @@ For `module-import` the check sees the import, not whether the preset gets into 
 - Only the file itself is read: a seed that extends a file of the repository's own, which in turn extends the canon, is
   reported too.
 - A seed that does not parse, and a directory in its place, are reported.
+- oxlint refuses a directory that holds both `.oxlintrc.json` and `oxlint.config.{ts,mts}`. A repository that writes
+  `oxlint.config.{ts,mts}` therefore deletes the seeded `.oxlintrc.json`. When the seed names the other file in
+  `satisfiedBy`, that brings no `file-missing`, and an exception on `.oxlintrc.json` turns into `stale-exception`: remove
+  it in the same change.
 - A missing file is not this finding (a seed that is absent under all its names is `file-missing`), and a profile whose
   canon has no such seed is not checked.
 - `sync` does not fix `canon-not-extended`: restore the link by hand, or hold the file with an exception whose `file` is
@@ -668,6 +672,10 @@ The steps:
    request into `--base` (the default branch of the repository by default), or reuse the open one.
 5. Close the open sync pull requests of the bot for older versions on the same base, with a comment that links the new
    one, and delete their branches unless another open pull request still uses one.
+
+To apply a release by hand, without the bot, lower the baselines yourself after `stack sync` and `pnpm install`: with the
+`peers` group run [`stack peers-baseline`](#stack-peers-baseline), with the `repo-rules` group
+`stack repo-rules baseline --drop-fixed` (see [`stack repo-rules`](#stack-repo-rules)). Both only take out what is fixed.
 
 `pnpm dedupe` collapses whatever was already duplicated on the base branch, as far as the version ranges allow, so the
 lockfile of the pull request can also change packages that the canon does not touch.
