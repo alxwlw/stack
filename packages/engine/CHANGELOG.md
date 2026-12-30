@@ -1,5 +1,20 @@
 # @alxwlw/stack-engine
 
+## 1.29.0
+
+### Minor Changes
+
+- d824f56: A manifest can have entries with `"strategy": "block"`: text that `sync` keeps between two markers in a `.md`
+  file such as AGENTS.md or CLAUDE.md, leaving the rest of the file to the repository; `check` reports a missing or edited
+  block, and `canon-block` for broken markers or when none of the existing files reads as UTF-8. A canon written by
+  `stack-engine create` now carries instructions for coding agents this way. For the consumers of an existing canon
+  nothing changes until it adds such an entry. Its config schema gets the new code, so run `stack-engine schema` with the
+  engine update.
+
+### Patch Changes
+
+- @alxwlw/repo-rules@1.29.0
+
 ## 1.28.5
 
 ### Patch Changes
