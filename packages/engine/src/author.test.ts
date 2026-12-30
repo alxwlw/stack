@@ -432,7 +432,7 @@ describe('package registry', () => {
 		{},
 	);
 
-	test('publishTargets: the package own registry with a token, without a registry of its own, by the npmrc', () => {
+	test("publishTargets: the package's own registry with a token, without a registry of its own, by the npmrc", () => {
 		const own = { ...pkg, dir: 'b', name: 'b', registry: 'https://own.example/' };
 		const targets = publishTargets([pkg, own], npmrc);
 		expect(targets('b')).toStrictEqual({ url: 'https://own.example', token: 't' });

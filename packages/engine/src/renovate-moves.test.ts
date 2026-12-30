@@ -52,7 +52,7 @@ const json5Config = (
 	night: string,
 ) => `// formerly (né): ${at('old', 'canon')}
 {
-  /* and né '${at('old', 'automerge')}' */
+  /* and '${at('old', 'automerge')}' */
   extends: [
     'config:recommended',
     '${canon}',
