@@ -46,7 +46,7 @@ function rows(first: string): string[][] {
 	const table = new RegExp(`^\\| ${first} .*\\n(?:\\|.*\\n?)+`, 'm').exec(
 		workflowsSection('Variables and secrets'),
 	)?.[0];
-	if (table === undefined) throw new Error(`docs/workflows.md: no table «${first}»`);
+	if (table === undefined) throw new Error(`docs/workflows.md: no table "${first}"`);
 	return table
 		.trimEnd()
 		.split('\n')

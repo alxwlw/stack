@@ -56,7 +56,7 @@ test('the name guard sees the sources', () => {
 	expect(ENGINE_SOURCES).not.toContain('testkit-sources.ts');
 });
 
-test.each(ENGINE_SOURCES)('%s does not mention the names of the canon of the owner', (file) => {
+test.each(ENGINE_SOURCES)("%s does not mention the names of the owner's canon", (file) => {
 	expect(readFileSync(join(ENGINE_DIR, file), 'utf8').match(OWNER_NAMES) ?? []).toStrictEqual([]);
 });
 
@@ -68,7 +68,7 @@ test.each([
 	`${REMOVED[0]}.join`,
 	`join(repoRoot, ${REMOVED[1]})`,
 	`name.startsWith(${REMOVED[2]})`,
-])('the regex for the names of the canon of the owner catches: %s', (sample) => {
+])("the regex for the names of the owner's canon catches: %s", (sample) => {
 	expect(sample.match(OWNER_NAMES)).not.toBeNull();
 });
 
@@ -100,7 +100,7 @@ test.each([
 	expect(withoutImports(sample).includes(OWNER_SCOPE)).toBe(false);
 });
 
-// Profiles of the owner: a profile name in engine code is a string literal or `--profile <name>`.
+// The owner's profiles: a profile name in engine code is a string literal or `--profile <name>`.
 // `node` is also a toolchain pin, so the bare word is caught only for names with no tool of the same name.
 const TOOL_HOMONYMS = ['node'];
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -134,7 +134,7 @@ const readForProfiles = (file: string): string => {
 	return text;
 };
 
-test.each(ENGINE_SOURCES)('%s does not name the profiles of the owner', (file) => {
+test.each(ENGINE_SOURCES)("%s does not name the owner's profiles", (file) => {
 	const text = readForProfiles(file);
 	const hits = PROFILES.flatMap((p) => profileHits(text, p));
 	expect(hits).toStrictEqual([]);
@@ -323,7 +323,7 @@ test('engine side: the files are listed, the canon side is not among them', () =
 	expect(ENGINE_SIDE).toStrictEqual(ENGINE_SIDE.toSorted());
 });
 
-test('the engine side does not know the canon of the owner: every file is clean', () => {
+test("the engine side does not know the owner's canon: every file is clean", () => {
 	const dirty = Object.fromEntries(
 		ENGINE_SIDE.map((f) => [f, sideViolations(f)] as const).filter(([, v]) => v.length > 0),
 	);

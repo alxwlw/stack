@@ -19,7 +19,7 @@ import { parse as parseYaml } from 'yaml';
 import { fakeBin, ROOT } from '../packages/engine/src/testkit.ts';
 import { runStep } from '../packages/engine/src/testkit-step.ts';
 
-// The reusable workflow of the renovate-post-sync group (the canon file of the call is held by the canon's tests). The `run:`
+// The reusable workflow of the renovate-post-sync group (the canon file of the call is checked by the canon's tests). The `run:`
 // steps are run as they are on a real git: a bare repository instead of origin, a clone of the compute job and a separate clone of the push job.
 type Step = {
 	name?: string;
@@ -53,7 +53,7 @@ const { compute, push } = reusable.jobs;
 
 const named = (job: Job, name: string): Step => {
 	const step = job.steps.find((s) => s.name === name);
-	if (step === undefined) throw new Error(`the job has no step «${name}»`);
+	if (step === undefined) throw new Error(`the job has no step "${name}"`);
 	return step;
 };
 const HOOK_STEP = 'run the ${{ inputs.command }}:post-sync hook';
@@ -317,7 +317,7 @@ describe('jobs of the reusable workflow', () => {
 		expect(pushStep.run).toContain('commit -m "chore(deps): $HOOK"');
 	});
 
-	test('the commit author is one whom renovate.yml does not count as a foreign edit', () => {
+	test('the commit author is an author whose commits renovate.yml does not treat as foreign', () => {
 		const renovate = parseYaml(read('renovate.yml')) as {
 			jobs: { renovate: { steps: Step[] } };
 		};

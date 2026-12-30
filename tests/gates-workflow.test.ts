@@ -398,7 +398,7 @@ const RED: Red[] = [
 		[missing('lint'), missing('format'), missing('typecheck'), missing('test')],
 	],
 	...['0', '', 'four', '1.5'].map((value): Red => [
-		`concurrency «${value}»`,
+		`concurrency "${value}"`,
 		{ a: ALL },
 		{ concurrency: value },
 		[concurrencyError(value)],
@@ -527,13 +527,7 @@ const REPORTS: Report[] = [
 		reportOf([['a:test', 'skipped']]),
 		[notRun('test')],
 	],
-	[
-		'no action for the target',
-		':lint',
-		'a:lint',
-		reportOf([['a:test', 'passed']]),
-		[notRun('lint')],
-	],
+	['target has no action', ':lint', 'a:lint', reportOf([['a:test', 'passed']]), [notRun('lint')]],
 	[
 		'one of two targets is skipped',
 		':lint :test',

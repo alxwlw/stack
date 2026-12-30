@@ -47,7 +47,7 @@ test('README names every package, every reusable workflow and every action, and 
 	});
 });
 
-// The first screen of both repositories is one: these lines stand verbatim in the canon's README too.
+// The first screen of both repositories is the same: these lines stand verbatim in the canon's README too.
 test('right under the README title is the table of the two repositories, verbatim', () => {
 	const [title, blank, ...rest] = readFileSync(join(ROOT, 'README.md'), 'utf8').split('\n');
 	expect([title, blank]).toStrictEqual(['# stack', '']);

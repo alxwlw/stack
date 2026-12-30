@@ -175,7 +175,7 @@ test('engine: every import of the tarball leads into the tarball or into depende
 			}
 		).dependencies,
 	);
-	// template/ holds no engine modules: its import has a placeholder for a name, tests/template.test.ts holds it.
+	// template/ holds no engine modules: its import has a placeholder for a name; it is checked by tests/template.test.ts.
 	const own = paths.filter((p) => !p.startsWith('template/'));
 	expect(own.filter((p) => p.endsWith('.ts')).length).toBeGreaterThan(50);
 	expect(own).toContain('src/testkit.ts');

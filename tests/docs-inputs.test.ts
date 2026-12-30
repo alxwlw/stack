@@ -10,7 +10,7 @@ import { workflowsSection, yamlBlocks } from './testkit-docs.ts';
 
 // What a consumer writes their call from and what silently drifts from the code without a check: the input tables of
 // docs/workflows.md, the call examples in all documents, the "Docs" list in README and the finding codes. The order and
-// defaults of the gates and sidecar tables are held by docs-gates and docs-sidecar.
+// defaults of the gates and sidecar tables are checked by docs-gates and docs-sidecar.
 
 const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
 
@@ -37,7 +37,7 @@ const rowsOf = (text: string, first: string): string[][] =>
 
 function inputRows(section: string): string[][] {
 	const rows = rowsOf(workflowsSection(section), 'Input');
-	if (rows.length === 0) throw new Error(`docs/workflows.md: no input table in «${section}»`);
+	if (rows.length === 0) throw new Error(`docs/workflows.md: no input table in "${section}"`);
 	return rows;
 }
 
