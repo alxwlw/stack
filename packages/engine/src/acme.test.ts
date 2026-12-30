@@ -31,14 +31,14 @@ beforeAll(() => {
 });
 afterAll(() => restore());
 
-// Пути временных каталогов теста (repoDir даёт префикс stack-) заменяются до поиска.
+// Paths of the test's temporary directories (repoDir prefixes them with stack-) are replaced before the search.
 function ownerNames(text: string, dirs: string[]): string[] {
 	let t = text;
 	for (const d of [...dirs, ACME_ROOT]) t = t.replaceAll(d, '<tmp>');
 	return t.match(/alxwlw|\.stack\.jsonc|\bstack\b/g) ?? [];
 }
 
-// Все файлы каталога вне .git, рекурсивно.
+// Every file of the directory outside .git, recursively.
 function filesOf(dir: string, sub = ''): string[] {
 	return readdirSync(join(dir, sub), { withFileTypes: true }).flatMap((e) => {
 		const rel = join(sub, e.name);
@@ -47,10 +47,10 @@ function filesOf(dir: string, sub = ''): string[] {
 	});
 }
 
-test('канон acme: init → sync → check через свой вход, с группой repo-rules', () => {
+test('canon acme: init → sync → check through its own entry point, with the repo-rules group', () => {
 	const { dir } = gitRepo({ 'package.json': '{ "name": "app" }\n' });
 	const outputs: string[] = [];
-	// Результат запуска попадает в сводку для проверки имён владельца; сам запуск — прямой вызов runAcme.
+	// The result of each run goes into the summary for the owner-name check; the run is a direct runAcme call.
 	const keep = <R extends { out: string; err: string }>(r: R): R => {
 		outputs.push(r.out, r.err);
 		return r;
@@ -73,7 +73,7 @@ test('канон acme: init → sync → check через свой вход, с 
 	expect(sync.code, sync.err).toBe(0);
 	const editorconfig = ACME_FILES.find((f) => f.dest === '.editorconfig');
 	expect(readFileSync(join(dir, '.editorconfig'), 'utf8')).toBe(
-		editorconfig?.content ?? 'нет записи .editorconfig',
+		editorconfig?.content ?? 'no .editorconfig entry',
 	);
 	expect(existsSync(join(dir, '.oxlintrc.json'))).toBe(true);
 
@@ -108,7 +108,7 @@ test('канон acme: init → sync → check через свой вход, с 
 	expect(nonLatin(texts.join('\n'))).toStrictEqual([]);
 });
 
-test('канон acme: --version через вход — версия канона и версия package.json движка', () => {
+test('canon acme: --version through the entry point prints the canon version and the engine package.json version', () => {
 	const r = runAcme(['--version'], repoDir({}));
 	expect(r).toStrictEqual({
 		code: 0,
@@ -117,10 +117,10 @@ test('канон acme: --version через вход — версия канон
 	});
 });
 
-test('канон acme: sync-pr на подставных портах — тексты и свои пакеты из канона acme', async () => {
+test('canon acme: sync-pr on fake ports takes its texts and own packages from the acme canon', async () => {
 	const { dir } = gitRepo({
 		'.acme.jsonc': '{ "profile": "web" }\n',
-		// Хук владельца лежит рядом и не запускается: имя скрипта идёт из команды канона.
+		// The owner's hook sits alongside and does not run: the script name comes from the canon's command.
 		'package.json':
 			'{ "name": "app", "scripts": { "acme:post-sync": "true", "stack:post-sync": "true" } }\n',
 	});
@@ -144,13 +144,13 @@ test('канон acme: sync-pr на подставных портах — тек
 	expect(nonLatin([r.out, r.err, pr?.title, pr?.body, ...files].join('\n'))).toStrictEqual([]);
 });
 
-test('канон acme: sync-pr, реестр не видит версию, потом сбой сети — код 1, текст английский', async () => {
+test('canon acme: sync-pr, the registry does not list the version and then the network fails: code 1, English text', async () => {
 	const { dir } = gitRepo({
 		'.acme.jsonc': '{ "profile": "web" }\n',
 		'package.json': '{ "name": "app" }\n',
 	});
 	const source = readCanonSource(ACME_CANON);
-	// Первая попытка опрашивает все свои пакеты и не видит ни одного, на второй сеть падает один раз.
+	// The first attempt polls all own packages and sees none; on the second the network fails once.
 	const firstAttempt = served(source).length;
 	let calls = 0;
 	const r = await runSyncPr(
@@ -173,10 +173,10 @@ test('канон acme: sync-pr, реестр не видит версию, по�
 	expect(nonLatin([...r.out, ...r.err].join('\n'))).toStrictEqual([]);
 });
 
-test('канон acme: прежний адрес пресета — check показывает, sync заменяет, check зелёный', async () => {
+test('canon acme: a former preset address is shown by check, replaced by sync, and check is green', async () => {
 	const former = 'github>acme/old//renovate/canon.json5#v3';
 	const preset = 'github>acme/canon//renovate/canon.json5#v3';
-	// Тот же канон acme на диске, но с правилом renovate-preset и картой прежних адресов.
+	// The same acme canon on disk, but with the renovate-preset rule and a map of former addresses.
 	const root = repoDir({});
 	writeAcmeCanon(root);
 	writeFileSync(
@@ -214,7 +214,7 @@ test('канон acme: прежний адрес пресета — check пок
 	expect(nonLatin(texts)).toStrictEqual([]);
 });
 
-test('канон acme: справка и ошибки использования и конфига — английские', async () => {
+test('canon acme: help, usage errors and config errors are in English', async () => {
 	const empty = repoDir({});
 	const broken = repoDir({ '.acme.jsonc': '{ "profile": \n' });
 	const runs: [args: string[], dir: string, code: number][] = [
@@ -235,22 +235,22 @@ test('канон acme: справка и ошибки использования
 	}
 });
 
-test('nonLatin: буквы вне латиницы, знаки и латиница с диакритикой — не они', () => {
+test('nonLatin: letters outside Latin are reported, punctuation and Latin with diacritics are not', () => {
 	expect(nonLatin('abc — → é')).toStrictEqual([]);
-	expect(nonLatin('aж')).toStrictEqual(['ж']);
-	expect(nonLatin('жaя')).toStrictEqual(['ж', 'я']);
+	expect(nonLatin('a\u0436')).toStrictEqual(['\u0436']);
+	expect(nonLatin('\u0436a\u044f')).toStrictEqual(['\u0436', '\u044f']);
 });
 
-test('канон acme без группы peers: peers-baseline говорит о каноне, drop-fixed молчит', async () => {
+test('canon acme without the peers group: peers-baseline speaks of the canon, drop-fixed stays silent', async () => {
 	const dir = repoDir({ '.acme.jsonc': '{ "profile": "web" }\n' });
 	const init = await runStack(['peers-baseline', '--init'], dir, { canon: ACME_CANON });
 	expect(init.code).toBe(2);
 	expect(init.err).toBe(
 		'peers-baseline is not available: the canon does not offer the "peers" group\n',
 	);
-	// drop-fixed — режим sync-pr, флага у команды нет: его зовёт функция напрямую, как sync-pr.
+	// drop-fixed is a mode of sync-pr and the command has no flag for it: the function is called directly, as sync-pr does.
 	const read: PeersReader = () => {
-		throw new Error('pnpm не должен вызываться');
+		throw new Error('pnpm must not be called');
 	};
 	const canon = testCanon({ settings: ACME_SETTINGS });
 	expect(peersBaseline(dir, canon, 'drop-fixed', read)).toStrictEqual({

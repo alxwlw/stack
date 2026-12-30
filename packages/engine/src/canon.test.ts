@@ -22,7 +22,7 @@ const cfg = (over: Partial<StackConfig> = {}): StackConfig => ({
 
 const PROTOTOOLS = 'node = "26.8.1"\npnpm = "11.15.0"\n\n[plugins]\nx = "file://x.toml"\n';
 
-// Источник-литерал: с диска ничего не читается, canonFor получает канон значением.
+// A literal source: nothing is read from disk, canonFor gets the canon as a value.
 function fixtureSource(): CanonSource {
 	return {
 		settings: { ...TEST_SETTINGS, groups: [] },
@@ -66,7 +66,7 @@ function fixtureSource(): CanonSource {
 	};
 }
 
-// Источник с подменённым содержимым записи files/prototools.
+// A source with replaced content of the files/prototools entry.
 function withPrototools(content: string): CanonSource {
 	const source = fixtureSource();
 	return {
@@ -75,7 +75,7 @@ function withPrototools(content: string): CanonSource {
 	};
 }
 
-test('canonFor: файлы профиля с содержимым и стратегией; чужой профиль и чужая группа не приезжают', () => {
+test('canonFor: the profile files with content and strategy; another profile and another group do not arrive', () => {
 	expect(canonFor(fixtureSource(), cfg()).files).toEqual([
 		{ dest: '.editorconfig', content: 'root = true\n' },
 		{ dest: '.gitleaks.toml', content: '[extend]\n', strategy: 'create-if-absent' },
@@ -83,14 +83,14 @@ test('canonFor: файлы профиля с содержимым и страт�
 	]);
 });
 
-test('canonFor: файл группы приезжает только при with', () => {
+test('canonFor: a group file arrives only with with', () => {
 	const source = fixtureSource();
 	const dests = (c: StackConfig) => canonFor(source, c).files.map((f) => f.dest);
 	expect(dests(cfg())).not.toContain('.moon/tasks/stack.yml');
 	expect(dests(cfg({ with: ['moon-tasks'] }))).toContain('.moon/tasks/stack.yml');
 });
 
-test('canonFor: каталоги — dev всегда, группа только при with', () => {
+test('canonFor: catalogs: dev always, a group only with with', () => {
 	const source = fixtureSource();
 	const dev = { oxlint: '1.83.0', typescript: '7.0.2' };
 	expect(canonFor(source, cfg()).catalogs).toEqual({ dev });
@@ -99,29 +99,29 @@ test('canonFor: каталоги — dev всегда, группа только
 	expect(withGroups).toEqual({ dev, libs: { react: '19.2.7' } });
 });
 
-test('canonFor: неизвестная группа в with — StackConfigError с её именем и списком допустимых', () => {
+test('canonFor: an unknown group in with is a StackConfigError with its name and the list of allowed ones', () => {
 	const source = fixtureSource();
 	expect(() => canonFor(source, cfg({ with: ['moon-task'] }))).toThrow(StackConfigError);
 	expect(() => canonFor(source, cfg({ with: ['moon-task'] }))).toThrow(
 		'unknown group "moon-task" in "with", expected one of: libs, moon-tasks, renovate',
 	);
-	// Опечатка не в первой позиции тоже ловится.
+	// A typo outside the first position is caught too.
 	expect(() => canonFor(source, cfg({ with: ['libs', 'moon-task'] }))).toThrow(
 		'unknown group "moon-task" in "with", expected one of: libs, moon-tasks, renovate',
 	);
-	// Устаревшая группа принимается и ничего не включает.
+	// A deprecated group is accepted and turns nothing on.
 	expect(canonFor(source, cfg({ with: ['renovate'] })).files).toEqual(
 		canonFor(source, cfg()).files,
 	);
 });
 
-test('canonFor: группа каталога без файлов в манифесте остаётся известной', () => {
+test('canonFor: a catalog group with no files in the manifest stays known', () => {
 	const source = fixtureSource();
 	expect(source.entries.some((e) => e.group === 'libs')).toBe(false);
 	expect(() => canonFor(source, cfg({ with: ['libs'] }))).not.toThrow();
 });
 
-test('canonFor: пины — строковые значения верхнего уровня канон-.prototools своего профиля', () => {
+test('canonFor: pins are the top-level string values of the canon .prototools of the profile', () => {
 	const source = fixtureSource();
 	expect(canonFor(source, cfg()).pins).toEqual({ node: '26.8.1', pnpm: '11.15.0' });
 	expect(canonFor(source, cfg({ profile: 'sol' })).pins).toEqual({
@@ -130,19 +130,19 @@ test('canonFor: пины — строковые значения верхнег�
 	});
 });
 
-test('canonFor: прочие строковые пины верхнего уровня канон-.prototools попадают в pins', () => {
+test('canonFor: other top-level string pins of the canon .prototools go into pins', () => {
 	const source = withPrototools('node = "26.8.1"\npnpm = "11.15.0"\nbun = "1.0.0"\n');
 	expect(canonFor(source, cfg()).pins).toEqual({ node: '26.8.1', pnpm: '11.15.0', bun: '1.0.0' });
 });
 
-test('canonFor: таблицы и нестроковые значения .prototools — не пины', () => {
+test('canonFor: tables and non-string values of .prototools are not pins', () => {
 	const source = withPrototools(
 		'node = "1.2.3"\npnpm = "4.5.6"\nretries = 3\n\n[plugins]\nx = "file://x.toml"\n',
 	);
 	expect(canonFor(source, cfg()).pins).toEqual({ node: '1.2.3', pnpm: '4.5.6' });
 });
 
-// Литеральный canon/ на диске: manifest из записей, каталог только dev, два src-файла.
+// A literal canon/ on disk: a manifest of entries, a dev-only catalog, two src files.
 const literalCanon = (files: unknown, sources: Record<string, string> = {}): string =>
 	repoDir({
 		'settings.json': JSON.stringify(
@@ -162,11 +162,11 @@ const entry = (over: Record<string, unknown> = {}): Record<string, unknown> => (
 	...over,
 });
 
-test('readCanonSource: литеральный manifest без нарушений читается', () => {
+test('readCanonSource: a literal manifest without violations is read', () => {
 	const { entries } = readCanonSource({
 		dir: literalCanon([
 			entry(),
-			// Один dest в разных Profile — законно: у профиля своя версия файла.
+			// One dest in different Profiles is valid: a profile has its own version of the file.
 			entry({ src: 'files/b', appliesTo: ['sol', 'ops'] }),
 			entry({ dest: 'seed.txt', strategy: 'create-if-absent', satisfiedBy: ['seed.json'] }),
 			entry({ dest: 'v.txt', strategy: 'verbatim', group: 'g' }),
@@ -184,79 +184,79 @@ test('readCanonSource: литеральный manifest без нарушений
 const AT = /^canon manifest: entry 0 \(a\.txt\): /.source;
 
 const badManifests: [string, unknown, RegExp][] = [
-	['опечатка в appliesTo', [entry({ appliesTo: ['nod'] })], new RegExp(`${AT}.*appliesTo.*nod`)],
-	['пустой appliesTo', [entry({ appliesTo: [] })], new RegExp(`${AT}.*appliesTo`)],
-	['appliesTo — строка', [entry({ appliesTo: 'app' })], new RegExp(`${AT}.*appliesTo`)],
+	['a typo in appliesTo', [entry({ appliesTo: ['nod'] })], new RegExp(`${AT}.*appliesTo.*nod`)],
+	['empty appliesTo', [entry({ appliesTo: [] })], new RegExp(`${AT}.*appliesTo`)],
+	['appliesTo is a string', [entry({ appliesTo: 'app' })], new RegExp(`${AT}.*appliesTo`)],
 	[
-		'повтор профиля в appliesTo',
+		'a repeated profile in appliesTo',
 		[entry({ appliesTo: ['app', 'app'] })],
 		new RegExp(`${AT}.*appliesTo`),
 	],
 	[
-		'опечатка в strategy',
+		'a typo in strategy',
 		[entry({ strategy: 'create-if-absnt' })],
 		new RegExp(`${AT}.*strategy.*create-if-absnt`),
 	],
 	[
-		'satisfiedBy без strategy',
+		'satisfiedBy without strategy',
 		[entry({ satisfiedBy: ['b.txt'] })],
 		new RegExp(`${AT}.*satisfiedBy`),
 	],
 	[
-		'satisfiedBy у verbatim',
+		'satisfiedBy on verbatim',
 		[entry({ strategy: 'verbatim', satisfiedBy: ['b.txt'] })],
 		new RegExp(`${AT}.*satisfiedBy`),
 	],
 	[
-		'satisfiedBy — строка',
+		'satisfiedBy is a string',
 		[entry({ strategy: 'create-if-absent', satisfiedBy: 'b.txt' })],
 		new RegExp(`${AT}.*satisfiedBy`),
 	],
-	['неизвестный ключ записи', [entry({ stratgy: 'verbatim' })], new RegExp(`${AT}.*stratgy`)],
-	['нет src', [{ dest: 'a.txt', appliesTo: ['app'] }], new RegExp(`${AT}.*src`)],
-	['group — число', [entry({ group: 1 })], new RegExp(`${AT}.*group`)],
-	['пустой src', [entry({ src: '' })], new RegExp(`${AT}.*src`)],
-	['пустой group', [entry({ group: '' })], new RegExp(`${AT}.*group`)],
+	['an unknown entry key', [entry({ stratgy: 'verbatim' })], new RegExp(`${AT}.*stratgy`)],
+	['no src', [{ dest: 'a.txt', appliesTo: ['app'] }], new RegExp(`${AT}.*src`)],
+	['group is a number', [entry({ group: 1 })], new RegExp(`${AT}.*group`)],
+	['empty src', [entry({ src: '' })], new RegExp(`${AT}.*src`)],
+	['empty group', [entry({ group: '' })], new RegExp(`${AT}.*group`)],
 	[
-		// Пустой satisfiedBy не закрывает ни одного имени: в manifest это ошибка.
-		'satisfiedBy — пустой массив',
+		// An empty satisfiedBy satisfies no name: in a manifest it is an error.
+		'satisfiedBy is an empty array',
 		[entry({ strategy: 'create-if-absent', satisfiedBy: [] })],
 		new RegExp(`${AT}.*satisfiedBy`),
 	],
 	[
-		'satisfiedBy — не строка в массиве',
+		'satisfiedBy has a non-string in the array',
 		[entry({ strategy: 'create-if-absent', satisfiedBy: [1] })],
 		new RegExp(`${AT}.*satisfiedBy`),
 	],
-	// Унаследованное имя не ключ записи: `in` пропустил бы его.
+	// An inherited name is not an entry key: `in` would let it through.
 	[
-		'унаследованное имя как ключ записи',
+		'an inherited name as an entry key',
 		[entry({ constructor: 'x' })],
 		new RegExp(`${AT}.*constructor`),
 	],
-	['пустой dest', [entry({ dest: '' })], /^canon manifest: entry 0: .*dest/],
-	['запись — не объект', ['files/a'], /^canon manifest: entry 0: /],
-	['files — не массив', 'files/a', /^canon manifest: "files" must be an array$/],
+	['empty dest', [entry({ dest: '' })], /^canon manifest: entry 0: .*dest/],
+	['an entry is not an object', ['files/a'], /^canon manifest: entry 0: /],
+	['files is not an array', 'files/a', /^canon manifest: "files" must be an array$/],
 	[
-		'dest дважды в одном Profile',
+		'dest twice in one Profile',
 		[entry(), entry({ src: 'files/b', appliesTo: ['sol', 'app'] })],
 		/^canon manifest: dest "a\.txt" is listed twice for profile app$/,
 	],
 	[
-		// Группы выбирает потребитель: две группы с одним dest рано или поздно включат вместе.
-		'dest дважды в одном Profile при разных group',
+		// The consumer chooses groups: two groups with one dest will sooner or later be turned on together.
+		'dest twice in one Profile under different groups',
 		[entry({ group: 'g' }), entry({ src: 'files/b', group: 'h' })],
 		/^canon manifest: dest "a\.txt" is listed twice for profile app$/,
 	],
 ];
 
-test.each(badManifests)('readCanonSource отклоняет manifest: %s', (_name, files, message) => {
+test.each(badManifests)('readCanonSource rejects a manifest: %s', (_name, files, message) => {
 	expect(() => readCanonSource({ dir: literalCanon(files), manifest: TEST_PACKAGE_JSON })).toThrow(
 		message,
 	);
 });
 
-test('readCanonSource: ключ seeds, названный только в satisfiedBy, проходит', () => {
+test('readCanonSource: a seeds key named only in satisfiedBy passes', () => {
 	const seeds = { 'seed.ts': { kind: 'gitleaks' } } as const;
 	const dir = repoDir({
 		'settings.json': JSON.stringify(
@@ -272,7 +272,7 @@ test('readCanonSource: ключ seeds, названный только в satisf
 	expect(settings.rules['canon-not-extended']?.seeds).toStrictEqual(seeds);
 });
 
-test('readCanonSource: засев называет dest, которого не пишет ни одна запись манифеста', () => {
+test('readCanonSource: a seed names a dest that no manifest entry writes', () => {
 	const dir = repoDir({
 		'settings.json': JSON.stringify({
 			...TEST_SETTINGS,
@@ -290,7 +290,7 @@ test('readCanonSource: засев называет dest, которого не �
 	);
 });
 
-test('manifest.json с текстом null — files не массив', () => {
+test('manifest.json holding null: files is not an array', () => {
 	const dir = repoDir({
 		'settings.json': JSON.stringify(TEST_SETTINGS),
 		'manifest.json': 'null',
@@ -301,8 +301,8 @@ test('manifest.json с текстом null — files не массив', () => {
 	);
 });
 
-test('нарушение manifest — обычная ошибка, не StackConfigError, и раньше чтения src', () => {
-	// src не существует: без проверки manifest чтение упало бы на ENOENT.
+test('a manifest violation is a plain error, not a StackConfigError, and comes before reading src', () => {
+	// src does not exist: without the manifest check the read would fail with ENOENT.
 	const dir = literalCanon([entry({ src: 'files/missing', appliesTo: ['nod'] })]);
 	let error: unknown;
 	try {
@@ -315,7 +315,7 @@ test('нарушение manifest — обычная ошибка, не StackCon
 	expect((error as Error).message).toMatch(/^canon manifest: entry 0 \(a\.txt\): .*appliesTo/);
 });
 
-test('knownGroups: файловые, каталожные, устаревшие группы и группы правил — без повторов, по алфавиту', () => {
+test('knownGroups: file, catalog, deprecated and rule groups without duplicates, in alphabetical order', () => {
 	expect(
 		knownGroups({
 			groups: { files: ['knip', 'moon-tasks'], catalogs: ['libs', 'knip'] },
@@ -333,7 +333,7 @@ const deprecatedDir = (name: string): string =>
 	});
 
 test.each(['knip', 'libs'])(
-	'устаревшее имя %s совпадает с файловой или каталожной группой — ошибка пакета канона',
+	'a deprecated name %s matching a file or catalog group is a canon package error',
 	(name) => {
 		let error: unknown;
 		try {
@@ -349,7 +349,7 @@ test.each(['knip', 'libs'])(
 	},
 );
 
-test('canonFor: группа правил, которой канон не предлагает, — неизвестная группа в with', () => {
+test('canonFor: a rule group the canon does not offer is an unknown group in with', () => {
 	const source = fixtureSource();
 	const only = { ...source, settings: { ...source.settings, groups: ['repo-rules' as const] } };
 	expect(() => canonFor(only, cfg({ with: ['peers'] }))).toThrow(StackConfigError);
@@ -358,7 +358,7 @@ test('canonFor: группа правил, которой канон не пре
 	);
 });
 
-test('canonFor: файловая группа с именем группы правил приезжает, правило не включено', () => {
+test('canonFor: a file group named like a rule group arrives, the rule is not enabled', () => {
 	const source = fixtureSource();
 	const peersFile = {
 		src: 'files/peers',
@@ -377,7 +377,7 @@ test('canonFor: файловая группа с именем группы пр�
 	expect(canon.files.map((f) => f.dest)).toContain('peers.txt');
 });
 
-test('canonFor: порядок Canon.rules — RULE_GROUPS, а не порядок groups настроек', () => {
+test('canonFor: the order of Canon.rules follows RULE_GROUPS, not the order of the settings groups', () => {
 	const source = fixtureSource();
 	const s = {
 		...source,
@@ -389,7 +389,7 @@ test('canonFor: порядок Canon.rules — RULE_GROUPS, а не порядо
 	]);
 });
 
-test('canonFor: чужой канон предлагает свои группы — peers в with отклонён', () => {
+test('canonFor: a foreign canon offers its own groups, peers in with is rejected', () => {
 	expect(() => canonFor(acmeSource(), { profile: 'web', with: ['peers'], exceptions: [] })).toThrow(
 		'unknown group "peers" in "with", expected one of: repo-rules',
 	);
@@ -405,7 +405,7 @@ const acmeDir = (files: unknown): string =>
 		'files/a': 'A',
 	});
 
-test('appliesTo манифеста проверяется по профилям настроек', () => {
+test('the manifest appliesTo is checked against the settings profiles', () => {
 	const a = (appliesTo: string[]) => ({ src: 'files/a', dest: 'a', appliesTo });
 	expect(
 		readCanonSource({ dir: acmeDir([a(['web'])]), manifest: ACME_PACKAGE_JSON }).entries,
@@ -429,7 +429,7 @@ const block = (over: Record<string, unknown> = {}): Record<string, unknown> =>
 const readEntries = (files: unknown, sources?: Record<string, string>) =>
 	readCanonSource({ dir: literalCanon(files, sources), manifest: TEST_PACKAGE_JSON }).entries;
 
-test('readCanonSource: block принимает satisfiedBy', () => {
+test('readCanonSource: block accepts satisfiedBy', () => {
 	expect(
 		readEntries([block({ satisfiedBy: ['b.md', 'c.md'] })]).map((e) => [
 			e.dest,
@@ -440,41 +440,41 @@ test('readCanonSource: block принимает satisfiedBy', () => {
 });
 
 test.each<[string, Record<string, unknown>]>([
-	['dest не .md', block({ dest: 'a.txt' })],
-	['путь satisfiedBy не .md', block({ satisfiedBy: ['b.md', 'b.txt'] })],
-])('readCanonSource отклоняет block: %s', (_name, bad) => {
+	['dest is not .md', block({ dest: 'a.txt' })],
+	['a satisfiedBy path is not .md', block({ satisfiedBy: ['b.md', 'b.txt'] })],
+])('readCanonSource rejects block: %s', (_name, bad) => {
 	expect(() => readEntries([bad])).toThrow(
 		/^canon manifest: entry 0 \(a\.(txt|md)\): "block" needs \.md files$/,
 	);
 });
 
 test.each<[string, string[]]>([
-	['dest повторён в satisfiedBy', ['a.md']],
-	['путь дважды в satisfiedBy', ['b.md', 'b.md']],
-])('readCanonSource отклоняет block: %s', (_name, satisfiedBy) => {
+	['dest repeated in satisfiedBy', ['a.md']],
+	['a path twice in satisfiedBy', ['b.md', 'b.md']],
+])('readCanonSource rejects block: %s', (_name, satisfiedBy) => {
 	expect(() => readEntries([block({ satisfiedBy })])).toThrow(
 		/^canon manifest: entry 0 \(a\.md\): "block" repeats a path$/,
 	);
 });
 
-test('readCanonSource: засев с повтором пути проходит, как прежде: запрет только у block', () => {
+test('readCanonSource: a seed with a repeated path passes as before: only block forbids it', () => {
 	const seed = entry({ strategy: 'create-if-absent', satisfiedBy: ['a.txt'] });
 	expect(readEntries([seed])).toHaveLength(1);
 });
 
-// Чужая запись: засев, которому satisfiedBy разрешён.
+// A foreign entry: a seed, which is allowed to have satisfiedBy.
 const other = (dest: string, satisfiedBy?: string[]): Record<string, unknown> =>
 	entry({ src: 'files/b', dest, strategy: 'create-if-absent', satisfiedBy });
 
 const sharedPaths: [string, Record<string, unknown>, Record<string, unknown>][] = [
 	['dest — dest', block({ dest: 'x.md' }), other('x.md')],
-	['dest блока — satisfiedBy', block({ dest: 'x.md' }), other('o.md', ['x.md'])],
-	['satisfiedBy блока — dest', block({ satisfiedBy: ['x.md'] }), other('x.md')],
+	['a block dest and a satisfiedBy', block({ dest: 'x.md' }), other('o.md', ['x.md'])],
+	['a block satisfiedBy and a dest', block({ satisfiedBy: ['x.md'] }), other('x.md')],
 	['satisfiedBy — satisfiedBy', block({ satisfiedBy: ['x.md'] }), other('o.md', ['x.md'])],
 ];
 
 test.each(sharedPaths)(
-	'readCanonSource: путь block занят другой записью в обоих порядках: %s',
+	'readCanonSource: a block path taken by another entry, in both orders: %s',
 	(_name, mine, theirs) => {
 		for (const files of [
 			[mine, theirs],
@@ -487,16 +487,16 @@ test.each(sharedPaths)(
 	},
 );
 
-test('readCanonSource: тот же путь block в разных профилях проходит', () => {
+test('readCanonSource: the same block path in different profiles passes', () => {
 	const files = [block(), block({ src: 'files/b', appliesTo: ['sol'] })];
 	expect(readEntries(files).map((e) => e.content)).toStrictEqual(['A', 'B']);
 });
 
-test('readCanonSource: метка в src записи block — ошибка с src и строкой', () => {
+test('readCanonSource: a marker in the src of a block entry is an error with the src and the line', () => {
 	const sources = { 'files/a': 'text\n<!-- END:acme -->\n' };
 	expect(() => readEntries([block()], sources)).toThrow(
 		/^canon manifest: src "files\/a" of a "block" entry has a marker line: <!-- END:acme -->$/,
 	);
-	// Вне block метка — обычный текст файла.
+	// Outside block a marker is ordinary file text.
 	expect(readEntries([entry()], sources)).toHaveLength(1);
 });

@@ -23,10 +23,10 @@ const canonWith = (catalogs: Canon['catalogs'] = CATALOGS, ...names: RuleName[])
 const CANON = canonWith(CATALOGS, 'catalog-source');
 
 type Files = Parameters<typeof testRepo>[1];
-// Репозиторий, в котором ссылки — только те, что даёт тест.
+// A repository whose only references are those the test gives.
 const repoOf = (files: Files, c: Canon = CANON) =>
 	testRepo(c, { 'packages/catalog-refs/package.json': null, 'package.json': '{}', ...files });
-// Что sync переведёт и что останется отчётом: цели находок правила из plan и из report.
+// What sync will move and what stays a report: the rule's finding targets from plan and from report.
 const outcome = (files: Files, exceptions: Exception[] = [], c: Canon = CANON) => ({
 	moved: planCatalogMoves(repoOf(files, c), c, exceptions).map((d) => d.target),
 	reported: checkCatalogSource(repoOf(files, c), c, exceptions),
@@ -68,11 +68,11 @@ test.each<[string, string, boolean]>([
 	['npm:x@1.0.0', '1.0.0', false],
 	['0', '0.7.1', false],
 	['0', '0', false],
-])('sameLine: %s и %s — %p', (a, b, same) => {
+])('sameLine: %s and %s give %p', (a, b, same) => {
 	expect(sameLine(a, b)).toBe(same);
 });
 
-test('пара переводится целиком: ссылки обоих package.json и запись чужого каталога', () => {
+test('a pair is moved as a whole: references of both package.json files and the foreign catalog entry', () => {
 	const files = { ...REACT, [B]: deps({ react: 'catalog: ui ' }, 'peerDependencies') };
 	const base = { code: 'catalog-source', catalog: 'ui', name: 'react' } as const;
 	const expected: Drift[] = [
@@ -119,7 +119,7 @@ test('пара переводится целиком: ссылки обоих pa
 test.each([
 	['catalog', 'catalog:\n  react: ^19.0.0\n', ['catalog', 'react']],
 	['catalogs.default', 'catalogs:\n  default:\n    react: ^19.0.0\n', undefined],
-])('каталог default под ключом %s: свой путь удаления', (_, tail, path) => {
+])('the default catalog under the key %s has its own deletion path', (_, tail, path) => {
 	const files = { 'pnpm-workspace.yaml': HEAD + tail, [A]: deps({ react: 'catalog:' }) };
 	expect(planCatalogMoves(repoOf(files), CANON, []).map((d) => [d.fix, d.change])).toStrictEqual([
 		[
@@ -137,7 +137,7 @@ test.each([
 	]);
 });
 
-test('запись без ссылок уходит', () => {
+test('an entry without references is removed', () => {
 	expect(outcome({ 'pnpm-workspace.yaml': REACT['pnpm-workspace.yaml'] })).toStrictEqual({
 		moved: [ENTRY],
 		reported: [],
@@ -163,35 +163,39 @@ const WS = REACT['pnpm-workspace.yaml'];
 
 test.each<[string, Files, Finding[]]>([
 	[
-		'другой мажор',
+		'another major',
 		{ 'pnpm-workspace.yaml': ui('react: 18.3.1') },
 		[refFinding(), entryFinding('18.3.1')],
 	],
 	[
-		'ссылка из overrides',
+		'a reference from overrides',
 		{ 'pnpm-workspace.yaml': `${WS}overrides:\n  foo>react: catalog:ui\n` },
 		PAIR,
 	],
 	[
-		'ссылка из pnpm.overrides',
+		'a reference from pnpm.overrides',
 		{ 'package.json': '{ "pnpm": { "overrides": { "foo>react@19": "catalog:ui" } } }' },
 		PAIR,
 	],
-	['якорь на записи', { 'pnpm-workspace.yaml': `${ui('react: &r ^19.0.0')}own: *r\n` }, PAIR],
-	['якорь на каталоге', { 'pnpm-workspace.yaml': WS.replace('ui:', 'ui: &u') }, PAIR],
 	[
-		'каталог под ссылкой',
+		'an anchor on the entry',
+		{ 'pnpm-workspace.yaml': `${ui('react: &r ^19.0.0')}own: *r\n` },
+		PAIR,
+	],
+	['an anchor on the catalog', { 'pnpm-workspace.yaml': WS.replace('ui:', 'ui: &u') }, PAIR],
+	[
+		'a catalog behind an alias',
 		{ 'pnpm-workspace.yaml': `${HEAD}base: &b\n  react: ^19.0.0\ncatalogs:\n  ui: *b\n` },
 		PAIR,
 	],
-	['ссылка есть, записи нет', { 'pnpm-workspace.yaml': ui('lodash: 4.17.21') }, [refFinding()]],
-	['ссылка есть, запись пустая', { 'pnpm-workspace.yaml': ui('react:') }, [refFinding()]],
-	['другой package.json не разобрался', { [B]: '{' }, PAIR],
-])('не переводится, находки без правки: %s', (_, files, findings) => {
+	['a reference but no entry', { 'pnpm-workspace.yaml': ui('lodash: 4.17.21') }, [refFinding()]],
+	['a reference and an empty entry', { 'pnpm-workspace.yaml': ui('react:') }, [refFinding()]],
+	['another package.json does not parse', { [B]: '{' }, PAIR],
+])('not moved, findings without an edit: %s', (_, files, findings) => {
 	expect(outcome({ ...REACT, ...files })).toStrictEqual({ moved: [], reported: findings });
 });
 
-test('не переводится пакет в двух группах канона: обе названы', () => {
+test('a package in two canon groups is not moved: both are named', () => {
 	const c = canonWith({ dev: { react: '19.3.1' }, libs: { react: '19.3.1' } }, 'catalog-source');
 	expect(outcome(REACT, [], c)).toStrictEqual({
 		moved: [],
@@ -202,26 +206,26 @@ test('не переводится пакет в двух группах кано
 	});
 });
 
-test('пакет в двух чужих каталогах: каждая пара переводится сама по себе', () => {
+test('a package in two foreign catalogs: each pair is moved on its own', () => {
 	const ws = `${ui('react: ^19.0.0')}  old:\n    react: 19.1.0\n  older:\n    react: 18.3.1\n`;
 	const { moved, reported } = outcome({ ...REACT, 'pnpm-workspace.yaml': ws });
 	expect(moved).toStrictEqual([REF, ENTRY, 'catalogs.old.react']);
 	expect(reported.map((f) => f.target)).toStrictEqual(['catalogs.older.react']);
 });
 
-test('ключ каталога или записи — не скаляр: пропускается', () => {
+test('a catalog or entry key that is not a scalar is skipped', () => {
 	const ws = `${HEAD}catalogs:\n  ? [ui]\n  : react: ^19.0.0\n  old:\n    ? [react]\n    : ^19.0.0\n`;
 	expect(outcome({ 'pnpm-workspace.yaml': ws })).toStrictEqual({ moved: [], reported: [] });
 });
 
-test('не переводится каталог default, записанный двумя ключами', () => {
+test('a default catalog written under two keys is not moved', () => {
 	const both = 'catalog:\n  react: ^19.0.0\ncatalogs:\n  default:\n    react: ^19.1.0\n';
 	const { moved, reported } = outcome({ 'pnpm-workspace.yaml': HEAD + both });
 	expect(moved).toStrictEqual([]);
 	expect(reported.map((f) => f.message.split(' ')[1])).toStrictEqual(['^19.0.0', '^19.1.0']);
 });
 
-// `$имя` берёт версию из корневого package.json: перевод его ссылки сменил бы версию и в overrides.
+// `$name` takes the version from the root package.json: moving its reference would change the version in overrides too.
 test.each<[string, string, Record<string, string>, string[]]>([
 	['foo>react: $react', 'foo>react: $react', { react: 'catalog:ui' }, ['react']],
 	['tool: $react', 'tool: $react', { react: 'catalog:ui' }, ['react']],
@@ -231,10 +235,15 @@ test.each<[string, string, Record<string, string>, string[]]>([
 		{ react: 'catalog:ui', 'react-dom': 'catalog:ui' },
 		['react', 'react-dom'],
 	],
-	['react: $react, корень — версия', 'react: $react', { react: '19.3.1' }, []],
-	['react: $react, корень — другой каталог', 'react: $react', { react: 'catalog:legacy' }, []],
-	['react: $none, в корне нет', 'react: $none', {}, []],
-])('overrides берёт пару через корневой package.json: %s', (_, row, root, held) => {
+	['react: $react, the root holds a version', 'react: $react', { react: '19.3.1' }, []],
+	[
+		'react: $react, the root holds another catalog',
+		'react: $react',
+		{ react: 'catalog:legacy' },
+		[],
+	],
+	['react: $none, absent in the root', 'react: $none', {}, []],
+])('overrides holds a pair through the root package.json: %s', (_, row, root, held) => {
 	const files = {
 		'pnpm-workspace.yaml': `${ui('react: ^19.0.0', 'react-dom: ^19.0.0')}overrides:\n  ${row}\n`,
 		'package.json': deps(root),
@@ -245,8 +254,8 @@ test.each<[string, string, Record<string, string>, string[]]>([
 	expect(names).toStrictEqual(['react', 'react-dom'].filter((n) => !held.includes(n)));
 });
 
-test('нет pnpm-workspace.yaml или он не разобрался — правок нет', () => {
-	// Без файла читается только корневой package.json.
+test('pnpm-workspace.yaml is absent or does not parse: no edits', () => {
+	// Without the file only the root package.json is read.
 	const root = { 'package.json': deps({ react: 'catalog:ui' }), 'pnpm-workspace.yaml': null };
 	expect(outcome(root)).toStrictEqual({
 		moved: [],
@@ -258,8 +267,8 @@ test('нет pnpm-workspace.yaml или он не разобрался — пр�
 	});
 });
 
-// Пары: ui.react переводится, ui.typescript — другой мажор. Находка приходит один раз: из plan или из report.
-test('каждая находка приходит в check один раз: переводимая с правкой, непереводимая без', () => {
+// Pairs: ui.react is moved, ui.typescript is another major. A finding comes once: from plan or from report.
+test('each finding comes to check once: a movable one with an edit, an immovable one without', () => {
 	const files = {
 		'pnpm-workspace.yaml': `${ui('react: ^19.0.0', 'typescript: 5.9.3')}  libs:\n    react: 19.3.1\n`,
 		[A]: deps({ react: 'catalog:ui', typescript: 'catalog:ui' }),
@@ -276,7 +285,7 @@ test('каждая находка приходит в check один раз: п�
 
 const PAIR_HELD: Exception = { catalog: 'ui', name: 'react', reason: 'r' };
 
-test('refsAfterMoves: переведённая ссылка — на каталоге канона, остальные прежние', () => {
+test('refsAfterMoves: a moved reference is on the canon catalog, the others are as before', () => {
 	const files = {
 		'pnpm-workspace.yaml': `${ui('react: ^19.0.0', 'typescript: 5.9.3')}overrides:\n  ms: catalog:ui\n`,
 		[A]: JSON.stringify({
@@ -306,13 +315,13 @@ test('refsAfterMoves: переведённая ссылка — на катал�
 	expect(after([{ ...PAIR_HELD, catalog: 'old' }])).toStrictEqual(rest('libs'));
 });
 
-// ── syncRepo на диске ──
+// ── syncRepo on disk ──
 
 const read = (dir: string, path = 'pnpm-workspace.yaml') => readFileSync(join(dir, path), 'utf8');
 const codes = (dir: string, exceptions: Exception[] = [], c: Canon = CANON) =>
 	check(loadRepo(dir, c), c, exceptions).map((f) => [f.code, f.target, f.suppressedBy?.reason]);
 
-test('один sync сходится: ссылка, запись канона и чужой каталог — за один проход', () => {
+test('one sync converges: the reference, the canon entry and the foreign catalog in one pass', () => {
 	const dir = repoDir(REACT);
 	expect(codes(dir)).toStrictEqual([
 		['catalog-missing', 'catalogs.libs.react', undefined],
@@ -332,7 +341,7 @@ test('один sync сходится: ссылка, запись канона и
 	expect(read(dir)).toBe(after);
 });
 
-test('лишняя запись канона под переводимой парой не удаляется, а приводится к версии канона', () => {
+test('an extra canon entry under a movable pair is not deleted but brought to the canon version', () => {
 	const dir = repoDir({ ...REACT, 'pnpm-workspace.yaml': `${WS}  libs:\n    react: 19.1.0\n` });
 	expect(syncRepo(dir, CANON, []).applied.map((d) => d.code)).toStrictEqual([
 		'catalog-drift',
@@ -343,7 +352,7 @@ test('лишняя запись канона под переводимой па�
 	expect(syncRepo(dir, CANON, []).applied).toStrictEqual([]);
 });
 
-test('отступы, порядок ключей и конец package.json прежние', () => {
+test('indentation, key order and the end of package.json are unchanged', () => {
 	const text = `{
    "peerDependencies": { "react":"catalog:ui",   "b": "1" },
    "name": "a",
@@ -358,9 +367,9 @@ test('отступы, порядок ключей и конец package.json п�
 });
 
 test.each<[string, FindingCode | undefined]>([
-	['без rule', undefined],
+	['without rule', undefined],
 	['rule catalog-source', 'catalog-source'],
-])('исключение пары (%s): ссылка и запись на месте, запись канона не нужна', (_, rule) => {
+])('a pair exception (%s): reference and entry stay, the canon entry is not needed', (_, rule) => {
 	const dir = repoDir(REACT);
 	const e: Exception = { ...PAIR_HELD, ...(rule && { rule }) };
 	const { applied, held } = syncRepo(dir, CANON, [e]);
@@ -373,7 +382,7 @@ test.each<[string, FindingCode | undefined]>([
 	]);
 });
 
-test('исключение пары, суженное до другого кода, перевода не держит', () => {
+test('a pair exception narrowed to another code does not hold the move', () => {
 	const dir = repoDir(REACT);
 	const e: Exception = { ...PAIR_HELD, rule: 'catalog-drift' };
 	expect(syncRepo(dir, CANON, [e]).held).toStrictEqual([]);
@@ -382,7 +391,7 @@ test('исключение пары, суженное до другого код
 	expect(syncRepo(dir, CANON, [e]).applied).toStrictEqual([]);
 });
 
-// Порознь находки пары не удерживаются, каким бы ни было исключение.
+// The findings of a pair are never held separately, whatever the exception.
 const SHAPES: Exception[] = [
 	PAIR_HELD,
 	{ ...PAIR_HELD, rule: 'catalog-source' },
@@ -392,7 +401,7 @@ const SHAPES: Exception[] = [
 	{ file: 'pnpm-workspace.yaml', reason: 'r' },
 	{ file: 'pnpm-workspace.yaml', rule: 'catalog-source', reason: 'r' },
 ];
-test.each(SHAPES)('находки пары удержаны или применены все вместе: %j', (e) => {
+test.each(SHAPES)('the pair findings are held or applied all together: %j', (e) => {
 	const dir = repoDir({ ...REACT, [B]: deps({ react: 'catalog:ui' }, 'optionalDependencies') });
 	const { applied, held } = syncRepo(dir, CANON, [e]);
 	const pair = [applied, held].map((l) => l.filter((d) => d.code === 'catalog-source').length);
@@ -401,7 +410,7 @@ test.each(SHAPES)('находки пары удержаны или примен�
 	expect(syncRepo(dir, CANON, [e]).applied).toStrictEqual([]);
 });
 
-test('правило catalog-source у канона выключено: ссылка на месте, запись канона не создаётся', () => {
+test('the canon has the catalog-source rule off: the reference stays, the canon entry is not created', () => {
 	const off = canonWith(CATALOGS);
 	const dir = repoDir(REACT);
 	expect(syncRepo(dir, off, []).applied).toStrictEqual([]);
@@ -409,7 +418,7 @@ test('правило catalog-source у канона выключено: ссыл
 	expect(codes(dir, [], off)).toStrictEqual([]);
 });
 
-// Исключение на записи канона: ссылка не уходит на запись, которой не будет или которую держат на своей версии.
+// An exception on a canon entry: a reference does not move to an entry that will not exist or is held at its own version.
 const LIBS = { none: '', own: '    react: 18.3.1\n', same: '    react: 19.3.1\n' };
 type Libs = keyof typeof LIBS;
 const KEEP: [FindingCode | undefined, Libs, boolean][] = [
@@ -428,7 +437,7 @@ const KEEP: [FindingCode | undefined, Libs, boolean][] = [
 	['release-age-exclude', 'none', true],
 ];
 test.each(KEEP.flatMap(([...row]) => [[...row, false] as const, [...row, true] as const]))(
-	'исключение записи канона, rule %p, запись %s: пара переводится — %p (ещё ссылка на libs — %p)',
+	'a canon entry exception, rule %p, entry %s: the pair is moved: %p (another reference to libs: %p)',
 	(rule, libs, moves, used) => {
 		const row = LIBS[libs];
 		const dir = repoDir({
@@ -446,7 +455,7 @@ test.each(KEEP.flatMap(([...row]) => [[...row, false] as const, [...row, true] a
 		expect(read(dir).includes('react: ^19.0.0')).toBe(!moves);
 		if (moves) expect(read(dir)).toContain('  libs:\n    react: 19.3.1\n');
 		else {
-			// Находки пары остаются отчётом, и исключение от sync не протухает.
+			// The pair findings stay a report, and sync does not make the exception stale.
 			const pair = codes(dir, [e]).filter(([code]) => code === 'catalog-source');
 			expect(pair).toStrictEqual([
 				['catalog-source', REF, undefined],
@@ -461,7 +470,7 @@ test.each(KEEP.flatMap(([...row]) => [[...row, false] as const, [...row, true] a
 	},
 );
 
-test('исключение на другой пакет или другой каталог канона перевода не держит', () => {
+test('an exception on another package or another canon catalog does not hold the move', () => {
 	for (const at of [
 		{ catalog: 'libs', name: 'react-dom' },
 		{ catalog: 'dev', name: 'react' },
@@ -472,7 +481,7 @@ test('исключение на другой пакет или другой ка
 
 test.each([
 	['libs: *base', `base: &base\n  react: 19.1.0\n${WS}  libs: *base\n`, 'ui'],
-	['libs: *base, версия канона', `base: &base\n  react: 19.3.1\n${WS}  libs: *base\n`, 'ui'],
+	['libs: *base, the canon version', `base: &base\n  react: 19.3.1\n${WS}  libs: *base\n`, 'ui'],
 	['libs: *none', `${WS}  libs: *none\n`, 'ui'],
 	[
 		'catalogs: *all',
@@ -480,7 +489,7 @@ test.each([
 		'default',
 	],
 ])(
-	'каталог канона под ссылкой YAML (%s): пара остаётся отчётом, sync не пишет',
+	'a canon catalog behind a YAML alias (%s): the pair stays a report, sync does not write',
 	(_, text, from) => {
 		const pkg = deps({ react: `catalog:${from}` });
 		const dir = repoDir({ 'pnpm-workspace.yaml': text, [A]: pkg });
@@ -493,7 +502,7 @@ test.each([
 	},
 );
 
-// Тег образа следует за записью react каталога libs.
+// The image tag follows the react entry of the libs catalog.
 const IMAGE = { image: 'example.test/ui', tagPrefix: 'v', catalog: 'libs', package: 'react' };
 const TAGS = testCanon({
 	catalogs: CATALOGS,
@@ -503,27 +512,30 @@ const TAGS = testCanon({
 	},
 });
 test.each<[string, Exception, string]>([
-	// Ненужная сейчас запись после перевода нужна: catalog-unused её не держит, и тег уходит в том же sync.
+	// An entry not needed now is needed after the move: catalog-unused does not hold it, and the tag moves in the same sync.
 	[
-		'запись, rule catalog-unused',
+		'the entry, rule catalog-unused',
 		{ catalog: 'libs', name: 'react', rule: 'catalog-unused', reason: 'r' },
 		'19.3.1',
 	],
-	// Под удержанную запись пара не переводится: запись остаётся ненужной, исключение держит её и тег.
-	['запись, без rule', { catalog: 'libs', name: 'react', reason: 'r' }, '19.1.0'],
-])('тег образа и запись канона решаются по одним ссылкам: исключение — %s', (_, e, version) => {
-	const dir = repoDir({
-		...REACT,
-		'pnpm-workspace.yaml': `${WS}  libs:\n    react: 19.1.0\n`,
-		'a.Dockerfile': 'FROM example.test/ui:v19.1.0\n',
-	});
-	syncRepo(dir, TAGS, [e]);
-	expect(read(dir)).toContain(`  libs:\n    react: ${version}\n`);
-	expect(read(dir, 'a.Dockerfile')).toBe(`FROM example.test/ui:v${version}\n`);
-	expect(syncRepo(dir, TAGS, [e]).applied).toStrictEqual([]);
-});
+	// A pair is not moved onto a held entry: the entry stays unneeded, the exception holds it and the tag.
+	['the entry, without rule', { catalog: 'libs', name: 'react', reason: 'r' }, '19.1.0'],
+])(
+	'the image tag and the canon entry are decided by the same references: exception on %s',
+	(_, e, version) => {
+		const dir = repoDir({
+			...REACT,
+			'pnpm-workspace.yaml': `${WS}  libs:\n    react: 19.1.0\n`,
+			'a.Dockerfile': 'FROM example.test/ui:v19.1.0\n',
+		});
+		syncRepo(dir, TAGS, [e]);
+		expect(read(dir)).toContain(`  libs:\n    react: ${version}\n`);
+		expect(read(dir, 'a.Dockerfile')).toBe(`FROM example.test/ui:v${version}\n`);
+		expect(syncRepo(dir, TAGS, [e]).applied).toStrictEqual([]);
+	},
+);
 
-test('тег образа: удержанная пара не делает запись нужной', () => {
+test('image tag: a held pair does not make the entry needed', () => {
 	const dir = repoDir({
 		...REACT,
 		'pnpm-workspace.yaml': `${WS}  libs:\n    react: 19.1.0\n`,

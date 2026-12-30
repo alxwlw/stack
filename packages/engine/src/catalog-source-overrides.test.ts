@@ -17,7 +17,7 @@ const canonWith = (...names: RuleName[]) =>
 
 const CANON = canonWith('catalog-source');
 
-// Находки без дрейфа записей канона: правило ищет только чужие источники.
+// Findings without canon entry drift: the rule looks for foreign sources only.
 const found = (
 	files: Record<string, string | null>,
 	exceptions: Exception[] = [],
@@ -29,7 +29,7 @@ const found = (
 
 const BASE =
 	'packages:\n  - packages/*\n\ncatalogs:\n  dev:\n    typescript: 7.0.2\n    oxlint: 1.83.0\n  libs:\n    react: 19.2.7\n';
-// Записи канона и раздел overrides; text — его строки с отступом в два пробела.
+// The canon entries and the overrides section; text is its lines indented by two spaces.
 const ws = (text: string) => `${BASE}\noverrides:\n${text}`;
 const root = (body: string) => `{ "name": "r", ${body} }`;
 const dev = (spec: string, section = 'devDependencies') =>
@@ -49,39 +49,42 @@ test.each([
 		},
 		'package.json:pnpm.overrides.typescript',
 	],
-])('overrides в %s мимо каталога канона — находка с адресом файла', (file, files, target) => {
-	expect(found(files)).toStrictEqual([
-		{
-			code: 'catalog-source',
-			target,
-			message: 'overrides set typescript to "7.1.0-beta" instead of "catalog:dev"',
-			file,
-		},
-	]);
-});
+])(
+	'overrides in %s bypassing the canon catalog is a finding with the file address',
+	(file, files, target) => {
+		expect(found(files)).toStrictEqual([
+			{
+				code: 'catalog-source',
+				target,
+				message: 'overrides set typescript to "7.1.0-beta" instead of "catalog:dev"',
+				file,
+			},
+		]);
+	},
+);
 
 test.each([
 	['catalog:dev', '  typescript: catalog:dev\n'],
-	['пробелы в кавычках', '  typescript: "catalog: dev "\n'],
-	['версия канона', '  typescript: 7.0.2\n'],
-	['пустая запись', '  typescript:\n'],
-	['пакет не канона', '  lodash: 1.0.0\n  constructor: 1\n'],
+	['spaces inside quotes', '  typescript: "catalog: dev "\n'],
+	['the canon version', '  typescript: 7.0.2\n'],
+	['an empty entry', '  typescript:\n'],
+	['a package not in the canon', '  lodash: 1.0.0\n  constructor: 1\n'],
 	[
-		'ключи с родителем и версией',
+		'keys with a parent and a version',
 		"  tool>typescript: 1.0.0\n  typescript>tool: 1.0.0\n  typescript@5: 1.0.0\n  'tool>typescript:peer': 1.0.0\n",
 	],
-])('overrides годится или не читается: %s — находок нет', (_, text) => {
+])('overrides is acceptable or not read: %s, no findings', (_, text) => {
 	expect(found({ 'pnpm-workspace.yaml': ws(text) })).toStrictEqual([]);
 });
 
 test.each([
 	['catalog:', '  typescript: "catalog:"\n', 'catalog:'],
-	['чужой каталог', '  typescript: catalog:legacy\n', 'catalog:legacy'],
-	['диапазон', '  typescript: ^7.0.2\n', '^7.0.2'],
-	['число YAML', '  typescript: 7.1\n', '7.1'],
-	['минус', '  typescript: "-"\n', '-'],
-	['npm-алиас', '  typescript: npm:typescript@7.0.2\n', 'npm:typescript@7.0.2'],
-])('overrides не годится: %s — находка', (_, text, shown) => {
+	['another catalog', '  typescript: catalog:legacy\n', 'catalog:legacy'],
+	['a range', '  typescript: ^7.0.2\n', '^7.0.2'],
+	['a YAML number', '  typescript: 7.1\n', '7.1'],
+	['a minus', '  typescript: "-"\n', '-'],
+	['an npm alias', '  typescript: npm:typescript@7.0.2\n', 'npm:typescript@7.0.2'],
+])('overrides is not acceptable: %s, a finding', (_, text, shown) => {
 	expect(found({ 'pnpm-workspace.yaml': ws(text) }).map((f) => f.message)).toStrictEqual([
 		`overrides set typescript to "${shown}" instead of "catalog:dev"`,
 	]);
@@ -91,7 +94,7 @@ test.each([
 	['devDependencies', 'catalog:dev'],
 	['dependencies', 'catalog:dev'],
 	['devDependencies', '7.0.2'],
-])('$typescript годится при корневом %s %s', (section, spec) => {
+])('$typescript is acceptable with root %s %s', (section, spec) => {
 	expect(
 		found({
 			'pnpm-workspace.yaml': ws('  typescript: $typescript\n'),
@@ -100,7 +103,7 @@ test.each([
 	).toStrictEqual([]);
 });
 
-test('$typescript: чужой источник в корне, нет зависимости, другое имя', () => {
+test('$typescript: a foreign source in the root, no dependency, another name', () => {
 	const files = (rootJson: string) => ({
 		'pnpm-workspace.yaml': ws('  typescript: $typescript\n'),
 		'package.json': rootJson,
@@ -131,7 +134,7 @@ test('$typescript: чужой источник в корне, нет завис�
 	]);
 });
 
-test('вложенный package.json и верхний ключ overrides корня не читаются', () => {
+test('a nested package.json and the top-level overrides key of the root are not read', () => {
 	expect(
 		found({
 			'pnpm-workspace.yaml': ws(''),
@@ -143,11 +146,11 @@ test('вложенный package.json и верхний ключ overrides ко�
 });
 
 test.each([
-	['списком', 'overrides:\n  - typescript\n'],
-	['числом', 'overrides: 5\n'],
-	['без значения', 'overrides:\n'],
-	['ссылка без якоря', 'overrides: *x\n'],
-])('overrides %s — без падения и без находок', (_, tail) => {
+	['as a list', 'overrides:\n  - typescript\n'],
+	['as a number', 'overrides: 5\n'],
+	['without a value', 'overrides:\n'],
+	['an alias without an anchor', 'overrides: *x\n'],
+])('overrides %s: no crash and no findings', (_, tail) => {
 	expect(found({ 'pnpm-workspace.yaml': `${BASE}\n${tail}` })).toStrictEqual([]);
 	expect(
 		found({
@@ -157,21 +160,21 @@ test.each([
 	).toStrictEqual([]);
 });
 
-test('overrides под ссылкой на якорь читается', () => {
+test('overrides behind an alias to an anchor are read', () => {
 	const text = `${BASE}\nx: &o\n  typescript: 7.1.0\noverrides: *o\n`;
 	expect(found({ 'pnpm-workspace.yaml': text }).map((f) => f.target)).toStrictEqual([
 		'pnpm-workspace.yaml:overrides.typescript',
 	]);
 });
 
-test('нет pnpm-workspace.yaml — pnpm.overrides не читается; файл не разобрался — читается', () => {
+test('without pnpm-workspace.yaml pnpm.overrides is not read; with an unparsable file it is', () => {
 	const pkg = '{ "name": "r", "pnpm": { "overrides": { "typescript": "7.1.0-beta" } } }';
 	expect(found({ 'pnpm-workspace.yaml': null, 'package.json': pkg })).toStrictEqual([]);
 	const out = found({ 'pnpm-workspace.yaml': 'packages: [\n', 'package.json': pkg });
 	expect(out.map((f) => f.code)).toStrictEqual(['unreadable-file', 'catalog-source']);
 });
 
-test('обе записи разом — сначала pnpm-workspace.yaml, затем package.json', () => {
+test('both entries at once: pnpm-workspace.yaml first, then package.json', () => {
 	expect(
 		found({
 			'pnpm-workspace.yaml': ws('  typescript: 7.1.0-beta\n'),
@@ -183,7 +186,7 @@ test('обе записи разом — сначала pnpm-workspace.yaml, з�
 	]);
 });
 
-// Исключения: канон с release-age, ключ minimumReleaseAge ниже канона, запись dev отстала.
+// Exceptions: a canon with release-age, the minimumReleaseAge key below the canon, the dev entry behind.
 const AGE = canonWith('catalog-source', 'release-age');
 const AGE_FILES = {
 	'pnpm-workspace.yaml': `packages:\n  - packages/*\n\nminimumReleaseAge: 60\n\ncatalogs:\n  dev:\n    typescript: 7.0.1\n    oxlint: 1.83.0\n  legacy:\n    typescript: 5.9.3\n\noverrides:\n  typescript: 7.1.0-beta\n`,
@@ -195,7 +198,7 @@ const summary = (exceptions: Exception[]) =>
 		.filter((f) => f.code !== 'catalog-missing')
 		.map((f) => [f.code, f.target, f.suppressedBy?.reason] as const);
 
-test('исключение на pnpm-workspace.yaml с rule держит overrides, release-age открыта', () => {
+test('an exception on pnpm-workspace.yaml with rule holds overrides, release-age stays open', () => {
 	const open = summary([]);
 	expect(open.map(([code, target]) => `${code} ${target}`)).toStrictEqual([
 		'catalog-drift catalogs.dev.typescript',
@@ -218,14 +221,14 @@ test('исключение на pnpm-workspace.yaml с rule держит overrid
 	]);
 });
 
-test('исключение на package.json с rule держит только запись pnpm.overrides', () => {
+test('an exception on package.json with rule holds only the pnpm.overrides entry', () => {
 	const held = summary([{ file: 'package.json', rule: 'catalog-source', reason: 'r' }]);
 	expect(held.filter(([, , reason]) => reason !== undefined)).toStrictEqual([
 		['catalog-source', 'package.json:pnpm.overrides.oxlint', 'r'],
 	]);
 });
 
-test('исключение чужого каталога не держит запись overrides', () => {
+test('an exception of another catalog does not hold the overrides entry', () => {
 	const held = summary([{ catalog: 'legacy', name: 'typescript', reason: 'r' }]);
 	expect(held.filter(([, , reason]) => reason !== undefined)).toStrictEqual([
 		['catalog-source', 'package.json:typescript', 'r'],
@@ -233,7 +236,7 @@ test('исключение чужого каталога не держит за�
 	]);
 });
 
-test('запись overrides убрана — исключение даёт stale-exception', () => {
+test('the overrides entry is removed: the exception gives stale-exception', () => {
 	const files = { 'pnpm-workspace.yaml': ws(''), 'package.json': root('"name": "r"') };
 	const e: Exception = { file: 'pnpm-workspace.yaml', rule: 'catalog-source', reason: 'r' };
 	const out = check(testRepo(CANON, files), CANON, [e]).filter(
@@ -242,7 +245,7 @@ test('запись overrides убрана — исключение даёт stal
 	expect(out.map((f) => f.code)).toStrictEqual(['stale-exception']);
 });
 
-test('pnpm.overrides: запись без значения (null) — без находок и без падения', () => {
+test('pnpm.overrides: an entry without a value (null) gives no findings and no crash', () => {
 	expect(
 		found({
 			'pnpm-workspace.yaml': ws(''),
@@ -251,7 +254,7 @@ test('pnpm.overrides: запись без значения (null) — без н�
 	).toStrictEqual([]);
 });
 
-test('workspace: в overrides и в корне при $имя — не находка', () => {
+test('workspace: in overrides and in the root under $<name> is not a finding', () => {
 	expect(found({ 'pnpm-workspace.yaml': ws('  oxlint: workspace:*\n') })).toStrictEqual([]);
 	expect(
 		found({
@@ -261,7 +264,7 @@ test('workspace: в overrides и в корне при $имя — не нахо�
 	).toStrictEqual([]);
 });
 
-test('$имя читает optionalDependencies первыми, затем dependencies, затем devDependencies', () => {
+test('$<name> reads optionalDependencies first, then dependencies, then devDependencies', () => {
 	const files = (rootJson: string) => ({
 		'pnpm-workspace.yaml': ws('  typescript: $typescript\n'),
 		'package.json': rootJson,
@@ -300,13 +303,13 @@ test('$имя читает optionalDependencies первыми, затем depen
 	).toStrictEqual([]);
 });
 
-test('overrides на другую группу канона — находка', () => {
+test('overrides pointing to another canon group is a finding', () => {
 	expect(
 		found({ 'pnpm-workspace.yaml': ws('  typescript: catalog:libs\n') }).map((f) => f.target),
 	).toStrictEqual(['pnpm-workspace.yaml:overrides.typescript']);
 });
 
-test('$другое имя при каноничном корне — находка', () => {
+test('$<another name> with a canonical root is a finding', () => {
 	const out = found({
 		'pnpm-workspace.yaml': ws('  typescript: $oxlint\n'),
 		'package.json': root(
@@ -316,7 +319,7 @@ test('$другое имя при каноничном корне — наход
 	expect(out.map((f) => f.target)).toStrictEqual(['pnpm-workspace.yaml:overrides.typescript']);
 });
 
-test('null вместо словарей в корневом package.json — без находок и падения', () => {
+test('null instead of maps in the root package.json gives no findings and no crash', () => {
 	for (const body of ['"dependencies": null', '"pnpm": null', '"pnpm": { "overrides": null }']) {
 		expect(found({ 'pnpm-workspace.yaml': ws(''), 'package.json': root(body) })).toStrictEqual([]);
 	}
@@ -330,6 +333,6 @@ test('null вместо словарей в корневом package.json — б
 	).toStrictEqual([]);
 });
 
-test('самоссылающийся узел значения — без падения', () => {
+test('a self-referencing value node does not crash', () => {
 	expect(found({ 'pnpm-workspace.yaml': ws('  typescript: &a [*a]\n') })).toStrictEqual([]);
 });

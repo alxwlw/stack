@@ -13,7 +13,7 @@ interface Prototools {
 	content: string;
 }
 
-// canon/ на диске: настройки и записи .prototools (файл files/p<i>), без других файлов.
+// canon/ on disk: settings and .prototools entries (file files/p<i>), no other files.
 function pinCanon(settings: CanonSettings, prototools: Prototools[] = []) {
 	const files: Record<string, string> = {};
 	const entries = prototools.map((p, i) => {
@@ -44,7 +44,7 @@ const cfg = (profile: StackConfig['profile'] = 'app'): StackConfig => ({
 const NEEDS = (key: string, p: string) =>
 	`canon settings: ${key} needs the pins of the canon's .prototools, and no manifest entry outside a group writes .prototools for profile "${p}"`;
 
-test('RULE_PINS и GROUP_PINS: что правилу и группе нужно от .prototools', () => {
+test('RULE_PINS and GROUP_PINS: what a rule and a group need from .prototools', () => {
 	expect(RULE_PINS).toStrictEqual({
 		'release-age': null,
 		'release-age-exclude': null,
@@ -64,12 +64,12 @@ test('RULE_PINS и GROUP_PINS: что правилу и группе нужно 
 	expect(GROUP_PINS).toStrictEqual({ peers: null, 'repo-rules': null, guardrails: [] });
 });
 
-test('канон без .prototools и без правил с пинами — законный канон с пустыми пинами', () => {
+test('a canon without .prototools and without rules with pins is a valid canon with empty pins', () => {
 	expect(canonFor(pinCanon(NO_PINS), cfg()).pins).toStrictEqual({});
 });
 
 test.each(['engines-node', 'package-manager', 'toolchain-pin', 'moon-toolchain-version'] as const)(
-	'канон без .prototools включил %s — ошибка пакета канона с ключом правила',
+	'a canon without .prototools enabling %s is a canon package error with the rule key',
 	(name) => {
 		expect(() => pinCanon({ ...NO_PINS, rules: { ...NO_PINS.rules, [name]: {} } })).toThrow(
 			NEEDS(`"rules.${name}"`, 'app'),
@@ -77,13 +77,13 @@ test.each(['engines-node', 'package-manager', 'toolchain-pin', 'moon-toolchain-v
 	},
 );
 
-test('канон без .prototools предлагает guardrails — ошибка пакета канона с ключом groups', () => {
+test('a canon without .prototools offering guardrails is a canon package error with the groups key', () => {
 	expect(() => pinCanon({ ...NO_PINS, groups: ['guardrails'] })).toThrow(
 		NEEDS('"groups" offers "guardrails", which', 'app'),
 	);
 });
 
-test('.prototools есть не у каждого профиля или только в группе — ошибка называет профиль', () => {
+test('.prototools missing for some profile or present only in a group: the error names the profile', () => {
 	const toolchain = { ...NO_PINS, rules: { ...NO_PINS.rules, 'toolchain-pin': {} } };
 	expect(() => pinCanon(toolchain, [{ appliesTo: ['app'], content: BOTH }])).toThrow(
 		NEEDS('"rules.toolchain-pin"', 'sol'),
@@ -99,7 +99,7 @@ test('.prototools есть не у каждого профиля или толь
 	});
 });
 
-test('engines-node без пина node, package-manager без пина pnpm — ошибка с именем пина', () => {
+test('engines-node without the node pin, package-manager without the pnpm pin: an error with the pin name', () => {
 	const on = (name: 'engines-node' | 'package-manager') => ({
 		...NO_PINS,
 		rules: { ...NO_PINS.rules, [name]: {} },
@@ -116,7 +116,7 @@ test('engines-node без пина node, package-manager без пина pnpm �
 	);
 });
 
-test('пин есть, но пуст — как отсутствующий: та же ошибка с именем пина', () => {
+test('a pin present but empty counts as absent: the same error with the pin name', () => {
 	const settings = { ...NO_PINS, rules: { ...NO_PINS.rules, 'engines-node': {} } };
 	expect(() =>
 		pinCanon(settings, [{ appliesTo: ALL, content: 'node = ""\npnpm = "11.15.0"\n' }]),
@@ -125,7 +125,7 @@ test('пин есть, но пуст — как отсутствующий: та
 	);
 });
 
-test('.prototools без node и pnpm законен, пока их не требует ни одно правило', () => {
+test('.prototools without node and pnpm is valid while no rule requires them', () => {
 	const moon = {
 		...NO_PINS,
 		rules: { ...NO_PINS.rules, 'toolchain-pin': {}, 'moon-toolchain-version': {} },
@@ -134,7 +134,7 @@ test('.prototools без node и pnpm законен, пока их не тре�
 	expect(canonFor(source, cfg()).pins).toStrictEqual({ bun: '1.3.0' });
 });
 
-test('порядок проверки — RULE_NAMES, затем группы, профили — по настройкам, не по ключам', () => {
+test('check order is RULE_NAMES, then groups; profiles follow the settings, not the keys', () => {
 	const rules = { 'toolchain-pin': {}, ...NO_PINS.rules, 'engines-node': {} };
 	expect(() => pinCanon({ ...NO_PINS, rules, groups: ['guardrails'] })).toThrow(
 		NEEDS('"rules.engines-node"', 'app'),
@@ -147,7 +147,7 @@ test('порядок проверки — RULE_NAMES, затем группы, �
 	expect(() => pinCanon(profiles)).toThrow(NEEDS('"groups" offers "guardrails", which', 'ops'));
 });
 
-test('pinOf: пин или ошибка — молча сравнить с undefined нельзя', () => {
+test('pinOf: the pin or an error, no silent comparison with undefined', () => {
 	expect(pinOf({ node: '26.8.1' }, 'node')).toBe('26.8.1');
 	expect(() => pinOf({}, 'node')).toThrow('canon has no node pin');
 });

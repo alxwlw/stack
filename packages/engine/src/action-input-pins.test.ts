@@ -28,13 +28,13 @@ const synced = (text: string) =>
 	);
 
 test.each(['v1.10.1', "'v1.10.1'", '"v1.10.1"', '>-\n            v1.10.1'])(
-	'равное значение входа %j — расхождения нет',
+	'an input value %j equal to the pin is no mismatch',
 	(value) => {
 		expect(inputMismatches(withVersion(value), [PIN])).toStrictEqual([]);
 	},
 );
 
-test('первое расхождение: запись, строка и вставка', () => {
+test('the first mismatch: entry, line and replacement', () => {
 	const text = withVersion('v1.10.0');
 	const start = text.indexOf('v1.10.0');
 	expect(inputMismatches(text, [PIN])).toStrictEqual([
@@ -50,9 +50,9 @@ test.each([
 	['"stable"', '"v1.10.1"'],
 	['1.10.1', 'v1.10.1'],
 	['1.10', 'v1.10.1'],
-	['v1.11.0 # почему', 'v1.10.1 # почему'],
+	['v1.11.0 # why', 'v1.10.1 # why'],
 	["''", "'v1.10.1'"],
-])('другое значение %j заменяется, кавычки и комментарий целы', (from, to) => {
+])('a different value %j is replaced, quotes and comment stay intact', (from, to) => {
 	expect(synced(withVersion(from))).toStrictEqual(withVersion(to));
 });
 
@@ -65,7 +65,7 @@ test.each([
 	"'v1.10.0'''",
 	String.raw`"\x61"`,
 	'v1.10.0\n            v1.10.1',
-])('значение %j правят руками: расхождение без вставки, строка значения', (value) => {
+])('value %j is fixed by hand: a mismatch without a replacement, on the value line', (value) => {
 	const text = withVersion(value);
 	expect(inputMismatches(text, [PIN])).toStrictEqual([
 		{ pin: PIN, found: undefined, line: 6, edit: undefined, blocked: 'unplain' },
@@ -78,46 +78,43 @@ test.each([
 	'        with:\n',
 	'        with:\n          cache: false\n',
 	'        with:\n          version:\n',
-])('входа нет (хвост %j): found не задан, вставки нет, строка шага', (tail) => {
+])('the input is absent (tail %j): found is unset, no replacement, the step line', (tail) => {
 	expect(inputMismatches(wf(tail), [PIN])).toStrictEqual([
 		{ pin: PIN, found: undefined, line: 4, edit: undefined },
 	]);
 });
 
-test('with, не карта и не ссылка на карту, — входа нет', () => {
+test('with that is neither a map nor an alias to a map has no input', () => {
 	expect(inputMismatches(wf('        with: v1.10.0\n'), [PIN])).toStrictEqual([
 		{ pin: PIN, found: undefined, line: 4, edit: undefined },
 	]);
 });
 
 test.each([
+	['another owner', wf('        with:\n          version: stable\n', 'other/foundry-toolchain@v1')],
 	[
-		'чужой владелец',
-		wf('        with:\n          version: stable\n', 'other/foundry-toolchain@v1'),
-	],
-	[
-		'длиннее имя',
+		'a longer name',
 		wf('        with:\n          version: stable\n', 'foundry-rs/foundry-toolchain-x@v1'),
 	],
 	[
-		'тот же вход у другого action',
+		'the same input on another action',
 		wf('        with:\n          version: stable\n', 'actions/checkout@v4'),
 	],
 	[
-		'uses в карте job',
+		'uses in a job map',
 		'jobs:\n  a:\n    uses: foundry-rs/foundry-toolchain@v1\n    with:\n      version: stable\n',
 	],
 	[
-		'закомментированный шаг',
+		'a commented-out step',
 		'jobs:\n  a:\n    steps:\n      # - uses: foundry-rs/foundry-toolchain@v1\n      #   with:\n      #     version: stable\n      - run: x\n',
 	],
-	['ошибка YAML', 'jobs: [\n  - uses: foundry-rs/foundry-toolchain@v1\n'],
-	['пустой текст', ''],
-])('не шаг или не тот шаг: %s — пусто', (_name, text) => {
+	['a YAML error', 'jobs: [\n  - uses: foundry-rs/foundry-toolchain@v1\n'],
+	['empty text', ''],
+])('not a step or the wrong step: %s gives nothing', (_name, text) => {
 	expect(inputMismatches(text, [PIN])).toStrictEqual([]);
 });
 
-test('action по SHA с комментарием находится', () => {
+test('an action pinned by SHA with a comment is found', () => {
 	const sha = 'a'.repeat(40);
 	const text = wf(
 		'        with:\n          version: stable\n',
@@ -132,13 +129,13 @@ test('composite action: runs.steps', () => {
 	expect(inputMismatches(text, [PIN]).map((m) => [m.found, m.line])).toStrictEqual([['stable', 6]]);
 });
 
-test('шаг во вложенном parallel находится', () => {
+test('a step in a nested parallel is found', () => {
 	const text =
 		'jobs:\n  a:\n    steps:\n      - parallel:\n          - uses: foundry-rs/foundry-toolchain@v1\n            with:\n              version: stable\n';
 	expect(inputMismatches(text, [PIN]).map((m) => [m.found, m.line])).toStrictEqual([['stable', 7]]);
 });
 
-test('якорь with: одно значение — одно расхождение без вставки', () => {
+test('an anchored with: one value gives one mismatch without a replacement', () => {
 	const text =
 		'jobs:\n  a:\n    steps:\n      - uses: foundry-rs/foundry-toolchain@v1\n        with: &f\n          version: v1.10.0\n      - uses: foundry-rs/foundry-toolchain@v1\n        with: *f\n';
 	expect(inputMismatches(text, [PIN]).map((m) => [m.found, m.line, m.edit])).toStrictEqual([
@@ -146,13 +143,13 @@ test('якорь with: одно значение — одно расхожден
 	]);
 });
 
-test('якорь with: первый равен версии — второй не «входа нет»', () => {
+test('an anchored with: when the first equals the version, the second is not reported as missing the input', () => {
 	const text =
 		'jobs:\n  a:\n    steps:\n      - uses: foundry-rs/foundry-toolchain@v1\n        with: &f\n          version: v1.10.1\n      - uses: foundry-rs/foundry-toolchain@v1\n        with: *f\n';
 	expect(inputMismatches(text, [PIN])).toStrictEqual([]);
 });
 
-test('строка шага — строка его ключа uses, а не первая строка шага', () => {
+test('the step line is the line of its uses key, not the first line of the step', () => {
 	const text =
 		'jobs:\n  a:\n    steps:\n      - name: setup\n        uses: foundry-rs/foundry-toolchain@v1\n';
 	expect(inputMismatches(text, [PIN])).toStrictEqual([
@@ -160,7 +157,7 @@ test('строка шага — строка его ключа uses, а не п�
 	]);
 });
 
-test('uses — ссылка на якорь: шаг читается, строка — его собственного ключа uses', () => {
+test('uses as an alias to an anchor: the step is read, the line is that of its own uses key', () => {
 	const text =
 		'jobs:\n  a:\n    steps:\n      - uses: &u foundry-rs/foundry-toolchain@v1\n        with:\n          version: v1.10.1\n      - name: again\n        uses: *u\n';
 	expect(inputMismatches(text, [PIN])).toStrictEqual([
@@ -168,27 +165,27 @@ test('uses — ссылка на якорь: шаг читается, строк
 	]);
 });
 
-test('uses — ссылка на другой action: шаг не читается', () => {
+test('uses as an alias to another action: the step is not read', () => {
 	const text =
 		'jobs:\n  a:\n    steps:\n      - uses: &u actions/checkout@v4\n      - uses: *u\n        with:\n          version: stable\n';
 	expect(inputMismatches(text, [PIN])).toStrictEqual([]);
 });
 
-test('якорь значения читается по месту определения, один раз, без вставки', () => {
+test('an anchored value is read where it is defined, once, without a replacement', () => {
 	const text =
 		'jobs:\n  a:\n    steps:\n      - uses: foundry-rs/foundry-toolchain@v1\n        with:\n          version: &v stable\n      - uses: foundry-rs/foundry-toolchain@v1\n        with:\n          version: *v\n';
 	const found = inputMismatches(text, [PIN]);
 	expect(found.map((m) => [m.found, m.line, m.edit])).toStrictEqual([['stable', 6, undefined]]);
 });
 
-test('якорь только на значении, без ссылок на него: вставки нет, причина — якорь', () => {
+test('an anchor on the value only, with no aliases to it: no replacement, the reason is the anchor', () => {
 	const text = withVersion('&v stable');
 	expect(inputMismatches(text, [PIN])).toStrictEqual([
 		{ pin: PIN, found: 'stable', line: 6, edit: undefined, blocked: 'anchor' },
 	]);
 });
 
-test('якорь на with: заменяемое значение — причина якорь, выражение — нет', () => {
+test('an anchor on with: a replaceable value gives the anchor reason, an expression does not', () => {
 	const anchored = wf('        with: &f\n          version: stable\n');
 	expect(inputMismatches(anchored, [PIN]).map((m) => [m.found, m.blocked])).toStrictEqual([
 		['stable', 'anchor'],
@@ -199,7 +196,7 @@ test('якорь на with: заменяемое значение — причи
 	]);
 });
 
-test('якорь на всём шаге ничего не меняет: вставка есть', () => {
+test('an anchor on the whole step changes nothing: there is a replacement', () => {
 	const text =
 		'jobs:\n  a:\n    steps:\n      - &s\n        uses: foundry-rs/foundry-toolchain@v1\n        with:\n          version: stable\n';
 	const start = text.indexOf('stable');
@@ -208,7 +205,7 @@ test('якорь на всём шаге ничего не меняет: вста
 	]);
 });
 
-test('якорь with без входа: у каждого шага своё «входа нет»', () => {
+test('an anchored with without the input: each step is reported as missing it', () => {
 	const text =
 		'jobs:\n  a:\n    steps:\n      - uses: foundry-rs/foundry-toolchain@v1\n        with: &f\n          cache: false\n      - uses: foundry-rs/foundry-toolchain@v1\n        with: *f\n';
 	expect(inputMismatches(text, [PIN]).map((m) => [m.found, m.line])).toStrictEqual([
@@ -217,12 +214,12 @@ test('якорь with без входа: у каждого шага своё «�
 	]);
 });
 
-test('CRLF: замена не трогает концы строк', () => {
+test('CRLF: the replacement leaves line endings alone', () => {
 	const text = withVersion('v1.10.0').replaceAll('\n', '\r\n');
 	expect(synced(text)).toStrictEqual(withVersion('v1.10.1').replaceAll('\n', '\r\n'));
 });
 
-test('два pin с разными action в одном файле — оба, в порядке строк', () => {
+test('two pins with different actions in one file: both, in line order', () => {
 	const text =
 		'jobs:\n  a:\n    steps:\n      - uses: actions/setup-thing@v2\n        with:\n          thing-version: 1.0.0\n      - uses: foundry-rs/foundry-toolchain@v1\n        with:\n          version: stable\n';
 	expect(inputMismatches(text, [PIN, OTHER]).map((m) => [m.pin.tool, m.line])).toStrictEqual([
@@ -235,12 +232,12 @@ test('два pin с разными action в одном файле — оба, �
 	]);
 });
 
-test('значение, которое YAML читает числом, сверяется по записи', () => {
+test('a value that YAML reads as a number is compared as written', () => {
 	const pin = { ...PIN, prefix: '', version: '1.10' };
 	expect(inputMismatches(withVersion('1.10'), [pin])).toStrictEqual([]);
 });
 
-test('два pin одного action: порядок по строкам, а не по списку pin', () => {
+test('two pins of one action are ordered by line, not by the pin list', () => {
 	const channel = { ...PIN, tool: 'channel', input: 'channel' };
 	const text = withVersion('stable');
 	expect(inputMismatches(text, [PIN, channel]).map((m) => [m.pin.tool, m.line])).toStrictEqual([
@@ -262,23 +259,26 @@ const SHARED_VALUE =
 	'jobs:\n  a:\n    steps:\n      - uses: foundry-rs/foundry-toolchain@v1\n        with:\n          version: &v stable\n      - uses: actions/setup-thing@v2\n        with:\n          version: *v\n';
 
 test.each([
-	['общий with', SHARED_WITH],
-	['общее значение', SHARED_VALUE],
-])('%s у двух pin: оба расхождения без вставки, spliceText не падает', (_name, text) => {
-	const found = inputMismatches(text, [PIN, TWO]);
-	expect(found.map((m) => [m.pin.tool, m.edit])).toStrictEqual([
-		['foundry', undefined],
-		['setup', undefined],
-	]);
-	expect(
-		spliceText(
-			text,
-			found.flatMap((m) => (m.edit ? [m.edit] : [])),
-		),
-	).toBe(text);
-});
+	['shared with', SHARED_WITH],
+	['shared value', SHARED_VALUE],
+])(
+	'%s across two pins: both mismatches have no replacement, spliceText does not fail',
+	(_name, text) => {
+		const found = inputMismatches(text, [PIN, TWO]);
+		expect(found.map((m) => [m.pin.tool, m.edit])).toStrictEqual([
+			['foundry', undefined],
+			['setup', undefined],
+		]);
+		expect(
+			spliceText(
+				text,
+				found.flatMap((m) => (m.edit ? [m.edit] : [])),
+			),
+		).toBe(text);
+	},
+);
 
-test('общее значение у двух pin, у одного версия сошлась: одно расхождение без вставки', () => {
+test('a shared value of two pins where one version matches: one mismatch without a replacement', () => {
 	const text = SHARED_WITH.replace('stable', 'v1.10.1');
 	const found = inputMismatches(text, [PIN, TWO]);
 	expect(found.map((m) => [m.pin.tool, m.found, m.edit])).toStrictEqual([
@@ -286,7 +286,7 @@ test('общее значение у двух pin, у одного версия 
 	]);
 });
 
-test('одинарная кавычка в значении: расхождение без вставки', () => {
+test('a single quote in the value: a mismatch without a replacement', () => {
 	const found = inputMismatches(withVersion("'v1.10.0'''"), [PIN]);
 	expect(found).toHaveLength(1);
 	expect(found[0]?.edit).toBeUndefined();

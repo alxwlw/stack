@@ -48,7 +48,7 @@ const TWO_DIVERGED = [
 const steps = (...lines: string[]) => ['jobs:', '  a:', '    steps:', ...lines, ''].join('\n');
 const FOUNDRY_STEP = ['      - uses: foundry-rs/foundry-toolchain@v1'];
 
-test('один файл с двумя разошедшимися шагами — одна находка plan со всеми правками', () => {
+test('one file with two diverged steps gives one plan finding with all the edits', () => {
 	const repo = testRepo(canon, { [CI]: TWO_DIVERGED });
 	const first = TWO_DIVERGED.indexOf('v1.10.0');
 	const second = TWO_DIVERGED.indexOf('1.0.0');
@@ -73,7 +73,7 @@ test('один файл с двумя разошедшимися шагами �
 	expect(checkActionInputPins(repo, canon, params)).toStrictEqual([]);
 });
 
-test('две записи одной замены в fix названы один раз, хвост action — один раз', () => {
+test('two entries of one replacement are named once in fix, the action tail once', () => {
 	const text = steps(
 		...FOUNDRY_STEP,
 		'        with:',
@@ -89,7 +89,7 @@ test('две записи одной замены в fix названы один
 	);
 });
 
-test('пустая запись входа печатается как "" в сообщении', () => {
+test('an empty input entry is printed as "" in the message', () => {
 	const text = steps(...FOUNDRY_STEP, '        with:', "          version: ''");
 	const [drift] = planActionInputPins(testRepo(canon, { [CI]: text }), canon, params);
 	expect(drift?.message).toBe(
@@ -97,7 +97,7 @@ test('пустая запись входа печатается как "" в с�
 	);
 });
 
-test('шаг со stable и шаг без входа — одна находка plan и одна report', () => {
+test('a step with stable and a step without the input give one plan finding and one report', () => {
 	const text = steps(
 		...FOUNDRY_STEP,
 		'        with:',
@@ -122,7 +122,7 @@ test('шаг со stable и шаг без входа — одна находка
 	]);
 });
 
-test('простое значение под якорем и пустое под якорем: найденное значение в тексте, пустое — как ""', () => {
+test('a plain value and an empty one under an anchor: the found value is in the text, the empty one as ""', () => {
 	const text = steps(
 		...FOUNDRY_STEP,
 		'        with: &w',
@@ -137,7 +137,7 @@ test('простое значение под якорем и пустое под
 	);
 });
 
-test('значение, которое не заменить, и шаг без входа — одна находка report, тексты через "; "', () => {
+test('a value that cannot be replaced and a step without the input give one report finding, texts joined by "; "', () => {
 	const text = steps(
 		...FOUNDRY_STEP,
 		'        with:',
@@ -156,7 +156,7 @@ test('значение, которое не заменить, и шаг без �
 	]);
 });
 
-test('пины канона пусты — правило работает; файл, который пишет канон, не читается', () => {
+test('with empty canon pins the rule still works; a file the canon writes is not read', () => {
 	const text = steps(...FOUNDRY_STEP, '        with:', '          version: v1.10.0');
 	const empty = canonWith([FOUNDRY]);
 	expect(empty.pins).toStrictEqual({});
@@ -169,7 +169,7 @@ test('пины канона пусты — правило работает; фа
 	);
 });
 
-test('Dockerfile, чей текст читается как workflow, — не находка: читаются только workflow', () => {
+test('a Dockerfile whose text parses as a workflow is not a finding: only workflows are read', () => {
 	const docker = steps(...FOUNDRY_STEP, '        with:', '          version: v1.10.0');
 	const repo = testRepo(canon, { Dockerfile: docker, 'apps/api/Dockerfile': docker });
 	expect(planActionInputPins(repo, canon, params)).toStrictEqual([]);
@@ -182,7 +182,7 @@ const TOGETHER = [
 	'    steps:',
 	'      - uses: oven-sh/setup-bun@v2',
 	'        with:',
-	'          bun-version: 1.4.1 # старый',
+	'          bun-version: 1.4.1 # old',
 	'      - uses: foundry-rs/foundry-toolchain@v1',
 	'        with:',
 	'          version: v1.10.0',
@@ -199,7 +199,7 @@ const both = () =>
 		},
 	});
 
-test('sync: в одном файле исправлены оба правила, остальные байты прежние, повторный check чист', () => {
+test('sync: both rules are fixed in one file, other bytes are unchanged, a second check is clean', () => {
 	const dir = repoDir({ [CI]: TOGETHER });
 	const applied = syncRepo(dir, both(), []).applied.map((d) => d.code);
 	expect(applied.toSorted()).toStrictEqual(['action-input-pin', 'toolchain-pin']);
@@ -209,7 +209,7 @@ test('sync: в одном файле исправлены оба правила,
 	expect(checkRepo(dir, both(), []).findings).toStrictEqual([]);
 });
 
-test('sync не трогает файл без входа, а check оставляет находку', () => {
+test('sync leaves a file without the input alone, and check keeps the finding', () => {
 	const text = steps(...FOUNDRY_STEP, '        with:', '          cache: false');
 	const dir = repoDir({ [CI]: text });
 	expect(syncRepo(dir, both(), []).applied).toStrictEqual([]);
@@ -219,7 +219,7 @@ test('sync не трогает файл без входа, а check оставл
 	]);
 });
 
-test('исключение { file } держит обе находки файла', () => {
+test('an exception { file } holds both findings of the file', () => {
 	const text = steps(
 		...FOUNDRY_STEP,
 		'        with:',
@@ -239,13 +239,13 @@ test('исключение { file } держит обе находки файл�
 	expect(readFileSync(join(dir, CI), 'utf8')).toBe(text);
 });
 
-test('канон, который правило не включает, находок правила не даёт', () => {
+test('a canon that does not enable the rule gives no findings of the rule', () => {
 	const off = testCanon({ pins: {}, settings: { ...TEST_SETTINGS, rules: {} } });
 	const dir = repoDir({ [CI]: TWO_DIVERGED });
 	expect(checkRepo(dir, off, []).findings).toStrictEqual([]);
 });
 
-test('порядок файлов — по пути, а не по порядку в снимке', () => {
+test('files are ordered by path, not by their order in the snapshot', () => {
 	const text = steps(...FOUNDRY_STEP, '        with:', '          version: v1.10.0');
 	const repo = testRepo(canon, {
 		'.github/workflows/c.yml': text,
@@ -259,7 +259,7 @@ test('порядок файлов — по пути, а не по порядку
 	]);
 });
 
-test('оба правила, один литерал под якорем: sync не падает, шаг foundry остаётся находкой отчёта', () => {
+test('both rules, one literal under an anchor: sync does not fail, the foundry step stays a report finding', () => {
 	const text = [
 		'jobs:',
 		'  a:',
@@ -284,7 +284,7 @@ test('оба правила, один литерал под якорем: sync �
 	]);
 });
 
-test('оба правила, литерал под якорем у foundry и ссылка у другого ключа: файл этим правилом не тронут', () => {
+test('both rules, an anchored literal at foundry and an alias at another key: this rule leaves the file alone', () => {
 	const text = [
 		'jobs:',
 		'  a:',
