@@ -56,7 +56,7 @@ test('every link docs/release.md, "section" names an existing heading', () => {
 		}
 	}
 	expect(broken).toEqual([]);
-	// Control: a pattern that stops seeing a quote style or a file loses one of these links and would pass vacuously.
+	// Control: a pattern that stops seeing a link or a file loses one of these links and would pass vacuously.
 	expect(checked).toEqual(
 		expect.arrayContaining([
 			'packages/engine/src/release.test.ts: Why the rollout job skips install',

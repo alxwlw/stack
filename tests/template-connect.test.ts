@@ -150,7 +150,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 		expect(r.status, r.ctx).toBe(1);
 		expect(r.stderr).toContain('engines-node: ');
 		expect(r.stderr).toContain('acme sync does not fix these');
-		expect(warning).toContain('an `engines.node` that differs from the canon');
+		expect(warning).toContain('an `engines.node` that the node of the canon does not satisfy');
 		expect(warning).toContain('fix that by hand before the last `check`');
 	});
 
