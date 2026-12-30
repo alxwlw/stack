@@ -284,4 +284,9 @@ test('block: CLAUDE.md — ссылка на AGENTS.md: ссылка остаё�
 	expect(lstatSync(join(dir, 'CLAUDE.md')).isSymbolicLink()).toBe(true);
 	expect(read(dir, 'AGENTS.md')).toBe(`${OWN}\n${BLOCK}`);
 	expect(planRepo(dir, blockCanon)).toStrictEqual([]);
+	// Старый блок виден под обоими именами: sync пишет и сквозь ссылку.
+	writeFileSync(join(dir, 'AGENTS.md'), STALE);
+	expect(syncBlock(dir).map((d) => d.target)).toStrictEqual(['AGENTS.md', 'CLAUDE.md']);
+	expect(lstatSync(join(dir, 'CLAUDE.md')).isSymbolicLink()).toBe(true);
+	expect(read(dir, 'AGENTS.md')).toBe(BLOCK);
 });
