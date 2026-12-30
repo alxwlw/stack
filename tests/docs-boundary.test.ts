@@ -27,7 +27,13 @@ const documents = (): string[] =>
 test('documents link to neither a section nor a file of the canon repository', () => {
 	const checked = documents();
 	// The guard must not go silently empty.
-	for (const file of ['README.md', 'SECURITY.md', 'docs/cli.md', 'packages/engine/README.md']) {
+	for (const file of [
+		'README.md',
+		'GLOSSARY.md',
+		'SECURITY.md',
+		'docs/cli.md',
+		'packages/engine/README.md',
+	]) {
 		expect(checked).toContain(file);
 	}
 	expect(

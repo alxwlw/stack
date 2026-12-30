@@ -36,8 +36,9 @@ pnpm changeset --minor @alxwlw/stack-engine -m 'The engine gains the `foo` rule.
 are not used: they tag each package, and `publish.yml` runs on one tag for both.
 
 Documents do not run ahead of the release: a merge to `main` rebuilds the site at once, so a text about something that
-npm does not have yet names the version it comes with, "Since X.Y.Z". The README of a package needs no such mark: its npm
-page changes only with a release.
+npm does not have yet names the version it comes with, "Since X.Y.Z". A README that only npm shows needs no such mark:
+the npm page changes only with a release. `packages/repo-rules/README.md` is also a page of the site, so it needs the
+mark.
 
 ## The release PR
 
@@ -339,8 +340,8 @@ gh api -X PUT repos/alxwlw/stack/actions/permissions/fork-pr-contributor-approva
 gh api -X PUT repos/alxwlw/stack/private-vulnerability-reporting
 gh api -X PATCH repos/alxwlw/stack -F has_wiki=false -f homepage=https://alxwlw.com/docs/stack
 gh api -X PUT repos/alxwlw/stack/topics \
-  -f 'names[]=toolchain' -f 'names[]=monorepo' -f 'names[]=config-sync' -f 'names[]=ci' \
-  -f 'names[]=github-actions' -f 'names[]=bun'
+  -f 'names[]=toolchain' -f 'names[]=config-sync' -f 'names[]=monorepo' -f 'names[]=coding-agents' \
+  -f 'names[]=drift' -f 'names[]=ci' -f 'names[]=pnpm' -f 'names[]=bun'
 ```
 
 ### When a required check hangs
