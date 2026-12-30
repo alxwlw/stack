@@ -17,7 +17,7 @@ test('creates a .stack.jsonc that reads back', () => {
 	expect(cfg.with).toEqual(['libs']);
 });
 
-// Task 13: plain JSON.stringify(…, null, '\t') always wraps a non-empty array across lines;
+// Plain JSON.stringify(…, null, '\t') always wraps a non-empty array across lines;
 // oxfmt (printWidth 100) collapses one this short onto one line. A repo's first `stack init`
 // used to fail its own just-seeded `oxfmt --check` before a single line of product code changed.
 // Mutation: reverting withLine's inline join back to a multi-line template turns this red.

@@ -16,7 +16,7 @@ const MESSAGE = `vcs.defaultBranch is not set — moon falls back to "master", a
 const REPORT = `vcs is not a map — set vcs.defaultBranch (main, the branch the canon's stack workflow runs on) by hand`;
 const LIVE = `$schema: 'https://moonrepo.dev/schemas/workspace.json'
 
-# The projects of the repository.
+# The projects of the repósitory.
 projects:
   app: 'apps/app' # the main application
 

@@ -121,7 +121,7 @@ describe('parseNpmrc', () => {
 });
 
 describe('jobNpmrc', () => {
-	test('reads the file from NPM_CONFIG_USERCONFIG; without the variable and the file, npm', () => {
+	test('reads the file from NPM_CONFIG_USERCONFIG; without the variable or without the file, npm', () => {
 		const dir = mkdtempSync(join(tmpdir(), 'job-npmrc-'));
 		try {
 			const file = join(dir, 'npmrc');

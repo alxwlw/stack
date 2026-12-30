@@ -114,7 +114,7 @@ describe('shellcheck: run through the walk', () => {
 		);
 	});
 
-	test('a tracked script that is not on disk is not passed', () => {
+	test('a tracked script that is not on disk is not handed to shellcheck', () => {
 		walk(
 			{
 				files: { 'a.sh': 'echo\n' },

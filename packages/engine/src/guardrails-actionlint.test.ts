@@ -171,7 +171,7 @@ describe('actionlintTool', () => {
 		).toStrictEqual(['.github/workflows/ci.yml']);
 	});
 
-	test('argv: the sidecar is the path to shellcheck, without it the flag is empty', () => {
+	test('argv: the companion is the path to shellcheck, without it the flag is empty', () => {
 		const set = ['.github/workflows/ci.yml'];
 		expect(actionlintTool.argv({ set, files: [], companion: '/x/sc' })).toStrictEqual([
 			'-format',

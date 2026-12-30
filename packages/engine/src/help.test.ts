@@ -45,7 +45,7 @@ const help = (name: keyof typeof COMMANDS, source = acmeSource()) =>
 // The paragraphs of command help between the Usage line and the flag block.
 const about = (lines: string[]) => lines.slice(2, lines.indexOf('Options:') - 1);
 
-test('general acme help is exact', () => {
+test('general acme help is verbatim', () => {
 	expect(generalHelp(acmeSource(), COMMANDS).join('\n')).toBe(GENERAL);
 });
 
@@ -60,7 +60,7 @@ test('a canon with the peers group: peers-baseline writes the baseline of that g
 	]);
 });
 
-test('check help is exact', () => {
+test('check help is verbatim', () => {
 	expect(help('check').join('\n')).toBe(CHECK);
 });
 

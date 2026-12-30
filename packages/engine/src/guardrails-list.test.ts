@@ -31,7 +31,7 @@ describe('GUARDRAIL_TOOLS', () => {
 		]);
 	});
 
-	test('names are unique, the sidecar is a list entry', () => {
+	test('names are unique, the companion is a list entry', () => {
 		expect(new Set(names).size).toBe(names.length);
 		const companions = GUARDRAIL_TOOLS.flatMap((t) => ('companion' in t ? [t.companion] : []));
 		expect(companions).toStrictEqual(['shellcheck']);

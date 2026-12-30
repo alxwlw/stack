@@ -111,7 +111,7 @@ describe('walkGuardrails: copy and HOME', () => {
 		);
 	});
 
-	test('a sidecar without its own files creates no copy', () => {
+	test('a companion without its own files creates no copy', () => {
 		let during: string[] | undefined;
 		walk(
 			{

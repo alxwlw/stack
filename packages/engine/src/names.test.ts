@@ -26,7 +26,7 @@ describe('names from the command', () => {
 		expect(syncWorkflow('acme')).toBe('acme-sync.yml');
 	});
 
-	test('the version of the own command branch', () => {
+	test("the version of a branch of the canon's own command", () => {
 		expect(syncBranchVersion('acme', 'acme/v1.2.3')).toBe('1.2.3');
 		expect(syncBranchVersion('acme', 'acme/v10.20.30')).toBe('10.20.30');
 	});

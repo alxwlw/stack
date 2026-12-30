@@ -114,7 +114,7 @@ describe('walkGuardrails: general', () => {
 	});
 });
 
-describe('walkGuardrails: binary lookup and sidecar', () => {
+describe('walkGuardrails: binary lookup and companion', () => {
 	const alpha = (seen: (string | undefined)[] = []): GuardrailToolModule<string> =>
 		fakeTool('alpha', {
 			companion: 'beta',
@@ -146,7 +146,7 @@ describe('walkGuardrails: binary lookup and sidecar', () => {
 		);
 	});
 
-	test('sidecar unavailable: part beta is unavailable even with its own set empty', () => {
+	test('companion unavailable: part beta is unavailable even with its own set empty', () => {
 		const seen: (string | undefined)[] = [];
 		walk(
 			{
@@ -165,7 +165,7 @@ describe('walkGuardrails: binary lookup and sidecar', () => {
 		);
 	});
 
-	test('the sidecar is needed only by its dependant: own set empty, no launch', () => {
+	test('the companion is needed only by its dependant: own set empty, no launch', () => {
 		walk(
 			{
 				files: { 'a.alpha': 'x' },
@@ -184,7 +184,7 @@ describe('walkGuardrails: binary lookup and sidecar', () => {
 		);
 	});
 
-	test('a sidecar missing from the list is an Error before the first port call', () => {
+	test('a companion missing from the list is an Error before the first port call', () => {
 		const fake = fakeGuardrailRunner({});
 		expect(() =>
 			walkGuardrails([fakeTool('alpha', { companion: 'ghost' })], {
@@ -465,7 +465,7 @@ describe('walkGuardrails: steps', () => {
 		});
 	});
 
-	test('an entry needed only as a sidecar: its part and step are skipped (no files), the step does not run', () => {
+	test('an entry needed only as a companion: its part and step are skipped (no files), the step does not run', () => {
 		walk(
 			{
 				files: { 'a.alpha': 'x' },
