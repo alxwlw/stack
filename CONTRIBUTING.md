@@ -11,9 +11,9 @@ The language of the repository, its issues and its pull requests is English.
 
 ## Set up and check
 
-You need git and [proto](https://moonrepo.dev/proto) 0.65.3 or later: the releases just before it fetch plugins from
-an address that now refuses them. Some tools of `.prototools` come from plugins that live in this repository, and proto loads them
-only once you trust the file, so read it first:
+You need git and [proto](https://moonrepo.dev/proto) 0.65.3 or later: the releases just before it fetch plugins from an
+address that now refuses them. Some tools of `.prototools` come from plugins that live in this repository, and proto
+loads them only once you trust the file, so read it first:
 
 ```bash
 proto trust .prototools
@@ -22,8 +22,8 @@ pnpm install
 ```
 
 Run these gates before a pull request. CI does more beside them: it validates the Renovate configs, runs the tests of
-the author's canon that call this repository, tries the setup and sidecar actions and builds the site when the pull request
-can change its pages.
+the author's canon that call this repository, tries the setup and sidecar actions and builds the site when the pull
+request can change its pages.
 
 ```bash
 bun test
