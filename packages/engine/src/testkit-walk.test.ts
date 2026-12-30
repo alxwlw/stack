@@ -12,7 +12,7 @@ import { cleanMade, fakeTool, keyOf, OK, parts, walk, walkReal } from './testkit
 afterAll(cleanMade);
 
 describe('walk', () => {
-	test('проба пина — с versionArgv его записи, вывод — probes по имени пина', () => {
+	test('a pin is probed with the versionArgv of its entry, the output goes into probes by pin name', () => {
 		walk(
 			{
 				files: { 'a.alpha': 'x' },
@@ -51,8 +51,8 @@ describe('walkReal', () => {
 		for (const d of dirs) rmSync(d, { recursive: true, force: true });
 	});
 
-	// Раннер `/bin/sh` в копии: печатает каталог запуска и переменные окружения прогона, оставляет файл
-	// в корне временных каталогов; шаг отдаёт базу PR, с которой его позвал обход.
+	// A `/bin/sh` runner in the copy: it prints the launch directory and the run environment variables and leaves a file
+	// in the temporary directory root; the step returns the PR base the walk called it with.
 	let printed: string[] = [];
 	const SCRIPT =
 		'printf "%s\\n" "$(pwd -P)" "$(cd "$TMPDIR" && pwd -P)" "$TMPDIR" "$MARK" "$SHELLCHECK_BIN" "$GIT_CONFIG_GLOBAL"; : > "$TMPDIR/left"; echo note >&2; exit 3';
@@ -68,10 +68,10 @@ describe('walkReal', () => {
 		},
 		follow: { label: 'base', run: ({ prBase }) => ({ skipped: JSON.stringify(prBase) }) },
 	};
-	// Proto-запись без своих файлов: её путь в окружении есть, поиска и запуска нет.
+	// A proto entry without files of its own: its path is in the environment, it is neither looked for nor run.
 	const idle: GuardrailToolModule<string> = { ...shellcheckTool, files: () => [] };
 
-	test('окружение — testEnv, TMPDIR приватного корня, <NAME>_BIN пина корня и o.env поверх; leftovers — корень', () => {
+	test('the environment is testEnv, TMPDIR of the private root, <NAME>_BIN of the root pin and o.env on top; leftovers is the root', () => {
 		const { dir, remote } = gitRepo({ 'a.probe': 'x\n' });
 		dirs.push(dir, remote);
 		const { out, leftovers, runs } = walkReal([shTool, idle], dir, { env: { MARK: 'mark-1' } });
@@ -102,7 +102,7 @@ describe('walkReal', () => {
 		});
 	}, 30_000);
 
-	test('o.prototools заменяет пины корня', () => {
+	test('o.prototools replaces the root pins', () => {
 		const { dir, remote } = gitRepo({ 'c.sh': '#!/bin/sh\necho c\n' });
 		dirs.push(dir, remote);
 		const { out, runs } = walkReal([shellcheckTool], dir, { prototools: 'hadolint = "9.9.9"\n' });
@@ -112,7 +112,7 @@ describe('walkReal', () => {
 		expect(runs.map((r) => r.cmd)).toStrictEqual(['git']);
 	}, 30_000);
 
-	test('o.prBase доходит до шага', () => {
+	test('o.prBase reaches the step', () => {
 		const { dir, remote } = gitRepo({ 'b.probe': 'y\n' });
 		dirs.push(dir, remote);
 		const { out } = walkReal([shTool], dir, { prBase: { base: 'origin/dev' } });

@@ -20,7 +20,7 @@ import {
 	withTmpRoot,
 } from './testkit.ts';
 
-test('fakeGuardrailRunner: строка-функция получает cwd и env, журнал держит cwd и env, чужой вызов бросает', () => {
+test('fakeGuardrailRunner: a string function gets cwd and env, the log keeps cwd and env, an unknown call throws', () => {
 	const seen: unknown[] = [];
 	const fake = fakeGuardrailRunner({
 		x: (cwd, env) => {
@@ -37,7 +37,7 @@ test('fakeGuardrailRunner: строка-функция получает cwd и e
 	expect(fake.calls).toHaveLength(3);
 });
 
-test('withTmpRoot удаляет каталог и после возврата, и после исключения', () => {
+test('withTmpRoot removes the directory both after a return and after an exception', () => {
 	let d = '';
 	withTmpRoot((x) => {
 		d = x;
@@ -56,7 +56,7 @@ test('withTmpRoot удаляет каталог и после возврата, 
 	expect(existsSync(e)).toBe(false);
 });
 
-test('testEnv: ключи GITHUB_* окружения процесса отброшены, явные над-значения остаются', () => {
+test('testEnv: the GITHUB_* keys of the process environment are dropped, explicit overrides stay', () => {
 	const prior = process.env.GITHUB_ACTIONS;
 	process.env.GITHUB_ACTIONS = 'true';
 	try {
@@ -68,7 +68,7 @@ test('testEnv: ключи GITHUB_* окружения процесса отбр�
 	}
 });
 
-test('toolJson: stdout не JSON — ошибка с текстом разбора, контекстом запуска и причиной', () => {
+test('toolJson: stdout that is not JSON is an error with the parse text, the run context and the cause', () => {
 	const run = { status: 1, stdout: 'nope', stderr: '', ctx: 'run-context' };
 	let thrown: unknown;
 	try {
@@ -81,18 +81,18 @@ test('toolJson: stdout не JSON — ошибка с текстом разбор
 	expect(error.cause).toBeInstanceOf(SyntaxError);
 });
 
-test('runTool: бинарь, который не запустился, — ошибка с его путём и причиной', () => {
+test('runTool: a binary that did not start is an error with its path and the reason', () => {
 	const bin = join(tmpdir(), 'stack-no-such-bin');
 	expect(() => runTool(bin, [], tmpdir())).toThrow(`${bin}: did not start: `);
 });
 
-test('fakeRepoRulesReader: вызов сверх заданных ответов бросает', () => {
+test('fakeRepoRulesReader: a call beyond the given answers throws', () => {
 	const fake = fakeRepoRulesReader({ code: 0, out: 'one', err: '' });
 	expect(fake.read(['a'], {}).out).toBe('one');
 	expect(() => fake.read(['b'], {})).toThrow('one call too many of the repo-rules port');
 });
 
-test('fakeCommandPorts: запуск инструмента Guardrails без подставного порта бросает', () => {
+test('fakeCommandPorts: a Guardrails tool run without a fake port throws', () => {
 	const runner = fakeCommandPorts().ports.guardrails('/r');
 	expect(() => runner('tool', ['-x'], undefined, {})).toThrow(
 		'a Guardrails tool was run without a fake port: tool -x',
@@ -100,10 +100,10 @@ test('fakeCommandPorts: запуск инструмента Guardrails без п
 });
 
 describe('repoRoot', () => {
-	// Каталог testkit, каким его ставит pnpm: по нему самому о репозитории сказать нечего.
+	// The testkit directory as pnpm installs it: by itself it says nothing about the repository.
 	const installed = '/nowhere/node_modules/.pnpm/e/node_modules/@scope/engine/src';
 
-	// Два workspace, один в другом: ближайший вверх от cwd — не любой из них.
+	// Two workspaces, one inside another: the nearest one up from cwd is not just any of them.
 	function workspace(): string {
 		const root = mkdtempSync(join(tmpdir(), 'stack-workspace-'));
 		for (const at of ['.', 'packages/nested']) put(root, join(at, 'pnpm-workspace.yaml'), '');
@@ -113,28 +113,28 @@ describe('repoRoot', () => {
 	}
 
 	test.each(['/a/b/packages/engine/src', '/a/my_node_modules/packages/engine/src'])(
-		'без каталога node_modules в пути — три уровня вверх, cwd не смотрится: %s',
+		'without a node_modules directory in the path it goes three levels up and ignores cwd: %s',
 		(dir) => {
 			expect(repoRoot(dir, workspace())).toBe(join(dir, '..', '..', '..'));
 		},
 	);
 
 	test.each(['.', 'packages/x', 'packages/x/src'])(
-		'из node_modules — ближайший вверх от cwd каталог с pnpm-workspace.yaml: %s',
+		'from node_modules it takes the nearest directory up from cwd with a pnpm-workspace.yaml: %s',
 		(cwd) => {
 			const root = workspace();
 			expect(repoRoot(installed, join(root, cwd))).toBe(root);
 		},
 	);
 
-	test('из node_modules вложенный workspace ближе внешнего', () => {
+	test('from node_modules a nested workspace is closer than the outer one', () => {
 		const root = workspace();
 		expect(repoRoot(installed, join(root, 'packages/nested/src'))).toBe(
 			join(root, 'packages/nested'),
 		);
 	});
 
-	test('из node_modules без pnpm-workspace.yaml выше cwd — ошибка, называющая cwd', () => {
+	test('from node_modules without a pnpm-workspace.yaml above cwd it is an error naming cwd', () => {
 		const cwd = mkdtempSync(join(tmpdir(), 'stack-no-workspace-'));
 		expect(() => repoRoot(installed, cwd)).toThrow(
 			new Error(`testkit: no pnpm-workspace.yaml above ${cwd}`),
@@ -142,7 +142,7 @@ describe('repoRoot', () => {
 	});
 });
 
-test('ROOT из каталога пакета тот же, что из корня', () => {
+test('ROOT from the package directory is the same as from the root', () => {
 	const probe = join(mkdtempSync(join(tmpdir(), 'stack-root-')), 'probe.test.ts');
 	writeFileSync(
 		probe,
@@ -159,7 +159,7 @@ test('probe', () => console.log('ROOT=' + ROOT));
 	}
 }, 20_000);
 
-test('testRepo согласен с каноном всех трёх видов файла: check молчит', () => {
+test('testRepo agrees with the canon on all three kinds of file: check is silent', () => {
 	const canon = testCanon({
 		files: [
 			{ dest: 'verbatim.txt', content: 'v\n' },

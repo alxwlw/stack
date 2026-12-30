@@ -6,7 +6,7 @@ import { checkSeedExtends, seedCheck } from './seed-extends.ts';
 import { repoDir, testCanon, testRepo } from './testkit.ts';
 import { ACME_SEEDS, acmeSource, TEST_SEEDS } from './testkit-sources.ts';
 
-test('читатели засевов берут команду параметром: «не разобран» называет её', () => {
+test('seed readers take the command as a parameter: "does not parse" names it', () => {
 	expect(seedCheck(TEST_SEEDS['.oxlintrc.json']!)('{ "extends": [', 'acme')).toBe(
 		'does not parse as JSON with comments (CloseBracketExpected at offset 14) — acme cannot tell whether it extends the canon',
 	);
@@ -15,7 +15,7 @@ test('читатели засевов берут команду параметр
 	);
 });
 
-test('образец JSON-засева: точка пакета экранирована, имя — целый сегмент', () => {
+test('the JSON seed pattern: the dot of the package is escaped, the name is a whole segment', () => {
 	const run = seedCheck({ kind: 'json-extends', package: '@a.b/x', message: 'm' });
 	expect(run('{ "extends": ["@aXb/x/node.json"] }', 'stack')).toBe('m');
 	expect(run('{ "extends": ["@a.b/x/node.json"] }', 'stack')).toBeUndefined();
@@ -29,24 +29,24 @@ const UNPARSED =
 const BOM_CRLF = "\uFEFFimport { node } from '@a.b/x';\r\nexport default { extends: [node] };\r\n";
 
 test.each<[name: string, text: string, expected: string | undefined | RegExp]>([
-	['импорт', "import { node } from '@a.b/x';\nexport default { extends: [node] };", undefined],
-	['реэкспорт', "export { node as default } from '@a.b/x';", undefined],
-	['BOM и CRLF', BOM_CRLF, undefined],
+	['import', "import { node } from '@a.b/x';\nexport default { extends: [node] };", undefined],
+	['re-export', "export { node as default } from '@a.b/x';", undefined],
+	['BOM and CRLF', BOM_CRLF, undefined],
 	['import type', "import type { X } from '@a.b/x';\nexport default {};", 'm'],
 	['import { type X }', "import { type X } from '@a.b/x';\nexport default {};", 'm'],
-	['комментарий', "// import '@a.b/x'\nexport default {};", 'm'],
-	['подпуть', "import p from '@a.b/x/plugin';\nexport default p;", 'm'],
-	['имя-продолжение', "import { node } from '@a.b/xy';\nexport default node;", 'm'],
-	['динамический импорт', "const x = await import('@a.b/x');\nexport default x.node;", 'm'],
-	['пустой файл', '', 'm'],
-	['не разбирается', 'export default { extends: [ };', UNPARSED],
+	['comment', "// import '@a.b/x'\nexport default {};", 'm'],
+	['subpath', "import p from '@a.b/x/plugin';\nexport default p;", 'm'],
+	['longer name', "import { node } from '@a.b/xy';\nexport default node;", 'm'],
+	['dynamic import', "const x = await import('@a.b/x');\nexport default x.node;", 'm'],
+	['empty file', '', 'm'],
+	['does not parse', 'export default { extends: [ };', UNPARSED],
 	[
-		'причина — первая строка ошибки',
+		'the reason is the first line of the error',
 		'export default { extends: [ };',
 		'does not parse as TypeScript (Unexpected }) — acme cannot tell whether it extends the canon',
 	],
 	[
-		'несколько ошибок — причина первой',
+		'several errors, the reason of the first one',
 		'const = ;\nconst = ;\n',
 		'does not parse as TypeScript (Expected identifier but found "=") — acme cannot tell whether it extends the canon',
 	],
@@ -56,8 +56,8 @@ test.each<[name: string, text: string, expected: string | undefined | RegExp]>([
 	else expect(got).toBe(expected);
 });
 
-test('checkRepo: засевы идут из настроек канона, а не зашиты — чужой пакет пресета', () => {
-	// .oxlintrc.json с засевом — запись ACME_FILES: своей добавки не нужно.
+test('checkRepo: seeds come from the canon settings, not from the code (the preset of another package)', () => {
+	// An .oxlintrc.json with a seed is an ACME_FILES entry: no addition of our own is needed.
 	const acme = canonFor(acmeSource(), { profile: 'web', with: [], exceptions: [] });
 	expect(acme.settings.rules['canon-not-extended']?.seeds).toBe(ACME_SEEDS);
 	const run = (extendsValue: string) => {
@@ -71,7 +71,7 @@ test('checkRepo: засевы идут из настроек канона, а н
 });
 
 test.each(['constructor', 'toString', '__proto__'])(
-	'checkSeedExtends: файл канона с именем прототипа %s не читается как засев',
+	'checkSeedExtends: a canon file named after the prototype member %s is not read as a seed',
 	(dest) => {
 		const c = testCanon({
 			files: [{ dest, content: 'x', strategy: 'create-if-absent' }],

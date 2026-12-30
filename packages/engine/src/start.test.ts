@@ -1,5 +1,5 @@
-// Вход команды под node (start.mjs): пробный вход во временном каталоге под bun отвечает тем, что велит
-// PROBE_MODE, а под node зовёт start. Процессы ждём только по событию: строке stdout или выходу.
+// The command entry under node (start.mjs): a probe entry in a temporary directory does under bun what
+// PROBE_MODE says, and under node calls start. Processes are awaited only on events: a stdout line or an exit.
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
@@ -21,11 +21,11 @@ import { fakeBin, ROOT, testEnv } from './testkit.ts';
 import { ACME_ENTRY, runAcme } from './testkit-acme.ts';
 
 const TIMEOUT = 20_000;
-// Настоящий бинарник node: обёртка менеджера версий приняла бы сигнал теста на себя.
+// The real node binary: a version manager wrapper would take the test's signal on itself.
 const NODE = spawnSync('node', ['-p', 'process.execPath'], { encoding: 'utf8' }).stdout.trim();
 const START = join(ROOT, 'packages', 'engine', 'src', 'start.mjs');
 
-// Таймер на 30 с — только страховка от осиротевшего ребёнка, тест его не ждёт.
+// The 30 s timer only guards against an orphaned child, the test does not wait for it.
 const PROBE = `#!/usr/bin/env node
 import { start } from '${START}';
 
@@ -60,7 +60,7 @@ function run(args: string[], env: Record<string, string> = {}) {
 	return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
-// PATH из одного каталога: в нём ссылка на node и то, что тест положит сам.
+// A PATH of one directory: it holds a link to node and whatever the test puts there itself.
 function bareDir(): string {
 	const dir = mkdtempSync(join(tmpdir(), 'stack-path-'));
 	symlinkSync(NODE, join(dir, 'node'));
@@ -68,7 +68,7 @@ function bareDir(): string {
 }
 
 test(
-	'аргументы доходят до команды как есть: пробел, пустой, с флагом',
+	'arguments reach the command as is: a space, an empty one, a flag',
 	() => {
 		const r = run(['a b', '', '--x=1']);
 		expect(r.out).toBe('["a b","","--x=1"]\n');
@@ -78,7 +78,7 @@ test(
 );
 
 test.each([0, 1, 2])(
-	'код выхода команды %d — код выхода входа',
+	'the command exit code %d is the exit code of the entry',
 	(code) => {
 		expect(run([], { PROBE_CODE: String(code) }).code).toBe(code);
 	},
@@ -86,7 +86,7 @@ test.each([0, 1, 2])(
 );
 
 test(
-	'вывод 200000 байт доходит в канал целиком',
+	'200000 bytes of output reach the pipe whole',
 	() => {
 		const r = spawnSync('sh', ['-c', '"$0" "$1" | wc -c', NODE, ENTRY], {
 			env: testEnv({ PROBE_MODE: 'flood' }),
@@ -98,7 +98,7 @@ test(
 );
 
 test(
-	'bun нет на PATH: одна строка в stderr и код 2',
+	'bun is not on PATH: one line in stderr and exit code 2',
 	() => {
 		const r = run([], { PATH: bareDir() });
 		expect(r.out).toBe('');
@@ -111,7 +111,7 @@ test(
 );
 
 test(
-	'bun на PATH не запускается: строка с кодом ошибки и код 2',
+	'bun on PATH does not start: a line with the error code and exit code 2',
 	() => {
 		const dir = bareDir();
 		writeFileSync(join(dir, 'bun'), '#!/bin/sh\n');
@@ -125,7 +125,7 @@ test(
 );
 
 test(
-	'обёртка bun без нужной версии: видны её текст и её код',
+	'a bun wrapper without the needed version: its text and its code are visible',
 	() => {
 		const r = run([], fakeBin({ bun: 'echo "not installed" >&2\nexit 7' }).env);
 		expect(r.err).toBe('not installed\n');
@@ -134,16 +134,16 @@ test(
 	TIMEOUT,
 );
 
-// SIGPIPE node игнорирует: свой сигнал вход переживает, и код остаётся тот, что он задал заранее.
+// node ignores SIGPIPE: the entry survives its own signal, and the code stays the one it set beforehand.
 test(
-	'ребёнок убит сигналом, который вход не убивает: код 128 + номер сигнала',
+	'the child is killed by a signal that does not kill the entry: code 128 + signal number',
 	() => {
 		expect(run([], fakeBin({ bun: 'kill -PIPE $$' }).env).code).toBe(141);
 	},
 	TIMEOUT,
 );
 
-// Раскладка инструментов proto: <home>/tools/node/<версия>/bin и общий globals/bin рядом с версиями.
+// The proto tool layout: <home>/tools/node/<version>/bin and a shared globals/bin next to the versions.
 const TOOL = 'node';
 const PROTO_HOME = realpathSync(mkdtempSync(join(tmpdir(), 'stack-proto-')));
 const BIN = join(PROTO_HOME, 'tools', TOOL, '20.0.0', 'bin');
@@ -164,14 +164,18 @@ const restored = (PATH: string) => ({ PROTO_SHIM_NAME: TOOL, PATH, KEEP: '1' });
 
 test.each([
 	[
-		'каталог node и globals шима сняты, дальше стоявший остаётся',
+		'the node and globals directories of the shim are dropped, one standing further stays',
 		[BIN, GLOBALS, '/x', BIN],
 		['/x', BIN],
 	],
-	['globals не следом за node — свой, остаётся', [BIN, '/x', GLOBALS], ['/x', GLOBALS]],
-	['перед шимом встали другие каталоги', ['/x', BIN, GLOBALS, '/y'], ['/x', '/y']],
 	[
-		'PATH называет каталог через символическую ссылку',
+		'globals not right after node belongs to the user and stays',
+		[BIN, '/x', GLOBALS],
+		['/x', GLOBALS],
+	],
+	['other directories got in front of the shim', ['/x', BIN, GLOBALS, '/y'], ['/x', '/y']],
+	[
+		'PATH names the directory through a symbolic link',
 		[
 			join(PROTO_LINK, 'tools', TOOL, '20.0.0', 'bin'),
 			join(PROTO_LINK, 'tools', TOOL, 'globals', 'bin'),
@@ -179,27 +183,30 @@ test.each([
 		],
 		['/x'],
 	],
-])('окружение шима node: %s', (_name, before, after) => {
+])('the environment of the node shim: %s', (_name, before, after) => {
 	const env = shimmed(paths(...before));
 	expect(bunEnv(env, join(BIN, TOOL))).toStrictEqual(restored(paths(...after)));
 	expect(env).toStrictEqual(shimmed(paths(...before)));
 });
 
-test('окружение шима node без PATH: переменная снята, PATH не появляется', () => {
+test('the node shim environment without PATH: the variable is dropped, PATH does not appear', () => {
 	const env = { PROTO_SHIM_NAME: TOOL, PROTO_NODE_VERSION: '20.0.0' };
 	expect(bunEnv(env, join(BIN, TOOL))).toStrictEqual({ PROTO_SHIM_NAME: TOOL });
 });
 
-test('окружение шима node, а запущен не он: переменная снята, PATH прежний', () => {
+test('the node shim environment while another node runs: the variable is dropped, PATH is unchanged', () => {
 	const path = paths(BIN, GLOBALS, '/x');
 	expect(bunEnv(shimmed(path, '24.0.0'), join(BIN, TOOL))).toStrictEqual(restored(path));
 });
 
 test.each<[string, Record<string, string>]>([
-	['шима нет', { PROTO_NODE_VERSION: '20.0.0', PATH: BIN }],
-	['шим другого инструмента', { PROTO_SHIM_NAME: 'pnpm', PROTO_NODE_VERSION: '20.0.0', PATH: BIN }],
-	['шим node без своей версии', { PROTO_SHIM_NAME: TOOL, PATH: BIN }],
-])('%s: окружение то же самое', (_name, env) => {
+	['no shim', { PROTO_NODE_VERSION: '20.0.0', PATH: BIN }],
+	[
+		'the shim of another tool',
+		{ PROTO_SHIM_NAME: 'pnpm', PROTO_NODE_VERSION: '20.0.0', PATH: BIN },
+	],
+	['the node shim without its version', { PROTO_SHIM_NAME: TOOL, PATH: BIN }],
+])('%s: the environment is the same', (_name, env) => {
 	const before = { ...env };
 	const after = bunEnv(env, join(BIN, TOOL));
 	expect(after).toBe(env);
@@ -207,12 +214,12 @@ test.each<[string, Record<string, string>]>([
 });
 
 test(
-	'bun получает окружение без того, что добавил шим node',
+	'bun gets the environment without what the node shim added',
 	() => {
 		const bun = fakeBin({ bun: 'echo "${PROTO_NODE_VERSION-unset}"\necho "$PATH"' });
 		const r = run([], {
 			PROTO_SHIM_NAME: TOOL,
-			// Каталог версии настоящего node — тот, что над его bin.
+			// The version directory of the real node is the one above its bin.
 			PROTO_NODE_VERSION: basename(dirname(dirname(NODE))),
 			PATH: paths(dirname(NODE), bun.env.PATH),
 		});
@@ -231,7 +238,7 @@ const alive = (pid: number): boolean => {
 	}
 };
 
-// Шлёт сигнал входу, когда ребёнок сказал, что готов; отвечает тем, чем кончился вход и жив ли ребёнок.
+// Sends a signal to the entry once the child says it is ready; answers with how the entry ended and whether the child is alive.
 async function signalled(mode: 'catch' | 'hold', signal: NodeJS.Signals) {
 	const parent = spawn(NODE, [ENTRY], {
 		env: testEnv({ PROBE_MODE: mode }),
@@ -254,7 +261,7 @@ async function signalled(mode: 'catch' | 'hold', signal: NodeJS.Signals) {
 }
 
 test.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
-	'%s входу доходит до ребёнка: ребёнок выходит с 7 — вход тоже',
+	'%s sent to the entry reaches the child: the child exits with 7, and so does the entry',
 	async (signal) => {
 		expect(await signalled('catch', signal)).toStrictEqual({
 			code: 7,
@@ -267,7 +274,7 @@ test.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
 );
 
 test.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
-	'%s убивает ребёнка — вход убит тем же сигналом, ребёнка не осталось',
+	'%s kills the child: the entry is killed by the same signal, no child is left',
 	async (signal) => {
 		expect(await signalled('hold', signal)).toStrictEqual({
 			code: null,
@@ -280,7 +287,7 @@ test.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
 );
 
 test(
-	'вход через ссылку из другого каталога, как из node_modules/.bin, находит свой канон',
+	'an entry reached through a link from another directory, as from node_modules/.bin, finds its canon',
 	() => {
 		const repo = mkdtempSync(join(tmpdir(), 'stack-link-repo-'));
 		const link = join(mkdtempSync(join(tmpdir(), 'stack-link-')), 'acme');

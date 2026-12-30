@@ -54,7 +54,7 @@ const DOCKERFILE_SYNCED = DOCKERFILE.replace('node:26.11.1-alpine', 'node:26.13.
 	'RUN npm install -g pnpm@12.21.0',
 );
 
-test('dockerfile: копии в порядке строк; комментарий и чужой образ копиями не являются', () => {
+test('dockerfile: copies in line order; a comment and a foreign image are not copies', () => {
 	expect(
 		pinCopies('dockerfile', DOCKERFILE).map(({ tool, version, line }) => ({ tool, version, line })),
 	).toStrictEqual([
@@ -64,7 +64,7 @@ test('dockerfile: копии в порядке строк; комментари�
 	]);
 });
 
-test('dockerfile: две разошедшиеся копии переписаны одной правкой, совпавшая по префиксу не тронута', () => {
+test('dockerfile: two diverged copies are rewritten in one edit, one that matches by prefix is untouched', () => {
 	expect(rewritePinCopies('dockerfile', DOCKERFILE, PINS)).toStrictEqual({
 		text: DOCKERFILE_SYNCED,
 		changes: [
@@ -74,19 +74,19 @@ test('dockerfile: две разошедшиеся копии переписан�
 	});
 });
 
-test('переписанный текст чист: повторный проход ничего не меняет', () => {
+test('the rewritten text is clean: a second pass changes nothing', () => {
 	expect(rewritePinCopies('dockerfile', DOCKERFILE_SYNCED, PINS)).toStrictEqual({
 		text: DOCKERFILE_SYNCED,
 		changes: [],
 	});
 });
 
-test('dockerfile: CRLF сохраняется', () => {
+test('dockerfile: CRLF is kept', () => {
 	const crlf = (s: string) => s.replaceAll('\n', '\r\n');
 	expect(rewritePinCopies('dockerfile', crlf(DOCKERFILE), PINS).text).toBe(crlf(DOCKERFILE_SYNCED));
 });
 
-// Строка Dockerfile → она же после правки при PINS.
+// A Dockerfile line and the same line after the edit with PINS.
 test.each([
 	['FROM node:24-slim', 'FROM node:26-slim'],
 	['FROM node:26.11-slim', 'FROM node:26.13-slim'],
@@ -109,17 +109,17 @@ test.each([
 	['RUN npm i -g pnpm@11.15.0+sha512.abc123 && pnpm -v', 'RUN npm i -g pnpm@12.21.0 && pnpm -v'],
 ])('dockerfile: %s → %s', (line, want) => {
 	expect(rewritePinCopies('dockerfile', `${line}\n`, PINS).text).toBe(`${want}\n`);
-	// Последняя строка без перевода строки.
+	// The last line without a newline.
 	expect(rewritePinCopies('dockerfile', line, PINS).text).toBe(want);
 });
 
-// Не копии: ни находки, ни правки.
+// Not copies: no finding and no edit.
 test.each([
 	'FROM node:26.13.1-alpine',
 	'FROM node:26-slim',
 	'FROM oven/bun:1.4-alpine',
 	'RUN npm i -g pnpm@12.21.0+sha512.abc123',
-])('dockerfile: совпавшая копия не меняется — %s', (line) => {
+])('dockerfile: a matching copy does not change: %s', (line) => {
 	expect(rewritePinCopies('dockerfile', `${line}\n`, PINS)).toStrictEqual({
 		text: `${line}\n`,
 		changes: [],
@@ -154,7 +154,7 @@ test.each([
 	'RUN npm i -g @pnpm/exe@11.0.0',
 	'RUN npm i -g my-pnpm@11.0.0',
 	'  # pnpm@11.15.0 matches package.json',
-])('dockerfile: не копия — %s', (line) => {
+])('dockerfile: not a copy: %s', (line) => {
 	expect(pinCopies('dockerfile', `${line}\n`)).toStrictEqual([]);
 	expect(rewritePinCopies('dockerfile', `${line}\n`, PINS)).toStrictEqual({
 		text: `${line}\n`,
@@ -162,7 +162,7 @@ test.each([
 	});
 });
 
-test('инструмент без пина или с пином не из трёх чисел не сверяется', () => {
+test('a tool without a pin or with a pin that is not three numbers is not compared', () => {
 	expect(rewritePinCopies('dockerfile', DOCKERFILE, {}).changes).toStrictEqual([]);
 	expect(
 		rewritePinCopies('dockerfile', DOCKERFILE, { node: '26', pnpm: 'latest' }).changes,
@@ -210,7 +210,7 @@ const WORKFLOW_SYNCED = WORKFLOW.replace("'0.60.2'", "'0.64.0'")
 	.replace('"1.4.2"', '"1.4.4"')
 	.replace("node-version: '24'", "node-version: '26'");
 
-test('workflow: копии — только входы под with; матрица, выражение, env и текст run не тронуты', () => {
+test('workflow: copies are only inputs under with; matrix, expression, env and run text are untouched', () => {
 	expect(rewritePinCopies('workflow', WORKFLOW, PINS)).toStrictEqual({
 		text: WORKFLOW_SYNCED,
 		changes: [
@@ -223,7 +223,7 @@ test('workflow: копии — только входы под with; матриц
 	expect(rewritePinCopies('workflow', WORKFLOW_SYNCED, PINS).changes).toStrictEqual([]);
 });
 
-test('workflow: CRLF, кавычки и комментарий в строке сохраняются', () => {
+test('workflow: CRLF, quotes and a comment on the line are kept', () => {
 	const crlf = (s: string) => s.replaceAll('\n', '\r\n');
 	expect(rewritePinCopies('workflow', crlf(WORKFLOW), PINS).text).toBe(crlf(WORKFLOW_SYNCED));
 });
@@ -231,7 +231,7 @@ test('workflow: CRLF, кавычки и комментарий в строке �
 const step = (input: string) =>
 	`runs:\n  using: composite\n  steps:\n    - uses: actions/setup-node@v4\n      with:\n        ${input}\n`;
 
-test('workflow: значение без кавычек, которое YAML прочитал бы другим числом, получает кавычки', () => {
+test('workflow: an unquoted value that YAML would read as another number gets quotes', () => {
 	const sync = (input: string, pins: Record<string, string>) =>
 		rewritePinCopies('workflow', step(input), pins).text;
 	expect(sync('node-version: 26.9', { node: '26.10.2' })).toBe(step("node-version: '26.10'"));
@@ -254,7 +254,7 @@ test.each([
 	'# node-version: 24',
 	'constructor: 24',
 	'toString: 24',
-])('workflow: не копия — %s', (input) => {
+])('workflow: not a copy: %s', (input) => {
 	expect(pinCopies('workflow', step(input))).toStrictEqual([]);
 	expect(rewritePinCopies('workflow', step(input), PINS)).toStrictEqual({
 		text: step(input),
@@ -263,28 +263,28 @@ test.each([
 });
 
 test.each([
-	['несколько документов', 'with:\n  node-version: 24\n---\nwith:\n  node-version: 24\n'],
-	['ошибка разбора', 'jobs: [1, 2\nwith:\n  node-version: 24\n'],
-	['пустой файл', ''],
-])('workflow: %s — копий нет, текст не меняется', (_name, text) => {
+	['several documents', 'with:\n  node-version: 24\n---\nwith:\n  node-version: 24\n'],
+	['a parse error', 'jobs: [1, 2\nwith:\n  node-version: 24\n'],
+	['an empty file', ''],
+])('workflow: %s: there are no copies, the text does not change', (_name, text) => {
 	expect(pinCopies('workflow', text)).toStrictEqual([]);
 	expect(rewritePinCopies('workflow', text, PINS)).toStrictEqual({ text, changes: [] });
 });
 
-test('замена копии, меняющей длину, не сдвигает следующие: dockerfile', () => {
+test('replacing a copy with one of another length does not shift the next ones: dockerfile', () => {
 	expect(
 		rewritePinCopies('dockerfile', 'FROM node:9-alpine\nRUN npm i -g pnpm@1.0.0\n', PINS).text,
 	).toBe('FROM node:26-alpine\nRUN npm i -g pnpm@12.21.0\n');
 });
 
-test('замена копии, меняющей длину, не сдвигает следующие: workflow', () => {
+test('replacing a copy with one of another length does not shift the next ones: workflow', () => {
 	const wf = (a: string, b: string) =>
 		`jobs:\n  t:\n    steps:\n      - uses: a/b@v1\n        with:\n          node-version: ${a}\n          bun-version: ${b}\n`;
 	expect(rewritePinCopies('workflow', wf('9', '1'), PINS).text).toBe(wf('26', '1'));
 	expect(rewritePinCopies('workflow', wf('9', '1.0.0'), PINS).text).toBe(wf('26', '1.4.4'));
 });
 
-test('workflow: скаляр с YAML-escape — не копия, текст не меняется', () => {
+test('workflow: a scalar with a YAML escape is not a copy, the text does not change', () => {
 	const text = step('node-version: "\\x32\\x34"');
 	expect(pinCopies('workflow', text)).toStrictEqual([]);
 	expect(rewritePinCopies('workflow', text, PINS)).toStrictEqual({ text, changes: [] });

@@ -29,11 +29,11 @@ jobs:
 const ALL =
 	'missing timeout-minutes (build); permissions (top level, or in build); concurrency (top level, or in build)';
 
-test('полный workflow — чисто', () => {
+test('a full workflow is clean', () => {
 	expect(h(ok)).toStrictEqual([]);
 });
 
-test('джобы без timeout-minutes — в порядке файла', () => {
+test('jobs without timeout-minutes are listed in file order', () => {
 	const text = `on: push
 permissions: { contents: read }
 concurrency: ci
@@ -50,24 +50,24 @@ jobs:
 
 test.each([
 	['uses', '    uses: ./.github/workflows/check.yml\n'],
-	['uses и runs-on', '    runs-on: x\n    uses: ./.github/workflows/check.yml\n'],
-])('джоб с uses: — timeout не нужен (%s)', (_name, body) => {
+	['uses and runs-on', '    runs-on: x\n    uses: ./.github/workflows/check.yml\n'],
+])('a job with uses: needs no timeout (%s)', (_name, body) => {
 	const text = `on: push\npermissions: { contents: read }\nconcurrency: ci\njobs:\n  call:\n${body}`;
 	expect(h(text)).toStrictEqual([]);
 });
 
-test('джоб с uses: проверяется на permissions и concurrency', () => {
+test('a job with uses: is checked for permissions and concurrency', () => {
 	const text = `on: push\njobs:\n  call:\n    uses: ./.github/workflows/check.yml\n`;
 	expect(h(text)).toStrictEqual(
 		msg('missing permissions (top level, or in call); concurrency (top level, or in call)'),
 	);
 });
 
-test('всё отсутствует', () => {
+test('everything is missing', () => {
 	expect(h(bare)).toStrictEqual(msg(ALL));
 });
 
-test.each(['permissions', 'concurrency'])('%s в одном джобе из двух', (key) => {
+test.each(['permissions', 'concurrency'])('%s in one job of two', (key) => {
 	const job = (id: string, own: boolean) =>
 		`  ${id}:\n    runs-on: x\n    timeout-minutes: 5\n${own ? `    ${key}: ${key === 'permissions' ? '{}' : 'g'}\n` : ''}    steps: []\n`;
 	const top = key === 'permissions' ? 'concurrency: c\n' : 'permissions: {}\n';
@@ -81,7 +81,7 @@ test.each([
 	['on: workflow_call'],
 	['on: [workflow_call]'],
 	['on:\n  workflow_call:\n    inputs: {}'],
-])('только workflow_call — concurrency не нужен (%s)', (on) => {
+])('only workflow_call needs no concurrency (%s)', (on) => {
 	const text = `${on}\npermissions: { contents: read }\njobs:\n  build:\n    runs-on: x\n    timeout-minutes: 5\n    steps: []\n`;
 	expect(h(text)).toStrictEqual([]);
 });
@@ -91,7 +91,7 @@ test.each([
 	['on: { workflow_call: {}, push: {} }'],
 	['name: x'],
 	['on: []'],
-])('workflow_call и ещё триггер или нет on — concurrency нужен (%s)', (on) => {
+])('workflow_call with another trigger, or no on, needs concurrency (%s)', (on) => {
 	const text = `${on}\npermissions: { contents: read }\njobs:\n  build:\n    runs-on: x\n    timeout-minutes: 5\n    steps: []\n`;
 	expect(h(text)).toStrictEqual(msg('missing concurrency (top level, or in build)'));
 });
@@ -100,7 +100,7 @@ test.each([
 	['permissions', 'permissions: {}'],
 	['permissions', 'permissions: read-all'],
 	['concurrency', 'concurrency: ci-${{ github.ref }}'],
-])('значения не оцениваются (%s: %s)', (key, line) => {
+])('values are not judged (%s: %s)', (key, line) => {
 	const text = ok
 		.split('\n')
 		.map((l) => (l.startsWith(`${key}:`) ? line : l))
@@ -108,12 +108,12 @@ test.each([
 	expect(h(text)).toStrictEqual([]);
 });
 
-test('timeout-minutes выражением — значение есть', () => {
+test('timeout-minutes as an expression is a value', () => {
 	const text = ok.replace('timeout-minutes: 10', 'timeout-minutes: ${{ fromJSON(vars.T) }}');
 	expect(h(text)).toStrictEqual([]);
 });
 
-test('пустое значение — ключа нет', () => {
+test('an empty value is no key', () => {
 	const text = `on: push
 permissions:
 concurrency:
@@ -126,7 +126,7 @@ jobs:
 	expect(h(text)).toStrictEqual(msg(ALL));
 });
 
-test('алиас целого джоба несёт ключи', () => {
+test('an alias of a whole job carries its keys', () => {
 	const text = `on: push
 permissions: {}
 concurrency: c
@@ -140,7 +140,7 @@ jobs:
 	expect(h(text)).toStrictEqual([]);
 });
 
-test('<<: не сливает — ключ якоря не унаследован', () => {
+test('<<: does not merge, the anchor key is not inherited', () => {
 	const text = `on: push
 permissions: {}
 concurrency: c
@@ -166,9 +166,9 @@ const bomb = (() => {
 })();
 
 test.each([
-	['алиас без якоря', 'a: *missing\n'],
-	['бомба алиасов', bomb],
-])('неразборный файл — находка, не исключение (%s)', (_name, text) => {
+	['an alias without an anchor', 'a: *missing\n'],
+	['an alias bomb', bomb],
+])('an unparsable file is a finding, not an exception (%s)', (_name, text) => {
 	const found = h(text);
 	expect(found).toHaveLength(1);
 	expect(found[0]?.code).toBe('workflow-hygiene');
@@ -178,28 +178,28 @@ test.each([
 });
 
 test.each([
-	['дубль ключа', 'permissions: {}\npermissions: {}\n'],
-	['табы в отступах', 'jobs:\n\tbuild: {}\n'],
-	['незакрытая кавычка', 'name: "abc\n'],
-])('неразборный файл: ошибка парсера (%s)', (_name, text) => {
+	['a duplicate key', 'permissions: {}\npermissions: {}\n'],
+	['tabs in indentation', 'jobs:\n\tbuild: {}\n'],
+	['an unclosed quote', 'name: "abc\n'],
+])('an unparsable file: a parser error (%s)', (_name, text) => {
 	const found = h(text);
 	expect(found).toHaveLength(1);
 	expect(found[0]?.message.startsWith('cannot read: ')).toBe(true);
 	expect(found[0]?.message).not.toContain('\n');
 });
 
-test.each([[''], ['# только комментарий\n'], ['- a\n- b\n'], ['push\n']])(
-	'корень не объект (%j)',
+test.each([[''], ['# only a comment\n'], ['- a\n- b\n'], ['push\n']])(
+	'the root is not an object (%j)',
 	(text) => {
 		expect(h(text)).toStrictEqual(msg('cannot read: not a mapping'));
 	},
 );
 
 test.each([
-	['нет', ''],
+	['absent', ''],
 	['null', 'jobs:\n'],
-	['список', 'jobs: [a, b]\n'],
-])('jobs: %s — джобов нет', (_name, jobs) => {
+	['a list', 'jobs: [a, b]\n'],
+])('jobs: %s: there are no jobs', (_name, jobs) => {
 	const top = 'on: push\npermissions: {}\nconcurrency: c\n';
 	expect(h(`${top}${jobs}`)).toStrictEqual([]);
 	expect(h(`on: push\n${jobs}`)).toStrictEqual(
@@ -207,12 +207,12 @@ test.each([
 	);
 });
 
-test('джоб не объект — джоб без ключей', () => {
+test('a job that is not an object is a job without keys', () => {
 	const text = 'on: push\npermissions: {}\nconcurrency: c\njobs:\n  a:\n';
 	expect(h(text)).toStrictEqual(msg('missing timeout-minutes (a)'));
 });
 
-test('какие файлы проверяются', () => {
+test('which files are checked', () => {
 	const files = new Map(
 		[
 			'.github/workflows/b.yaml',

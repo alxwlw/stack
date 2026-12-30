@@ -3,16 +3,16 @@ import { parseDocument } from 'yaml';
 
 import { lineOf, scalarSpan, spliceText } from './text-edits.ts';
 
-test('spliceText: смещения — в исходном тексте, порядок списка не важен', () => {
+test('spliceText: offsets are in the source text, the order of the list does not matter', () => {
 	const edits = [
-		{ start: 4, end: 5, text: 'ВТОРОЕ' },
-		{ start: 0, end: 1, text: 'П' },
+		{ start: 4, end: 5, text: 'SÉCOND' },
+		{ start: 0, end: 1, text: 'É' },
 	];
-	expect(spliceText('a b c', edits)).toBe('П b ВТОРОЕ');
+	expect(spliceText('a b c', edits)).toBe('É b SÉCOND');
 	expect(spliceText('a b c', [])).toBe('a b c');
 });
 
-test('spliceText: соседние участки — не пересечение, общий участок — ошибка', () => {
+test('spliceText: adjacent spans are not an overlap, a shared span is an error', () => {
 	expect(
 		spliceText('ab', [
 			{ start: 0, end: 1, text: 'x' },
@@ -27,7 +27,7 @@ test('spliceText: соседние участки — не пересечени�
 	).toThrow('overlapping edits');
 });
 
-test('spliceText: вставка без удаления и две вставки в одной точке', () => {
+test('spliceText: an insertion without a deletion and two insertions at one point', () => {
 	expect(spliceText('ac', [{ start: 1, end: 1, text: 'b' }])).toBe('abc');
 	expect(
 		spliceText('ac', [
@@ -37,7 +37,7 @@ test('spliceText: вставка без удаления и две вставк�
 	).toBe('abBc');
 });
 
-test('spliceText: вставка и замена с общим началом — вставка идёт первой, в любом порядке списка', () => {
+test('spliceText: an insertion and a replacement with a common start: the insertion goes first, in any list order', () => {
 	const replace = { start: 0, end: 1, text: 'x' };
 	const insert = { start: 0, end: 0, text: 'i' };
 	expect(spliceText('ab', [replace, insert])).toBe('ixb');
@@ -57,7 +57,7 @@ test.each([
 	expect(scalarSpan(value, text)).toStrictEqual(want);
 });
 
-test('lineOf: строка смещения с 1, смещение на переводе строки — в его строке', () => {
+test('lineOf: the line of an offset counts from 1, an offset on a newline is in its line', () => {
 	expect(lineOf('a\nb\nc', 0)).toBe(1);
 	expect(lineOf('a\nb\nc', 1)).toBe(1);
 	expect(lineOf('a\nb\nc', 2)).toBe(2);

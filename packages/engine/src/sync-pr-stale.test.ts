@@ -32,7 +32,7 @@ const remoteHeads = (dir: string): string =>
 const prUrl = (n: number): string => `https://github.com/acme/app/pull/${n}`;
 
 describe('stalePrs', () => {
-	test('только PR бота своей базы со строго меньшей версией, в порядке входа', () => {
+	test('only the bot PRs of its own base with a strictly lower version, in input order', () => {
 		const prs: OpenPr[] = [
 			botPr(1, '1.9.2'),
 			botPr(2, '1.12.0'),
@@ -54,7 +54,7 @@ describe('stalePrs', () => {
 		expect(stale).toHaveLength(2);
 	});
 
-	test('ветки другой команды под правило не попадают', () => {
+	test('branches of another command do not fall under the rule', () => {
 		const prs: OpenPr[] = [botPr(1, '1.0.0'), { ...botPr(2, '1.0.0'), head: 'acme/v1.0.0' }];
 		const stale = stalePrs(prs, {
 			command: 'acme',
@@ -65,7 +65,7 @@ describe('stalePrs', () => {
 		expect(stale.map((p) => p.number)).toStrictEqual([2]);
 	});
 
-	test('PR бота своей базы без поля ветки не попадает под правило', () => {
+	test('a bot PR of its own base without a branch field does not fall under the rule', () => {
 		const broken = {
 			number: 1,
 			url: prUrl(1),
@@ -83,11 +83,11 @@ describe('stalePrs', () => {
 	});
 });
 
-describe('publishChanges: устаревшие sync-PR', () => {
+describe('publishChanges: stale sync-PRs', () => {
 	const opts13 = (dir: string, over: Partial<PublishOptions> = {}) =>
 		opts(dir, { version: '1.13.0', ...over });
 
-	test('команда acme: ветка acme/v…, PR бота с ветки stack/v1.0.0 остаётся открытым', async () => {
+	test('the acme command: branch acme/v…, the bot PR from branch stack/v1.0.0 stays open', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		pushBranch(dir, 'stack/v1.0.0');
@@ -105,7 +105,7 @@ describe('publishChanges: устаревшие sync-PR', () => {
 		expect(remoteHeads(remote)).not.toContain('refs/heads/acme/v1.0.0\n');
 	});
 
-	test('команда acme, коммитить нечего: PR бота с ветки acme/v1.0.0 закрывается', async () => {
+	test('the acme command with nothing to commit: the bot PR from branch acme/v1.0.0 is closed', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
 		pushBranch(dir, 'acme/v1.0.0');
 		const { github, open, closed } = fakeGitHub({}, [
@@ -119,7 +119,7 @@ describe('publishChanges: устаревшие sync-PR', () => {
 		expect(remoteHeads(remote)).not.toContain('refs/heads/acme/v1.0.0\n');
 	});
 
-	test('повторный запуск той же версии ничего не закрывает', async () => {
+	test('a rerun of the same version closes nothing', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		const list = [
@@ -148,7 +148,7 @@ describe('publishChanges: устаревшие sync-PR', () => {
 		expect(r.out.at(-1)).toBe(`updated PR ${PR_URL}`);
 	});
 
-	test('раздача старой версии не закрывает PR новее', async () => {
+	test('a rollout of an old version does not close a newer PR', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		for (const v of ['1.13.0', '1.11.0']) pushBranch(dir, `stack/v${v}`);
@@ -160,7 +160,7 @@ describe('publishChanges: устаревшие sync-PR', () => {
 		expect(remoteHeads(remote)).not.toContain('refs/heads/stack/v1.11.0\n');
 	});
 
-	test('коммитить нечего — комментарий закрытия следует настройкам канона', async () => {
+	test('nothing to commit: the closing comment follows the canon settings', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		pushBranch(dir, 'stack/v1.12.0');
 		const { github, closed } = fakeGitHub({}, [botPr(11, '1.12.0')]);
@@ -169,7 +169,7 @@ describe('publishChanges: устаревшие sync-PR', () => {
 		expect(closed).toStrictEqual([[11, 'Canon 1.13.0 is already in main.']]);
 	});
 
-	test('--base staging — устаревшие ищутся на staging, defaultBranch не зовётся', async () => {
+	test('--base staging: stale ones are searched on staging, defaultBranch is not called', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		pushBranch(dir, 'stack/v1.12.0');
@@ -185,7 +185,7 @@ describe('publishChanges: устаревшие sync-PR', () => {
 		expect(calls).not.toContain('defaultBranch');
 	});
 
-	test('ветка с открытым PR другой базы не удаляется', async () => {
+	test('a branch with an open PR of another base is not deleted', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		pushBranch(dir, 'stack/v1.12.0');
@@ -203,7 +203,7 @@ describe('publishChanges: устаревшие sync-PR', () => {
 		);
 	});
 
-	test('закрытие упало — код 1, причина и PR названы, свой PR уже открыт', async () => {
+	test('the close failed: code 1, the reason and the PR are named, the own PR is already open', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		pushBranch(dir, 'stack/v1.12.0');
@@ -225,7 +225,7 @@ describe('publishChanges: устаревшие sync-PR', () => {
 		expect(remoteHeads(remote)).toContain('refs/heads/stack/v1.11.0\n');
 	});
 
-	test('ветки нет в remote — код 1, git push --delete назван', async () => {
+	test('the branch is not in the remote: code 1, git push --delete is named', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		const { github } = fakeGitHub({}, [botPr(11, '1.12.0')]);
@@ -234,7 +234,7 @@ describe('publishChanges: устаревшие sync-PR', () => {
 		expect(r.err[0]).toStartWith('sync-pr: git push --delete stack/v1.12.0 failed:');
 	});
 
-	test('ветка по умолчанию не нашлась — код 1, ничего не запушено', async () => {
+	test('the default branch was not found: code 1, nothing is pushed', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		const { github } = fakeGitHub({
@@ -248,7 +248,7 @@ describe('publishChanges: устаревшие sync-PR', () => {
 		expect(remoteHeads(remote)).not.toContain('stack/v1.13.0');
 	});
 
-	test('коммитить нечего, список PR не получен — код 1, ничего не закрыто', async () => {
+	test('nothing to commit, the PR list was not received: code 1, nothing is closed', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		const { github, closed } = fakeGitHub({
 			openPrs: async () => {
@@ -262,7 +262,7 @@ describe('publishChanges: устаревшие sync-PR', () => {
 		expect(closed).toEqual([]);
 	});
 
-	test('комментарий закрытия следует настройкам канона', async () => {
+	test('the closing comment follows the canon settings', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		pushBranch(dir, 'stack/v1.12.0');

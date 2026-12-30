@@ -11,7 +11,7 @@ const PINS = { bun: '1.4.5', pnpm: '12.30.1', proto: '0.65.0' };
 const stepOf = (uses: string, input: string, value: string) =>
 	`jobs:\n  a:\n    steps:\n      - uses: ${uses}\n        with:\n          ${input}: ${value}\n`;
 
-test('workflow: bun-version: latest → пин целиком, второй прогон ничего не меняет', () => {
+test('workflow: bun-version: latest becomes the full pin, a second run changes nothing', () => {
 	const text = stepOf('oven-sh/setup-bun@v2', 'bun-version', 'latest');
 	const first = rewritePinCopies('workflow', text, PINS, LATEST);
 	expect(first.text).toBe(stepOf('oven-sh/setup-bun@v2', 'bun-version', '1.4.5'));
@@ -19,7 +19,7 @@ test('workflow: bun-version: latest → пин целиком, второй пр
 	expect(rewritePinCopies('workflow', first.text, PINS, LATEST).changes).toStrictEqual([]);
 });
 
-test("workflow: 'latest' в кавычках остаётся в кавычках", () => {
+test("workflow: a quoted 'latest' stays quoted", () => {
 	const text = stepOf('moonrepo/setup-toolchain@v0', 'proto-version', "'latest'");
 	expect(rewritePinCopies('workflow', text, PINS, LATEST).text).toBe(
 		stepOf('moonrepo/setup-toolchain@v0', 'proto-version', "'0.65.0'"),
@@ -30,7 +30,7 @@ test("workflow: 'latest' в кавычках остаётся в кавычка�
 	);
 });
 
-test('dockerfile: oven/bun:latest-alpine и pnpm@latest → пины, суффикс тега на месте', () => {
+test('dockerfile: oven/bun:latest-alpine and pnpm@latest become pins, the tag suffix kept', () => {
 	const text = 'FROM oven/bun:latest-alpine AS b\nRUN npm i -g pnpm@latest\n';
 	expect(rewritePinCopies('dockerfile', text, PINS, LATEST)).toStrictEqual({
 		text: 'FROM oven/bun:1.4.5-alpine AS b\nRUN npm i -g pnpm@12.30.1\n',
@@ -41,7 +41,7 @@ test('dockerfile: oven/bun:latest-alpine и pnpm@latest → пины, суффи
 	});
 });
 
-test('без latest в scan те же тексты — не копии', () => {
+test('without latest in scan the same texts are not copies', () => {
 	const docker = 'FROM oven/bun:latest-alpine AS b\nRUN npm i -g pnpm@latest\n';
 	const flow = stepOf('oven-sh/setup-bun@v2', 'bun-version', 'latest');
 	for (const [kind, text] of [
@@ -55,13 +55,13 @@ test('без latest в scan те же тексты — не копии', () => {
 	}
 });
 
-test('latest при пине не вида N.N.N и без пина — правки нет', () => {
+test('latest with a pin not of the N.N.N form, or without a pin, gets no edit', () => {
 	const text = stepOf('oven-sh/setup-bun@v2', 'bun-version', 'latest');
 	expect(rewritePinCopies('workflow', text, { bun: '1.4' }, LATEST).changes).toStrictEqual([]);
 	expect(rewritePinCopies('workflow', text, {}, LATEST)).toStrictEqual({ text, changes: [] });
 });
 
-test('runs-on: ubuntu-latest, lts/* и latest вне with — не копии', () => {
+test('runs-on: ubuntu-latest, lts/* and latest outside with are not copies', () => {
 	const flow = [
 		'jobs:',
 		'  a:',
@@ -80,7 +80,7 @@ test('runs-on: ubuntu-latest, lts/* и latest вне with — не копии', 
 	expect(pinCopies('dockerfile', docker, LATEST)).toStrictEqual([]);
 });
 
-test('правило: { latest: true } даёт находку, {} — нет', () => {
+test('rule: { latest: true } gives a finding, {} does not', () => {
 	const canon = testCanon({ pins: PINS });
 	const text = `# ci\n${stepOf('oven-sh/setup-bun@v2', 'bun-version', 'latest')}`;
 	const repo = testRepo(canon, { '.github/workflows/ci.yml': text });

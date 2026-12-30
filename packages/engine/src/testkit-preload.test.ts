@@ -17,9 +17,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { fakeBin, git, ROOT, testEnv } from './testkit.ts';
 
-// Дочерний набор: печатает свой tmpdir() и создаёт каталоги — на верхнем уровне модуля и внутри теста.
-// PRELOAD_READY — записать tmpdir() в этот файл и ждать сигнала; PRELOAD_LATE — создать каталог ещё и через секунду
-// после начала; PRELOAD_FAIL — упасть.
+// The child suite: prints its tmpdir() and creates directories, at the top level of the module and inside a test.
+// PRELOAD_READY: write tmpdir() into that file and wait for a signal; PRELOAD_LATE: create one more directory a second
+// after the start; PRELOAD_FAIL: fail.
 const PROBE = `import { expect, test } from 'bun:test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -36,8 +36,8 @@ test('probe', async () => {
 		await Bun.sleep(60_000);
 	}
 	if (process.env.PRELOAD_LATE !== undefined) {
-		// Страховка: начни bun закрывать при сборке мусора канал сторожа, на который никто не ссылается, корень пропал бы
-		// здесь. Сегодня (1.5.0) сборка канал не закрывает.
+		// A safety net: if bun started closing on garbage collection the watchdog pipe that nobody references, the root
+		// would vanish here. Today (1.5.0) collection does not close the pipe.
 		Bun.gc(true);
 		await Bun.sleep(1000);
 		mkdtempSync(join(tmpdir(), 'probe-late-'));
@@ -49,7 +49,7 @@ test('probe', async () => {
 const TIMEOUT = 20_000;
 const HOUR = 3_600_000;
 
-// Свой TMPDIR дочернего прогона и файл набора рядом с ним: в TMPDIR не должно лежать ничего, кроме корня прогона.
+// The child run's own TMPDIR and the suite file next to it: TMPDIR must hold nothing but the run root.
 function sandbox(name = 'tmp'): { base: string; tmp: string; probe: string } {
 	const base = mkdtempSync(join(tmpdir(), 'stack-pre-'));
 	const tmp = join(base, name);
@@ -59,7 +59,7 @@ function sandbox(name = 'tmp'): { base: string; tmp: string; probe: string } {
 	return { base, tmp, probe };
 }
 
-// stdout — канал, который наследует сторож: конец потока наступает после уборки, ждать отдельно не нужно.
+// stdout is a pipe the watchdog inherits: the end of the stream comes after the cleanup, no separate wait is needed.
 function run(
 	probes: string | string[],
 	tmp: string,
@@ -83,7 +83,7 @@ async function until(done: () => boolean): Promise<void> {
 	while (!done() && Date.now() < deadline) await Bun.sleep(10);
 }
 
-// sh, который начинает не сразу: файл успевает кончиться, и bun убивает ещё не отцепившийся сторож.
+// An sh that does not start at once: the file manages to finish, and bun kills the watchdog that has not detached yet.
 const SLOW_SH = fakeBin({ sh: 'sleep 0.3\nexec /bin/sh "$@"' }).env;
 
 type Ending = {
@@ -96,9 +96,9 @@ type Ending = {
 };
 
 test.each<Ending>([
-	{ name: 'зелёный', flags: [], env: {}, code: 0, dir: 'tmp', files: 1 },
+	{ name: 'green', flags: [], env: {}, code: 0, dir: 'tmp', files: 1 },
 	{
-		name: 'красный под --bail',
+		name: 'red under --bail',
 		flags: ['--bail'],
 		env: { PRELOAD_FAIL: '1' },
 		code: 1,
@@ -106,11 +106,11 @@ test.each<Ending>([
 		files: 1,
 	},
 	{ name: '--rerun-each 2', flags: ['--rerun-each', '2'], env: {}, code: 0, dir: 'tmp', files: 1 },
-	{ name: 'TMPDIR с пробелом в имени', flags: [], env: {}, code: 0, dir: 't m p', files: 1 },
-	// Под этими флагами bun исполняет preload на каждый файл и после файла убивает своих потомков.
+	{ name: 'TMPDIR with a space in its name', flags: [], env: {}, code: 0, dir: 't m p', files: 1 },
+	// Under these flags bun runs the preload for every file and kills its descendants after the file.
 	{ name: '--isolate', flags: ['--isolate'], env: {}, code: 0, dir: 'tmp', files: 3 },
 	{
-		name: '--isolate, sh сторожа стартует медленно',
+		name: '--isolate, the watchdog sh starts slowly',
 		flags: ['--isolate'],
 		env: SLOW_SH,
 		code: 0,
@@ -119,18 +119,18 @@ test.each<Ending>([
 	},
 	{ name: '--parallel=2', flags: ['--parallel=2'], env: {}, code: 0, dir: 'tmp', files: 3 },
 ])(
-	'прогон не оставляет каталога: $name',
+	'a run leaves no directory: $name',
 	async ({ flags, env, code, dir, files }) => {
 		const { base, tmp, probe } = sandbox(dir);
 		const more = Array.from({ length: files - 1 }, (_, i) => join(base, `probe${i}.test.ts`));
 		for (const path of more) writeFileSync(path, PROBE);
 		const r = run([probe, ...more], tmp, flags, env);
 		expect(r.code, r.err).toBe(code);
-		// Под --parallel вывод файлов приходит в stderr.
+		// Under --parallel the output of the files arrives in stderr.
 		const root = /^TMP=(.*)$/m.exec(`${r.out}\n${r.err}`)?.[1] ?? '';
 		expect(dirname(root)).toBe(tmp);
 		expect(basename(root)).toMatch(/^stack-test-[A-Za-z0-9]{6}$/);
-		// Под --parallel сторож держит канал рабочего процесса, а не этот: конец потока уборки не дожидается.
+		// Under --parallel the watchdog holds the pipe of a worker process, not this one: the end of the stream does not wait for the cleanup.
 		if (flags.includes('--parallel=2')) await until(() => readdirSync(tmp).length === 0);
 		expect(readdirSync(tmp)).toStrictEqual([]);
 	},
@@ -138,7 +138,7 @@ test.each<Ending>([
 );
 
 test(
-	'корень на месте, пока прогон идёт',
+	'the root stays while the run goes on',
 	() => {
 		const { tmp, probe } = sandbox();
 		const r = run(probe, tmp, [], { PRELOAD_LATE: '1' });
@@ -148,24 +148,24 @@ test(
 	TIMEOUT,
 );
 
-describe('SIGKILL посреди прогона', () => {
-	// Группа дочернего прогона, которой сигнал ещё не послан.
+describe('SIGKILL in the middle of a run', () => {
+	// The group of a child run that has not been signalled yet.
 	let live: number | undefined;
 	afterEach(() => {
 		if (live === undefined) return;
 		try {
 			process.kill(-live, 'SIGKILL');
 		} catch {
-			// Группы уже нет: прогон завершился сам.
+			// The group is already gone: the run ended by itself.
 		}
 		live = undefined;
 	});
 
 	test.each([
-		{ name: 'сигнал процессу', sign: 1 },
-		{ name: 'сигнал группе', sign: -1 },
+		{ name: 'a signal to the process', sign: 1 },
+		{ name: 'a signal to the group', sign: -1 },
 	])(
-		'каталога нет: $name',
+		'no directory is left: $name',
 		async ({ sign }) => {
 			const { base, tmp, probe } = sandbox();
 			const ready = join(base, 'ready');
@@ -176,7 +176,7 @@ describe('SIGKILL посреди прогона', () => {
 				stdio: 'ignore',
 			});
 			const pid = child.pid;
-			if (pid === undefined) throw new Error('дочерний прогон не запустился');
+			if (pid === undefined) throw new Error('the child run did not start');
 			live = pid;
 			const written = () => (existsSync(ready) ? readFileSync(ready, 'utf8') : '');
 			await until(() => written().endsWith('\n'));
@@ -194,7 +194,7 @@ describe('SIGKILL посреди прогона', () => {
 });
 
 test(
-	'корень старше суток удаляет следующий прогон, остальное не трогает',
+	'the next run removes a root older than a day and leaves the rest alone',
 	() => {
 		const { tmp, probe } = sandbox();
 		for (const [name, hours] of [
@@ -206,10 +206,10 @@ test(
 			writeFileSync(join(tmp, name, 'in', 'f'), name);
 			aged(join(tmp, name), hours);
 		}
-		// Не имя от mkdtemp: такое уборка не создавала и не трогает.
+		// Not a name from mkdtemp: the cleanup did not create such a thing and does not touch it.
 		writeFileSync(join(tmp, 'stack-test-file.log'), '');
 		aged(join(tmp, 'stack-test-file.log'), 25);
-		// Оба якоря имени: хвост длиннее шести знаков и чужое начало.
+		// Both anchors of the name: a tail longer than six characters and a foreign prefix.
 		for (const name of ['stack-test-results', 'my-stack-test-old000']) {
 			mkdirSync(join(tmp, name));
 			aged(join(tmp, name), 25);
@@ -228,22 +228,22 @@ test(
 );
 
 test(
-	'сбой cat у сторожа не стирает корень живого прогона',
+	'a failing cat in the watchdog does not erase the root of a live run',
 	() => {
 		const { tmp, probe } = sandbox();
 		const r = run(probe, tmp, [], fakeBin({ cat: 'exit 1' }).env);
 		expect(r.code, r.err).toBe(0);
-		// Такой корень остаётся уборке по возрасту.
+		// Such a root is left to the cleanup by age.
 		expect(readdirSync(tmp)).toStrictEqual([expect.stringMatching(/^stack-test-/)]);
 	},
 	TIMEOUT,
 );
 
-// uid 0 права не останавливают: удаление и чтение прошли бы, и проверять было бы нечего.
+// Permissions do not stop uid 0: the removal and the read would succeed, and there would be nothing to check.
 const root = process.getuid?.() === 0;
 
 test.skipIf(root)(
-	'старый корень, который не удаляется, прогон не роняет',
+	'an old root that cannot be removed does not fail the run',
 	() => {
 		const { tmp, probe } = sandbox();
 		const stuck = join(tmp, 'stack-test-lock00');
@@ -256,7 +256,7 @@ test.skipIf(root)(
 			const r = run(probe, tmp);
 			expect(r.code, r.err).toBe(0);
 		} finally {
-			// Иначе корень самого набора останется на диске.
+			// Otherwise the root of the suite itself stays on disk.
 			if (existsSync(inner)) chmodSync(inner, 0o755);
 		}
 	},
@@ -264,7 +264,7 @@ test.skipIf(root)(
 );
 
 test.skipIf(root)(
-	'TMPDIR без права на чтение прогон не роняет',
+	'a TMPDIR without read permission does not fail the run',
 	() => {
 		const { tmp, probe } = sandbox();
 		chmodSync(tmp, 0o333);
@@ -279,7 +279,7 @@ test.skipIf(root)(
 	TIMEOUT,
 );
 
-test('каждый каталог, откуда запускают bun test, подключает preload', () => {
+test('every directory bun test is run from loads the preload', () => {
 	const tests = git(ROOT, 'ls-files', '*.test.ts').split('\n').filter(Boolean);
 	const packages = tests
 		.filter((path) => path.startsWith('packages/'))
@@ -291,7 +291,7 @@ test('каждый каталог, откуда запускают bun test, п�
 		const config = (existsSync(file) ? Bun.TOML.parse(readFileSync(file, 'utf8')) : {}) as {
 			test?: { preload?: string | string[] };
 		};
-		// Значение — путь или имя пакета: разрешается, как его разрешает bun из этого каталога.
+		// The value is a path or a package name: it is resolved the way bun resolves it from that directory.
 		const preload = [config.test?.preload ?? []]
 			.flat()
 			.map((path) => realpathSync(Bun.resolveSync(path, join(ROOT, dir))));

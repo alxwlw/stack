@@ -18,7 +18,7 @@ const SCAN: PinScan = {
 const SHA = `sha256:${'a'.repeat(64)}`;
 const NAME = IMAGE.image;
 
-test('dockerfile: тег образа → запись каталога, суффикс и точность на месте, повтор без правок', () => {
+test('dockerfile: the image tag follows the catalog entry, suffix and precision kept, a rerun edits nothing', () => {
 	const text = [
 		`FROM ${NAME}:v1.65.2-noble`,
 		`FROM --platform=linux/amd64 ${NAME}:v1.65-noble AS ui`,
@@ -45,15 +45,15 @@ test('dockerfile: тег образа → запись каталога, суф�
 });
 
 test.each([
-	['нет префикса', `FROM ${NAME}:1.65.2-noble`],
+	['no prefix', `FROM ${NAME}:1.65.2-noble`],
 	['latest', `FROM ${NAME}:latest`],
-	['переменная', `FROM ${NAME}:v\${PW}-noble`],
-	['дайджест без тега', `FROM ${NAME}@${SHA}`],
-	['тег с дайджестом', `FROM ${NAME}:v1.65.2-noble@${SHA}`],
-	['другой реестр', `FROM mirror.example/${NAME}:v1.0.0`],
+	['variable', `FROM ${NAME}:v\${PW}-noble`],
+	['digest without a tag', `FROM ${NAME}@${SHA}`],
+	['tag with a digest', `FROM ${NAME}:v1.65.2-noble@${SHA}`],
+	['another registry', `FROM mirror.example/${NAME}:v1.0.0`],
 	['COPY --from', `COPY --from=${NAME}:v1.0.0 /a /b`],
-	['комментарий', `# FROM ${NAME}:v1.0.0`],
-])('не копия образа: %s', (_name, text) => {
+	['comment', `# FROM ${NAME}:v1.0.0`],
+])('not an image copy: %s', (_name, text) => {
 	expect(pinCopies('dockerfile', `${text}\n`, SCAN)).toStrictEqual([]);
 	expect(rewritePinCopies('dockerfile', `${text}\n`, {}, SCAN)).toStrictEqual({
 		text: `${text}\n`,
@@ -61,7 +61,7 @@ test.each([
 	});
 });
 
-test('образ без версии в scan — правки нет', () => {
+test('an image without a version in scan gets no edit', () => {
 	const scan: PinScan = {
 		...NO_SCAN,
 		images: [{ image: NAME, tagPrefix: 'v', version: undefined }],
@@ -75,7 +75,7 @@ const FILES = {
 };
 const CATALOGS = { dev: { '@playwright/test': '1.66.1' } };
 
-test('правило: находка с хвостом каталога; вместе с пином — оба хвоста', () => {
+test('rule: a finding with the catalog tail; together with a pin, both tails', () => {
 	const canon = testCanon({ catalogs: CATALOGS, pins: { bun: '1.4.5' } });
 	const repo = testRepo(canon, FILES);
 	const [both] = planToolchainPins(repo, canon, { images: [IMAGE] }, []);
@@ -96,7 +96,7 @@ test('правило: находка с хвостом каталога; вме�
 	expect(one?.fix).toBe(`scripts/ui.Dockerfile: ${NAME} 1.65.2 → 1.66.1`);
 });
 
-test('правило: запись каталога под исключением { catalog, name } — тег не сверяется; группы нет у репозитория — тоже', () => {
+test('rule: a catalog entry under a { catalog, name } exception leaves the tag unchecked; so does a repository without the group', () => {
 	const canon = testCanon({ catalogs: CATALOGS, pins: { bun: '1.4.5' } });
 	const repo = testRepo(canon, { 'scripts/ui.Dockerfile': `FROM ${NAME}:v1.65.2-noble\n` });
 	const held = [{ catalog: 'dev', name: '@playwright/test', reason: 'own version' }];
@@ -107,7 +107,7 @@ test('правило: запись каталога под исключение�
 	expect(planToolchainPins(repo, bare, { images: [IMAGE] }, [])).toStrictEqual([]);
 });
 
-test('образ: точка в имени — не любой символ', () => {
+test('image: a dot in the name is not any character', () => {
 	const scan: PinScan = {
 		...NO_SCAN,
 		images: [{ image: 'a.b/c', tagPrefix: 'v', version: '2.0.0' }],
@@ -117,7 +117,7 @@ test('образ: точка в имени — не любой символ', ()
 });
 
 test.each(['v+', '(', 'v.'])(
-	'префикс %s с метасимволом читается дословно, смещение верное',
+	'prefix %s with a metacharacter is read literally, the offset is right',
 	(prefix) => {
 		const scan: PinScan = {
 			...NO_SCAN,
@@ -127,7 +127,7 @@ test.each(['v+', '(', 'v.'])(
 		const [copy] = pinCopies('dockerfile', text, scan);
 		expect(text.slice(copy?.start, copy?.end)).toBe('1.0.0');
 		expect(rewritePinCopies('dockerfile', text, {}, scan).text).toBe(`FROM a.b/c:${prefix}2.0.0\n`);
-		// префикс как регулярка не должен совпасть: `v+` не читает `vv`, `v.` не читает `vX`
+		// the prefix as a regex must not match: `v+` does not read `vv`, `v.` does not read `vX`
 		expect(
 			pinCopies(
 				'dockerfile',
@@ -138,7 +138,7 @@ test.each(['v+', '(', 'v.'])(
 	},
 );
 
-test('правило: исключение записи, суженное до release-age-exclude, тег не отпускает; до catalog-drift — отпускает', () => {
+test('rule: an entry exception narrowed to release-age-exclude does not free the tag; narrowed to catalog-drift it does', () => {
 	const canon = testCanon({ catalogs: CATALOGS, pins: { bun: '1.4.5' } });
 	const repo = testRepo(canon, { 'scripts/ui.Dockerfile': `FROM ${NAME}:v1.65.2-noble\n` });
 	const at = (rule: 'release-age-exclude' | 'catalog-drift') => [

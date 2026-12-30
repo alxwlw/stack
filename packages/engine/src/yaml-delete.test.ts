@@ -27,24 +27,24 @@ const drop = (...path: string[]): Change => ({ file: W, kind: 'yaml-delete', pat
 const lines = (...rows: string[]) => `${rows.join('\n')}\n`;
 const TAIL = ['  ui:', '    clsx: 2.1.1', 'overrides:', '  a: 1'];
 
-test('yaml-delete: первая запись уходит со своим комментарием, у второй остаётся свой', () => {
+test('yaml-delete: the first entry leaves with its comment, the second keeps its own', () => {
 	expect(render(CATALOGS, [drop('catalogs', 'build', 'vite')])).toBe(
 		lines('catalogs:', '  # bundler', '  build:', '    # second', '    yaml: 2.9.1', ...TAIL),
 	);
 });
 
-test('yaml-delete: вторая запись уходит со своим комментарием', () => {
+test('yaml-delete: the second entry leaves with its comment', () => {
 	expect(render(CATALOGS, [drop('catalogs', 'build', 'yaml')])).toBe(
 		lines('catalogs:', '  # bundler', '  build:', '    # first', '    vite: 8.3.8', ...TAIL),
 	);
 });
 
-test('yaml-delete: опустевший каталог уходит с ключом и комментарием над ним', () => {
+test('yaml-delete: an emptied catalog leaves with its key and the comment above it', () => {
 	const changes = [drop('catalogs', 'build', 'vite'), drop('catalogs', 'build', 'yaml')];
 	expect(render(CATALOGS, changes)).toBe(lines('catalogs:', ...TAIL));
 });
 
-test('yaml-delete: опустел и верхний ключ', () => {
+test('yaml-delete: the top key is emptied too', () => {
 	const changes = [
 		drop('catalogs', 'build', 'vite'),
 		drop('catalogs', 'build', 'yaml'),
@@ -61,52 +61,55 @@ const setReact: Change = {
 };
 
 test.each<[string, Change[]]>([
-	['удаление раньше записи', [drop('catalogs', 'ui', 'clsx'), setReact]],
-	['запись раньше удаления', [setReact, drop('catalogs', 'ui', 'clsx')]],
-])('yaml-delete: запись в тот же каталог не зависит от порядка правок — %s', (_, changes) => {
-	expect(render(CATALOGS, changes)).toBe(
-		lines(
-			'catalogs:',
-			'  # bundler',
-			'  build:',
-			'    # first',
-			'    vite: 8.3.8',
-			'    # second',
-			'    yaml: 2.9.1',
-			'  ui:',
-			'    react: 19.3.1',
-			'overrides:',
-			'  a: 1',
-		),
-	);
-});
+	['removal before write', [drop('catalogs', 'ui', 'clsx'), setReact]],
+	['write before removal', [setReact, drop('catalogs', 'ui', 'clsx')]],
+])(
+	'yaml-delete: a write to the same catalog does not depend on the order of edits: %s',
+	(_, changes) => {
+		expect(render(CATALOGS, changes)).toBe(
+			lines(
+				'catalogs:',
+				'  # bundler',
+				'  build:',
+				'    # first',
+				'    vite: 8.3.8',
+				'    # second',
+				'    yaml: 2.9.1',
+				'  ui:',
+				'    react: 19.3.1',
+				'overrides:',
+				'  a: 1',
+			),
+		);
+	},
+);
 
-test('yaml-delete: нет пути — текст прежний', () => {
+test('yaml-delete: no such path, the text is unchanged', () => {
 	expect(render(CATALOGS, [drop('catalogs', 'none', 'x')])).toBe(CATALOGS);
 });
 
-test('yaml-delete вместе с json-set того же файла — конфликт', () => {
+test('yaml-delete together with a json-set of the same file is a conflict', () => {
 	const json: Change = { file: W, kind: 'json-set', path: ['k'], value: 'v' };
 	expect(() => render(CATALOGS, [drop('catalogs', 'ui', 'clsx'), json])).toThrow(
 		'conflicting changes for',
 	);
 });
 
-// Правило «уходит с ключом» — про опустевшие от удаления: пустой с самого начала словарь чужой.
-test('yaml-delete: пустой словарь, которого удаление не касалось, остаётся', () => {
+// The "leaves with its key" rule is about maps emptied by a removal: a map that was empty from the start is not ours.
+test('yaml-delete: an empty map the removal did not touch stays', () => {
 	const current = lines('catalogs:', '  empty: {}', '  ui:', '    clsx: 2.1.1');
 	const changes = [drop('catalogs', 'empty', 'x'), drop('catalogs', 'ui', 'clsx')];
 	expect(render(current, changes)).toBe(lines('catalogs:', '  empty: {}'));
 });
 
-test('yaml-delete: пустая строка перед второй записью не остаётся под ключом после первой', () => {
+test('yaml-delete: the blank line before the second entry does not stay under the key after the first one', () => {
 	const current = lines('catalogs:', '  ui:', '    a: 1', '', '    b: 2');
 	expect(render(current, [drop('catalogs', 'ui', 'a')])).toBe(
 		lines('catalogs:', '  ui:', '    b: 2'),
 	);
 });
 
-test('yaml-delete: удаление после всех записей — каталог не пересоздаётся и остаётся на месте', () => {
+test('yaml-delete: a removal after all writes does not recreate the catalog, it stays in place', () => {
 	const current = lines('catalogs:', '  # bundler', '  build:', '    vite: 8.3.8', ...TAIL);
 	const set: Change = {
 		file: W,
@@ -123,43 +126,43 @@ const del = (...paths: string[]) => paths.map((p) => drop(...p.split('.')));
 
 test.each<[string, string[], string, string]>([
 	[
-		'комментарий в строке ключа остаётся',
+		'a comment on the key line stays',
 		['catalog.a'],
 		lines('catalog: # shared', '  # own', '  a: 1', '  b: 2'),
 		lines('catalog: # shared', '  b: 2'),
 	],
 	[
-		'комментарий в строке вложенного ключа остаётся',
+		'a comment on a nested key line stays',
 		['catalogs.dev.a'],
 		lines('catalogs:', '  dev: # tooling', '    a: 1', '    b: 2'),
 		lines('catalogs:', '  dev: # tooling', '    b: 2'),
 	],
 	[
-		'комментарий в строке ключа над опустевшим первым каталогом остаётся',
+		'a comment on the key line above an emptied first catalog stays',
 		['catalogs.dev.a'],
 		lines('catalogs: # managed', '  dev:', '    a: 1', '  ui:', '    b: 2'),
 		lines('catalogs: # managed', '  ui:', '    b: 2'),
 	],
 	[
-		'заголовок через пустую строку над второй записью остаётся',
+		'a header separated by a blank line above the second entry stays',
 		['catalog.b'],
 		lines('catalog:', '  a: 1', '  # ---- react ----', '', '  # about b', '  b: 2', '  c: 3'),
 		lines('catalog:', '  a: 1', '  # ---- react ----', '', '  c: 3'),
 	],
 	[
-		'заголовок без своего комментария у записи остаётся',
+		'a header without the own comment of an entry stays',
 		['catalog.b'],
 		lines('catalog:', '  a: 1', '  # ---- react ----', '', '  b: 2', '  c: 3'),
 		lines('catalog:', '  a: 1', '  # ---- react ----', '', '  c: 3'),
 	],
 	[
-		'заголовок через пустую строку над первой записью остаётся',
+		'a header separated by a blank line above the first entry stays',
 		['catalog.a'],
 		lines('catalog:', '  # section', '', '  a: 1', '  b: 2'),
 		lines('catalog:', '  # section', '', '  b: 2'),
 	],
 	[
-		'заголовок над опустевшим каталогом остаётся',
+		'a header above an emptied catalog stays',
 		['catalogs.ui.clsx'],
 		lines(
 			'catalogs:',
@@ -174,68 +177,68 @@ test.each<[string, string[], string, string]>([
 		lines('catalogs:', '  build:', '    vite: 1', '  # == ui section =='),
 	],
 	[
-		'заголовок внутри опустевшего каталога остаётся на уровне его ключа',
+		'a header inside an emptied catalog stays at the level of its key',
 		['catalogs.build.vite'],
 		lines('catalogs:', '  build:', '    # section', '', '    vite: 1', '', '  ui:', '    a: 1'),
 		lines('catalogs:', '  # section', '', '  ui:', '    a: 1'),
 	],
 	[
-		'пустая строка между группами остаётся',
+		'a blank line between groups stays',
 		['catalog.b'],
 		lines('catalog:', '  a: 1', '', '  b: 2', '  c: 3'),
 		lines('catalog:', '  a: 1', '', '  c: 3'),
 	],
 	[
-		'пустая строка после удалённой остаётся',
+		'the blank line after a removed entry stays',
 		['catalog.b'],
 		lines('catalog:', '  a: 1', '  b: 2', '', '  c: 3'),
 		lines('catalog:', '  a: 1', '', '  c: 3'),
 	],
 	[
-		'пустые строки с двух сторон сливаются в одну',
+		'blank lines on both sides merge into one',
 		['catalog.b'],
 		lines('catalog:', '  a: 1', '', '  b: 2', '', '  c: 3'),
 		lines('catalog:', '  a: 1', '', '  c: 3'),
 	],
 	[
-		'последняя запись не копит пустые строки перед следующим ключом',
+		'the last entry does not pile up blank lines before the next key',
 		['catalog.b'],
 		lines('catalog:', '  a: 1', '', '  b: 2', '', 'next: 1'),
 		lines('catalog:', '  a: 1', '', 'next: 1'),
 	],
 	[
-		'последняя запись файла не оставляет пустую строку в конце',
+		'the last entry of the file leaves no blank line at the end',
 		['catalog.b'],
 		lines('catalog:', '  a: 1', '', '  b: 2'),
 		lines('catalog:', '  a: 1'),
 	],
 	[
-		'опустевший не первый каталог не уносит пустую строку после себя',
+		'an emptied catalog that is not the first does not take the blank line after itself',
 		['catalogs.build.vite'],
 		lines('catalogs:', '  a:', '    x: 1', '  build:', '    vite: 1', '', '  ui:', '    y: 1'),
 		lines('catalogs:', '  a:', '    x: 1', '', '  ui:', '    y: 1'),
 	],
 	[
-		'не канонический текст вне записи не переписывается',
+		'non-canonical text outside the entry is not rewritten',
 		['a.x'],
 		lines('a:', '    x: 1', '    y:    2   # y', 'list:', '- z'),
 		lines('a:', '    y:    2   # y', 'list:', '- z'),
 	],
-	['путь идёт сквозь значение — текст прежний', ['a.x'], lines('a: 1'), lines('a: 1')],
+	['the path goes through a value, the text is unchanged', ['a.x'], lines('a: 1'), lines('a: 1')],
 	[
-		'пустые строки вокруг записи верхнего уровня сливаются в одну',
+		'blank lines around a top-level entry merge into one',
 		['b'],
 		lines('a: 1', '', 'b: 2', '', 'c: 3'),
 		lines('a: 1', '', 'c: 3'),
 	],
-	['из flow-словаря', ['dev.a'], lines('dev: { a: 1, b: 2 }'), lines('dev: { b: 2 }')],
+	['from a flow map', ['dev.a'], lines('dev: { a: 1, b: 2 }'), lines('dev: { b: 2 }')],
 	[
-		'flow-словарь опустел и ушёл с ключом',
+		'an emptied flow map leaves with its key',
 		['dev.a', 'dev.b'],
 		lines('dev: { a: 1, b: 2 }', 'next: 1'),
 		lines('next: 1'),
 	],
-	['все записи файла', ['a'], lines('a: 1'), ''],
+	['all the entries of the file', ['a'], lines('a: 1'), ''],
 ])('yaml-delete: %s', (_, paths, current, expected) => {
 	expect(render(current, del(...paths))).toBe(expected);
 });
@@ -278,7 +281,7 @@ const WORKSPACE = lines(
 	"  '@scope/iota': 4.0.0",
 );
 
-test('yaml-delete: workspace — первая, средняя, последняя запись и целый каталог за один прогон', () => {
+test('yaml-delete: workspace: the first, a middle and the last entry and a whole catalog in one pass', () => {
 	const out = render(
 		WORKSPACE,
 		del(
@@ -319,9 +322,9 @@ test('yaml-delete: workspace — первая, средняя, последня�
 	);
 });
 
-// Канонический для yaml текст получается повторной записью того же значения; после удаления из него
-// следующая такая запись ничего не меняет.
-test('yaml-delete: после удаления из канонического текста запись того же значения его не меняет', () => {
+// The text that is canonical for yaml comes from writing the same value again; after a removal from it
+// the next such write changes nothing.
+test('yaml-delete: after a removal from canonical text, writing the same value does not change it', () => {
 	const same: Change = {
 		file: W,
 		kind: 'yaml-set',
@@ -345,14 +348,14 @@ test('yaml-delete: после удаления из канонического �
 });
 
 test.each<[string, string, string]>([
-	['первая', 'a', 'dev: { b: 2, c: 3 }'],
-	['средняя', 'b', 'dev: { a: 1, c: 3 }'],
-	['последняя', 'c', 'dev: { a: 1, b: 2 }'],
-])('yaml-delete: flow-словарь, уходит %s запись', (_, name, expected) => {
+	['first', 'a', 'dev: { b: 2, c: 3 }'],
+	['middle', 'b', 'dev: { a: 1, c: 3 }'],
+	['last', 'c', 'dev: { a: 1, b: 2 }'],
+])('yaml-delete: flow map, the %s entry leaves', (_, name, expected) => {
 	expect(render(lines('dev: { a: 1, b: 2, c: 3 }'), del(`dev.${name}`))).toBe(lines(expected));
 });
 
-test('yaml-delete: запись по удаляемому пути не выполняется, остальные записи файла — да', () => {
+test('yaml-delete: a write at a removed path is not performed, the other writes of the file are', () => {
 	const set: Change = { file: W, kind: 'yaml-set', path: ['a', 'x'], value: '2' };
 	const other: Change = { file: W, kind: 'yaml-set', path: ['b'], value: '3' };
 	expect(render(lines('a:', '  x: 1', '  y: 1'), [set, other, drop('a', 'x')])).toBe(
@@ -360,7 +363,7 @@ test('yaml-delete: запись по удаляемому пути не выпо
 	);
 });
 
-test('yaml-delete: комментарий в строке ключа опустевшего каталога переживает запись в него', () => {
+test('yaml-delete: a comment on the key line of an emptied catalog survives a write into it', () => {
 	const set: Change = { file: W, kind: 'yaml-set', path: ['catalogs', 'dev', 'b'], value: '2' };
 	const current = lines('catalogs:', '  dev: # tooling', '    a: 1');
 	expect(render(current, [set, drop('catalogs', 'dev', 'a')])).toBe(
@@ -368,12 +371,12 @@ test('yaml-delete: комментарий в строке ключа опуст�
 	);
 });
 
-test('yaml-delete: опустевший flow-словарь с записью остаётся и принимает её', () => {
+test('yaml-delete: an emptied flow map with a write stays and takes it', () => {
 	const set: Change = { file: W, kind: 'yaml-set', path: ['dev', 'b'], value: '2' };
 	expect(render(lines('dev: { a: 1 }'), [set, drop('dev', 'a')])).toBe(lines("dev: { b: '2' }"));
 });
 
-test('yaml-delete: комментарии строки ключа и под ней переживают запись в опустевший каталог', () => {
+test('yaml-delete: comments on the key line and under it survive a write into an emptied catalog', () => {
 	const set: Change = { file: W, kind: 'yaml-set', path: ['dev', 'b'], value: '2' };
 	const current = lines('dev: # key', '  # header', '', '  a: 1');
 	expect(render(current, [set, drop('dev', 'a')])).toBe(
@@ -382,21 +385,21 @@ test('yaml-delete: комментарии строки ключа и под не
 });
 
 test.each<[string, string[], string]>([
-	['словарь', ['catalogs', 'dev'], lines('catalogs:', '  dev:', '    a: 1')],
-	['flow-словарь', ['a'], lines('a: { x: 1 }')],
-	['последовательность', ['a'], lines('a:', '  - 1')],
-	['flow-последовательность', ['a'], lines('a: [1]')],
-	['блочный скаляр', ['a'], lines('a: |', '  text')],
-	['свёрнутый скаляр', ['a'], lines('a: >', '  text')],
-	['строка в кавычках на две строки', ['a'], lines("a: 'one", "  two'")],
-	['скаляр без кавычек на две строки', ['a'], lines('a: one', '  two')],
-	['пустое значение', ['a'], lines('a:', 'b: 1')],
-	['значение null', ['a'], lines('a: ~')],
-	['ключ без значения во flow-словаре', ['a', 'y'], lines('a: { x: 1, y }')],
-	['явный ключ без значения', ['a'], lines('? a', 'b: 1')],
-	['значение с якорем', ['a'], lines('a: &v 1', 'b: *v')],
-	['ссылка', ['b'], lines('a: &v 1', 'b: *v')],
-])('yaml-delete: %s не удаляется — ошибка с файлом и путём', (_, path, current) => {
+	['a map', ['catalogs', 'dev'], lines('catalogs:', '  dev:', '    a: 1')],
+	['a flow map', ['a'], lines('a: { x: 1 }')],
+	['a sequence', ['a'], lines('a:', '  - 1')],
+	['a flow sequence', ['a'], lines('a: [1]')],
+	['a block scalar', ['a'], lines('a: |', '  text')],
+	['a folded scalar', ['a'], lines('a: >', '  text')],
+	['a two-line quoted string', ['a'], lines("a: 'one", "  two'")],
+	['a two-line unquoted scalar', ['a'], lines('a: one', '  two')],
+	['an empty value', ['a'], lines('a:', 'b: 1')],
+	['a null value', ['a'], lines('a: ~')],
+	['a key without a value in a flow map', ['a', 'y'], lines('a: { x: 1, y }')],
+	['an explicit key without a value', ['a'], lines('? a', 'b: 1')],
+	['an anchored value', ['a'], lines('a: &v 1', 'b: *v')],
+	['an alias', ['b'], lines('a: &v 1', 'b: *v')],
+])('yaml-delete: %s is not removed: an error with the file and path', (_, path, current) => {
 	expect(() => render(current, [drop(...path)])).toThrow(
 		`pnpm-workspace.yaml: ${path.join('.')} is not a one-line scalar without an anchor`,
 	);
@@ -404,19 +407,23 @@ test.each<[string, string[], string]>([
 });
 
 test.each<[string, string[], string]>([
-	['словарь записи с якорем', ['c', 'dev', 'a'], lines('c:', '  dev: &d', '    a: 1', 'x: *d')],
-	['flow-словарь записи с якорем', ['c', 'a'], lines('c: &d { a: 1, b: 2 }', 'x: *d')],
-	['словарь выше с якорем', ['c', 'dev', 'a'], lines('c: &d', '  dev:', '    a: 1', 'x: *d')],
-	['ключ записи с якорем', ['c', 'a'], lines('c:', '  &k a: 1', '  b: 2', 'x: *k')],
-	['ключ словаря с якорем', ['c', 'a'], lines('&k c:', '  a: 1', 'x: *k')],
-])('yaml-delete: %s не удаляется — ошибка с файлом и путём', (_, path, current) => {
+	['an entry in an anchored map', ['c', 'dev', 'a'], lines('c:', '  dev: &d', '    a: 1', 'x: *d')],
+	['an entry in an anchored flow map', ['c', 'a'], lines('c: &d { a: 1, b: 2 }', 'x: *d')],
+	[
+		'an entry under an anchored map higher up',
+		['c', 'dev', 'a'],
+		lines('c: &d', '  dev:', '    a: 1', 'x: *d'),
+	],
+	['an entry with an anchored key', ['c', 'a'], lines('c:', '  &k a: 1', '  b: 2', 'x: *k')],
+	['an entry of a map with an anchored key', ['c', 'a'], lines('&k c:', '  a: 1', 'x: *k')],
+])('yaml-delete: %s is not removed: an error with the file and path', (_, path, current) => {
 	expect(() => render(current, [drop(...path)])).toThrow(
 		`pnpm-workspace.yaml: ${path.join('.')} is under a YAML anchor`,
 	);
 	expect(deletable(parseDocument(current), current, path)).toBe(false);
 });
 
-test('deletable: версия в одну строку — да, записи нет или словарь под ссылкой — нет', () => {
+test('deletable: a one-line version is, a missing entry or a map under an alias is not', () => {
 	const current = lines('own: &d', '  a: 1', 'c:', '  b: 1 # note', "  'x': '2'", 'dev: *d');
 	const at = (...path: string[]) => deletable(parseDocument(current), current, path);
 	expect([at('c', 'b'), at('c', 'x')]).toStrictEqual([true, true]);
@@ -430,25 +437,20 @@ test('deletable: версия в одну строку — да, записи н
 
 test.each<[string, string, string, string]>([
 	[
-		'строки с решёткой в блочном значении соседа остаются',
+		'lines with a hash in the block value of a neighbour stay',
 		'b',
 		lines('a: |', '  text', '  # part of the value', 'b: 2'),
 		lines('a: |', '  text', '  # part of the value'),
 	],
 	[
-		'строка с решёткой в значении соседа в кавычках остаётся',
+		'a line with a hash in the quoted value of a neighbour stays',
 		'b',
 		lines('a: "text', '  # part of the value"', 'b: 2'),
 		lines('a: "text', '  # part of the value"'),
 	],
+	['a value on the next line leaves with its key', 'a', lines('a:', '  1', 'b: 2'), 'b: 2\n'],
 	[
-		'значение на следующей строке уходит вместе с ключом',
-		'a',
-		lines('a:', '  1', 'b: 2'),
-		'b: 2\n',
-	],
-	[
-		'многострочный flow-словарь опустел и ушёл целиком',
+		'an emptied multi-line flow map leaves whole',
 		'dev.a',
 		lines('dev: {', '  a: 1', '}', 'next: 1'),
 		lines('next: 1'),
@@ -458,10 +460,10 @@ test.each<[string, string, string, string]>([
 });
 
 test.each<[string, string, string, string]>([
-	['первой', 'a', lines('dev: {', '  a: 1,', '  # about b', '  b: 2', '}'), '# about b'],
-	['последней', 'b', lines('dev: {', '  a: 1, # about a', '  b: 2', '}'), '# about a'],
+	['the first', 'a', lines('dev: {', '  a: 1,', '  # about b', '  b: 2', '}'), '# about b'],
+	['the last', 'b', lines('dev: {', '  a: 1, # about a', '  b: 2', '}'), '# about a'],
 ])(
-	'yaml-delete: комментарий оставшейся записи flow-словаря цел после удаления %s',
+	'yaml-delete: the comment of the remaining flow map entry survives removing %s one',
 	(_, name, current, comment) => {
 		const out = render(current, del(`dev.${name}`));
 		expect(out).toContain(comment);
@@ -469,27 +471,27 @@ test.each<[string, string, string, string]>([
 	},
 );
 
-// Префикс — удаляемый путь, а не путь записи.
-test('yaml-delete: запись глубже удаляемого пути не выполняется', () => {
+// The prefix is the removed path, not the path of the write.
+test('yaml-delete: a write deeper than the removed path is not performed', () => {
 	const set: Change = { file: W, kind: 'yaml-set', path: ['a', 'x'], value: '2' };
 	expect(render(lines('b: 1'), [set, drop('a')])).toBe(lines('b: 1'));
 });
 
 test.each<[string, string, string, string]>([
 	[
-		'оставшийся комментарий опустевших словарей не попадает в блочное значение соседа',
+		'the remaining comment of emptied maps does not get into the block value of a neighbour',
 		'c.a.v',
 		lines('x: |-', '  text', 'c:', '  a:', '    # header', '', '    v: 1'),
 		lines('x: |-', '  text', '# header'),
 	],
 	[
-		'комментарий с большим отступом над верхним ключом не задаёт отступ оставшимся',
+		'a more indented comment above the top key does not set the indent of the remaining ones',
 		'c.a.v',
 		lines('k: 1', '  # about c', 'c:', '  a:', '    # header', '', '    v: 1'),
 		lines('k: 1', '# header'),
 	],
 	[
-		'пустая строка в конце блочного значения соседа остаётся',
+		'a blank line at the end of the block value of a neighbour stays',
 		'b',
 		lines('a: |+', '  t', '', 'b: 1'),
 		lines('a: |+', '  t', ''),
@@ -499,9 +501,9 @@ test.each<[string, string, string, string]>([
 });
 
 test.each<[string, string[]]>([
-	['из flow-словаря раньше', ['other.x', 'catalog.a']],
-	['из блочного раньше', ['catalog.a', 'other.x']],
-])('yaml-delete: комментарий в строке ключа цел при удалении %s в одном прогоне', (_, paths) => {
+	['from the flow map first', ['other.x', 'catalog.a']],
+	['from the block map first', ['catalog.a', 'other.x']],
+])('yaml-delete: the comment on the key line survives removing %s in one pass', (_, paths) => {
 	const current = lines('catalog: # shared', '  a: 1', '  b: 2', 'other: { x: 1, y: 2 }');
 	const out = render(current, del(...paths));
 	expect(out).toContain('# shared');
@@ -509,6 +511,6 @@ test.each<[string, string[]]>([
 	expect(out).not.toContain('a: 1');
 });
 
-test('yaml-delete: пустая строка в конце файла, не соседняя с удалённой записью, остаётся', () => {
+test('yaml-delete: a blank line at the end of the file that is not next to the removed entry stays', () => {
 	expect(render(lines('a: 1', 'b: 2', ''), del('a'))).toBe(lines('b: 2', ''));
 });

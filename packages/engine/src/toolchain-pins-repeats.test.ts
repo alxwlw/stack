@@ -11,21 +11,21 @@ const ACT = { kind: 'action-input', tool: 'a', action: 'owner/setup', input: 've
 const IMG = { image: 'registry.example/ui', catalog: 'dev', package: '@scope/e2e' } as const;
 
 test.each([
-	['package-literal с тем же package', [PKG, { ...PKG, tool: 'b' }]],
-	['installer с тем же url', [INST, { ...INST, tool: 'b' }]],
-	['action-input с тем же action и input', [ACT, { ...ACT, tool: 'b' }]],
-	['повтор не рядом: между ними другое место', [PKG, INST, { ...PKG }]],
-])('toolchain-pin: повтор места (%s) — ошибка канона на втором элементе', (_name, sites) => {
+	['package-literal with the same package', [PKG, { ...PKG, tool: 'b' }]],
+	['installer with the same url', [INST, { ...INST, tool: 'b' }]],
+	['action-input with the same action and input', [ACT, { ...ACT, tool: 'b' }]],
+	['a non-adjacent repeat: another site between them', [PKG, INST, { ...PKG }]],
+])('toolchain-pin: a repeated site (%s) is a canon error on the second element', (_name, sites) => {
 	const index = sites.length - 1;
 	expect(() => check({ sites })).toThrow(`"${AT}.sites[${index}]" repeats "${AT}.sites[0]"`);
 });
 
-test('toolchain-pin: два образа с одним image — ошибка канона на втором элементе', () => {
+test('toolchain-pin: two images with the same image are a canon error on the second element', () => {
 	const images = [IMG, { ...IMG, tagPrefix: 'v', package: '@scope/other' }];
 	expect(() => check({ images })).toThrow(`"${AT}.images[1]" repeats "${AT}.images[0]"`);
 });
 
-test('toolchain-pin: разные input у одного action, разные url, разные package и разные образы допустимы', () => {
+test('toolchain-pin: different inputs of one action, different urls, packages and images are allowed', () => {
 	const params = {
 		sites: [
 			ACT,
@@ -45,7 +45,7 @@ test('toolchain-pin: разные input у одного action, разные url
 	});
 });
 
-test('toolchain-pin: место, повторяющее встроенное, и образ встроенного инструмента не отвергаются', () => {
+test('toolchain-pin: a site that repeats a built-in one and the image of a built-in tool are not rejected', () => {
 	const params = {
 		sites: [
 			{ kind: 'package-literal', tool: 'pnpm', package: 'pnpm' },

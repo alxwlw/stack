@@ -23,7 +23,7 @@ import {
 } from './testkit.ts';
 import { ACME_SETTINGS, acmeSource, TEST_SETTINGS, testSource } from './testkit-sources.ts';
 
-// У testSource() своих пакетов нет, а реестр ждёт только их: с одним пробным пакетом шаг ожидания виден в журнале.
+// testSource() has no own packages, and the registry is awaited only for them: one probe package makes the wait step visible in the journal.
 const SOURCE = testSource({ catalogs: { dev: { '@test/probe': '7.7.7' } } });
 const REGISTRY_CALLS = served(SOURCE);
 const runSyncPr: typeof runBareSyncPr = (dir, over, handlers) =>
@@ -36,7 +36,7 @@ beforeAll(() => {
 afterAll(() => restore());
 
 describe('publishChanges', () => {
-	test('изменений нет — строка, код 0, ни ветки, ни коммита; GitHub только ищет устаревшие PR', async () => {
+	test('no changes: a line, code 0, neither a branch nor a commit; GitHub only looks for stale PRs', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		const { github, calls } = fakeGitHub();
 		const r = await run(opts(dir), github);
@@ -46,7 +46,7 @@ describe('publishChanges', () => {
 		expect(git(dir, 'branch', '--list', 'stack/v1.2.3')).toBe('');
 	});
 
-	test('новые файлы в новом каталоге перечислены пофайлово', async () => {
+	test('new files in a new directory are listed file by file', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		put(dir, '.moon/tasks/stack.yml', 'x');
 		put(dir, '.moon/toolchain.yml', 'y');
@@ -57,20 +57,20 @@ describe('publishChanges', () => {
 		);
 	});
 
-	test('имя с пробелом и кириллицей — как есть, без кавычек', async () => {
+	test('a name with a space and non-ASCII letters is listed as is, without quotes', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'docs/a b.md', 'x');
-		put(dir, 'docs/канон.md', 'y');
+		put(dir, 'docs/règles.md', 'y');
 		const { github, created } = fakeGitHub();
 		await run(opts(dir), github);
 		const body = created[0]?.body ?? '';
 		expect(body).toContain('- docs/a b.md\n');
-		expect(body).toContain('- docs/канон.md\n');
+		expect(body).toContain('- docs/règles.md\n');
 		expect(body).not.toContain('"');
 		expect(body).not.toContain('\\3');
 	});
 
-	test('игнорируемый файл не попадает ни в список, ни в commit', async () => {
+	test('an ignored file gets neither into the list nor into the commit', async () => {
 		const { dir, remote } = gitRepo({ '.gitignore': 'node_modules/\n' });
 		put(dir, 'node_modules/x/index.js', 'x');
 		put(dir, 'a.txt', 'a');
@@ -82,7 +82,7 @@ describe('publishChanges', () => {
 		);
 	});
 
-	test('переименование хуком: оба пути по одному разу, без «->»', async () => {
+	test('a rename by the hook: both paths once each, without "->"', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		git(dir, 'mv', 'a.txt', 'b.txt');
 		const { github, created } = fakeGitHub();
@@ -90,7 +90,7 @@ describe('publishChanges', () => {
 		expect(created[0]?.body).toBe(prBody(TEST_SETTINGS.syncPr, '1.2.3', ['b.txt', 'a.txt']));
 	});
 
-	test('--base передаётся в создание PR', async () => {
+	test('--base is passed to the PR creation', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		const { github, created } = fakeGitHub();
@@ -98,7 +98,7 @@ describe('publishChanges', () => {
 		expect(created[0]?.base).toBe('staging');
 	});
 
-	test('копия: исходный путь и новый по одному разу', async () => {
+	test('a copy: the source path and the new one once each', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'x\n'.repeat(50) });
 		git(dir, 'config', 'status.renames', 'copies');
 		put(dir, 'a.txt', `${'x\n'.repeat(50)}y\n`);
@@ -109,7 +109,7 @@ describe('publishChanges', () => {
 		expect(created[0]?.body).toBe(prBody(TEST_SETTINGS.syncPr, '1.2.3', ['a.txt', 'b.txt']));
 	});
 
-	test('путь в списке один раз, даже если он и источник переименования, и новый файл', async () => {
+	test('a path is listed once even if it is both the source of a rename and a new file', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		git(dir, 'mv', 'a.txt', 'b.txt');
 		put(dir, 'a.txt', 'new');
@@ -118,7 +118,7 @@ describe('publishChanges', () => {
 		expect(created[0]?.body).toBe(prBody(TEST_SETTINGS.syncPr, '1.2.3', ['b.txt', 'a.txt']));
 	});
 
-	test('ветка уже есть локально — checkout -B её пересоздаёт, код 0', async () => {
+	test('the branch already exists locally: checkout -B recreates it, code 0', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
 		git(dir, 'branch', 'stack/v1.2.3');
 		put(dir, 'b.txt', 'b');
@@ -128,7 +128,7 @@ describe('publishChanges', () => {
 		expect(git(remote, 'rev-parse', 'stack/v1.2.3^')).toBe(git(remote, 'rev-parse', 'main'));
 	});
 
-	test('пустой base — как без --base, база из defaultBranch', async () => {
+	test('an empty base is like no --base, the base comes from defaultBranch', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		const { github, created } = fakeGitHub();
@@ -136,7 +136,7 @@ describe('publishChanges', () => {
 		expect(created[0]?.base).toBe('main');
 	});
 
-	test('git status упал — код 1, причина git в сообщении, GitHub не зовётся', async () => {
+	test('git status failed: code 1, the git reason is in the message, GitHub is not called', async () => {
 		const dir = repoDir({ 'a.txt': 'a' });
 		const saved = process.env.GIT_CEILING_DIRECTORIES;
 		process.env.GIT_CEILING_DIRECTORIES = dirname(dir);
@@ -152,7 +152,7 @@ describe('publishChanges', () => {
 		}
 	});
 
-	test('filter из .git/config не получает GH_TOKEN', async () => {
+	test('a filter from .git/config does not get GH_TOKEN', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		const log = join(mkdtempSync(join(tmpdir(), 'stack-filterlog-')), 'filter.log');
 		writeFileSync(join(dir, '.git', 'info', 'attributes'), '*.txt filter=probe\n');
@@ -174,7 +174,7 @@ describe('publishChanges', () => {
 		for (const l of lines) expect(l).toBe('token=unset');
 	});
 
-	test('заголовок, коммит и тело PR следуют настройкам канона', async () => {
+	test('the PR title, commit and body follow the canon settings', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		const { github, created } = fakeGitHub();
@@ -184,20 +184,20 @@ describe('publishChanges', () => {
 		expect(git(dir, 'log', '-1', '--format=%s')).toBe('chore: acme canon 1.2.3\n');
 	});
 
-	test('путь с подстановкой в имени попадает в тело как есть', () => {
+	test('a path with a placeholder in its name gets into the body as is', () => {
 		expect(prBody(ACME_SETTINGS.syncPr, '1.2.3', ['{version}/$&.txt', 'b.txt'])).toBe(
 			'Canon 1.2.3 applied.\n- {version}/$&.txt\n- b.txt\n',
 		);
 	});
 
-	test('syncPr передаёт тексты канона из source в publishChanges', async () => {
+	test('syncPr passes the canon texts from source to publishChanges', async () => {
 		const { dir } = gitRepo({ '.acme.jsonc': '{ "profile": "web" }' });
 		const { code, github } = await runSyncPr(dir, { source: acmeSource() });
 		expect(code).toBe(0);
 		expect(github.created[0]?.title).toBe('chore: acme canon 1.2.3');
 	});
 
-	test('syncPr с package.json передаёт тексты канона из source после шагов установки', async () => {
+	test('syncPr with package.json passes the canon texts from source after the install steps', async () => {
 		const { dir } = gitRepo({ '.acme.jsonc': '{ "profile": "web" }', 'package.json': NODE_PKG });
 		const { code, github } = await runSyncPr(dir, { source: acmeSource() });
 		expect(code).toBe(0);
@@ -206,7 +206,7 @@ describe('publishChanges', () => {
 		expect(github.created[0]?.body).toStartWith('Canon 1.2.3 applied.\n- ');
 	});
 
-	test('повторный запуск: ветка пересоздана от нового HEAD, открытый PR переиспользован', async () => {
+	test('a rerun: the branch is recreated from the new HEAD, the open PR is reused', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		const first = fakeGitHub();
@@ -227,7 +227,7 @@ describe('publishChanges', () => {
 		expect(git(remote, 'rev-list', '--count', 'main..stack/v1.2.3')).toBe('1\n');
 	});
 
-	test('push отклонён — код 1, PR не ищется и не создаётся', async () => {
+	test('the push is rejected: code 1, a PR is neither searched for nor created', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
 		put(remote, 'hooks/pre-receive', '#!/bin/sh\nexit 1\n');
 		chmodSync(join(remote, 'hooks/pre-receive'), 0o755);
@@ -240,7 +240,7 @@ describe('publishChanges', () => {
 		expect(calls).toEqual(['defaultBranch', 'botUserId']);
 	});
 
-	test('пользователь бота не найден — код 1, commit не создан', async () => {
+	test('the bot user is not found: code 1, no commit is created', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		const { github } = fakeGitHub({
@@ -255,7 +255,7 @@ describe('publishChanges', () => {
 		expect(git(dir, 'branch', '--list', 'stack/v1.2.3')).toBe('');
 	});
 
-	test('поиск открытых PR упал — код 1, PR не создаётся', async () => {
+	test('the search for open PRs failed: code 1, no PR is created', async () => {
 		const { dir } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		const { github, calls } = fakeGitHub({
@@ -269,7 +269,7 @@ describe('publishChanges', () => {
 		expect(calls).not.toContain('createPr');
 	});
 
-	test('создание PR упало — код 1, ошибка названа, ветка уже в remote', async () => {
+	test('the PR creation failed: code 1, the error is named, the branch is already in the remote', async () => {
 		const { dir, remote } = gitRepo({ 'a.txt': 'a' });
 		put(dir, 'b.txt', 'b');
 		const { github } = fakeGitHub({
@@ -284,7 +284,7 @@ describe('publishChanges', () => {
 	});
 });
 
-// Группа peers: записи baseline — литералы, ответ pnpm — JSON той же формы, что у pnpm 12.
+// The peers group: baseline entries are literals, the pnpm answer is JSON of the same shape as from pnpm 12.
 const PEERS_FILE = '.stack-peers-baseline.json';
 const CONFLICT_REACT: PeerEntry = { importer: '.', peer: 'react', kind: 'conflict' };
 const MISSING_ETHERS: PeerEntry = {
@@ -297,7 +297,7 @@ const MISSING_ETHERS: PeerEntry = {
 const baselineText = (entries: PeerEntry[]): string =>
 	`${JSON.stringify({ version: 1, peers: entries }, null, '\t')}\n`;
 
-// Порт pnpm, который видит заданные записи (conflict react и/или missing ethers).
+// A pnpm port that sees the given entries (conflict react and/or missing ethers).
 function peersPort(...entries: PeerEntry[]): PeersReader {
 	const json = {
 		'.': {
@@ -320,7 +320,7 @@ function peersPort(...entries: PeerEntry[]): PeersReader {
 	return () => ({ status: 1, signal: null, stdout: JSON.stringify(json), stderr: '' });
 }
 
-// Потребитель с группой peers, локом и baseline из записей.
+// A consumer with the peers group, a lockfile and a baseline of entries.
 function peersRepo(baseline: PeerEntry[]): { dir: string; remote: string } {
 	return gitRepo({
 		'.stack.jsonc': '{ "profile": "app", "with": ["peers"] }',
@@ -331,7 +331,7 @@ function peersRepo(baseline: PeerEntry[]): { dir: string; remote: string } {
 }
 
 describe('syncPr', () => {
-	test('syncPr ищет файл настроек канона из опций', async () => {
+	test('syncPr looks for the canon settings file named in the options', async () => {
 		const dir = repoDir({ '.stack.jsonc': '{ "profile": "app" }' });
 		const r = await runSyncPr(dir, { source: acmeSource() });
 		expect(r.code).toBe(2);
@@ -340,7 +340,7 @@ describe('syncPr', () => {
 		]);
 	});
 
-	test('порядок шагов: sync, ожидание реестра, proto install, pnpm install, pnpm dedupe, хук с VERSION, публикация', async () => {
+	test('step order: sync, the registry wait, proto install, pnpm install, pnpm dedupe, the hook with VERSION, publishing', async () => {
 		const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "app" }', 'package.json': NODE_PKG });
 		const r = await runSyncPr(dir);
 		expect(r.code).toBe(0);
@@ -356,7 +356,7 @@ describe('syncPr', () => {
 		expect(r.out.indexOf('canon applied')).toBeLessThan(r.out.indexOf('pushed stack/v1.2.3'));
 	});
 
-	test('файл, который написал хук, есть в теле PR', async () => {
+	test('a file written by the hook is in the PR body', async () => {
 		const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "app" }', 'package.json': NODE_PKG });
 		const r = await runSyncPr(
 			dir,
@@ -371,7 +371,7 @@ describe('syncPr', () => {
 		expect(r.github.created[0]?.body).toContain('- hook.txt\n');
 	});
 
-	test('без package.json при install: true — ни ожидания, ни процессов, публикация идёт', async () => {
+	test('without package.json with install: true there is no wait and no processes, publishing runs', async () => {
 		const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "ops" }' });
 		const r = await runSyncPr(dir);
 		expect(r.code).toBe(0);
@@ -380,14 +380,14 @@ describe('syncPr', () => {
 		expect(r.github.created).toHaveLength(1);
 	});
 
-	test('--no-install: ни ожидания, ни pnpm install, ни pnpm dedupe; proto install и хук идут', async () => {
+	test('--no-install: no wait, no pnpm install, no pnpm dedupe; proto install and the hook run', async () => {
 		const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "app" }', 'package.json': NODE_PKG });
 		const r = await runSyncPr(dir, { install: false });
 		expect(r.code).toBe(0);
 		expect(r.journal).toEqual(['proto install', HOOK]);
 	});
 
-	test('хука нет — pnpm run не зовётся', async () => {
+	test('no hook: pnpm run is not called', async () => {
 		const { dir } = gitRepo({
 			'.stack.jsonc': '{ "profile": "app" }',
 			'package.json': JSON.stringify({ name: 'app' }),
@@ -401,7 +401,7 @@ describe('syncPr', () => {
 		]);
 	});
 
-	test('хук упал — код 1, публикации нет', async () => {
+	test('the hook failed: code 1, nothing is published', async () => {
 		const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "app" }', 'package.json': NODE_PKG });
 		const r = await runSyncPr(dir, {}, { run: (l) => (l === 'pnpm run stack:post-sync' ? 1 : 0) });
 		expect(r.code).toBe(1);
@@ -410,7 +410,7 @@ describe('syncPr', () => {
 		expect(git(dir, 'branch', '--list', 'stack/v1.2.3')).toBe('');
 	});
 
-	test('package.json не разбирается — код 1, ни ожидания, ни процессов', async () => {
+	test('package.json does not parse: code 1, no wait and no processes', async () => {
 		const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "app" }', 'package.json': '{' });
 		const r = await runSyncPr(dir);
 		expect(r.code).toBe(1);
@@ -419,7 +419,7 @@ describe('syncPr', () => {
 		expect(r.journal).toEqual([]);
 	});
 
-	test('proto install упал — код 1, pnpm не зовётся', async () => {
+	test('proto install failed: code 1, pnpm is not called', async () => {
 		const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "app" }', 'package.json': NODE_PKG });
 		const r = await runSyncPr(dir, {}, { run: (l) => (l === 'proto install' ? 1 : 0) });
 		expect(r.code).toBe(1);
@@ -427,7 +427,7 @@ describe('syncPr', () => {
 		expect(r.err.at(-1)).toBe('sync-pr: `proto install` exited with 1');
 	});
 
-	test('pnpm install упал — код 1, ни dedupe, ни хук не зовутся', async () => {
+	test('pnpm install failed: code 1, neither dedupe nor the hook is called', async () => {
 		const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "app" }', 'package.json': NODE_PKG });
 		const r = await runSyncPr(
 			dir,
@@ -443,7 +443,7 @@ describe('syncPr', () => {
 		expect(r.err.at(-1)).toBe('sync-pr: `pnpm install --no-frozen-lockfile` exited with 1');
 	});
 
-	test('pnpm dedupe упал — код 1, хук не зовётся, публикации нет', async () => {
+	test('pnpm dedupe failed: code 1, the hook is not called, nothing is published', async () => {
 		const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "app" }', 'package.json': NODE_PKG });
 		const r = await runSyncPr(dir, {}, { run: (l) => (l === 'pnpm dedupe' ? 1 : 0) });
 		expect(r.code).toBe(1);
@@ -458,8 +458,8 @@ describe('syncPr', () => {
 		expect(git(dir, 'branch', '--list', 'stack/v1.2.3')).toBe('');
 	});
 
-	// Приёмка 6: install оставил в lockfile дубликаты — хук видит lockfile уже после dedupe, и в коммит идёт он.
-	test('lockfile после dedupe: его видит хук, и он попадает в коммит sync-PR', async () => {
+	// The install left duplicates in the lockfile: the hook sees the lockfile after dedupe, and that one goes into the commit.
+	test('the lockfile after dedupe: the hook sees it and it gets into the sync-PR commit', async () => {
 		const { dir, remote } = gitRepo({
 			'.stack.jsonc': '{ "profile": "app" }',
 			'package.json': NODE_PKG,
@@ -485,7 +485,7 @@ describe('syncPr', () => {
 		expect(git(remote, 'show', 'stack/v1.2.3:pnpm-lock.yaml')).toBe(deduped);
 	});
 
-	test('реестр не показал версию — код 1, процессов нет', async () => {
+	test('the registry did not show the version: code 1, no processes', async () => {
 		const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "app" }', 'package.json': NODE_PKG });
 		const r = await runSyncPr(dir, {}, { served: 'unlisted' });
 		expect(r.code).toBe(1);
@@ -494,7 +494,7 @@ describe('syncPr', () => {
 		expect(r.journal.length).toBeGreaterThan(0);
 	});
 
-	test('ошибка .stack.jsonc — код 2, ничего не запускается', async () => {
+	test('a .stack.jsonc error: code 2, nothing is run', async () => {
 		const { dir } = gitRepo({
 			'.stack.jsonc': '{ "profile": "app", "wiht": [] }',
 			'package.json': NODE_PKG,
@@ -506,7 +506,7 @@ describe('syncPr', () => {
 		expect(r.github.calls).toEqual([]);
 	});
 
-	test('второй запуск на применённом каноне — менять нечего, код 0', async () => {
+	test('a second run on an applied canon: nothing to change, code 0', async () => {
 		const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "ops" }' });
 		const first = await runSyncPr(dir);
 		const second = await runSyncPr(dir);
@@ -517,7 +517,7 @@ describe('syncPr', () => {
 		expect(second.github.created).toHaveLength(0);
 	});
 
-	test('peers: после установки исправленная запись уходит из baseline и попадает в коммит sync-PR', async () => {
+	test('peers: after the install a fixed entry leaves the baseline and gets into the sync-PR commit', async () => {
 		const { dir, remote } = peersRepo([CONFLICT_REACT, MISSING_ETHERS]);
 		const r = await runSyncPr(dir, {}, { peers: peersPort(MISSING_ETHERS) });
 		expect(r.code).toBe(0);
@@ -536,7 +536,7 @@ describe('syncPr', () => {
 		);
 	});
 
-	test('peers: новая запись не добавляется, sync-PR не падает', async () => {
+	test('peers: a new entry is not added, sync-PR does not fail', async () => {
 		const { dir, remote } = peersRepo([MISSING_ETHERS]);
 		const r = await runSyncPr(dir, {}, { peers: peersPort(CONFLICT_REACT, MISSING_ETHERS) });
 		expect(r.code).toBe(0);
@@ -545,7 +545,7 @@ describe('syncPr', () => {
 		expect(r.github.created).toHaveLength(1);
 	});
 
-	test('peers: pnpm недоступен — строка в stderr, sync-PR идёт дальше', async () => {
+	test('peers: pnpm is unavailable: a line in stderr, sync-PR carries on', async () => {
 		const { dir } = peersRepo([MISSING_ETHERS]);
 		const r = await runSyncPr(dir, {}, { peers: () => ({ error: 'spawn pnpm ENOENT' }) });
 		expect(r.code).toBe(0);
@@ -555,7 +555,7 @@ describe('syncPr', () => {
 		expect(r.github.created).toHaveLength(1);
 	});
 
-	test('peers: группа выключена — порт не зовётся', async () => {
+	test('peers: the group is off, the port is not called', async () => {
 		const { dir } = gitRepo({
 			'.stack.jsonc': '{ "profile": "app" }',
 			'package.json': NODE_PKG,
@@ -569,7 +569,7 @@ describe('syncPr', () => {
 	});
 });
 
-test('syncPr ждёт в реестре свои пакеты канона из опций', async () => {
+test('syncPr awaits in the registry the own packages of the canon from the options', async () => {
 	const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "app" }', 'package.json': NODE_PKG });
 	const source = testSource({ catalogs: { dev: { '@test/probe': '7.7.7' } } });
 	const { journal } = await runSyncPr(dir, { source });
@@ -578,7 +578,7 @@ test('syncPr ждёт в реестре свои пакеты канона из 
 	]);
 });
 
-test('syncPr ждёт в реестре зависимость канона в точной версии, а не в версии канона', async () => {
+test('syncPr awaits in the registry a canon dependency at its exact version, not at the canon version', async () => {
 	const { dir } = gitRepo({ '.stack.jsonc': '{ "profile": "app" }', 'package.json': NODE_PKG });
 	const source = testSource({
 		manifest: { name: '@test/stack', version: '1.2.3', dependencies: { '@test/engine': '1.0.7' } },

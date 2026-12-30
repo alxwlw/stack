@@ -23,7 +23,7 @@ const canonWith = (params: Record<string, unknown>) =>
 		settings: { ...TEST_SETTINGS, rules: { 'toolchain-pin': params } },
 	});
 
-test('checkRepo и syncRepo передают правилу параметры канона: latest из настроек даёт находку и запись пина', () => {
+test('checkRepo and syncRepo pass the canon parameters to the rule: latest from the settings gives a finding and a pin entry', () => {
 	const files = { '.github/workflows/ci.yml': WORKFLOW };
 	const on = canonWith({ latest: true });
 	const found = checkRepo(repoDir(files), on, []).findings;
@@ -36,6 +36,6 @@ test('checkRepo и syncRepo передают правилу параметры �
 		WORKFLOW.replace('latest', '1.4.5'),
 	);
 
-	// Без параметра `latest` — не копия: находок нет.
+	// Without the `latest` parameter it is not a copy: no findings.
 	expect(checkRepo(repoDir(files), canonWith({}), []).findings).toStrictEqual([]);
 });
