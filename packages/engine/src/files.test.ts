@@ -293,7 +293,7 @@ test('block: CLAUDE.md — ссылка на AGENTS.md: ссылка остаё�
 	expect(read(dir, 'AGENTS.md')).toBe(BLOCK);
 });
 
-// «Прив» в CP1251: такие байты не читаются как UTF-8 без потерь.
+// «Пр» в CP1251: такие байты не читаются как UTF-8 без потерь.
 const CP1251 = Buffer.from([0x23, 0x20, 0xcf, 0xf0, 0x0a]);
 
 test('block: файл не в UTF-8 — canon-block, sync не меняет ни байта', () => {
