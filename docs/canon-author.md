@@ -122,10 +122,10 @@ minimumReleaseAgeExclude:
 
 ## Instructions for agents
 
-A coding agent learns a canon late: it writes code, and `check` or CI turns red afterwards. An entry of the manifest with
-`"strategy": "block"` puts your style and stack into the instruction file of each repository, so that the agent reads them
-first. You need both halves. A sentence that no tool checks is only a request, and a rule that the agent has not read
-costs a round of fixes.
+A coding agent learns a canon late: it writes code, and `check` or CI turns red afterwards. An entry of the manifest
+with `"strategy": "block"` puts your style and stack into the instruction file of each repository, so that the agent
+reads them first. You need both halves. A sentence that no tool checks is only a request, and a rule that the agent has
+not read costs a round of fixes.
 
 ### The entry and the markers
 
@@ -141,9 +141,9 @@ The canon from `create` has the entry and its text, `files/agents.md`:
 }
 ```
 
-A canon created earlier gets them by adding both, after an [update of the engine](#updating-the-engine) to a release that
-knows `block`. The next release of the canon then brings the block to the consumers of the profiles in `appliesTo`, in its
-rollout pull request.
+A canon created earlier gets them by adding both, after an [update of the engine](#updating-the-engine) to a release
+that knows `block`. The next release of the canon then brings the block to the consumers of the profiles in `appliesTo`,
+in its rollout pull request.
 
 The text file holds the text alone. `sync` writes it between two markers, named after your command:
 
@@ -155,17 +155,17 @@ The text file holds the text alone. `sync` writes it between two markers, named 
 <!-- END:acme -->
 ```
 
-A marker is a whole line that starts in the first column. The canon owns what is between the markers, the repository owns
-every byte outside them.
+A marker is a whole line that starts in the first column. The canon owns what is between the markers, the repository
+owns every byte outside them.
 
-- **Which file.** `sync` updates the block in every file of the entry, `dest` and `satisfiedBy`, that holds it. When none
-  does, it adds the block at the end of the first that exists and reads as UTF-8, `dest` first. When none of the paths
-  exists, it creates `dest` with the block alone. A file with broken markers gets no edit, and while there is one `sync`
-  adds the block to no other file.
+- **Which file.** `sync` updates the block in every file of the entry, `dest` and `satisfiedBy`, that holds it. When
+  none does, it adds the block at the end of the first that exists and reads as UTF-8, `dest` first. When none of the
+  paths exists, it creates `dest` with the block alone. A file with broken markers gets no edit, and while there is one
+  `sync` adds the block to no other file.
 - **What a repository can move.** The block with its markers, anywhere in the file: `sync` keeps its place.
 - **What `sync` restores.** Any change between the markers, and the words after your command in the `BEGIN` line. A
-  formatter that rewrites a line of the block turns `check` red, so keep the text in the form your formatter leaves as it
-  is.
+  formatter that rewrites a line of the block turns `check` red, so keep the text in the form your formatter leaves as
+  it is.
 - **Manifest.** `dest` and `satisfiedBy` end in `.md`, and within a profile no other entry names these paths. The text
   has no marker lines.
 
@@ -194,9 +194,9 @@ Write statements that a tool can check, and name the rule to yourself before you
 | Await every promise                                     | `typescript/no-floating-promises`   |
 | A package that the canon pins is declared `catalog:dev` | `inline-version`                    |
 
-The first two are rules of oxlint. They catch something only where your canon ships a linter config and the repository runs
-the linter in CI: the canon from `create` does neither, and until then nothing catches these two. The second also needs
-type-aware linting. The third is a rule of `check`, on when `rules` in `settings.json` lists it.
+The first two are rules of oxlint. They catch something only where your canon ships a linter config and the repository
+runs the linter in CI: the canon from `create` does neither, and until then nothing catches these two. The second also
+needs type-aware linting. The third is a rule of `check`, on when `rules` in `settings.json` lists it.
 
 - A statement holds in every repository that gets the block. One that does not is written with its condition
   ("where the repository has a formatter, run it") or left out.
@@ -226,16 +226,16 @@ VS Code reads AGENTS.md only.
 
 Three traps:
 
-- **Claude Code does not read AGENTS.md when there is a CLAUDE.md** in the working directory or above it
-  (a project's .claude/CLAUDE.md and CLAUDE.local.md count too). A CLAUDE.md next to AGENTS.md pulls it in with the line
+- **Claude Code does not read AGENTS.md when there is a CLAUDE.md** in the working directory or above it (a CLAUDE.md in
+  a project's .claude directory and CLAUDE.local.md count too). A CLAUDE.md next to AGENTS.md pulls it in with the line
   `@AGENTS.md`. Where a CLAUDE.md lies above your repositories, say in a directory that holds all your clones, name
-  CLAUDE.md in `dest` and AGENTS.md in `satisfiedBy`. A repository that has only AGENTS.md still gets the block
-  there, so it needs a CLAUDE.md with that line. The price of that `dest`: in a repository with both files the block goes
-  to CLAUDE.md, which Codex and opencode do not read there.
+  CLAUDE.md in `dest` and AGENTS.md in `satisfiedBy`. A repository that has only AGENTS.md still gets the block there,
+  so it needs a CLAUDE.md with that line. The price of that `dest`: in a repository with both files the block goes to
+  CLAUDE.md, which Codex and opencode do not read there.
 - **Codex reads AGENTS.override.md instead of the AGENTS.md beside it.** A repository with that file does not show Codex
   the block of its AGENTS.md.
-- **Codex stops at 32 KiB** of instructions by default, all its files together. In a large file move the block up, so that
-  it lies within that.
+- **Codex stops at 32 KiB** of instructions by default, all its files together. In a large file move the block up, so
+  that it lies within that.
 
 Claude Code takes HTML comments, and so the markers, out of a CLAUDE.md before the agent sees it. Say in the text itself
 whatever the agent has to know about the section, such as that `sync` overwrites it.
