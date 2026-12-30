@@ -199,18 +199,8 @@ Write statements that a tool can check, and name the rule to yourself before you
 | A package that the canon pins is declared `catalog:dev` | `inline-version`                    |
 
 The first two are rules of oxlint. They catch something only where your canon ships a linter config and the repository
-runs the linter in CI. The third is a rule of `check`, on when `rules` in `settings.json` lists it.
-
-Since 1.30.0 the canon from `create` ships both halves, so the first rule is enforced: `.oxlintrc.json` with the category
-`correctness` and `typescript/no-explicit-any` as errors, `oxlint` in the `dev` catalog, and `<command>-lint.yml`, which
-runs the linter in each consumer. The second rule needs type-aware linting, which that config does not turn on. The
-workflow passes `--disable-nested-config`, so a `.oxlintrc.json` in a subdirectory cannot turn a rule off; remove the
-flag in your canon if the packages of a monorepo need configs of their own. An `oxlint-disable` comment still silences a
-rule, in the diff of the pull request.
-
-A canon created earlier has neither half, and `create` does not update what it has written. To add them by hand, put
-into your canon what a new repository from `create` has: `files/oxlintrc.json` and `files/<command>-lint.yml`, their two
-entries in `manifest.json`, and `oxlint` in `catalogs.json`.
+runs the linter in CI, see [The linter of a new canon](#the-linter-of-a-new-canon). The third is a rule of `check`, on
+when `rules` in `settings.json` lists it.
 
 - A statement holds in every repository that gets the block. One that does not is written with its condition
   ("where the repository has a formatter, run it") or left out.
@@ -219,6 +209,46 @@ entries in `manifest.json`, and `oxlint` in `catalogs.json`.
   latter go into the rest of its own file.
 - The block of `create` names `pnpm exec`, so it applies to `node`. A profile
   [without `package.json`](#repositories-without-packagejson) needs an entry and a text of its own.
+
+### The linter of a new canon
+
+Since 1.30.0 the canon from `create` ships a linter: `.oxlintrc.json` with the category `correctness` and
+`typescript/no-explicit-any` as errors, `oxlint` in the `dev` catalog, and `<command>-lint.yml`, which runs the linter
+in each consumer that has `oxlint` installed. So the first rule of the table above is enforced. The second needs
+type-aware linting, which that config does not turn on.
+
+The workflow passes `--disable-nested-config`, so a `.oxlintrc.json` in a subdirectory cannot turn a rule off. If the
+packages of a monorepo need configs of their own, remove the flag in both places of your canon that name it,
+`files/<command>-lint.yml` and `files/agents.md`. An `oxlint-disable` comment still silences a rule, in the diff of the
+pull request.
+
+A canon created earlier has no linter, and `create` does not update what it has written. A new repository from `create`
+in an empty directory shows every file and line below. First, put into your canon:
+
+1. `files/oxlintrc.json` and `files/<command>-lint.yml`.
+2. Their two entries in `manifest.json`.
+3. `oxlint` in the `dev` catalog of `catalogs.json`.
+4. In `files/agents.md`: the line on types, the two new files in the list of canon files, and the linter command with
+   its condition.
+
+Release the canon. Each consumer then does this once, in its sync pull request. `sync` brings a catalog entry only where
+a `package.json` refers to it, so the pull request has the workflow without the linter, and `<command>-lint.yml` is red.
+
+1. Install the linter, set the version of the canon and update the lockfile:
+
+   ```bash
+   pnpm add -D --save-catalog-name=dev oxlint
+   pnpm exec acme sync
+   pnpm install
+   ```
+
+2. Run `pnpm exec oxlint --disable-nested-config` and fix the findings.
+3. A repository that does not take the linter yet holds `.oxlintrc.json` and `.github/workflows/<command>-lint.yml` with
+   [exceptions](cli.md#exceptions) instead. In the same change delete what `sync` wrote there, or restore your own
+   `.oxlintrc.json`: an exception on a file that equals the canon is a `stale-exception` finding.
+
+Apart from the linter: the canon from `create` also pins `npm = "12.2.3"` in the `.prototools` at the root of the canon
+repository, because the `npm trust` command of its README needs 11.15.0 or later.
 
 ### Which agent reads which file
 

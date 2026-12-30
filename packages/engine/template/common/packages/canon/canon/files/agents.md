@@ -10,5 +10,5 @@
   `__COMMAND__-check.yml`, `__COMMAND__-lint.yml` and `__COMMAND__-sync.yml` in `.github/workflows`, and this section,
   unless an exception holds them. Change them in the canon, <https://github.com/__REPO__>; if only this repository needs
   the change, add an exception with the reason.
-- **Before a commit.** Run the checks of the repository and `pnpm exec oxlint --disable-nested-config`, then
-  `pnpm exec __COMMAND__ check`.
+- **Before a commit.** Run the checks of the repository and, unless an exception holds `.oxlintrc.json`,
+  `pnpm exec oxlint --disable-nested-config`; then `pnpm exec __COMMAND__ check`.

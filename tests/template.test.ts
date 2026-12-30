@@ -9,6 +9,7 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	rmSync,
 	symlinkSync,
 	writeFileSync,
 } from 'node:fs';
@@ -241,6 +242,12 @@ describe.each<['public' | 'closed', string | undefined]>([
 			expect(quoted).toContain('acme sync');
 			expect(quoted).toContain('pnpm exec acme check');
 			expect(quoted).toContain('typescript/no-explicit-any');
+			const sentences = words.replaceAll(/\s+/g, ' ');
+			expect(sentences).toContain('Do not write `any`: take `unknown` and narrow it.');
+			// A repository that holds the linter files by exceptions gets the same block.
+			expect(sentences).toContain(
+				'unless an exception holds `.oxlintrc.json`, `pnpm exec oxlint --disable-nested-config`;',
+			);
 			// Paths are in backticks and as the link address of the settings file; workflows are named by names inside their directory.
 			const linked = [...words.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1] ?? '');
 			const paths = [...new Set([...quoted, ...linked])].filter(
@@ -308,6 +315,11 @@ describe.each<['public' | 'closed', string | undefined]>([
 				1,
 			],
 			['unknown in place of any', { 'src/good.ts': ANY.replace('any', 'unknown') }, 0],
+			[
+				'a finding of the correctness category',
+				{ 'src/bad.js': 'export const f = () => { debugger; };\n' },
+				1,
+			],
 		])('the step in a consumer, %s', (_name, own, status) => {
 			const dir = repo();
 			must(dir, 'init', '--profile', 'node');
@@ -315,7 +327,53 @@ describe.each<['public' | 'closed', string | undefined]>([
 			for (const [path, content] of Object.entries(own)) put(dir, path, content);
 			const r = lint(dir);
 			expect(r.status, r.output).toBe(status);
-			if (status === 1) expect(r.output).toContain('no-explicit-any');
+			if (status === 1)
+				expect(r.output).toContain('src/bad.ts' in own ? 'no-explicit-any' : 'no-debugger');
+		});
+
+		// Why a consumer of a canon that gains the linter installs it itself (docs/canon-author.md).
+		test('the catalog gets oxlint only once package.json refers to it, at the version of the canon', () => {
+			const dir = repo();
+			must(dir, 'init', '--profile', 'node');
+			must(dir, 'sync');
+			const workspace = join(dir, 'pnpm-workspace.yaml');
+			const catalog = () => (existsSync(workspace) ? readFileSync(workspace, 'utf8') : '');
+			expect(readFileSync(join(dir, 'package.json'), 'utf8')).not.toContain('oxlint');
+			expect(catalog()).not.toContain('oxlint');
+			must(dir, 'check');
+
+			// What `pnpm add -D --save-catalog-name=dev oxlint` writes, with a newer release than the canon's.
+			const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as object;
+			put(
+				dir,
+				'package.json',
+				JSON.stringify({ ...manifest, devDependencies: { oxlint: 'catalog:dev' } }),
+			);
+			put(dir, 'pnpm-workspace.yaml', 'catalogs:\n  dev:\n    oxlint: 9.9.9\n');
+			must(dir, 'sync');
+			const canon = JSON.parse(text('packages/canon/canon/catalogs.json')) as {
+				dev: Record<string, string>;
+			};
+			expect((parseYaml(catalog()) as { catalogs: typeof canon }).catalogs.dev['oxlint']).toBe(
+				canon.dev['oxlint'] ?? '',
+			);
+			must(dir, 'check');
+		});
+
+		test('exceptions added after the sync: stale while the files stay, green once they are deleted', () => {
+			const dir = repo();
+			must(dir, 'init', '--profile', 'node');
+			must(dir, 'sync');
+			const config = JSON5.parse(readFileSync(join(dir, '.acme.jsonc'), 'utf8')) as object;
+			const reason = 'violations are not fixed yet';
+			const exceptions = ['.oxlintrc.json', LINT].map((file) => ({ file, reason }));
+			put(dir, '.acme.jsonc', JSON.stringify({ ...config, exceptions }));
+			const stale = cli(dir, 'check');
+			expect(stale.status, stale.ctx).toBe(1);
+			expect(stale.stderr).toContain('stale-exception');
+			rmSync(join(dir, '.oxlintrc.json'));
+			rmSync(join(dir, LINT));
+			must(dir, 'check');
 		});
 
 		test('a rule turned off in the config of the consumer: check is red and names the file, sync restores it', () => {
