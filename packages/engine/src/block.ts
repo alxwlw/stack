@@ -12,9 +12,10 @@ const BOM = '\uFEFF';
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // A marker is a whole line starting in the first column. The words after the command name of BEGIN are free: a block
-// with old words is still found, and the comparison of the whole block brings them up to date.
-const beginLine = (name: string): RegExp => new RegExp(`^<!-- BEGIN:${name}(?: .*)? -->$`);
-const endLine = (name: string): RegExp => new RegExp(`^<!-- END:${name} -->$`);
+// with old words is still found, and the comparison of the whole block brings them up to date. Blanks after `-->`
+// do not hide a marker: they are a difference the rewrite removes.
+const beginLine = (name: string): RegExp => new RegExp(`^<!-- BEGIN:${name}(?: .*)? -->[ \t]*$`);
+const endLine = (name: string): RegExp => new RegExp(`^<!-- END:${name} -->[ \t]*$`);
 
 interface Line {
 	readonly text: string;

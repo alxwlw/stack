@@ -83,6 +83,20 @@ describe('блок отличается: текст снаружи не меня
 	});
 });
 
+describe('пробелы и табуляция после метки: блок найден и переписан чисто', () => {
+	test.each([
+		[
+			'обе метки',
+			`# A\n${BEGIN}  \n\n## Style\n\n- Tabs.\n\n${END}\t\ntail\n`,
+			`# A\n${BLOCK}\ntail\n`,
+		],
+		['только END в конце файла', `# A\n${BLOCK} \t`, `# A\n${BLOCK}`],
+		['только BEGIN', `${BLOCK.replace(BEGIN, `${BEGIN}\t `)}\n`, `${BLOCK}\n`],
+	])('%s', (_name, text, next) => {
+		expect(nextOf(text, 'differs')).toBe(next);
+	});
+});
+
 test('BOM перед свежим блоком — не расхождение', () => {
 	expect(state(`\uFEFF${BLOCK}\n`)).toStrictEqual({ kind: 'same' });
 });
@@ -125,6 +139,13 @@ describe('markerLines: строки, которых не должно быть �
 		expect(markerLines('a\n<!-- BEGIN:x y -->\n<!-- END:x -->\n')).toStrictEqual([
 			'<!-- BEGIN:x y -->',
 			'<!-- END:x -->',
+		]);
+	});
+
+	test('пробелы и табуляция после метки', () => {
+		expect(markerLines('<!-- BEGIN:x -->  \n<!-- END:x -->\t\n')).toStrictEqual([
+			'<!-- BEGIN:x -->  ',
+			'<!-- END:x -->\t',
 		]);
 	});
 
