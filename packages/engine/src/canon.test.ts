@@ -457,6 +457,11 @@ test.each<[string, string[]]>([
 	);
 });
 
+test('readCanonSource: засев с повтором пути проходит, как прежде: запрет только у block', () => {
+	const seed = entry({ strategy: 'create-if-absent', satisfiedBy: ['a.txt'] });
+	expect(readEntries([seed])).toHaveLength(1);
+});
+
 // Чужая запись: засев, которому satisfiedBy разрешён.
 const other = (dest: string, satisfiedBy?: string[]): Record<string, unknown> =>
 	entry({ src: 'files/b', dest, strategy: 'create-if-absent', satisfiedBy });
