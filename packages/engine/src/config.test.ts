@@ -5,13 +5,13 @@ import { SUPPRESSIBLE } from './exceptions.ts';
 import { repoDir } from './testkit.ts';
 import { ACME_SETTINGS, TEST_SETTINGS } from './testkit-sources.ts';
 
-test('читает профиль, группы и исключения, не спотыкаясь о комментарии', () => {
+test('reads the profile, groups and exceptions without tripping over comments', () => {
 	const dir = repoDir({
 		'.stack.jsonc': `{
-		// профиль репозитория
+		// the repository profile
 		"profile": "app",
 		"with": ["libs"],
-		"exceptions": [{ "catalog": "libs", "name": "react", "reason": "миграция" }]
+		"exceptions": [{ "catalog": "libs", "name": "react", "reason": "migration" }]
 	}`,
 	});
 	const cfg = readStackConfig(dir, TEST_SETTINGS);
@@ -20,31 +20,31 @@ test('читает профиль, группы и исключения, не с
 	expect(cfg.exceptions[0]?.name).toBe('react');
 });
 
-test('по умолчанию groups и exceptions пустые', () => {
+test('by default groups and exceptions are empty', () => {
 	const cfg = readStackConfig(repoDir({ '.stack.jsonc': '{ "profile": "ops" }' }), TEST_SETTINGS);
 	expect(cfg.with).toEqual([]);
 	expect(cfg.exceptions).toEqual([]);
 });
 
-test('неизвестный профиль — ошибка', () => {
+test('an unknown profile is an error', () => {
 	expect(() =>
 		readStackConfig(repoDir({ '.stack.jsonc': '{ "profile": "python" }' }), TEST_SETTINGS),
 	).toThrow(StackConfigError);
 });
 
-test('исключение без reason — ошибка', () => {
+test('an exception without reason is an error', () => {
 	const dir = repoDir({
 		'.stack.jsonc': '{ "profile": "app", "exceptions": [{ "file": ".editorconfig" }] }',
 	});
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(/reason/);
 });
 
-test('исключение — null в массиве — StackConfigError, а не сырой TypeError', () => {
+test('a null exception in the array is a StackConfigError, not a raw TypeError', () => {
 	const dir = repoDir({ '.stack.jsonc': '{ "profile": "app", "exceptions": [null] }' });
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
-test('исключение и на файл, и на запись каталога — ошибка', () => {
+test('an exception on both a file and a catalog entry is an error', () => {
 	const dir = repoDir({
 		'.stack.jsonc':
 			'{ "profile": "app", "exceptions": [{ "file": ".editorconfig", "catalog": "dev", "name": "oxlint", "reason": "x" }] }',
@@ -52,12 +52,12 @@ test('исключение и на файл, и на запись каталог
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
-test('отсутствие файла — ошибка с подсказкой про init', () => {
+test('a missing file is an error with an init hint', () => {
 	const dir = repoDir({});
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(/stack init/);
 });
 
-test('исключение: file и catalog без name — ошибка', () => {
+test('exception: file and catalog without name is an error', () => {
 	const dir = repoDir({
 		'.stack.jsonc':
 			'{ "profile": "app", "exceptions": [{ "file": ".editorconfig", "catalog": "dev", "reason": "x" }] }',
@@ -65,7 +65,7 @@ test('исключение: file и catalog без name — ошибка', () =>
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
-test('исключение: file и name без catalog — ошибка', () => {
+test('exception: file and name without catalog is an error', () => {
 	const dir = repoDir({
 		'.stack.jsonc':
 			'{ "profile": "app", "exceptions": [{ "file": ".editorconfig", "name": "oxlint", "reason": "x" }] }',
@@ -73,29 +73,29 @@ test('исключение: file и name без catalog — ошибка', () =>
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
-test('исключение: только catalog, без file и name — ошибка', () => {
+test('exception: catalog alone, without file or name, is an error', () => {
 	const dir = repoDir({
 		'.stack.jsonc': '{ "profile": "app", "exceptions": [{ "catalog": "dev", "reason": "x" }] }',
 	});
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
-test('нечитаемый JSONC — ошибка', () => {
+test('unreadable JSONC is an error', () => {
 	const dir = repoDir({ '.stack.jsonc': '{ "profile": "app", ' });
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
-test('"with" не массив строк — ошибка', () => {
+test('"with" that is not an array of strings is an error', () => {
 	const dir = repoDir({ '.stack.jsonc': '{ "profile": "app", "with": "libs" }' });
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
-test('"exceptions" не массив — ошибка', () => {
+test('"exceptions" that is not an array is an error', () => {
 	const dir = repoDir({ '.stack.jsonc': '{ "profile": "app", "exceptions": {} }' });
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
-test('исключение: file и пустой catalog — ошибка', () => {
+test('exception: file and an empty catalog is an error', () => {
 	const dir = repoDir({
 		'.stack.jsonc':
 			'{ "profile": "app", "exceptions": [{ "file": "x", "catalog": "", "reason": "r" }] }',
@@ -103,7 +103,7 @@ test('исключение: file и пустой catalog — ошибка', () =
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
-test('исключение: file и пустой name — ошибка', () => {
+test('exception: file and an empty name is an error', () => {
 	const dir = repoDir({
 		'.stack.jsonc':
 			'{ "profile": "app", "exceptions": [{ "file": "x", "name": "", "reason": "r" }] }',
@@ -111,14 +111,14 @@ test('исключение: file и пустой name — ошибка', () => {
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
-test('исключение: пустой file — ошибка', () => {
+test('exception: an empty file is an error', () => {
 	const dir = repoDir({
 		'.stack.jsonc': '{ "profile": "app", "exceptions": [{ "file": "", "reason": "r" }] }',
 	});
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
-test('исключение: catalog и пустой name — ошибка', () => {
+test('exception: catalog and an empty name is an error', () => {
 	const dir = repoDir({
 		'.stack.jsonc':
 			'{ "profile": "app", "exceptions": [{ "catalog": "dev", "name": "", "reason": "r" }] }',
@@ -126,7 +126,7 @@ test('исключение: catalog и пустой name — ошибка', () =
 	expect(() => readStackConfig(dir, TEST_SETTINGS)).toThrow(StackConfigError);
 });
 
-test('исключение: только name, без file и catalog — ошибка', () => {
+test('exception: name alone, without file or catalog, is an error', () => {
 	const dir = repoDir({
 		'.stack.jsonc': '{ "profile": "app", "exceptions": [{ "name": "oxlint", "reason": "r" }] }',
 	});
@@ -139,76 +139,76 @@ function configError(text: string): Error {
 	} catch (error) {
 		return error as Error;
 	}
-	throw new Error('readStackConfig не бросил');
+	throw new Error('readStackConfig did not throw');
 }
 
 const KEYS = '$schema, profile, with, exceptions';
 
-// Каждая строка — вход, который schema.json запрещает: читатель обязан отклонить его тем же правилом.
+// Each row is an input that schema.json forbids: the reader must reject it by the same rule.
 const rejected: [string, string, string][] = [
 	[
-		'опечатка в ключе верхнего уровня',
+		'a typo in a top-level key',
 		'{ "profile": "app", "wiht": ["libs"], "extra": 1 }',
 		`.stack.jsonc: unknown key "wiht", expected one of: ${KEYS}`,
 	],
 	[
-		'ключ отличается регистром',
+		'a key differs in case',
 		'{ "Profile": "app" }',
 		`.stack.jsonc: unknown key "Profile", expected one of: ${KEYS}`,
 	],
 	[
-		// parse из jsonc-parser пишет obj['__proto__'] = value: объект подменяет прототип, скаляр теряется.
-		'ключ __proto__ с объектом',
+		// jsonc-parser's parse writes obj['__proto__'] = value: an object replaces the prototype, a scalar is lost.
+		'a __proto__ key with an object',
 		'{ "profile": "app", "__proto__": { "with": ["libs"] } }',
 		`.stack.jsonc: unknown key "__proto__", expected one of: ${KEYS}`,
 	],
 	[
-		'ключ __proto__ со скаляром',
+		'a __proto__ key with a scalar',
 		'{ "profile": "app", "__proto__": 5 }',
 		`.stack.jsonc: unknown key "__proto__", expected one of: ${KEYS}`,
 	],
 	[
-		'__proto__ — единственный ключ',
+		'__proto__ is the only key',
 		'{ "__proto__": { "profile": "app" } }',
 		`.stack.jsonc: unknown key "__proto__", expected one of: ${KEYS}`,
 	],
 	[
-		'ключ с переводом строки остаётся в одной строке сообщения',
+		'a key with a line break stays on one line of the message',
 		'{ "profile": "app", "a\\nb": 1 }',
 		`.stack.jsonc: unknown key "a\\nb", expected one of: ${KEYS}`,
 	],
 	[
-		'исключение с ключом __proto__',
+		'an exception with a __proto__ key',
 		'{ "profile": "app", "exceptions": [{ "file": "a", "reason": "r", "__proto__": {} }] }',
 		'.stack.jsonc: exception has unknown key "__proto__", expected one of: file, catalog, name, rule, reason: {"file":"a","reason":"r","__proto__":{}}',
 	],
 	[
-		'исключение с лишним ключом',
+		'an exception with an extra key',
 		'{ "profile": "app", "exceptions": [{ "file": "a", "reason": "r", "note": "x" }] }',
 		'.stack.jsonc: exception has unknown key "note", expected one of: file, catalog, name, rule, reason: {"file":"a","reason":"r","note":"x"}',
 	],
 	[
-		'причина — число',
+		'reason is a number',
 		'{ "profile": "app", "exceptions": [{ "file": "a", "reason": 5 }] }',
 		'.stack.jsonc: exception "reason" must be a non-empty string: {"file":"a","reason":5}',
 	],
 	[
-		'опечатка в rule',
+		'a typo in rule',
 		'{ "profile": "app", "exceptions": [{ "file": "a", "rule": "catalog-drfit", "reason": "r" }] }',
 		`.stack.jsonc: exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify({ file: 'a', rule: 'catalog-drfit', reason: 'r' })}`,
 	],
 	[
-		'rule, который исключение не держит',
+		'a rule that an exception cannot hold',
 		'{ "profile": "app", "exceptions": [{ "file": "a", "rule": "engines-node", "reason": "r" }] }',
 		`.stack.jsonc: exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify({ file: 'a', rule: 'engines-node', reason: 'r' })}`,
 	],
 	[
-		'rule — число',
+		'rule is a number',
 		'{ "profile": "app", "exceptions": [{ "file": "a", "rule": 1, "reason": "r" }] }',
 		`.stack.jsonc: exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify({ file: 'a', rule: 1, reason: 'r' })}`,
 	],
 	[
-		'rule — пустая строка',
+		'rule is an empty string',
 		'{ "profile": "app", "exceptions": [{ "file": "a", "rule": "", "reason": "r" }] }',
 		`.stack.jsonc: exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify({ file: 'a', rule: '', reason: 'r' })}`,
 	],
@@ -218,24 +218,24 @@ const rejected: [string, string, string][] = [
 		`.stack.jsonc: exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify({ file: 'a', rule: null, reason: 'r' })}`,
 	],
 	[
-		'плохой rule и нет адреса — текст про rule, а не про адрес',
+		'a bad rule and no address: the text is about rule, not the address',
 		'{ "profile": "app", "exceptions": [{ "rule": "nope", "reason": "r" }] }',
 		`.stack.jsonc: exception "rule" must be one of: ${SUPPRESSIBLE.join(', ')}: ${JSON.stringify({ rule: 'nope', reason: 'r' })}`,
 	],
 	[
-		'$schema — не строка',
+		'$schema is not a string',
 		'{ "$schema": 1, "profile": "app" }',
 		'.stack.jsonc: "$schema" must be a string',
 	],
 	[
-		'верхний уровень — массив',
+		'the top level is an array',
 		'[{ "profile": "app" }]',
 		'.stack.jsonc: top level must be an object',
 	],
-	['верхний уровень — строка', '"app"', '.stack.jsonc: top level must be an object'],
-	['верхний уровень — null', 'null', '.stack.jsonc: top level must be an object'],
+	['the top level is a string', '"app"', '.stack.jsonc: top level must be an object'],
+	['the top level is null', 'null', '.stack.jsonc: top level must be an object'],
 	[
-		'исключение — строка',
+		'the exception is a string',
 		'{ "profile": "app", "exceptions": ["a"] }',
 		'.stack.jsonc: exception must be an object: "a"',
 	],
@@ -251,13 +251,13 @@ const rejected: [string, string, string][] = [
 	],
 ];
 
-test.each(rejected)('читатель отклоняет: %s', (_name, text, message) => {
+test.each(rejected)('the reader rejects: %s', (_name, text, message) => {
 	const error = configError(text);
 	expect(error).toBeInstanceOf(StackConfigError);
 	expect(error.message).toBe(message);
 });
 
-test('годный rule попадает в конфигурацию, схема перечисляет те же коды', () => {
+test('a valid rule reaches the configuration, the schema lists the same codes', () => {
 	const dir = repoDir({
 		'.stack.jsonc':
 			'{ "profile": "app", "exceptions": [{ "file": "a", "rule": "action-input-pin", "reason": "r" }] }',
@@ -271,7 +271,7 @@ test('годный rule попадает в конфигурацию, схема
 	expect(schema.properties.exceptions.items.properties.rule.enum).toStrictEqual([...SUPPRESSIBLE]);
 });
 
-test('$schema-строка принимается и в конфигурацию не попадает', () => {
+test('a $schema string is accepted and does not reach the configuration', () => {
 	const dir = repoDir({
 		'.stack.jsonc': '{ "$schema": "./node_modules/@test/stack/schema.json", "profile": "app" }',
 	});
@@ -282,14 +282,14 @@ test('$schema-строка принимается и в конфигурацию
 	});
 });
 
-test('stackConfigSchema: enum групп — переданный список как есть', () => {
+test('stackConfigSchema: the group enum is the passed list as is', () => {
 	const schema = stackConfigSchema(TEST_SETTINGS, ['b', 'a']) as {
 		properties: { with: { items: { enum: string[] } } };
 	};
 	expect(schema.properties.with.items.enum).toEqual(['b', 'a']);
 });
 
-test('readStackConfig читает файл с именем из настроек канона', () => {
+test('readStackConfig reads the file named by the canon settings', () => {
 	const dir = repoDir({
 		'.acme.jsonc': '{ "profile": "chain" }',
 		'.stack.jsonc': '{ "profile": "app" }',
@@ -301,7 +301,7 @@ test('readStackConfig читает файл с именем из настрое�
 	});
 });
 
-test('сообщения называют файл, команду и профили канона', () => {
+test('messages name the file, the command and the canon profiles', () => {
 	expect(() => readStackConfig(repoDir({}), ACME_SETTINGS)).toThrow(
 		'.acme.jsonc not found. Create it: acme init --profile <profile>',
 	);
@@ -313,7 +313,7 @@ test('сообщения называют файл, команду и профи
 	expect(() => readStackConfig(extra, ACME_SETTINGS)).toThrow('.acme.jsonc: unknown key "wiht"');
 });
 
-test('схема строится из настроек канона', () => {
+test('the schema is built from the canon settings', () => {
 	const schema = stackConfigSchema(ACME_SETTINGS, ['x']);
 	const props = schema.properties as Record<string, { enum?: string[]; description?: string }>;
 	expect(schema.title).toBe('acme config (.acme.jsonc)');
@@ -329,9 +329,12 @@ test.each([
 		{ a: 'A.', b: 'B.' },
 		'Opt-in canon groups. "a" is deprecated and does nothing: A. "b" is deprecated and does nothing: B.',
 	],
-])('схема: описание with строится из deprecatedGroups %j', (deprecatedGroups, text) => {
-	const schema = stackConfigSchema({ ...TEST_SETTINGS, deprecatedGroups }, ['peers']) as {
-		properties: { with: { description: string } };
-	};
-	expect(schema.properties.with.description).toBe(text);
-});
+])(
+	'schema: the description of with is built from deprecatedGroups %j',
+	(deprecatedGroups, text) => {
+		const schema = stackConfigSchema({ ...TEST_SETTINGS, deprecatedGroups }, ['peers']) as {
+			properties: { with: { description: string } };
+		};
+		expect(schema.properties.with.description).toBe(text);
+	},
+);

@@ -6,27 +6,27 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { BARE, gitRepo, isolateGitConfig, repoDir, runStack } from './testkit.ts';
 import { ACME_CANON } from './testkit-acme.ts';
 
-// Команды на каталоге: функция команды на подставных портах, файлы пишет настоящий код. Окружение —
-// только то, что тест передал; процесс cli.mjs не запускается (сквозной набор — cli.test.ts).
+// Commands on a directory: the command function on stand-in ports, real code writes the files. The environment
+// is only what the test passed; no cli.mjs process runs (the end-to-end set is cli.test.ts).
 const TOKEN_ENV = { GH_TOKEN: 'secret-token', STACK_APP_SLUG: 'acme-bot' };
 const WEB_REPO = { ...BARE, '.acme.jsonc': '{ "profile": "web" }' };
 
-test('init создаёт конфигурацию, повторный init — код 2', async () => {
+test('init creates the configuration, a repeated init is code 2', async () => {
 	const dir = repoDir(BARE);
 	expect((await runStack(['init', '--profile', 'web'], dir, { canon: ACME_CANON })).code).toBe(0);
 	expect((await runStack(['init', '--profile', 'web'], dir, { canon: ACME_CANON })).code).toBe(2);
 });
 
-test('check без .acme.jsonc — код 2 с подсказкой', async () => {
+test('check without .acme.jsonc: code 2 with a hint', async () => {
 	const dir = repoDir(BARE);
 	const r = await runStack(['check'], dir, { canon: ACME_CANON });
 	expect(r.code).toBe(2);
 	expect(r.err).toContain('acme init');
 });
 
-test('sync-pr --base без значения — код 2, сообщение parseArgs, файлы не тронуты', async () => {
+test('sync-pr --base without a value: code 2, the parseArgs message, files untouched', async () => {
 	const dir = repoDir({ '.acme.jsonc': '{ "profile": "web" }' });
-	// --repo после --base даёт «argument is ambiguous»: parseArgs читает его как значение флага.
+	// --repo after --base gives "argument is ambiguous": parseArgs reads it as the flag's value.
 	const r = await runStack(['sync-pr', '--base', '--repo', dir], dir, {
 		env: TOKEN_ENV,
 		canon: ACME_CANON,
@@ -36,23 +36,23 @@ test('sync-pr --base без значения — код 2, сообщение pa
 	expect(readdirSync(dir)).toEqual(['.acme.jsonc']);
 });
 
-describe('sync-pr на подставных портах', () => {
+describe('sync-pr on stand-in ports', () => {
 	let restore: () => void;
 	beforeAll(() => {
 		restore = isolateGitConfig();
 	});
 	afterAll(() => restore());
 
-	test('окружение задано, нет .acme.jsonc — код 2 из sync, не из проверки окружения', async () => {
+	test('environment set, no .acme.jsonc: code 2 from sync, not from the environment check', async () => {
 		const r = await runStack(['sync-pr'], repoDir(BARE), { env: TOKEN_ENV, canon: ACME_CANON });
 		expect(r.code).toBe(2);
 		expect(r.err).not.toContain('sync-pr needs');
 		expect(r.err).toContain('acme init');
 	});
 
-	test('proto не найден — код 127 в сообщении шага', async () => {
-		// Порт процессов отвечает 127 на `proto install`; строка «sync-pr: proto: …» — дело adapter,
-		// её держит sync-pr-port.test.ts («команды нет на PATH»).
+	test('proto not found: code 127 in the step message', async () => {
+		// The process port answers 127 to `proto install`; the line "sync-pr: proto: …" is the adapter's job,
+		// sync-pr-port.test.ts holds it ("a command not on PATH").
 		const r = await runStack(['sync-pr', '--no-install'], repoDir(WEB_REPO), {
 			env: TOKEN_ENV,
 			ports: { run: (cmd) => (cmd === 'proto' ? 127 : 0) },
@@ -62,7 +62,7 @@ describe('sync-pr на подставных портах', () => {
 		expect(r.err).toContain('`proto install` exited with 127');
 	});
 
-	test('--no-install: pnpm не зовётся', async () => {
+	test('--no-install: pnpm is not called', async () => {
 		const { dir } = gitRepo(WEB_REPO);
 		const r = await runStack(['sync-pr', '--no-install'], dir, {
 			env: TOKEN_ENV,
@@ -76,7 +76,7 @@ describe('sync-pr на подставных портах', () => {
 	});
 });
 
-test('init без --profile — код 2', async () => {
+test('init without --profile: code 2', async () => {
 	const dir = repoDir(BARE);
 	const r = await runStack(['init'], dir, { canon: ACME_CANON });
 	expect(r.code).toBe(2);
@@ -84,15 +84,15 @@ test('init без --profile — код 2', async () => {
 	expect(existsSync(join(dir, '.acme.jsonc'))).toBe(false);
 });
 
-test('init с недопустимым --profile — код 2, файл не создан', async () => {
+test('init with an invalid --profile: code 2, no file created', async () => {
 	const dir = repoDir(BARE);
-	const r = await runStack(['init', '--profile', 'банан'], dir, { canon: ACME_CANON });
+	const r = await runStack(['init', '--profile', 'banana'], dir, { canon: ACME_CANON });
 	expect(r.code).toBe(2);
-	expect(r.err).toContain('банан');
+	expect(r.err).toContain('banana');
 	expect(existsSync(join(dir, '.acme.jsonc'))).toBe(false);
 });
 
-test('.acme.jsonc с синтаксической ошибкой — check и sync код 2', async () => {
+test('.acme.jsonc with a syntax error: check and sync give code 2', async () => {
 	const dir = repoDir(BARE);
 	writeFileSync(join(dir, '.acme.jsonc'), '{ nope');
 	const checked = await runStack(['check'], dir, { canon: ACME_CANON });
@@ -101,7 +101,7 @@ test('.acme.jsonc с синтаксической ошибкой — check и sy
 	expect((await runStack(['sync'], dir, { canon: ACME_CANON })).code).toBe(2);
 });
 
-test('.acme.jsonc с неизвестным ключом — check и sync код 2, одна строка, sync ничего не пишет', async () => {
+test('.acme.jsonc with an unknown key: check and sync give code 2, one line, sync writes nothing', async () => {
 	const dir = repoDir(BARE);
 	writeFileSync(join(dir, '.acme.jsonc'), '{ "profile": "web", "wiht": ["libs"] }');
 	const checked = await runStack(['check'], dir, { canon: ACME_CANON });
@@ -112,16 +112,16 @@ test('.acme.jsonc с неизвестным ключом — check и sync ко�
 	expect(existsSync(join(dir, '.editorconfig'))).toBe(false);
 });
 
-test('неизвестный флаг — код 2, без необработанного исключения', async () => {
+test('an unknown flag: code 2, no unhandled exception', async () => {
 	const dir = repoDir(BARE);
 	const r = await runStack(['sync', '--bogus'], dir, { canon: ACME_CANON });
 	expect(r.code).toBe(2);
 	expect(r.err).toContain('bogus');
-	// В процессе — «строка ошибки одна и без пути»: стектрейс с cli.mjs здесь невозможен, утверждение держит форму.
+	// In process this is "one error line without a path": a cli.mjs stack trace cannot occur, the assertion keeps the shape.
 	expect(r.err).not.toContain('cli.mjs');
 });
 
-test('init с несуществующим --repo — код 2, без стектрейса', async () => {
+test('init with a missing --repo: code 2, no stack trace', async () => {
 	const missing = join(repoDir(BARE), 'nope');
 	const r = await runStack(['init', '--profile', 'web', '--repo', missing], repoDir(BARE), {
 		canon: ACME_CANON,
@@ -132,22 +132,22 @@ test('init с несуществующим --repo — код 2, без стек�
 	expect(r.err).not.toContain('ENOENT');
 });
 
-test('sync с исключением на файл: файл не тронут, строка allowed, check — код 0', async () => {
+test('sync with an exception on a file: file untouched, an allowed line, check gives code 0', async () => {
 	const dir = repoDir(BARE);
 	writeFileSync(
 		join(dir, '.acme.jsonc'),
-		'{ "profile": "web", "with": [], "exceptions": [{ "file": ".editorconfig", "reason": "свой отступ" }] }',
+		'{ "profile": "web", "with": [], "exceptions": [{ "file": ".editorconfig", "reason": "own indent" }] }',
 	);
-	writeFileSync(join(dir, '.editorconfig'), 'свой\n');
+	writeFileSync(join(dir, '.editorconfig'), 'own\n');
 	const synced = await runStack(['sync'], dir, { canon: ACME_CANON });
 	expect(synced.code).toBe(0);
 	expect(synced.out).not.toContain('updated .editorconfig');
-	expect(synced.err).toContain('allowed (свой отступ): .editorconfig');
-	expect(readFileSync(join(dir, '.editorconfig'), 'utf8')).toBe('свой\n');
+	expect(synced.err).toContain('allowed (own indent): .editorconfig');
+	expect(readFileSync(join(dir, '.editorconfig'), 'utf8')).toBe('own\n');
 	expect((await runStack(['check'], dir, { canon: ACME_CANON })).code).toBe(0);
 });
 
-test('check и sync с опечаткой в with — код 2, ошибка называет группу', async () => {
+test('check and sync with a typo in "with": code 2, the error names the group', async () => {
 	const dir = repoDir(BARE);
 	writeFileSync(join(dir, '.acme.jsonc'), '{ "profile": "web", "with": ["moon-task"] }');
 	for (const command of ['check', 'sync']) {
@@ -158,7 +158,7 @@ test('check и sync с опечаткой в with — код 2, ошибка н�
 	}
 });
 
-test('init с неизвестной --with — код 2, файл не создан', async () => {
+test('init with an unknown --with: code 2, no file created', async () => {
 	const dir = repoDir(BARE);
 	const r = await runStack(['init', '--profile', 'web', '--with', 'moon-task'], dir, {
 		canon: ACME_CANON,
@@ -167,15 +167,15 @@ test('init с неизвестной --with — код 2, файл не созд
 	expect(existsSync(join(dir, '.acme.jsonc'))).toBe(false);
 });
 
-describe('peers-baseline на подставных портах', () => {
-	test('peers-baseline без .acme.jsonc — код 2 с подсказкой acme init', async () => {
+describe('peers-baseline on stand-in ports', () => {
+	test('peers-baseline without .acme.jsonc: code 2 with the acme init hint', async () => {
 		const r = await runStack(['peers-baseline'], repoDir(BARE), { canon: ACME_CANON });
 		expect(r.code).toBe(2);
 		expect(r.err).toContain('acme init');
 	});
 });
 
-test('init и check отвергают опечатку в with одной и той же строкой', async () => {
+test('init and check reject a "with" typo with the same line', async () => {
 	const initDir = repoDir(BARE);
 	const init = await runStack(['init', '--profile', 'web', '--with', 'typo'], initDir, {
 		canon: ACME_CANON,

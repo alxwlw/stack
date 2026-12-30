@@ -24,7 +24,7 @@ import {
 afterAll(cleanMade);
 
 const TOOLS = [actionlintTool, shellcheckTool];
-// Выводы проб, которые разбирают записи: версия 1.2.3, как у пинов `walk`.
+// Probe outputs that the records parse: version 1.2.3, as in the `walk` pins.
 const PROBES = {
 	actionlint: '1.2.3\ninstalled by downloading from release page\n',
 	shellcheck: 'ShellCheck - shell script analysis tool\nversion: 1.2.3\nlicense: GPL\n',
@@ -42,8 +42,8 @@ const alRun = (set: string[], shellcheck: string | undefined = '/bin/shellcheck'
 	rowKey('/bin/actionlint', actionlintArgv(shellcheck, set));
 const scRun = (set: string[]): string => rowKey('/bin/shellcheck', shellcheckArgv(set));
 
-describe('actionlint: запуск через обход, со спутником shellcheck', () => {
-	test('журнал — только свои вызовы и спутник; запуска shellcheck нет, его часть skipped', () => {
+describe('actionlint: run through the walk, with the shellcheck companion', () => {
+	test('the log holds only its own calls and the companion; shellcheck is not run, its part is skipped', () => {
 		walk(
 			{
 				files: { [WF]: 'on: push\n' },
@@ -68,7 +68,7 @@ describe('actionlint: запуск через обход, со спутнико�
 		);
 	});
 
-	test('файл из git, которого нет на диске, не уходит; shellcheck без скриптов skipped', () => {
+	test('a git file that is not on disk is not passed; shellcheck without scripts is skipped', () => {
 		walk(
 			{
 				files: { [WF]: 'on: push\n' },
@@ -96,8 +96,8 @@ describe('actionlint: запуск через обход, со спутнико�
 		);
 	});
 
-	test('спутник недоступен — actionlint с -shellcheck=, часть shellcheck недоступна, пин не читается', () => {
-		// Строки поиска и пробы shellcheck в таблице есть (pins), а в .prototools его пина нет: вызов был бы возможен.
+	test('companion unavailable: actionlint with -shellcheck=, the shellcheck part unavailable, the pin not read', () => {
+		// The table has the shellcheck lookup and probe rows (pins), but .prototools has no pin: the call would be possible.
 		walk(
 			{
 				files: { [WF]: 'on: push\n' },
@@ -122,7 +122,7 @@ describe('actionlint: запуск через обход, со спутнико�
 		);
 	});
 
-	test('нет пина actionlint при скриптах и workflow — actionlint недоступен, shellcheck отработал на скриптах', () => {
+	test('no actionlint pin with scripts and a workflow: actionlint unavailable, shellcheck ran on the scripts', () => {
 		const files = { 'a.sh': 'echo\n', 'scripts/b.bash': 'echo\n', [WF]: 'on: push\n' };
 		walk(
 			{
@@ -148,7 +148,7 @@ describe('actionlint: запуск через обход, со спутнико�
 		);
 	});
 
-	test('только скрипт — actionlint skipped, не ищется и не зовётся; shellcheck запущен', () => {
+	test('a script only: actionlint skipped, neither looked up nor called; shellcheck ran', () => {
 		walk(
 			{
 				files: { 'a.sh': 'echo $x\n' },
@@ -186,7 +186,7 @@ describe('actionlint: запуск через обход, со спутнико�
 		);
 	});
 
-	test('два workflow — files 2, находки разобраны', () => {
+	test('two workflows: files 2, findings parsed', () => {
 		const second = '.github/workflows/b.yaml';
 		const set = ['.github/workflows/a.yml', second];
 		const finding = [
@@ -217,7 +217,7 @@ describe('actionlint: запуск через обход, со спутнико�
 		);
 	});
 
-	test('нет .prototools при workflow — недоступны оба, вызов один (git), поиска нет', () => {
+	test('no .prototools with a workflow: both unavailable, one call (git), no lookup', () => {
 		const dir = repoDir({ [WF]: 'on: push\n' });
 		made.push(dir);
 		const fake = fakeGuardrailRunner({
@@ -243,7 +243,7 @@ describe('actionlint: запуск через обход, со спутнико�
 		});
 	});
 
-	test('нет .prototools, только скрипт — shellcheck недоступен, ненужный actionlint skipped, вызов один (git)', () => {
+	test('no .prototools, a script only: shellcheck unavailable, unneeded actionlint skipped, one call (git)', () => {
 		const dir = repoDir({ 'a.sh': 'echo\n' });
 		made.push(dir);
 		const fake = fakeGuardrailRunner({
@@ -269,7 +269,7 @@ describe('actionlint: запуск через обход, со спутнико�
 		});
 	});
 
-	test('SHELLCHECK_OPTS прогона не доходит ни до одного запуска, в том числе actionlint', () => {
+	test('SHELLCHECK_OPTS of the run reaches no launch, actionlint included', () => {
 		walk(
 			{
 				files: { [WF]: 'on: push\n', 'a.sh': 'echo\n' },
@@ -279,7 +279,7 @@ describe('actionlint: запуск через обход, со спутнико�
 				rows: { [alRun([WF])]: OK(''), [scRun(['a.sh'])]: shellcheckJson() },
 			},
 			({ calls, tmp, env }) => {
-				// В окружении прогона переменная есть, а вызовы порта её не видят.
+				// The run environment has the variable, and the port calls do not see it.
 				expect(env.SHELLCHECK_OPTS).toBe('-x');
 				expect(calls.map(keyOf)).toStrictEqual([
 					GIT,
@@ -298,7 +298,7 @@ describe('actionlint: запуск через обход, со спутнико�
 	});
 });
 
-describe('настоящий actionlint', () => {
+describe('real actionlint', () => {
 	const TIMEOUT = 30_000;
 	const WORKFLOW = [
 		'on: push',
@@ -326,7 +326,7 @@ describe('настоящий actionlint', () => {
 		for (const d of dirs) rmSync(d, { recursive: true, force: true });
 	});
 
-	// Обход [actionlint, shellcheck] на закоммиченных файлах; корень после обхода пуст. prototools — без пина shellcheck, если он не нужен.
+	// The walk [actionlint, shellcheck] on committed files; the root is empty after it. prototools has no shellcheck pin if not needed.
 	function lint(
 		files: Record<string, string>,
 		o: { env?: Record<string, string>; prototools?: string } = {},
@@ -339,11 +339,11 @@ describe('настоящий actionlint', () => {
 		expect(tools.map((t) => t.name)).toStrictEqual(['actionlint', 'shellcheck']);
 		return { part: tools[0]?.part, companion: tools[1]?.part, runs };
 	}
-	// Часть прочитана настоящим actionlint пина корня; находки — правило, путь, строка.
+	// The part was read by the real actionlint of the root pin; findings are rule, path, line.
 	function hits(part: ReturnType<typeof lint>['part'], files: number) {
 		if (part === undefined || !('version' in part)) throw new Error(JSON.stringify(part));
 		const pin = ROOT_PINS.actionlint;
-		if (pin === undefined) throw new Error('.prototools корня без пина actionlint');
+		if (pin === undefined) throw new Error('the root .prototools has no actionlint pin');
 		expect([part.version, part.files]).toStrictEqual([pin, files]);
 		return part.violations.map(({ rule, path, line }) => ({ rule, path, line }));
 	}
@@ -351,7 +351,7 @@ describe('настоящий actionlint', () => {
 		runs.find((r) => r.cmd.endsWith('actionlint') && r.argv[0] === '-format');
 
 	test(
-		'expression, error и warning, info молчит; shellcheck без скриптов — skipped',
+		'expression, error and warning, info is silent; shellcheck without scripts is skipped',
 		() => {
 			const { part, companion, runs } = lint({ [A]: WORKFLOW });
 			expect(hits(part, 1)).toStrictEqual([
@@ -369,7 +369,7 @@ describe('настоящий actionlint', () => {
 	);
 
 	test(
-		'без пиненного shellcheck — только expression',
+		'without a pinned shellcheck: only expression',
 		() => {
 			const { part, runs } = lint(
 				{ [A]: WORKFLOW },
@@ -384,7 +384,7 @@ describe('настоящий actionlint', () => {
 	);
 
 	test(
-		'битый YAML — syntax-check',
+		'broken YAML: syntax-check',
 		() => {
 			const bad = '.github/workflows/bad.yml';
 			const { part, runs } = lint({ [bad]: 'jobs:\n  j:\n   x: [' });
@@ -397,7 +397,7 @@ describe('настоящий actionlint', () => {
 	);
 
 	test(
-		'игнор путей в конфиге репозитория действует для своего файла',
+		'a path ignore in the repository config applies to its own file',
 		() => {
 			const config = [
 				'paths:',
@@ -426,7 +426,7 @@ describe('настоящий actionlint', () => {
 	);
 
 	test(
-		'имя с пробелом — один аргумент, свои нарушения',
+		'a name with a space is one argument, with its own violations',
 		() => {
 			const { part, runs } = lint({ 'seed.txt': 'seed\n', [SPACED]: WORKFLOW });
 			expect(hits(part, 1).map((r) => r.path)).toStrictEqual([SPACED, SPACED, SPACED]);
@@ -436,9 +436,9 @@ describe('настоящий actionlint', () => {
 	);
 
 	test(
-		'SHELLCHECK_OPTS прогона не гасит находки: поправка записи срезает переменную',
+		'SHELLCHECK_OPTS of the run does not mute findings: the record fix strips the variable',
 		() => {
-			// -S error спрятал бы warning SC2128, если бы переменная дошла до shellcheck внутри actionlint.
+			// -S error would hide the SC2128 warning if the variable reached the shellcheck inside actionlint.
 			const { part } = lint({ [A]: WORKFLOW }, { env: { SHELLCHECK_OPTS: '-S error' } });
 			expect(hits(part, 1).map((r) => r.rule)).toStrictEqual(['expression', 'SC2045', 'SC2128']);
 		},

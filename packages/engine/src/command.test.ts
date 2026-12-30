@@ -22,7 +22,7 @@ import { acmeSource, testSource } from './testkit-sources.ts';
 
 const ACME_MANIFEST_JSON = ACME_CANON.manifest as Record<string, unknown>;
 
-// Функция команды на подставных портах: argv, флаги, проводка портов, печать и коды выхода — без процесса.
+// The command function on stand-in ports: argv, flags, port wiring, printing and exit codes, without a process.
 describe('runCommand', () => {
 	let restore: () => void;
 	beforeAll(() => {
@@ -35,7 +35,7 @@ describe('runCommand', () => {
 	const AVAILABLE = 'init, sync, check, sync-pr, peers-baseline, repo-rules';
 	const REPORT = repoRulesRun(0, { violations: [], stale: [], notes: [] });
 
-	test('таблица: флаги заданы по командам', () => {
+	test('table: flags are declared per command', () => {
 		expect(
 			Object.fromEntries(Object.entries(COMMANDS).map(([name, c]) => [name, Object.keys(c.flags)])),
 		).toStrictEqual({
@@ -47,18 +47,18 @@ describe('runCommand', () => {
 		});
 	});
 
-	test('неизвестная команда: код 2, список — ключи таблицы и проводник, текст прежний', async () => {
-		const r = await runStack(['помой-посуду'], repoDir(BARE), { canon: ACME_CANON });
+	test('unknown command: code 2, the list is the table keys and the pass-through, same text', async () => {
+		const r = await runStack(['wash-dishes'], repoDir(BARE), { canon: ACME_CANON });
 		expect([...Object.keys(COMMANDS), PASS_THROUGH].join(', ')).toBe(AVAILABLE);
 		expect(r).toMatchObject({
 			code: 2,
 			out: '',
-			err: `unknown command "помой-посуду". Available: ${AVAILABLE}\n`,
+			err: `unknown command "wash-dishes". Available: ${AVAILABLE}\n`,
 		});
 	});
 
 	test.each(['constructor', '__proto__', 'toString'])(
-		'имя из прототипа объекта — неизвестная команда, не вызов: %s',
+		'a name from the object prototype is an unknown command, not a call: %s',
 		async (name) => {
 			const r = await runStack([name], repoDir(BARE), { canon: ACME_CANON });
 			expect(r).toMatchObject({
@@ -74,14 +74,14 @@ describe('runCommand', () => {
 		`${commandHelp(name, COMMANDS[name], acmeSource()).join('\n')}\n`;
 
 	test.each([[[] as string[]], [['--repo', '/nowhere']]])(
-		'argv без команды (%j) — общая справка в err, код 2',
+		'argv without a command (%j): general help on err, code 2',
 		async (argv) => {
 			const r = await runStack(argv, repoDir(BARE), { canon: ACME_CANON });
 			expect(r).toMatchObject({ code: 2, out: '', err: general });
 		},
 	);
 
-	test.each([[['--help']], [['-h']]])('%j — общая справка в out, код 0', async (argv) => {
+	test.each([[['--help']], [['-h']]])('%j: general help on out, code 0', async (argv) => {
 		const r = await runStack(argv, repoDir(BARE), { canon: ACME_CANON });
 		expect(r).toMatchObject({ code: 0, out: general, err: '' });
 		expect(r.out).toStartWith('Usage: acme <command> [options]\n');
@@ -92,7 +92,7 @@ describe('runCommand', () => {
 		[['check', '-h']],
 		[['--help', 'check']],
 		[['check', '--profile', 'x', '--help']],
-	])('%j — справка check в out, код 0', async (argv) => {
+	])('%j: check help on out, code 0', async (argv) => {
 		const r = await runStack(argv, repoDir(BARE), { canon: ACME_CANON });
 		expect(r).toMatchObject({ code: 0, out: of('check'), err: '' });
 		expect(r.out).toStartWith('Usage: acme check ');
@@ -110,21 +110,21 @@ describe('runCommand', () => {
 			"Option '--repo' argument is ambiguous.\nDid you forget to specify the option argument for '--repo'?\nTo specify an option argument starting with a dash use '--repo=-XYZ'. See acme check --help",
 		],
 		[['sync', '--base', 'main'], "Unknown option '--base'. See acme sync --help"],
-	])('%j — ошибка использования с подсказкой, код 2', async (argv, err) => {
+	])('%j: a usage error with a hint, code 2', async (argv, err) => {
 		const r = await runStack(argv, repoDir(BARE), { canon: ACME_CANON });
 		expect(r).toMatchObject({ code: 2, out: '', err: `${err}\n` });
 	});
 
 	test.each([[['--version']], [['check', '--version']], [['--version', '--help']]])(
-		'%j — версии канона и движка, код 0',
+		'%j: canon and engine versions, code 0',
 		async (argv) => {
 			const r = await runStack(argv, repoDir(BARE), { canon: ACME_CANON });
 			expect(r).toMatchObject({ code: 0, out: '@acme/canon 3.0.0 (engine 9.9.9)\n', err: '' });
 		},
 	);
 
-	test('справка не читает репозиторий: битый конфиг и --repo в никуда', async () => {
-		const broken = repoDir({ '.acme.jsonc': '{ не json' });
+	test('help does not read the repository: a broken config and --repo to nowhere', async () => {
+		const broken = repoDir({ '.acme.jsonc': '{ not json' });
 		const init = await runStack(['init', '--help'], broken, { canon: ACME_CANON });
 		expect(init).toMatchObject({ code: 0, out: of('init'), err: '', journal: [] });
 		const check = await runStack(['check', '--help', '--repo', '/nowhere'], broken, {
@@ -137,7 +137,7 @@ describe('runCommand', () => {
 		[['check', 'repo-rules']],
 		[['check', 'repo-rules', '--help']],
 		[['--version', 'repo-rules']],
-	])('repo-rules среди позиционных — отказ с подсказкой: %j', async (argv) => {
+	])('repo-rules among positionals is refused with a hint: %j', async (argv) => {
 		const r = await runStack(argv, repoDir(BARE), { canon: ACME_CANON });
 		expect(r).toMatchObject({
 			code: 2,
@@ -151,10 +151,10 @@ describe('runCommand', () => {
 		['check --no-install', ['check', '--no-install'], '--no-install'],
 		['init --allow-grow', ['init', '--profile', 'web', '--allow-grow'], '--allow-grow'],
 		['peers-baseline --profile', ['peers-baseline', '--profile', 'web'], '--profile'],
-		['флаг до имени команды', ['--init', 'check'], '--init'],
-		['рядом со своим флагом', ['sync-pr', '--base', 'main', '--init'], '--init'],
+		['a flag before the command name', ['--init', 'check'], '--init'],
+		['next to its own flag', ['sync-pr', '--base', 'main', '--init'], '--init'],
 	])(
-		'флаг чужой команды — код 2, строка называет флаг, команда не начала работу: %s',
+		"another command's flag: code 2, the line names the flag, the command did not start work: %s",
 		async (_name, argv, flag) => {
 			const dir = repoDir({ ...BARE, 'pnpm-lock.yaml': UNMET_PEER_LOCK });
 			const before = readdirSync(dir).toSorted();
@@ -167,7 +167,7 @@ describe('runCommand', () => {
 		},
 	);
 
-	test('--repo до имени команды и форма --флаг=значение доходят до обработчика', async () => {
+	test('--repo before the command name and the --flag=value form reach the handler', async () => {
 		const dir = repoDir(BARE);
 		const init = await runStack(
 			['--repo', dir, 'init', '--profile=web', '--with=repo-rules'],
@@ -189,20 +189,20 @@ describe('runCommand', () => {
 			`-C ${dir} check --json`,
 			`-C ${dir} diff --json --base origin/main`,
 		]);
-		expect(checked.code).toBe(1); // репозиторий без sync: дрейф канона
+		expect(checked.code).toBe(1); // a repository without sync: canon drift
 	});
 
-	test('sync: удержанные в err идут раньше правок в out — порядок между каналами', async () => {
+	test('sync: held items on err come before the fixes on out, ordering across channels', async () => {
 		const dir = repoDir({
 			...BARE,
-			'.editorconfig': 'свой\n',
+			'.editorconfig': 'own\n',
 			'.acme.jsonc':
-				'{ "profile": "web", "exceptions": [{ "file": ".editorconfig", "reason": "свой отступ" }] }',
+				'{ "profile": "web", "exceptions": [{ "file": ".editorconfig", "reason": "own indent" }] }',
 		});
 		const r = await runStack(['sync'], dir, { canon: ACME_CANON });
 		expect(r.code).toBe(0);
 		expect(r.lines[0]?.stream).toBe('err');
-		expect(r.lines[0]?.text).toStartWith('allowed (свой отступ): .editorconfig — ');
+		expect(r.lines[0]?.text).toStartWith('allowed (own indent): .editorconfig — ');
 		expect(r.lines.slice(1).every((l) => l.stream === 'out')).toBe(true);
 		expect(r.lines.at(-1)).toStrictEqual({ stream: 'out', text: 'canon applied' });
 	});
@@ -212,7 +212,7 @@ describe('runCommand', () => {
 		[{ GH_TOKEN: '', STACK_APP_SLUG: 'acme-bot' }],
 		[{ GH_TOKEN: 't', STACK_APP_SLUG: '' }],
 	])(
-		'sync-pr без GH_TOKEN или STACK_APP_SLUG (%j) — код 2 до sync, порты не вызваны',
+		'sync-pr without GH_TOKEN or STACK_APP_SLUG (%j): code 2 before sync, ports not called',
 		async (env) => {
 			const dir = repoDir({ '.acme.jsonc': WEB });
 			const r = await runStack(['sync-pr'], dir, { env, canon: ACME_CANON });
@@ -226,7 +226,7 @@ describe('runCommand', () => {
 		},
 	);
 
-	test('sync-pr: --base и --no-install доходят до syncPr, VERSION хука — версия пакета', async () => {
+	test("sync-pr: --base and --no-install reach syncPr, the hook's VERSION is the package version", async () => {
 		const ACME_PKG = JSON.stringify({ name: 'app', scripts: { 'acme:post-sync': 'true' } });
 		const { dir } = gitRepo({ '.acme.jsonc': WEB, 'package.json': ACME_PKG });
 		const r = await runStack(['sync-pr', '--base', 'staging', '--no-install'], dir, {
@@ -244,7 +244,7 @@ describe('runCommand', () => {
 		expect(r.out).toContain(`opened PR ${PR_URL}\n`);
 	});
 
-	test('sync-pr: версия — из package.json пакета канона во входе', async () => {
+	test("sync-pr: the version comes from the canon package's package.json in the input", async () => {
 		const { dir } = gitRepo({ '.acme.jsonc': WEB, 'package.json': NODE_PKG });
 		const r = await runStack(['sync-pr', '--base', 'staging', '--no-install'], dir, {
 			env: TOKEN_ENV,
@@ -254,7 +254,7 @@ describe('runCommand', () => {
 		expect(r.github.created.map((pr) => pr.title)).toStrictEqual(['chore: acme canon 9.9.9']);
 	});
 
-	test('init: $schema — из имени пакета канона во входе', async () => {
+	test("init: $schema comes from the canon package's name in the input", async () => {
 		const dir = repoDir({});
 		const r = await runStack(['init', '--profile', 'web'], dir, {
 			canon: { dir: ACME_CANON.dir, manifest: { ...ACME_MANIFEST_JSON, name: '@acme/other' } },
@@ -265,7 +265,7 @@ describe('runCommand', () => {
 		);
 	});
 
-	test('peers-baseline: --init и --allow-grow вместе — код 2 до чтения конфигурации', async () => {
+	test('peers-baseline: --init with --allow-grow is code 2 before the configuration is read', async () => {
 		const r = await runStack(['peers-baseline', '--init', '--allow-grow'], repoDir(BARE), {
 			canon: ACME_CANON,
 		});
@@ -277,7 +277,7 @@ describe('runCommand', () => {
 	});
 
 	test.each(['sync', 'check', 'sync-pr', 'peers-baseline'])(
-		'StackConfigError в %s — одна строка в err и код 2',
+		'StackConfigError in %s: one line on err and code 2',
 		async (command) => {
 			const dir = repoDir({ ...BARE, '.acme.jsonc': '{ "profile": "web", "wiht": [] }' });
 			const r = await runStack([command], dir, { env: TOKEN_ENV, canon: ACME_CANON });
@@ -287,13 +287,13 @@ describe('runCommand', () => {
 		},
 	);
 
-	test('StackConfigError в init (файл уже есть) — одна строка в err и код 2', async () => {
+	test('StackConfigError in init (the file already exists): one line on err and code 2', async () => {
 		const dir = repoDir({ ...BARE, '.acme.jsonc': WEB });
 		const r = await runStack(['init', '--profile', 'web'], dir, { canon: ACME_CANON });
 		expect(r).toMatchObject({ code: 2, out: '', err: '.acme.jsonc already exists\n' });
 	});
 
-	test('команда работает на каноне из контекста, а не читает свой', async () => {
+	test('a command works on the canon from the context instead of reading its own', async () => {
 		const dir = repoDir({ '.stack.jsonc': '{ "profile": "app" }' });
 		const base = testSource();
 		const source = testSource({
@@ -305,7 +305,7 @@ describe('runCommand', () => {
 		const { ports } = fakeCommandPorts();
 		expect(await COMMANDS.sync.run({ repoRoot: dir, flags: {}, env: {}, ports, source })).toBe(0);
 		expect(readFileSync(join(dir, 'x.txt'), 'utf8')).toBe('X\n');
-		expect(existsSync(join(dir, '.editorconfig'))).toBe(false); // файл настоящего канона не пришёл
+		expect(existsSync(join(dir, '.editorconfig'))).toBe(false); // the real canon's file did not arrive
 	});
 });
 
@@ -314,7 +314,7 @@ const acmeCtx = (dir: string, flags: CommandContext['flags'] = {}) => {
 	return { ctx: { repoRoot: dir, flags, env: {}, ports, source: acmeSource() }, lines };
 };
 
-test('init называет профили канона', () => {
+test('init names the canon profiles', () => {
 	const dir = repoDir({});
 	expect(() => COMMANDS.init.run(acmeCtx(dir).ctx)).toThrow('--profile is required: <web|chain>');
 	expect(() => COMMANDS.init.run(acmeCtx(dir, { profile: 'app' }).ctx)).toThrow(
@@ -322,21 +322,24 @@ test('init называет профили канона', () => {
 	);
 });
 
-test('init создаёт файл настроек канона', () => {
+test('init creates the canon settings file', () => {
 	const dir = repoDir({});
 	const { ctx, lines } = acmeCtx(dir, { profile: 'chain' });
 	expect(COMMANDS.init.run(ctx)).toBe(0);
 	expect(lines).toStrictEqual([{ stream: 'out', text: `created ${join(dir, '.acme.jsonc')}` }]);
 });
 
-test.each(['sync', 'check', 'peers-baseline'] as const)('%s ищет файл настроек канона', (name) => {
-	const { ctx } = acmeCtx(repoDir({ '.stack.jsonc': '{ "profile": "app" }' }));
-	expect(() => COMMANDS[name].run(ctx)).toThrow(
-		'.acme.jsonc not found. Create it: acme init --profile <profile>',
-	);
-});
+test.each(['sync', 'check', 'peers-baseline'] as const)(
+	'%s looks for the canon settings file',
+	(name) => {
+		const { ctx } = acmeCtx(repoDir({ '.stack.jsonc': '{ "profile": "app" }' }));
+		expect(() => COMMANDS[name].run(ctx)).toThrow(
+			'.acme.jsonc not found. Create it: acme init --profile <profile>',
+		);
+	},
+);
 
-test('check: подсказка под находками называет команду канона из контекста', async () => {
+test('check: the hint under the findings names the canon command from the context', async () => {
 	const { ctx, lines } = acmeCtx(repoDir({ '.acme.jsonc': '{ "profile": "web" }' }));
 	expect(await COMMANDS.check.run(ctx)).toBe(1);
 	expect(lines.at(-1)).toStrictEqual({

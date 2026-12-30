@@ -24,16 +24,16 @@ const canon = testCanon({
 	],
 });
 
-// Применить план — то, что делает `stack sync`; возвращает applied из syncRepo, чтобы пинить строки fix.
+// Apply the plan, as `stack sync` does; returns applied of syncRepo, to pin the fix lines.
 function sync(repo: string) {
 	return syncRepo(repo, canon, []).applied;
 }
 
-// Дрейф файлов канона: остальные правила плана на стенде молчат.
+// Canon file drift: the other plan rules are silent on the fixture.
 const fileDrift = (over: Record<string, string | null>, c = canon) =>
 	plan(testRepo(c, over), c).filter((f) => f.code === 'file-drift' || f.code === 'file-missing');
 
-test('verbatim-файл кладётся (включая вложенный путь) и перезаписывается', () => {
+test('a verbatim file is placed (nested path included) and overwritten', () => {
 	const repo = repoDir({});
 	const first = sync(repo);
 	expect(first.map((d) => [d.code, d.fix])).toEqual([
@@ -43,13 +43,13 @@ test('verbatim-файл кладётся (включая вложенный пу
 	]);
 	expect(readFileSync(join(repo, '.editorconfig'), 'utf8')).toBe('root = true\n');
 	expect(readFileSync(join(repo, '.moon/tasks/stack.yml'), 'utf8')).toBe('tasks: {}\n');
-	writeFileSync(join(repo, '.editorconfig'), 'сломали\n');
+	writeFileSync(join(repo, '.editorconfig'), 'broken\n');
 	const second = sync(repo);
 	expect(second.map((d) => [d.code, d.fix])).toEqual([['file-drift', 'updated .editorconfig']]);
 	expect(readFileSync(join(repo, '.editorconfig'), 'utf8')).toBe('root = true\n');
 });
 
-test('create-if-absent засевается один раз и больше не трогается', () => {
+test('create-if-absent is seeded once and never touched again', () => {
 	const repo = repoDir({});
 	sync(repo);
 	expect(readFileSync(join(repo, '.gitleaks.toml'), 'utf8')).toBe('[extend]\n');
@@ -58,31 +58,31 @@ test('create-if-absent засевается один раз и больше не
 	expect(readFileSync(join(repo, '.gitleaks.toml'), 'utf8')).toContain('local = 1');
 });
 
-test('create-if-absent: чужое содержимое — не расхождение (по значению, без диска)', () => {
+test('create-if-absent: foreign content is not drift (by value, without disk)', () => {
 	expect(fileDrift({ '.gitleaks.toml': '[extend]\nlocal = 1\n' })).toEqual([]);
 });
 
-test('sync идемпотентен: после применения план пуст', () => {
+test('sync is idempotent: the plan is empty after it is applied', () => {
 	const repo = repoDir({});
 	sync(repo);
 	expect(planRepo(repo, canon)).toEqual([]);
 });
 
-test('план находит отсутствие и расхождение', () => {
+test('the plan finds absence and drift', () => {
 	expect(fileDrift({ '.editorconfig': null }).map((f) => f.code)).toEqual(['file-missing']);
 	expect(
-		fileDrift({ '.editorconfig': 'сломали\n' }).map((f) => [f.code, f.target, f.message]),
+		fileDrift({ '.editorconfig': 'broken\n' }).map((f) => [f.code, f.target, f.message]),
 	).toEqual([['file-drift', '.editorconfig', '.editorconfig differs from canon']]);
 });
 
-test('находка о файле несёт предмет для исключения: file = dest', () => {
-	expect(fileDrift({ '.editorconfig': 'свой\n', '.gitleaks.toml': null })).toMatchObject([
+test('a finding about a file carries the exception subject: file = dest', () => {
+	expect(fileDrift({ '.editorconfig': 'own\n', '.gitleaks.toml': null })).toMatchObject([
 		{ code: 'file-drift', file: '.editorconfig' },
 		{ code: 'file-missing', file: '.gitleaks.toml' },
 	]);
 });
 
-test('пустой репозиторий: по находке file-missing на каждый файл канона, в порядке канона', () => {
+test('an empty repository: a file-missing finding per canon file, in canon order', () => {
 	expect(
 		fileDrift({ '.editorconfig': null, '.gitleaks.toml': null, '.moon/tasks/stack.yml': null }).map(
 			(f) => f.target,
@@ -90,8 +90,8 @@ test('пустой репозиторий: по находке file-missing на
 	).toEqual(['.editorconfig', '.gitleaks.toml', '.moon/tasks/stack.yml']);
 });
 
-// satisfiedBy: засев конфига, у которого несколько законных имён (Renovate ищет renovate.json,
-// .github/renovate.json5 и т. д.), — любой существующий вариант закрывает засев.
+// satisfiedBy: seeding a config that has several legitimate names (Renovate looks for renovate.json,
+// .github/renovate.json5 and so on): any existing variant satisfies the seed.
 const seedWithAlternatives = testCanon({
 	files: [
 		{
@@ -103,7 +103,7 @@ const seedWithAlternatives = testCanon({
 	],
 });
 
-test('create-if-absent с satisfiedBy: существующий альтернативный путь закрывает засев', () => {
+test('create-if-absent with satisfiedBy: an existing alternative path satisfies the seed', () => {
 	expect(
 		fileDrift(
 			{ 'renovate.json5': null, '.github/renovate.json5': '{ extends: [] }\n' },
@@ -112,7 +112,7 @@ test('create-if-absent с satisfiedBy: существующий альтерна
 	).toEqual([]);
 });
 
-test('create-if-absent с satisfiedBy: ничего нет — засевается dest', () => {
+test('create-if-absent with satisfiedBy: nothing exists, dest is seeded', () => {
 	expect(
 		fileDrift({ 'renovate.json5': null }, seedWithAlternatives).map((d) => [
 			d.code,
@@ -128,9 +128,9 @@ test('create-if-absent с satisfiedBy: ничего нет — засевает�
 	expect(planRepo(repo, seedWithAlternatives)).toEqual([]);
 });
 
-// satisfiedBy — свойство засева: у verbatim-записи канон владеет содержимым, и существующий
-// «альтернативный» путь не должен выключать синхронизацию dest.
-test('verbatim с satisfiedBy: существующий путь из satisfiedBy не отменяет план dest', () => {
+// satisfiedBy belongs to seeding: in a verbatim record the canon owns the content, and an existing
+// "alternative" path must not switch off the sync of dest.
+test('verbatim with satisfiedBy: an existing satisfiedBy path does not cancel the dest plan', () => {
 	const verbatimWithAlternatives = testCanon({
 		files: [{ dest: 'renovate.json5', content: '{}\n', satisfiedBy: ['renovate.json'] }],
 	});
@@ -141,7 +141,7 @@ test('verbatim с satisfiedBy: существующий путь из satisfiedB
 	).toEqual([['file-missing', 'renovate.json5', 'updated renovate.json5']]);
 });
 
-test('planRepo читает диск: удалённый засев — file-missing', () => {
+test('planRepo reads the disk: a deleted seed is file-missing', () => {
 	const repo = repoDir({});
 	sync(repo);
 	rmSync(join(repo, '.gitleaks.toml'));
@@ -156,16 +156,16 @@ const BLOCK = blockFile('text\n', 'stack');
 const STALE = blockFile('old\n', 'stack');
 const OWN = '# Own\n';
 
-// Всё, что check говорит о репозитории, вместе с fix там, где его закрывает sync.
+// Everything check says about the repository, with fix where sync closes it.
 const blockFindings = (dir: string) =>
 	check(loadRepo(dir, blockCanon), blockCanon, [])
-		// renovate-preset не относится к файлам канона: он есть на любом стенде без конфига Renovate.
+		// renovate-preset is not about canon files: every fixture without a Renovate config has it.
 		.filter((f) => f.code !== 'renovate-preset')
 		.map((f) => [f.code, f.target, f.message, 'fix' in f ? f.fix : undefined]);
 const read = (dir: string, file: string): string => readFileSync(join(dir, file), 'utf8');
 const syncBlock = (dir: string) => syncRepo(dir, blockCanon, []).applied;
 
-test('block: нет ни одного файла — file-missing на dest, sync создаёт только блок', () => {
+test('block: no file at all is file-missing on dest, sync creates only the block', () => {
 	const dir = repoDir({});
 	expect(blockFindings(dir)).toStrictEqual([
 		[
@@ -182,9 +182,9 @@ test('block: нет ни одного файла — file-missing на dest, syn
 });
 
 test.each<[string, Record<string, string>, string]>([
-	['только satisfiedBy', { 'CLAUDE.md': OWN }, 'CLAUDE.md'],
-	['оба — первым dest', { 'AGENTS.md': OWN, 'CLAUDE.md': OWN }, 'AGENTS.md'],
-])('block: блока нет, файл есть (%s) — дописывается в него', (_name, files, target) => {
+	['only satisfiedBy', { 'CLAUDE.md': OWN }, 'CLAUDE.md'],
+	['both, dest first', { 'AGENTS.md': OWN, 'CLAUDE.md': OWN }, 'AGENTS.md'],
+])('block: no block, the file exists (%s): it is appended to it', (_name, files, target) => {
 	const dir = repoDir(files);
 	expect(blockFindings(dir)).toStrictEqual([
 		['file-drift', target, `${target} has no canon block`, `added the canon block to ${target}`],
@@ -198,17 +198,17 @@ test.each<[string, Record<string, string>, string]>([
 	expect(planRepo(dir, blockCanon)).toStrictEqual([]);
 });
 
-test('block: правка вне блока — не расхождение', () => {
+test('block: an edit outside the block is not drift', () => {
 	const dir = repoDir({ 'AGENTS.md': `# Head\n\n${BLOCK}\ntail\n` });
 	expect(blockFindings(dir)).toStrictEqual([]);
 });
 
-test('block: блок есть в satisfiedBy — соседний dest без блока не трогается', () => {
+test('block: the block is in satisfiedBy, the neighbouring dest without it is not touched', () => {
 	const dir = repoDir({ 'AGENTS.md': OWN, 'CLAUDE.md': BLOCK });
 	expect(blockFindings(dir)).toStrictEqual([]);
 });
 
-test('block: старые блоки в обоих файлах — две находки, sync обновляет оба', () => {
+test('block: old blocks in both files are two findings, sync updates both', () => {
 	const dir = repoDir({ 'AGENTS.md': `${STALE}a\n`, 'CLAUDE.md': `c\n\n${STALE}` });
 	const differs = (file: string) => [
 		'file-drift',
@@ -232,17 +232,21 @@ const broken = (file: string) => [
 ];
 
 test.each<[string, Record<string, string>, string]>([
-	['один файл', { 'CLAUDE.md': BROKEN }, 'CLAUDE.md'],
-	['соседний без блока', { 'AGENTS.md': OWN, 'CLAUDE.md': BROKEN }, 'CLAUDE.md'],
-	['dest, рядом satisfiedBy без блока', { 'AGENTS.md': BROKEN, 'CLAUDE.md': OWN }, 'AGENTS.md'],
-])('block: сломанные метки (%s) — canon-block, sync не пишет ничего', (_name, files, target) => {
+	['one file', { 'CLAUDE.md': BROKEN }, 'CLAUDE.md'],
+	['neighbour without a block', { 'AGENTS.md': OWN, 'CLAUDE.md': BROKEN }, 'CLAUDE.md'],
+	[
+		'dest, with satisfiedBy without a block',
+		{ 'AGENTS.md': BROKEN, 'CLAUDE.md': OWN },
+		'AGENTS.md',
+	],
+])('block: broken markers (%s) are canon-block, sync writes nothing', (_name, files, target) => {
 	const dir = repoDir(files);
 	expect(blockFindings(dir)).toStrictEqual([broken(target)]);
 	expect(syncBlock(dir)).toStrictEqual([]);
 	for (const [file, text] of Object.entries(files)) expect(read(dir, file)).toBe(text);
 });
 
-test('block: сломанные метки в одном файле не держат старый блок в другом', () => {
+test('block: broken markers in one file do not hold back the old block in another', () => {
 	const dir = repoDir({ 'AGENTS.md': BROKEN, 'CLAUDE.md': STALE });
 	syncBlock(dir);
 	expect(read(dir, 'CLAUDE.md')).toBe(BLOCK);
@@ -257,7 +261,7 @@ const unreadable = (file: string) => [
 ];
 
 test.each(['AGENTS.md', 'CLAUDE.md'])(
-	'block: %s — каталог: canon-block на него, второй файл не создаётся',
+	'block: %s is a directory: canon-block on it, no second file is created',
 	(file) => {
 		const dir = repoDir({});
 		mkdirSync(join(dir, file));
@@ -269,7 +273,7 @@ test.each(['AGENTS.md', 'CLAUDE.md'])(
 	},
 );
 
-test('block: dest — каталог, рядом читаемый файл — блок дописывается в него без canon-block', () => {
+test('block: dest is a directory beside a readable file: the block is appended there, no canon-block', () => {
 	const dir = repoDir({ 'CLAUDE.md': OWN });
 	mkdirSync(join(dir, 'AGENTS.md'));
 	expect(blockFindings(dir).map(([code, target]) => [code, target])).toStrictEqual([
@@ -279,24 +283,24 @@ test('block: dest — каталог, рядом читаемый файл — �
 	expect(read(dir, 'CLAUDE.md')).toBe(`${OWN}\n${BLOCK}`);
 });
 
-test('block: CLAUDE.md — ссылка на AGENTS.md: ссылка остаётся ссылкой, блок один', () => {
+test('block: CLAUDE.md links to AGENTS.md: the link stays a link, one block', () => {
 	const dir = repoDir({ 'AGENTS.md': OWN });
 	symlinkSync('AGENTS.md', join(dir, 'CLAUDE.md'));
 	syncBlock(dir);
 	expect(lstatSync(join(dir, 'CLAUDE.md')).isSymbolicLink()).toBe(true);
 	expect(read(dir, 'AGENTS.md')).toBe(`${OWN}\n${BLOCK}`);
 	expect(planRepo(dir, blockCanon)).toStrictEqual([]);
-	// Старый блок виден под обоими именами: sync пишет и сквозь ссылку.
+	// The old block shows under both names: sync also writes through the link.
 	writeFileSync(join(dir, 'AGENTS.md'), STALE);
 	expect(syncBlock(dir).map((d) => d.target)).toStrictEqual(['AGENTS.md', 'CLAUDE.md']);
 	expect(lstatSync(join(dir, 'CLAUDE.md')).isSymbolicLink()).toBe(true);
 	expect(read(dir, 'AGENTS.md')).toBe(BLOCK);
 });
 
-// «Пр» в CP1251: такие байты не читаются как UTF-8 без потерь.
+// Two Cyrillic letters in CP1251: such bytes do not read as UTF-8 without loss.
 const CP1251 = Buffer.from([0x23, 0x20, 0xcf, 0xf0, 0x0a]);
 
-test('block: файл не в UTF-8 — canon-block, sync не меняет ни байта', () => {
+test('block: a file not in UTF-8 is canon-block, sync changes no byte', () => {
 	const dir = repoDir({});
 	writeFileSync(join(dir, 'CLAUDE.md'), CP1251);
 	expect(blockFindings(dir)).toStrictEqual([unreadable('CLAUDE.md')]);
@@ -305,7 +309,7 @@ test('block: файл не в UTF-8 — canon-block, sync не меняет ни
 	expect(existsSync(join(dir, 'AGENTS.md'))).toBe(false);
 });
 
-test('block: файл не в UTF-8, рядом читаемый — блок дописывается в читаемый', () => {
+test('block: a file not in UTF-8 beside a readable one: the block is appended to the readable one', () => {
 	const dir = repoDir({ 'AGENTS.md': OWN });
 	writeFileSync(join(dir, 'CLAUDE.md'), CP1251);
 	syncBlock(dir);

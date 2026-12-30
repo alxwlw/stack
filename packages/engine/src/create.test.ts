@@ -1,5 +1,5 @@
-// `stack-engine create`: отказы до первой записи и файлы нового репозитория. Работу созданного репозитория — его
-// workflow, проверку и выпуск — держит сторона канона: адреса продукта в шаблоне знает она.
+// `stack-engine create`: refusals before the first write, and the files of a new repository. The canon side holds how
+// the created repository works (its workflows, check and release): it knows the product addresses in the template.
 import {
 	existsSync,
 	mkdirSync,
@@ -19,7 +19,7 @@ import { createCanon, render } from './create.ts';
 import { npmRegistry } from './release.ts';
 import { githubApi } from './rollout.ts';
 
-// Область движка — не область канона: закрытый канон в области движка не создаётся.
+// The engine's scope is not the canon's: a closed canon is not created in the engine's scope.
 const ENGINE = { name: '@tools/engine', version: '7.8.9' };
 
 async function run(cwd: string, ...argv: string[]) {
@@ -49,7 +49,7 @@ type Flags = Partial<typeof GOOD> & { registry?: string };
 const argv = (flags: Flags): string[] =>
 	Object.entries({ ...GOOD, ...flags }).flatMap(([flag, value]) => [`--${flag}`, value]);
 
-describe('отказ: код 2, одна строка, каталог не создан', () => {
+describe('refusal: code 2, one line, no directory created', () => {
 	async function refusal(...args: string[]) {
 		const cwd = fresh();
 		const { code, out, err } = await run(cwd, 'new', ...args);
@@ -62,11 +62,11 @@ describe('отказ: код 2, одна строка, каталог не со�
 		return err[0];
 	}
 
-	test.each(['package', 'command', 'repo'])('нет --%s', async (flag) => {
+	test.each(['package', 'command', 'repo'])('no --%s', async (flag) => {
 		const without = Object.entries(GOOD).flatMap(([f, v]) => (f === flag ? [] : [`--${f}`, v]));
 		const line = `create needs --${flag}. See stack-engine create --help`;
 		expect(await refusal(...without)).toBe(line);
-		// Пустое значение — незаданная переменная оболочки.
+		// An empty value is an unset shell variable.
 		expect(await refusal(...argv({ [flag]: '' }))).toBe(line);
 	});
 
@@ -94,27 +94,27 @@ describe('отказ: код 2, одна строка, каталог не со�
 		[{ repo: 'acme/.' }, 'repo', REPO],
 		[{ repo: '_acme/canon' }, 'repo', REPO],
 		[{ repo: 'acme/ca"non' }, 'repo', REPO],
-		// Адрес клона: gh отбросил бы `.git`, а repository.url пакета — нет, и npm отверг бы выпуск.
+		// A clone URL: gh would drop `.git`, the package's repository.url would not, and npm would reject the release.
 		[{ repo: 'acme/canon.git' }, 'repo', REPO],
 		[{ repo: 'acme/canon.GIT' }, 'repo', REPO],
 		[{ registry: 'https://x' }, 'registry', REGISTRY],
 		[{ registry: 'x/' }, 'registry', REGISTRY],
 		[{ registry: "x' y" }, 'registry', REGISTRY],
-		// Пустой реестр — не публичный канон: переменная с адресом не задана.
+		// An empty registry is not a public canon: the variable holding the address is unset.
 		[{ registry: '' }, 'registry', REGISTRY],
 	])('%j', async (flags, flag, wanted) => {
 		const value = JSON.stringify(flags[flag as keyof Flags]);
 		expect(await refusal(...argv(flags))).toBe(`--${flag} must be ${wanted}, got: ${value}`);
 	});
 
-	test('--registry и имя без области', async () => {
+	test('--registry with an unscoped name', async () => {
 		expect(await refusal(...argv({ package: 'canon', registry: 'npm.example.com' }))).toBe(
 			'--registry needs a scoped package name such as @acme/canon',
 		);
 	});
 
 	test.each(['npm.pkg.github.com', 'NPM.pkg.github.com', 'npm.pkg.github.com/other'])(
-		'GitHub Packages (%s): область — не владелец репозитория',
+		'GitHub Packages (%s): the scope is not the repository owner',
 		async (registry) => {
 			expect(await refusal(...argv({ registry, repo: 'other/canon' }))).toBe(
 				'GitHub Packages serves @acme only from repositories of acme, got: other/canon',
@@ -122,14 +122,14 @@ describe('отказ: код 2, одна строка, каталог не со�
 		},
 	);
 
-	test('--registry и пакет в области движка: потребитель искал бы движок в закрытом реестре', async () => {
+	test('--registry with a package in the engine scope: a consumer would look for the engine in the closed registry', async () => {
 		const args = argv({ package: '@tools/canon', registry: 'npm.example.com' });
 		expect(await refusal(...args)).toBe(
 			'--registry cannot take @tools: the engine of the canon, @tools/engine, is on npm in that scope, and consumers would look for it in npm.example.com',
 		);
 	});
 
-	test('каталог непустой или не каталог: назван путь, содержимое прежнее', async () => {
+	test('a directory that is not empty or not a directory: the path is named, the content is unchanged', async () => {
 		const cwd = fresh();
 		writeFileSync(join(cwd, 'notes.txt'), 'mine');
 		expect(await run(cwd, '.', ...argv({}))).toStrictEqual({
@@ -146,30 +146,27 @@ describe('отказ: код 2, одна строка, каталог не со�
 		expect(readFileSync(join(cwd, 'notes.txt'), 'utf8')).toBe('mine');
 	});
 
-	test('каталог не создать: ошибка системы, код 1', async () => {
+	test('a directory that cannot be created: a system error, code 1', async () => {
 		const { code, err } = await run(fresh(), 'x'.repeat(300), ...argv({}));
 		expect(code).toBe(1);
 		expect(err[0]).toStartWith('ENAMETOOLONG');
 	});
 });
 
-describe('принимается', () => {
+describe('accepted', () => {
 	test.each<[string, Flags]>([
 		[
-			'другой реестр не связывает область с владельцем',
+			'another registry does not tie the scope to the owner',
 			{ registry: 'npm.example.com', repo: 'other/canon' },
 		],
-		['реестр с портом и путём', { registry: 'localhost:4873/npm' }],
-		[
-			'владелец на GitHub в другом регистре',
-			{ registry: 'npm.pkg.github.com', repo: 'Acme/canon' },
-		],
-		['команда, которая только начинается с github', { command: 'githubber' }],
-		['имя пакета без области', { package: 'acme-canon' }],
-		['репозиторий .github', { repo: 'acme/.github' }],
-		['.git внутри имени репозитория', { repo: 'acme/canon.git-mirror' }],
-		['команда из 24 букв', { command: 'a'.repeat(24) }],
-		['публичный канон в области движка', { package: '@tools/canon' }],
+		['a registry with a port and a path', { registry: 'localhost:4873/npm' }],
+		['the GitHub owner in another case', { registry: 'npm.pkg.github.com', repo: 'Acme/canon' }],
+		['a command that only starts with github', { command: 'githubber' }],
+		['an unscoped package name', { package: 'acme-canon' }],
+		['the .github repository', { repo: 'acme/.github' }],
+		['.git inside the repository name', { repo: 'acme/canon.git-mirror' }],
+		['a command of 24 letters', { command: 'a'.repeat(24) }],
+		['a public canon in the engine scope', { package: '@tools/canon' }],
 	])('%s', async (_name, flags) => {
 		const cwd = fresh();
 		const { code, err } = await run(cwd, 'new', ...argv(flags));
@@ -206,9 +203,9 @@ const readJson = (dir: string, path: string): Record<string, unknown> =>
 	JSON.parse(read(dir, path)) as Record<string, unknown>;
 
 describe.each<[string, string | undefined]>([
-	['публичный', undefined],
-	['закрытый', 'npm.pkg.github.com'],
-])('%s канон', (_kind, registry) => {
+	['public', undefined],
+	['closed', 'npm.pkg.github.com'],
+])('%s canon', (_kind, registry) => {
 	const dir = join(fresh(), 'canon');
 	const flags: Flags = { command: 'my-canon', ...(registry === undefined ? {} : { registry }) };
 	const written = createCanon({
@@ -218,19 +215,19 @@ describe.each<[string, string | undefined]>([
 		engine: ENGINE,
 	});
 
-	test('список путей точен, отсортирован и совпадает с диском', () => {
+	test('the list of paths is exact, sorted and matches the disk', () => {
 		expect(written).toStrictEqual(pathsFor('my-canon'));
 		expect(filesUnder(dir)).toStrictEqual(written);
 	});
 
-	test('меток не осталось', () => {
-		// `**NAME**` — метка вне кода, которую форматтер Markdown принял за полужирный текст.
+	test('no placeholders remain', () => {
+		// `**NAME**` is a placeholder outside code that the Markdown formatter took for bold text.
 		const left = written.filter((path) => /__[A-Z]+__|\*\*[A-Z]+\*\*/.test(path + read(dir, path)));
 		expect(left).toStrictEqual([]);
 		expect(read(dir, 'README.md')).toStartWith('# `@acme/canon`\n');
 	});
 
-	test('реестр назван только у закрытого', () => {
+	test('only the closed canon names a registry', () => {
 		const naming = written.filter((path) => /registry/i.test(read(dir, path)));
 		expect(naming).toStrictEqual(
 			registry === undefined
@@ -245,7 +242,7 @@ describe.each<[string, string | undefined]>([
 		);
 	});
 
-	test('секреты названы от команды', () => {
+	test('secrets are named after the command', () => {
 		const names = written
 			.filter((path) => path.endsWith('.yml'))
 			.flatMap((path) => read(dir, path).match(/secrets\.\w+/g) ?? []);
@@ -258,7 +255,7 @@ describe.each<[string, string | undefined]>([
 		]);
 	});
 
-	test('манифест пакета: имя, команда, репозиторий, реестр и движок точной версией', () => {
+	test('package manifest: name, command, repository, registry and the engine at an exact version', () => {
 		expect(readJson(dir, 'packages/canon/package.json')).toMatchObject({
 			name: '@acme/canon',
 			version: '0.1.0',
@@ -285,7 +282,7 @@ describe.each<[string, string | undefined]>([
 		);
 	});
 
-	test('настройки: имя файла и команда, свои пакеты — вся область, сам пакет — в каталоге dev', () => {
+	test('settings: the file name and command, own packages are the whole scope, the package is in the dev catalog', () => {
 		expect(readJson(dir, 'packages/canon/canon/settings.json')).toMatchObject({
 			command: 'my-canon',
 			configFile: '.my-canon.jsonc',
@@ -298,11 +295,11 @@ describe.each<[string, string | undefined]>([
 	});
 });
 
-// Хост реестра не различает регистр, а ключ токена в npmrc различает: в файлы он идёт строчным, путь — как есть.
+// A registry host is case-insensitive, the npmrc token key is not: files get the host in lower case, the path as is.
 test.each([
 	['NPM.pkg.GitHub.com', 'npm.pkg.github.com'],
 	['LocalHost:4873/Npm', 'localhost:4873/Npm'],
-])('--registry %s пишется в файлы как %s', async (registry, written) => {
+])('--registry %s is written into the files as %s', async (registry, written) => {
 	const cwd = fresh();
 	const { code } = await run(cwd, 'new', ...argv({ registry }));
 	expect(code).toBe(0);
@@ -314,13 +311,13 @@ test.each([
 	expect(filesUnder(dir).filter((path) => read(dir, path).includes(registry))).toStrictEqual([]);
 });
 
-// Значения встают в текст как есть. Имена, которые YAML без кавычек прочёл бы не строкой, проверяют кавычки шаблона.
+// Values go into the text as is. Names that YAML would read unquoted as non-strings test the template's quotes.
 test.each<[string, Flags]>([
 	['null', { command: 'null', package: '1.10' }],
 	['true', { command: 'true', package: '@1.10/2', repo: '1/2', registry: '1.5' }],
-])('каждый файл разбирается, значения доходят строками: команда %s', async (command, flags) => {
+])('every file parses and values arrive as strings: command %s', async (command, flags) => {
 	const cwd = fresh();
-	mkdirSync(join(cwd, 'canon')); // пустой каталог годится
+	mkdirSync(join(cwd, 'canon')); // an empty directory is fine
 	const wanted = { ...GOOD, ...flags };
 	const r = await run(cwd, 'canon', ...argv(flags));
 	const dir = join(cwd, 'canon');
@@ -370,7 +367,7 @@ test.each<[string, Flags]>([
 	expect(job('.github/workflows/publish.yml', 'publish') ?? {}).toStrictEqual(closed);
 });
 
-test('без области свой пакет — точное имя', () => {
+test('without a scope the own package is the exact name', () => {
 	const dir = join(fresh(), 'canon');
 	createCanon({ dir, ...GOOD, package: 'acme-canon', engine: ENGINE });
 	expect(readJson(dir, 'packages/canon/canon/settings.json')['ownPackages']).toStrictEqual([
@@ -378,13 +375,13 @@ test('без области свой пакет — точное имя', () => 
 	]);
 });
 
-test('render: метка заменяется, приставка секрета не съедает подчёркивание, незнакомая метка — ошибка', () => {
+test('render: a placeholder is replaced, a secret prefix does not eat the underscore, an unknown one is an error', () => {
 	const values = { owner: 'acme', prefix: 'A_B' };
 	expect(render('__OWNER__/app: __PREFIX___KEY', values)).toBe('acme/app: A_B_KEY');
 	expect(() => render('__OTHER__', values)).toThrow('the template has no value for __OTHER__');
 	expect(() => render('__SCOPE__', { scope: undefined })).toThrow(
 		'the template has no value for __SCOPE__',
 	);
-	// Ключ прототипа — не значение.
+	// A prototype key is not a value.
 	expect(() => render('__CONSTRUCTOR__', {})).toThrow('__CONSTRUCTOR__');
 });

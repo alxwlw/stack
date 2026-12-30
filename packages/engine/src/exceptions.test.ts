@@ -70,60 +70,64 @@ const unreadable: Finding = {
 	message: 'm',
 };
 
-const onEditorconfig: Exception = { file: '.editorconfig', reason: 'исторический отступ' };
-const onGitleaks: Exception = { file: '.gitleaks.toml', reason: 'временно без файла' };
-const onLibsReact: Exception = { catalog: 'libs', name: 'react', reason: 'миграция с React 18' };
+const onEditorconfig: Exception = { file: '.editorconfig', reason: 'historical indent' };
+const onGitleaks: Exception = { file: '.gitleaks.toml', reason: 'temporarily without the file' };
+const onLibsReact: Exception = {
+	catalog: 'libs',
+	name: 'react',
+	reason: 'migration from React 18',
+};
 
-// Каждая строка проверяет обе стороны одного решения: находка получает suppressedBy тогда и
-// только тогда, когда исключение не считается протухшим.
+// Each row checks both sides of one decision: a finding gets suppressedBy exactly when
+// the exception is not counted as stale.
 const table: [string, Finding, Exception, boolean][] = [
-	['file гасит file-drift своего файла', drift, onEditorconfig, true],
-	['file гасит file-missing своего файла', missing, onGitleaks, true],
-	['file не гасит другой файл', missing, onEditorconfig, false],
-	['file не гасит запись каталога', devReact, onEditorconfig, false],
-	['file не гасит inline-version', inlineReact, onEditorconfig, false],
-	['catalog+name гасит свою запись каталога', libsReact, onLibsReact, true],
-	['catalog+name не гасит тот же пакет в другом каталоге', devReact, onLibsReact, false],
+	['file holds file-drift of its file', drift, onEditorconfig, true],
+	['file holds file-missing of its file', missing, onGitleaks, true],
+	['file does not hold another file', missing, onEditorconfig, false],
+	['file does not hold a catalog entry', devReact, onEditorconfig, false],
+	['file does not hold inline-version', inlineReact, onEditorconfig, false],
+	['catalog+name holds its catalog entry', libsReact, onLibsReact, true],
+	['catalog+name does not hold the same package in another catalog', devReact, onLibsReact, false],
 	[
-		'catalog+name гасит inline-version того же пакета из любого каталога',
+		'catalog+name holds inline-version of the same package from any catalog',
 		inlineReact,
 		onLibsReact,
 		true,
 	],
-	['catalog+name не гасит inline-version другого пакета', inlineZod, onLibsReact, false],
+	['catalog+name does not hold inline-version of another package', inlineZod, onLibsReact, false],
 	[
-		'catalog-missing не гасится исключением другого каталога',
+		'catalog-missing is not held by an exception of another catalog',
 		libsReact,
 		{ catalog: 'dev', name: 'react', reason: 'r' },
 		false,
 	],
-	['catalog+name не гасит файл', drift, onLibsReact, false],
+	['catalog+name does not hold a file', drift, onLibsReact, false],
 	[
-		'dependabot-config неподавляема и не гасится даже при совпадении target с file',
+		'dependabot-config cannot be suppressed, even when target matches file',
 		dependabot,
 		{ file: '.github/dependabot.yml', reason: 'r' },
 		false,
 	],
 	[
-		'engines-node неподавляема и не гасится даже при совпадении target с file',
+		'engines-node cannot be suppressed, even when target matches file',
 		engines,
 		{ file: 'package.json:engines.node', reason: 'r' },
 		false,
 	],
 	[
-		'unreadable-file неподавляема и не гасится даже при совпадении target с file',
+		'unreadable-file cannot be suppressed, even when target matches file',
 		unreadable,
 		{ file: 'packages/app/package.json', reason: 'r' },
 		false,
 	],
 	[
-		'package-manager гасится исключением на .prototools',
+		'package-manager is held by an exception on .prototools',
 		pm,
 		{ file: '.prototools', reason: 'r' },
 		true,
 	],
 	[
-		'package-manager не гасится исключением на package.json',
+		'package-manager is not held by an exception on package.json',
 		pm,
 		{ file: 'package.json', reason: 'r' },
 		false,
@@ -143,43 +147,43 @@ test.each(table)('%s', (_name, f, e, covered) => {
 	expect(out.filter((x) => x.code === 'stale-exception')).toHaveLength(covered ? 0 : 1);
 });
 
-test('одно исключение catalog+name гасит и запись каталога, и inline-version — и не протухает', () => {
+test('one catalog+name exception holds both the catalog entry and inline-version, and is not stale', () => {
 	const out = flat([libsReact, inlineReact, inlineZod], [onLibsReact]);
 	expect(out.map((f) => [f.target, f.suppressedBy?.reason])).toEqual([
-		['catalogs.libs.react', 'миграция с React 18'],
-		['packages/app/package.json:react', 'миграция с React 18'],
+		['catalogs.libs.react', 'migration from React 18'],
+		['packages/app/package.json:react', 'migration from React 18'],
 		['packages/app/package.json:zod', undefined],
 	]);
 });
 
-test('протухшее исключение — находка с адресом исключения и его причиной в сообщении', () => {
+test("a stale exception is a finding with the exception's address and its reason in the message", () => {
 	const out = flat([drift], [onEditorconfig, onGitleaks, onLibsReact]);
 	expect(out.map((f) => [f.code, f.target])).toEqual([
 		['file-drift', '.editorconfig'],
 		['stale-exception', '.gitleaks.toml'],
 		['stale-exception', 'catalogs.libs.react'],
 	]);
-	expect(out[1]?.message).toBe('exception no longer covers anything: временно без файла');
-	expect(out[2]?.message).toBe('exception no longer covers anything: миграция с React 18');
+	expect(out[1]?.message).toBe('exception no longer covers anything: temporarily without the file');
+	expect(out[2]?.message).toBe('exception no longer covers anything: migration from React 18');
 });
 
-test('копия исключения гасит так же, как оригинал: решение по содержимому, не по ссылке', () => {
+test('a copy of an exception holds like the original: decided by content, not by reference', () => {
 	const out = flat([drift], [{ ...onEditorconfig }]);
 	expect(out).toHaveLength(1);
 	expect(out[0]?.suppressedBy).toEqual(onEditorconfig);
 });
 
-// Раньше протухшим считалось всё, что не вернул find: второе из двух исключений на одну находку
-// шло в stale-exception. Теперь протухшесть — «не покрывает ни одной находки», и оба покрывают.
-test('два исключения на одну находку: гасит первое, второе не считается протухшим', () => {
-	const twin: Exception = { ...onEditorconfig, reason: 'второе оправдание' };
+// Formerly everything find did not return counted as stale: the second of two exceptions on one finding
+// went to stale-exception. Now stale means "covers no finding", and both of these cover one.
+test('two exceptions on one finding: the first holds it, the second is not counted stale', () => {
+	const twin: Exception = { ...onEditorconfig, reason: 'a second excuse' };
 	const out = flat([drift], [onEditorconfig, twin]);
 	expect(out.map((f) => [f.code, f.suppressedBy?.reason])).toEqual([
-		['file-drift', 'исторический отступ'],
+		['file-drift', 'historical indent'],
 	]);
 });
 
-test('адрес находки строит таблица: предмет в адрес, неподавляемая — без адреса', () => {
+test('the table builds a finding address: subject into the address, none for an unsuppressible one', () => {
 	expect(addressOf(drift)).toEqual({ file: '.editorconfig' });
 	expect(addressOf(devReact)).toEqual({ catalog: 'dev', name: 'react' });
 	expect(addressOf(inlineReact)).toEqual({ name: 'react' });
@@ -210,47 +214,43 @@ test.each<GroupCode>([
 	'guardrails-violation',
 	'guardrails-unavailable',
 	'workflow-hygiene',
-])('находку группы правил %s не адресует никакое исключение', (code) => {
+])('no exception addresses the rule group finding %s', (code) => {
 	expect(addressOf({ code, target: 'x', message: 'm' } as Finding)).toBeUndefined();
 });
 
-test('stale-exception не гасится ничем: сама находка остаётся, исключение тоже протухает', () => {
+test('nothing holds stale-exception: the finding stays and the exception goes stale too', () => {
 	const r = resolve([staleF], [{ file: '.prototools', reason: 'r' }]);
 	expect(r.findings).toEqual([staleF]);
 	expect(r.stale.map((f) => f.target)).toEqual(['.prototools']);
 });
 
-// Каждая строка — одна форма записи: допустима ли она. Пары «да» и «нет» стоят рядом, чтобы правило
-// нельзя было выполнить, просто приняв всё или отвергнув всё.
+// Each row is one form of the record: is it valid. "Yes" and "no" stand side by side, so the rule
+// cannot be met by accepting everything or rejecting everything.
 const shapeTable: [string, unknown, boolean][] = [
-	['file с причиной — допустима', { file: '.editorconfig', reason: 'r' }, true],
-	['catalog+name с причиной — допустима', { catalog: 'libs', name: 'react', reason: 'r' }, true],
-	['пустой file — недопустима', { file: '', reason: 'r' }, false],
-	['catalog без name — недопустима', { catalog: 'libs', reason: 'r' }, false],
-	['file вместе с catalog — недопустима', { file: 'a', catalog: 'libs', reason: 'r' }, false],
-	['file вместе с name — недопустима', { file: 'a', name: 'react', reason: 'r' }, false],
-	[
-		'null у catalog считается присутствующим — недопустима',
-		{ file: 'a', catalog: null, reason: 'r' },
-		false,
-	],
-	['без адреса — недопустима', { reason: 'r' }, false],
-	['лишний ключ — недопустима', { file: 'a', reason: 'r', note: 'x' }, false],
-	['причина-число — недопустима', { file: 'a', reason: 5 }, false],
-	['причина — пустая строка — недопустима', { file: 'a', reason: '' }, false],
-	['строка вместо записи — недопустима', 'file', false],
-	['массив вместо записи — недопустима', [], false],
+	['file with a reason is valid', { file: '.editorconfig', reason: 'r' }, true],
+	['catalog+name with a reason is valid', { catalog: 'libs', name: 'react', reason: 'r' }, true],
+	['an empty file is invalid', { file: '', reason: 'r' }, false],
+	['catalog without name is invalid', { catalog: 'libs', reason: 'r' }, false],
+	['file together with catalog is invalid', { file: 'a', catalog: 'libs', reason: 'r' }, false],
+	['file together with name is invalid', { file: 'a', name: 'react', reason: 'r' }, false],
+	['a null catalog counts as present: invalid', { file: 'a', catalog: null, reason: 'r' }, false],
+	['no address is invalid', { reason: 'r' }, false],
+	['an extra key is invalid', { file: 'a', reason: 'r', note: 'x' }, false],
+	['a numeric reason is invalid', { file: 'a', reason: 5 }, false],
+	['an empty string reason is invalid', { file: 'a', reason: '' }, false],
+	['a string instead of a record is invalid', 'file', false],
+	['an array instead of a record is invalid', [], false],
 ];
 
-test.each(shapeTable)('форма исключения: %s', (_name, raw, ok) => {
+test.each(shapeTable)('exception shape: %s', (_name, raw, ok) => {
 	expect(exceptionProblem(raw) === undefined).toBe(ok);
 });
 
-test('тексты проблем записи: не объект, неизвестный ключ, причина, форма — в этом порядке', () => {
+test('record problem texts: not an object, unknown key, reason, shape, in this order', () => {
 	expect(exceptionProblem(null)).toBe('exception must be an object: null');
 	expect(exceptionProblem('file')).toBe('exception must be an object: "file"');
 	expect(exceptionProblem(['a'])).toBe('exception must be an object: ["a"]');
-	// Опечатка в самом reason: называем неизвестный ключ, а не отсутствие причины.
+	// A typo in reason itself: name the unknown key, not the missing reason.
 	expect(exceptionProblem({ file: 'a', reson: 'r' })).toBe(
 		'exception has unknown key "reson", expected one of: file, catalog, name, rule, reason: {"file":"a","reson":"r"}',
 	);
@@ -261,7 +261,7 @@ test('тексты проблем записи: не объект, неизве�
 	expect(exceptionProblem({ file: 'a', reason: '' })).toBe(
 		'exception "reason" must be a non-empty string: {"file":"a","reason":""}',
 	);
-	// Причина раньше формы.
+	// Reason comes before shape.
 	expect(exceptionProblem({ file: 'a', name: 'x' })).toBe(
 		'exception is missing "reason": {"file":"a","name":"x"}',
 	);
@@ -276,25 +276,25 @@ const blockCanon = testCanon({
 
 test.each<[string, Record<string, string>, Exception, FindingCode]>([
 	[
-		'недописанный блок',
+		'an unfinished block',
 		{ 'CLAUDE.md': '# Own\n' },
 		{ file: 'CLAUDE.md', rule: 'file-drift', reason: 'r' },
 		'file-drift',
 	],
-	['отсутствие файла', {}, { file: 'AGENTS.md', reason: 'r' }, 'file-missing'],
+	['a missing file', {}, { file: 'AGENTS.md', reason: 'r' }, 'file-missing'],
 	[
-		'старый блок',
+		'an old block',
 		{ 'CLAUDE.md': blockFile('old\n', 'stack') },
 		{ file: 'CLAUDE.md', rule: 'file-drift', reason: 'r' },
 		'file-drift',
 	],
 	[
-		'сломанные метки',
+		'broken markers',
 		{ 'CLAUDE.md': '<!-- BEGIN:stack -->\n' },
 		{ file: 'CLAUDE.md', rule: 'canon-block', reason: 'r' },
 		'canon-block',
 	],
-])('block: исключение по файлу держит %s', (_name, files, exception, code) => {
+])('block: an exception on the file holds %s', (_name, files, exception, code) => {
 	const dir = repoDir(files);
 	expect(syncRepo(dir, blockCanon, [exception]).applied).toStrictEqual([]);
 	for (const path of ['AGENTS.md', 'CLAUDE.md']) {
@@ -305,12 +305,12 @@ test.each<[string, Record<string, string>, Exception, FindingCode]>([
 	const found = check(loadRepo(dir, blockCanon), blockCanon, [exception]).filter(
 		(f) => f.code !== 'renovate-preset',
 	);
-	// Ни stale-exception, ни неудержанных находок: только сама удержанная.
+	// Neither stale-exception nor unheld findings: only the held one itself.
 	expect(found.map((f) => [f.code, isHeld(f)])).toStrictEqual([[code, true]]);
 });
 
-// Отказ от блока, который уже в файле: одного исключения мало — блок убирают тем же изменением.
-test('block: свежий блок с исключением — stale-exception, без блока — только удержанная находка', () => {
+// Declining a block already in the file: an exception alone is not enough, the block goes in the same change.
+test('block: a fresh block with an exception is stale-exception, without the block only the held finding', () => {
 	const exception: Exception = { file: 'CLAUDE.md', reason: 'r' };
 	const findings = (dir: string) =>
 		check(loadRepo(dir, blockCanon), blockCanon, [exception])
