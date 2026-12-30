@@ -299,6 +299,27 @@ describe.each<[string, string | undefined]>([
 	});
 });
 
+// The README takes the name as it is: without a scope there is nothing to put where a scope would stand.
+test('a name without a scope and a command of 24 characters: no marks are left, the README names the package', async () => {
+	const cwd = fresh();
+	const command = 'a'.repeat(24);
+	const { code } = await run(cwd, 'new', ...argv({ package: 'acme-canon', command }));
+	expect(code).toBe(0);
+	const dir = join(cwd, 'new');
+	const left = filesUnder(dir).filter((path) => /__[A-Z]+__/.test(path + read(dir, path)));
+	expect(left).toStrictEqual([]);
+	const readme = read(dir, 'README.md');
+	const fragment = /^```yaml\n([\s\S]*?)^```$/m.exec(readme)?.[1] ?? '';
+	expect(parseYaml(fragment)).toStrictEqual({
+		minimumReleaseAgeExclude: [
+			'acme-canon',
+			'@tools/engine',
+			expect.stringMatching(/\/repo-rules$/) as unknown,
+		],
+	});
+	expect(readme).toContain('\npnpm add -D --save-catalog-name=dev acme-canon oxlint\n');
+});
+
 // A registry host is case-insensitive, the npmrc token key is not: files get the host in lower case, the path as is.
 test.each([
 	['NPM.pkg.GitHub.com', 'npm.pkg.github.com'],

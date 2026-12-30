@@ -501,18 +501,6 @@ describe.each<['public' | 'closed', string | undefined]>([
 			expect(consumers.filter((name) => !Object.hasOwn(COMMANDS, name))).toStrictEqual([]);
 		});
 
-		// Without a catalog `pnpm add` writes a range, and the very first check is red (inline-version).
-		test('connecting: the package goes into the dev catalog, both conditions are named before the command', () => {
-			const add = '\npnpm add -D --save-catalog-name=dev @acme/canon\n';
-			expect(readme).toContain(add);
-			const before = readme.slice(readme.indexOf('Connect a repository'), readme.indexOf(add));
-			expect(before).toContain('pnpm 10.12.1 or later');
-			// pnpm does not install a fresh release: because of the repository's own rule or the move from pnpm 10 to the canon pin.
-			const words = before.replaceAll('\n', ' ');
-			expect(words).toContain('sets `minimumReleaseAge`, or it is still on pnpm 10,');
-			expect(words).toContain("add `'@acme/canon'` to `minimumReleaseAgeExclude`");
-		});
-
 		test.each([
 			['without a trailing newline', 'engine-strict=true'],
 			['with a newline', 'engine-strict=true\n'],

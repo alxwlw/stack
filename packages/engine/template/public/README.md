@@ -16,7 +16,7 @@ how.
 
 The steps below lead to the first release and the first consumer. You need git, Node, pnpm, Bun and the
 [GitHub CLI](https://cli.github.com), signed in with `gh auth login`. With [proto](https://moonrepo.dev/proto)
-`proto install` brings Node, pnpm and Bun at the versions of `.prototools`.
+`proto install` brings Node, npm, pnpm and Bun at the versions of `.prototools`.
 
 ## 1. Push this repository
 
@@ -55,7 +55,9 @@ gh secret set __PREFIX___BOT_PRIVATE_KEY --repo __REPO__ < bot.pem
 
 A release publishes without a token: npm trusts the workflow `publish.yml` of this repository. The trust can be set up
 only for a package that exists, so a stub goes out by hand first. You need the right to publish `__PACKAGE__`,
-two-factor authentication on your npm account and npm 11.15 or later.
+two-factor authentication on your npm account and npm 11.15 or later, which `proto install` brings. A name of the form
+`@scope/name` needs its scope first: your npm user name, or an
+[organization](https://www.npmjs.com/org/create).
 
 ```bash
 npm login
@@ -83,27 +85,80 @@ For a later release run `pnpm exec stack-engine version 0.2.0`, commit and push 
 ## 5. Connect a repository
 
 A repository of `__OWNER__` with a `package.json` and pnpm 10.12.1 or later; below it is `__OWNER__/app`. Install the bot
-on it (**Install App** on the page of the App) and give it the secrets, still from this directory:
+on it (**Install App** on the page of the App, then **Install**, **Only select repositories** and `app`) and give it the
+secrets, still from this directory:
 
 ```bash
 gh secret set __PREFIX___BOT_APP_ID --repo __OWNER__/app
 gh secret set __PREFIX___BOT_PRIVATE_KEY --repo __OWNER__/app < bot.pem
 ```
 
-The release is minutes old. If `pnpm-workspace.yaml` of `__OWNER__/app` sets `minimumReleaseAge`, or it is still on pnpm
-10, first add `'__PACKAGE__'` to `minimumReleaseAgeExclude` in that file: pnpm refuses the package otherwise. Then, in the
-root of `__OWNER__/app`:
+The release is minutes old. If `pnpm-workspace.yaml` of `__OWNER__/app` sets `minimumReleaseAge`, or the repository is
+still on pnpm 10, first add these three packages to `minimumReleaseAgeExclude` in that file: pnpm refuses them otherwise.
+
+```yaml
+minimumReleaseAgeExclude:
+  - '__PACKAGE__'
+  - '__ENGINE__'
+  - '@alxwlw/repo-rules'
+```
+
+Then, in the root of `__OWNER__/app`:
 
 ```bash
-pnpm add -D --save-catalog-name=dev __PACKAGE__
+pnpm add -D --save-catalog-name=dev __PACKAGE__ oxlint
 pnpm exec __COMMAND__ init --profile node
-pnpm exec __COMMAND__ sync
-pnpm install
 pnpm exec __COMMAND__ check
 ```
 
-In the root of a pnpm workspace `pnpm add` also takes `-w`. Commit the result and merge it into the default branch: from
-then on `__COMMAND__-check.yml` guards the repository, and the next release opens a pull request in it.
+In the root of a pnpm workspace `pnpm add` also takes `-w`.
+
+This `check` is red, and nothing has changed yet: it lists what `sync` is going to change. `sync` writes each file of the
+canon whole, over your `.editorconfig` or `.oxlintrc.json` if you have one (in `AGENTS.md` or `CLAUDE.md` only the block
+of the canon), and raises `packageManager` to the pnpm of the canon. To keep something of your own, name it with a reason
+in the `exceptions` list of `.__COMMAND__.jsonc`, which `init` wrote empty, before `sync`. For example:
+
+```jsonc
+{
+	"exceptions": [
+		{ "file": ".editorconfig", "reason": "this repository keeps its own indentation" },
+		{ "file": ".prototools", "reason": "this repository stays on its pnpm for now" },
+	],
+}
+```
+
+The exception on `.prototools` holds `packageManager` too. The repository then keeps its own `.prototools`, and CI
+installs the tools from it, so it has to name `node`, `pnpm` and `bun`. If there is none, copy
+`packages/canon/canon/files/prototools` of this repository there and set its `pnpm` to the version in `packageManager`.
+[Exceptions](https://github.com/alxwlw/stack/blob/main/docs/cli.md#exceptions) says what else can be held.
+
+```bash
+pnpm exec __COMMAND__ sync
+pnpm install
+pnpm exec oxlint --disable-nested-config
+pnpm exec __COMMAND__ check
+```
+
+Fix what the linter finds before you commit. If that is too much for now, hold both files of the linter until the code is
+fixed. `sync` has written them, so in the same change delete `.github/workflows/__COMMAND__-lint.yml`, and restore your
+own `.oxlintrc.json` or delete the new one:
+
+```jsonc
+{
+	"exceptions": [
+		{ "file": ".oxlintrc.json", "reason": "the findings are not fixed yet" },
+		{
+			"file": ".github/workflows/__COMMAND__-lint.yml",
+			"reason": "the findings are not fixed yet",
+		},
+	],
+}
+```
+
+Add these two to the entries the list already has. Once the code is fixed, remove them, and `sync` brings both files.
+
+Commit the result and merge it into the default branch: from then on `__COMMAND__-check.yml` and `__COMMAND__-lint.yml`
+guard the repository, and the next release opens a pull request in it.
 
 Delete `bot.pem` when you are done. GitHub makes another key when the next repository needs one.
 
