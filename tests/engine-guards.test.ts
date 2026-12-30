@@ -15,7 +15,7 @@ const PROFILES: readonly string[] = ['node', 'contracts', 'infra'];
 const ENGINE_SOURCES = readdirSync(ENGINE_DIR).filter(
 	(f) => /\.(?:ts|mts|mjs)$/.test(f) && !f.endsWith('.test.ts') && !f.startsWith('testkit'),
 );
-// The names of the removed constants are assembled from parts: as whole words in a test they would be removed-code residue for cite-check.
+// The names of the removed constants are assembled from parts, so a search of the repository for them does not find this test.
 const REMOVED = [
 	['PROF', 'ILES'],
 	['STACK_CONFIG_', 'FILE'],
@@ -232,7 +232,7 @@ const ENGINE_TOOL_FRAGMENTS: Readonly<Record<string, readonly string[]>> = {
 	'author.test.ts': ["spawnSync('node'", "join(dir, 'node')"],
 	'deps.test.ts': ['"node": "^24"', '"node": "^25"', '"node": 20'],
 	'testkit.ts': ['"node": ">=26.8.1"'],
-	// The node binary runs repo-rules as a separate program to compare it with the in-process reader.
+	// The node binary runs repo-rules as a separate program to compare it with the pass-through.
 	'cli.test.ts': ["['node', RR_BIN, ...args]"],
 };
 
@@ -423,7 +423,7 @@ test('exception (e): the acme.test.ts fragment passes, another owner name in it 
 	]);
 });
 
-test('layout: the canon package holds the canon entry and tests, the engine package none of them', () => {
+test('layout: the engine package holds neither the canon entry nor the canon tests', () => {
 	expect(ENGINE_FILES).toContain('main.ts');
 	expect(ENGINE_FILES).toContain('testkit.ts');
 	expect(
