@@ -276,7 +276,7 @@ const blockCanon = testCanon({
 
 test.each<[string, Record<string, string>, Exception, FindingCode]>([
 	[
-		'an unfinished block',
+		'a block not yet appended',
 		{ 'CLAUDE.md': '# Own\n' },
 		{ file: 'CLAUDE.md', rule: 'file-drift', reason: 'r' },
 		'file-drift',

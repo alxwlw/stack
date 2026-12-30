@@ -111,7 +111,7 @@ const WS_BEFORE = `packages:
   - packages/*
 
 catalogs:
-  # from the canon
+  # from the canón
   dev:
     oxlint: 1.70.0
 
@@ -189,14 +189,14 @@ test('check: finding order follows RULE_NAMES, not the order of the rules keys i
 });
 
 test('sync leaves a file held by an exception, and check after it has no stale-exception', () => {
-	const repo = repoDir({ ...RENOVATE, '.editorconfig': 'own indent\n' });
-	const exceptions = [{ file: '.editorconfig', reason: 'legitimate indent' }];
+	const repo = repoDir({ ...RENOVATE, '.editorconfig': 'own indént\n' });
+	const exceptions = [{ file: '.editorconfig', reason: 'legitimate indént' }];
 	const { applied, held } = syncRepo(repo, canon, exceptions);
 	expect(applied).toEqual([]);
 	expect(held.map((f) => [f.code, f.suppressedBy?.reason])).toEqual([
-		['file-drift', 'legitimate indent'],
+		['file-drift', 'legitimate indént'],
 	]);
-	expect(readFileSync(join(repo, '.editorconfig'), 'utf8')).toBe('own indent\n');
+	expect(readFileSync(join(repo, '.editorconfig'), 'utf8')).toBe('own indént\n');
 	expect(checkRepo(repo, canon, exceptions).findings.filter((f) => !f.suppressedBy)).toEqual([]);
 });
 
@@ -220,7 +220,7 @@ test('sync keeps a catalog entry held by catalog+name and applies the rest', () 
 	const workspace = readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8');
 	expect(workspace).toContain('oxlint: 1.70.0');
 	expect(workspace).toContain('typescript: 7.0.2');
-	expect(workspace).toContain('  # from the canon\n  dev:');
+	expect(workspace).toContain('  # from the canón\n  dev:');
 	expect(workspace.slice(workspace.indexOf('overrides:'))).toBe(OVERRIDES);
 	expect(checkRepo(repo, twoEntries, exceptions).findings.filter((f) => !f.suppressedBy)).toEqual(
 		[],
@@ -348,7 +348,7 @@ test("checkRepo: --base and the inputs' environment reach the group", () => {
 	]);
 });
 
-test('checkRepo: a group enabled with no inputs is a traversal Error', () => {
+test('checkRepo: a group enabled with no inputs is a walk Error', () => {
 	expect(() => checkRepo(repoDir(CLEAN_REPO), rulesCanon, [])).toThrow(
 		new Error('rule group "repo-rules" is enabled but has no port'),
 	);

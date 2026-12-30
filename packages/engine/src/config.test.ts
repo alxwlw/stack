@@ -144,7 +144,7 @@ function configError(text: string): Error {
 
 const KEYS = '$schema, profile, with, exceptions';
 
-// Each row is an input that schema.json forbids: the reader must reject it by the same rule.
+// Each row is an input that the config schema forbids: the reader must reject it by the same rule.
 const rejected: [string, string, string][] = [
 	[
 		'a typo in a top-level key',

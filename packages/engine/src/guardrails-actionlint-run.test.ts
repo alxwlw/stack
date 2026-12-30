@@ -436,7 +436,7 @@ describe('real actionlint', () => {
 	);
 
 	test(
-		'SHELLCHECK_OPTS of the run does not mute findings: the record fix strips the variable',
+		'SHELLCHECK_OPTS of the run does not mute findings: the entry adjustment strips the variable',
 		() => {
 			// -S error would hide the SC2128 warning if the variable reached the shellcheck inside actionlint.
 			const { part } = lint({ [A]: WORKFLOW }, { env: { SHELLCHECK_OPTS: '-S error' } });

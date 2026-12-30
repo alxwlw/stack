@@ -136,14 +136,14 @@ test('sync with an exception on a file: file untouched, an allowed line, check g
 	const dir = repoDir(BARE);
 	writeFileSync(
 		join(dir, '.acme.jsonc'),
-		'{ "profile": "web", "with": [], "exceptions": [{ "file": ".editorconfig", "reason": "own indent" }] }',
+		'{ "profile": "web", "with": [], "exceptions": [{ "file": ".editorconfig", "reason": "own indént" }] }',
 	);
-	writeFileSync(join(dir, '.editorconfig'), 'own\n');
+	writeFileSync(join(dir, '.editorconfig'), 'ówn\n');
 	const synced = await runStack(['sync'], dir, { canon: ACME_CANON });
 	expect(synced.code).toBe(0);
 	expect(synced.out).not.toContain('updated .editorconfig');
-	expect(synced.err).toContain('allowed (own indent): .editorconfig');
-	expect(readFileSync(join(dir, '.editorconfig'), 'utf8')).toBe('own\n');
+	expect(synced.err).toContain('allowed (own indént): .editorconfig');
+	expect(readFileSync(join(dir, '.editorconfig'), 'utf8')).toBe('ówn\n');
 	expect((await runStack(['check'], dir, { canon: ACME_CANON })).code).toBe(0);
 });
 

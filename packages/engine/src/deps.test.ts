@@ -96,7 +96,7 @@ test('engines.node that does not cover the pin is a finding', () => {
 	expect(engines('{ "name": "r" }')).toEqual([]);
 });
 
-test('a non-string engines.node (a number) is a finding, as on base: compared as is', () => {
+test('a non-string engines.node (a number) is a finding, as before: compared as is', () => {
 	expect(
 		found({ 'package.json': '{ "name": "r", "engines": { "node": 20 } }' }, 'engines-node').map(
 			(f) => [f.code, f.message],

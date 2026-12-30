@@ -1,5 +1,6 @@
-// `stack-engine create`: refusals before the first write, and the files of a new repository. The canon side holds how
-// the created repository works (its workflows, check and release): it knows the product addresses in the template.
+// `stack-engine create`: refusals before the first write, and the files of a new repository. How the created
+// repository works (its workflows, check and release) is tested on the canon side, which knows the product addresses in
+// the template.
 import {
 	existsSync,
 	mkdirSync,

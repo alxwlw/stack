@@ -90,8 +90,8 @@ test('an empty repository: a file-missing finding per canon file, in canon order
 	).toEqual(['.editorconfig', '.gitleaks.toml', '.moon/tasks/stack.yml']);
 });
 
-// satisfiedBy: seeding a config that has several legitimate names (Renovate looks for renovate.json,
-// for renovate.json5 in .github and so on): any existing variant satisfies the seed.
+// satisfiedBy: seeding a config that has several legitimate names (Renovate accepts its config under
+// several names and in .github): any existing variant satisfies the seed.
 const seedWithAlternatives = testCanon({
 	files: [
 		{
