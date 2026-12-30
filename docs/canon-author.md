@@ -219,8 +219,9 @@ type-aware linting, which that config does not turn on.
 
 The workflow passes `--disable-nested-config`, so a `.oxlintrc.json` in a subdirectory cannot turn a rule off. If the
 packages of a monorepo need configs of their own, remove the flag in both places of your canon that name it,
-`files/<command>-lint.yml` and `files/agents.md`. An `oxlint-disable` comment still silences a rule, in the diff of the
-pull request.
+`files/<command>-lint.yml` and `files/agents.md`. An `oxlint-disable` comment still silences a rule, and an
+`.eslintignore` file, in the root or in a subdirectory, keeps the files it names from the linter. Both show in the diff
+of the pull request.
 
 A canon created earlier has no linter, and `create` does not update what it has written. A new repository from `create`
 in an empty directory shows every file and line below. First, put into your canon:
@@ -242,13 +243,15 @@ a `package.json` refers to it, so the pull request has the workflow without the 
    pnpm install
    ```
 
+   In the root of a pnpm workspace `pnpm add` also takes `-w`.
+
 2. Run `pnpm exec oxlint --disable-nested-config` and fix the findings.
 3. A repository that does not take the linter yet holds `.oxlintrc.json` and `.github/workflows/<command>-lint.yml` with
    [exceptions](cli.md#exceptions) instead. In the same change delete what `sync` wrote there, or restore your own
    `.oxlintrc.json`: an exception on a file that equals the canon is a `stale-exception` finding.
 
-Apart from the linter: the canon from `create` also pins `npm = "12.2.3"` in the `.prototools` at the root of the canon
-repository, because the `npm trust` command of its README needs 11.15.0 or later.
+Apart from the linter: the canon from `create` also pins `npm`, 11.15.0 or later, in the `.prototools` at the root of
+the canon repository, because the `npm trust` command of its README needs that version.
 
 ### Which agent reads which file
 

@@ -73,10 +73,12 @@ describe.each<['public' | 'closed', string | undefined]>([
 	// Why a consumer of a canon that gains the linter installs it itself (docs/canon-author.md).
 	test('the catalog gets oxlint only once package.json refers to it, at the version of the canon', () => {
 		const dir = repo();
+		// Without a workspace file the catalog is left alone for any package.json.
+		put(dir, 'pnpm-workspace.yaml', 'minimumReleaseAge: 0\n');
 		must(dir, 'init', '--profile', 'node');
 		must(dir, 'sync');
 		const workspace = join(dir, 'pnpm-workspace.yaml');
-		const catalog = () => (existsSync(workspace) ? readFileSync(workspace, 'utf8') : '');
+		const catalog = () => readFileSync(workspace, 'utf8');
 		expect(readFileSync(join(dir, 'package.json'), 'utf8')).not.toContain('oxlint');
 		expect(catalog()).not.toContain('oxlint');
 		must(dir, 'check');
