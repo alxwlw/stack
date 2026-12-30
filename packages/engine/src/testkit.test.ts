@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
+import { check } from './check.ts';
 import {
 	fakeCommandPorts,
 	fakeGuardrailRunner,
@@ -12,7 +13,9 @@ import {
 	repoRoot,
 	ROOT,
 	runTool,
+	testCanon,
 	testEnv,
+	testRepo,
 	toolJson,
 	withTmpRoot,
 } from './testkit.ts';
@@ -155,3 +158,14 @@ test('probe', () => console.log('ROOT=' + ROOT));
 		expect(/^ROOT=(.*)$/m.exec(r.stdout.toString())?.[1], cwd).toBe(ROOT);
 	}
 }, 20_000);
+
+test('testRepo согласен с каноном всех трёх видов файла: check молчит', () => {
+	const canon = testCanon({
+		files: [
+			{ dest: 'verbatim.txt', content: 'v\n' },
+			{ dest: 'seed.txt', content: 's\n', strategy: 'create-if-absent' },
+			{ dest: 'AGENTS.md', content: 'text\n', strategy: 'block' },
+		],
+	});
+	expect(check(testRepo(canon), canon, [])).toStrictEqual([]);
+});

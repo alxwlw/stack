@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import {
 	appendFileSync,
 	cpSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -162,6 +163,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 				'.github/workflows/acme-check.yml',
 				'.github/workflows/acme-sync.yml',
 				'.prototools',
+				'AGENTS.md',
 				'package.json',
 			]);
 		});
@@ -178,6 +180,83 @@ describe.each<['public' | 'closed', string | undefined]>([
 			expect(drift.stderr).toContain('.editorconfig');
 			expect(entry('sync').status).toBe(0);
 			expect(snapshot(consumer)).toStrictEqual(before);
+		});
+	});
+
+	describe('инструкции агентам', () => {
+		const cli = (cwd: string, ...argv: string[]) =>
+			runTool('bun', [join(root, 'packages/canon/src/cli.mjs'), ...argv], cwd);
+		// Потребитель, принявший канон: свои файлы лежат в нём до первого sync.
+		const connect = (own: Record<string, string> = {}): string => {
+			const dir = mkdtempSync(join(tmpdir(), 'stack-template-agents-'));
+			const all = { 'package.json': '{ "name": "consumer", "private": true }\n', ...own };
+			for (const [path, content] of Object.entries(all)) writeFileSync(join(dir, path), content);
+			for (const argv of [['init', '--profile', 'node'], ['sync']]) {
+				const r = cli(dir, ...argv);
+				expect(r.status, r.ctx).toBe(0);
+			}
+			return dir;
+		};
+		const read = (dir: string, path: string): string => readFileSync(join(dir, path), 'utf8');
+		const source = (): string => text(`${CANON_FILES}agents.md`);
+		const BEGIN = '<!-- BEGIN:acme - written by `acme sync`, edits here are overwritten -->';
+		const block = (): string => `${BEGIN}\n\n${source().trim()}\n\n<!-- END:acme -->\n`;
+
+		test('без файлов агентов: sync создаёт AGENTS.md с одним блоком, check зелёный', () => {
+			const dir = connect();
+			expect(read(dir, 'AGENTS.md')).toBe(block());
+			expect(existsSync(join(dir, 'CLAUDE.md'))).toBe(false);
+			const r = cli(dir, 'check');
+			expect(r.status, r.ctx).toBe(0);
+		});
+
+		test('правка внутри блока — check красный и называет файл, после блока — зелёный', () => {
+			const dir = connect();
+			appendFileSync(join(dir, 'AGENTS.md'), '\nСвоё правило репозитория.\n');
+			const outside = cli(dir, 'check');
+			expect(outside.status, outside.ctx).toBe(0);
+
+			const edited = read(dir, 'AGENTS.md').replace('## Shared toolchain', '## Our toolchain');
+			writeFileSync(join(dir, 'AGENTS.md'), edited);
+			const inside = cli(dir, 'check');
+			expect(inside.status, inside.ctx).toBe(1);
+			expect(inside.stderr).toContain('canon block in AGENTS.md differs from canon');
+		});
+
+		test('есть только CLAUDE.md: блок дописан в него, AGENTS.md не создан', () => {
+			const dir = connect({ 'CLAUDE.md': '# Своё\n' });
+			expect(read(dir, 'CLAUDE.md')).toBe(`# Своё\n\n${block()}`);
+			expect(existsSync(join(dir, 'AGENTS.md'))).toBe(false);
+			const r = cli(dir, 'check');
+			expect(r.status, r.ctx).toBe(0);
+		});
+
+		test('текст блока: команда и пакет подставлены, каждый названный путь есть у потребителя', () => {
+			const words = source();
+			const quoted = [...words.matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? '');
+			expect(quoted).toContain('@acme/canon');
+			expect(quoted).toContain('acme sync');
+			expect(quoted).toContain('pnpm exec acme check');
+			// Пути — в кавычках и адресом ссылки на файл настроек; workflow названы именами внутри своего каталога.
+			const linked = [...words.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1] ?? '');
+			const paths = [...new Set([...quoted, ...linked])].filter(
+				(q) => q !== '@acme/canon' && !q.includes(' ') && /^\.|\/|\.yml$/.test(q),
+			);
+			expect(paths.toSorted()).toStrictEqual([
+				'.acme.jsonc',
+				'.editorconfig',
+				'.github/workflows',
+				'.prototools',
+				'acme-check.yml',
+				'acme-sync.yml',
+			]);
+			const dir = connect();
+			const there = (path: string) =>
+				existsSync(join(dir, path.endsWith('.yml') ? `.github/workflows/${path}` : path));
+			expect(paths.filter((path) => !there(path))).toStrictEqual([]);
+			expect(words).toContain('https://github.com/acme/canon');
+			// Заглушку «впишите сюда» прочёл бы агент потребителя.
+			expect(words).not.toMatch(/__[A-Z]+__|TODO|your style here|fill in/i);
 		});
 	});
 
@@ -558,5 +637,19 @@ test('руководство «A canon created earlier»: фрагмент — Y
 	) as Rollout;
 	expect((parseYaml(blocks[0] ?? '') as Rollout).jobs?.dispatch?.if).toBe(
 		template.jobs.dispatch.if,
+	);
+});
+
+test('руководство «Instructions for agents»: запись манифеста — та, что в шаблоне', () => {
+	const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+	const section =
+		read('docs/canon-author.md').split('\n## Instructions for agents\n')[1]?.split('\n## ')[0] ??
+		'';
+	const blocks = [...section.matchAll(/^```json\n([\s\S]*?)^```$/gm)].map((m) => m[1] ?? '');
+	const manifest = JSON.parse(
+		read('packages/engine/template/common/packages/canon/canon/manifest.json'),
+	) as { files: { strategy?: string }[] };
+	expect(JSON.parse(blocks[0] ?? 'null')).toStrictEqual(
+		manifest.files.find((entry) => entry.strategy === 'block') ?? {},
 	);
 });

@@ -113,8 +113,7 @@ are the version that the engine depends on, even when the repository has another
 
 `repo-rules` has to be the first argument. The directory is set by its own `-C <dir>`, and the `--repo` flag does not
 apply to it. Examples: `stack repo-rules baseline --init`, `stack repo-rules baseline --allow-grow`. The exit codes are
-those of repo-rules: `0`, `1`, `2`. The rules as a part of `check` are described in
-[Repo rules](rules.md#repo-rules).
+those of repo-rules: `0`, `1`, `2`. The rules as a part of `check` are described in [Repo rules](rules.md#repo-rules).
 
 ## The config file
 
@@ -149,18 +148,21 @@ Any other key, an unknown profile or an unknown group is a configuration error.
 ## Files and seeds
 
 The canon lists its files in its manifest, each with the profiles it applies to and, for some, a group. A file is one of
-two kinds:
+three kinds:
 
-| Kind     | In the manifest                  | Who owns the content                   | What counts as drift |
-| -------- | -------------------------------- | -------------------------------------- | -------------------- |
-| verbatim | no `strategy`, or `verbatim`     | the canon, forever                     | missing or different |
-| seed     | `"strategy": "create-if-absent"` | the repository, after the first `sync` | only a missing file  |
+| Kind     | In the manifest                  | Who owns the content                                | What counts as drift         |
+| -------- | -------------------------------- | --------------------------------------------------- | ---------------------------- |
+| verbatim | no `strategy`, or `verbatim`     | the canon, forever                                  | missing or different         |
+| seed     | `"strategy": "create-if-absent"` | the repository, after the first `sync`              | only a missing file          |
+| block    | `"strategy": "block"`            | the canon inside its markers, the repository around | no block, or a different one |
 
-The findings are `file-missing` and `file-drift`. A seed may name other paths in `satisfiedBy`, other legitimate names
-of the same config: when the repository already has one of them, `sync` writes no second config next to it.
+The findings are `file-missing` and `file-drift`, for a seed only `file-missing`; `canon-block` is the block's alone. A
+seed's `satisfiedBy` lists other legitimate names of its config: if one exists, `sync` writes no second config. A block
+is in `dest` or a `satisfiedBy` path, all `.md`: `sync` updates each file holding it, else adds it to the first readable
+as UTF-8, or creates `dest` if no path exists. Broken markers, or existing paths none readable as UTF-8, are
+`canon-block`: `sync` leaves such files, adds no block ([more](canon-author.md#instructions-for-agents)).
 
-`sync` does not set the executable bit: a file it creates is not executable, so call a script of the canon through its
-interpreter, `node` or `bun` for instance.
+`sync` creates files without the executable bit: call a script of the canon through its interpreter, such as `node`.
 
 ### A seed keeps extending the canon
 
@@ -255,9 +257,8 @@ A catalog that is itself a YAML alias (`dev: *base`, or `catalogs: *all`) is rea
 into a map that lives elsewhere in the file: a needed entry that is missing there or has another version is reported
 without a fix, and an unused one is not reported. Change the version where the map is, or hold the finding.
 
-To take one more package of the canon, write the reference into `package.json`, for example
-`"some-lib": "catalog:<group>"` in a repository with that group, run `stack sync`, which adds the entry, then
-`pnpm install`.
+To take one more package of the canon, write the reference into `package.json`, for example `"some-lib":
+"catalog:<group>"` in a repository with that group, run `stack sync`, which adds the entry, then `pnpm install`.
 
 ### Inline versions
 
@@ -535,6 +536,7 @@ code of its findings.
 | Code                                                 | `sync` fixes it                                | Described in                                                |
 | ---------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
 | `file-missing`, `file-drift`                         | yes                                            | [Files and seeds](#files-and-seeds)                         |
+| `canon-block`                                        | no                                             | [Files and seeds](#files-and-seeds)                         |
 | `canon-not-extended`                                 | no                                             | [A seed keeps extending](#a-seed-keeps-extending-the-canon) |
 | `catalog-missing`, `catalog-drift`, `catalog-unused` | yes, but not in a catalog that is a YAML alias | [Catalogs](#catalogs)                                       |
 | `inline-version`                                     | no                                             | [Inline versions](#inline-versions)                         |
@@ -632,11 +634,10 @@ not its pins either. `sync` does not delete it: move the settings moon 2 still n
 moon 2 keys (moon's 2.0 migration guide lists the renames), and delete the file. An exception whose `file` is the
 finding's target holds it.
 
-With `moon-default-branch`, `check` fails when moon's YAML workspace config
-(a workspace file with the extension yml or yaml in the `.moon` directory; yml is taken first) has no
-`vcs.defaultBranch`, or an empty one. Other formats moon accepts (json, jsonc, toml, pkl,
-hcl) are not checked. Without the setting moon takes `master` as the base: a pull request check passes because moon gets
-the base from the event, and then CI on the push to the default branch dies with
+With `moon-default-branch`, `check` fails when moon's YAML workspace config (a workspace file with the extension yml or
+yaml in the `.moon` directory; yml is taken first) has no `vcs.defaultBranch`, or an empty one. Other formats moon
+accepts (json, jsonc, toml, pkl, hcl) are not checked. Without the setting moon takes `master` as the base: a pull
+request check passes because moon gets the base from the event, and then CI on the push to the default branch dies with
 `fatal: ambiguous argument 'master'`.
 
 The rule takes two parameters, both required:
@@ -722,18 +723,18 @@ Several exceptions may name the same address, for instance narrowed to different
 
 ### What can be held
 
-| Code                                                 | Address of the exception                                                        |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `file-missing`, `file-drift`, `canon-not-extended`   | the file                                                                        |
-| `toolchain-pin`, `action-input-pin`                  | the Dockerfile or workflow                                                      |
-| `release-age`                                        | `pnpm-workspace.yaml`                                                           |
-| `package-manager`                                    | `.prototools`                                                                   |
-| `moon-toolchain-version`                             | moon's toolchain config: the path before the colon in the finding's target      |
-| `moon-v1-toolchain`, `moon-default-branch`           | the moon config file                                                            |
-| `catalog-missing`, `catalog-drift`, `catalog-unused` | `catalog` and `name` of the entry                                               |
-| `inline-version`                                     | `name` of the package; the shape needs a `catalog` too, any one                 |
-| `release-age-exclude`                                | `"catalog": "dev"` and `name`                                                   |
-| `catalog-source`                                     | `catalog` (the other catalog) and `name`; for `overrides`, the file they are in |
+| Code                                                              | Address of the exception                                                        |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `file-missing`, `file-drift`, `canon-not-extended`, `canon-block` | the file                                                                        |
+| `toolchain-pin`, `action-input-pin`                               | the Dockerfile or workflow                                                      |
+| `release-age`                                                     | `pnpm-workspace.yaml`                                                           |
+| `package-manager`                                                 | `.prototools`                                                                   |
+| `moon-toolchain-version`                                          | moon's toolchain config: the path before the colon in the finding's target      |
+| `moon-v1-toolchain`, `moon-default-branch`                        | the moon config file                                                            |
+| `catalog-missing`, `catalog-drift`, `catalog-unused`              | `catalog` and `name` of the entry                                               |
+| `inline-version`                                                  | `name` of the package; the shape needs a `catalog` too, any one                 |
+| `release-age-exclude`                                             | `"catalog": "dev"` and `name`                                                   |
+| `catalog-source`                                                  | `catalog` (the other catalog) and `name`; for `overrides`, the file they are in |
 
 `engines-node`, `renovate-preset`, `dependabot-config`, `unreadable-file` and `stale-exception` cannot be held: they
 always block. The findings of the rule groups have no exception either. For `peers` and `repo-rules` the accepted places

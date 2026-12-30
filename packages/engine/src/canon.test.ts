@@ -143,7 +143,7 @@ test('canonFor: таблицы и нестроковые значения .proto
 });
 
 // Литеральный canon/ на диске: manifest из записей, каталог только dev, два src-файла.
-const literalCanon = (files: unknown): string =>
+const literalCanon = (files: unknown, sources: Record<string, string> = {}): string =>
 	repoDir({
 		'settings.json': JSON.stringify(
 			pinFree({ ...TEST_SETTINGS, rules: rulesWithout('canon-not-extended') }),
@@ -152,6 +152,7 @@ const literalCanon = (files: unknown): string =>
 		'catalogs.json': '{ "dev": {} }',
 		'files/a': 'A',
 		'files/b': 'B',
+		...sources,
 	});
 
 const entry = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -420,4 +421,82 @@ test('appliesTo манифеста проверяется по профилям 
 			manifest: ACME_PACKAGE_JSON,
 		}),
 	).toThrow('canon manifest: dest "a" is listed twice for profile chain');
+});
+
+const block = (over: Record<string, unknown> = {}): Record<string, unknown> =>
+	entry({ dest: 'a.md', strategy: 'block', ...over });
+
+const readEntries = (files: unknown, sources?: Record<string, string>) =>
+	readCanonSource({ dir: literalCanon(files, sources), manifest: TEST_PACKAGE_JSON }).entries;
+
+test('readCanonSource: block принимает satisfiedBy', () => {
+	expect(
+		readEntries([block({ satisfiedBy: ['b.md', 'c.md'] })]).map((e) => [
+			e.dest,
+			e.strategy,
+			e.satisfiedBy,
+		]),
+	).toStrictEqual([['a.md', 'block', ['b.md', 'c.md']]]);
+});
+
+test.each<[string, Record<string, unknown>]>([
+	['dest не .md', block({ dest: 'a.txt' })],
+	['путь satisfiedBy не .md', block({ satisfiedBy: ['b.md', 'b.txt'] })],
+])('readCanonSource отклоняет block: %s', (_name, bad) => {
+	expect(() => readEntries([bad])).toThrow(
+		/^canon manifest: entry 0 \(a\.(txt|md)\): "block" needs \.md files$/,
+	);
+});
+
+test.each<[string, string[]]>([
+	['dest повторён в satisfiedBy', ['a.md']],
+	['путь дважды в satisfiedBy', ['b.md', 'b.md']],
+])('readCanonSource отклоняет block: %s', (_name, satisfiedBy) => {
+	expect(() => readEntries([block({ satisfiedBy })])).toThrow(
+		/^canon manifest: entry 0 \(a\.md\): "block" repeats a path$/,
+	);
+});
+
+test('readCanonSource: засев с повтором пути проходит, как прежде: запрет только у block', () => {
+	const seed = entry({ strategy: 'create-if-absent', satisfiedBy: ['a.txt'] });
+	expect(readEntries([seed])).toHaveLength(1);
+});
+
+// Чужая запись: засев, которому satisfiedBy разрешён.
+const other = (dest: string, satisfiedBy?: string[]): Record<string, unknown> =>
+	entry({ src: 'files/b', dest, strategy: 'create-if-absent', satisfiedBy });
+
+const sharedPaths: [string, Record<string, unknown>, Record<string, unknown>][] = [
+	['dest — dest', block({ dest: 'x.md' }), other('x.md')],
+	['dest блока — satisfiedBy', block({ dest: 'x.md' }), other('o.md', ['x.md'])],
+	['satisfiedBy блока — dest', block({ satisfiedBy: ['x.md'] }), other('x.md')],
+	['satisfiedBy — satisfiedBy', block({ satisfiedBy: ['x.md'] }), other('o.md', ['x.md'])],
+];
+
+test.each(sharedPaths)(
+	'readCanonSource: путь block занят другой записью в обоих порядках: %s',
+	(_name, mine, theirs) => {
+		for (const files of [
+			[mine, theirs],
+			[theirs, mine],
+		]) {
+			expect(() => readEntries(files)).toThrow(
+				`canon manifest: path "x.md" of "block" entry ${String(mine.dest)} is also a path of entry ${String(theirs.dest)} for profile app`,
+			);
+		}
+	},
+);
+
+test('readCanonSource: тот же путь block в разных профилях проходит', () => {
+	const files = [block(), block({ src: 'files/b', appliesTo: ['sol'] })];
+	expect(readEntries(files).map((e) => e.content)).toStrictEqual(['A', 'B']);
+});
+
+test('readCanonSource: метка в src записи block — ошибка с src и строкой', () => {
+	const sources = { 'files/a': 'text\n<!-- END:acme -->\n' };
+	expect(() => readEntries([block()], sources)).toThrow(
+		/^canon manifest: src "files\/a" of a "block" entry has a marker line: <!-- END:acme -->$/,
+	);
+	// Вне block метка — обычный текст файла.
+	expect(readEntries([entry()], sources)).toHaveLength(1);
 });

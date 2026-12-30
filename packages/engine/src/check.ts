@@ -11,7 +11,7 @@ import {
 	checkRenovatePreset,
 } from './deps.ts';
 import { type Exception, type Held, isHeld, resolve } from './exceptions.ts';
-import { planFiles } from './files.ts';
+import { checkBlocks, planFiles } from './files.ts';
 import type { Drift, Finding } from './findings.ts';
 import { guardrailsGroup } from './guardrails-rule.ts';
 import { checkMoonToolchains, checkMoonV1Toolchain } from './moon-toolchains.ts';
@@ -89,9 +89,10 @@ export function plan(repo: Repo, canon: Canon, exceptions: readonly Exception[] 
 	];
 }
 
-// Findings over the repository snapshot in this order: the plan, the loader's unreadable files, catalog entries without
-// an edit, the report-only findings of the enabled rules in RULE_NAMES order. checkRepo adds the findings of the rule
-// groups; all of them together pass through the exceptions, then come the stale exceptions.
+// Findings over the repository snapshot in this order: the plan, the loader's unreadable files, canon blocks without an
+// edit, catalog entries without an edit, the report-only findings of the enabled rules in RULE_NAMES order. checkRepo
+// adds the findings of the rule groups; all of them together pass through the exceptions, then come the stale
+// exceptions.
 export function check(repo: Repo, canon: Canon, exceptions: Exception[]): Finding[] {
 	return resolveWith(repo, canon, exceptions, []);
 }
@@ -106,6 +107,7 @@ function resolveWith(
 		[
 			...plan(repo, canon, exceptions),
 			...repo.unreadable,
+			...checkBlocks(repo, canon),
 			...checkCatalogs(repo, canon, exceptions),
 			...reportRules(RULE_MODULES, repo, canon, exceptions),
 			...groupFindings,

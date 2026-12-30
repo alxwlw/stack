@@ -7,11 +7,12 @@ interface FindingBase {
 	suppressedBy?: Exception;
 }
 
-// The subject of a finding is data for matching with an exception from the consumer's settings file: a file is its
-// dest, a catalog entry is catalog+name, inline-version is name; for catalog-source it depends on the kind of finding:
-// a foreign catalog (catalog+name) or a file with an `overrides` entry (file). exceptions.ts builds the address from
-// them. A finding without a subject is suppressed only if the ADDRESS table there gives its code a fixed file
-// (package-manager, moon-toolchain-version); no exception suppresses the rest.
+// The subject of a finding is data for matching with an exception from the consumer's settings file: a file is its dest
+// (for a canon block, the path the block is in or goes to), a catalog entry is catalog+name, inline-version is name;
+// for catalog-source it depends on the kind of finding: a foreign catalog (catalog+name) or a file with an `overrides`
+// entry (file). exceptions.ts builds the address from them. A finding without a subject is suppressed only if the
+// ADDRESS table there gives its code a fixed file (package-manager, moon-toolchain-version); no exception suppresses
+// the rest.
 export type Finding = FindingBase &
 	(
 		| {
@@ -24,6 +25,7 @@ export type Finding = FindingBase &
 					| 'release-age'
 					| 'moon-v1-toolchain'
 					| 'canon-not-extended'
+					| 'canon-block'
 					| 'catalog-source';
 				file: string;
 		  }

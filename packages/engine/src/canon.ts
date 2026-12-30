@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { markerLines } from './block.ts';
 import { type CanonPackage, checkCanonManifest } from './canon-package.ts';
 import { type CanonSettings, checkSettings } from './canon-settings.ts';
 import { type Profile, type StackConfig, StackConfigError } from './config.ts';
@@ -8,7 +9,7 @@ import { ownPackages, type StackManifest } from './own-packages.ts';
 import type { Wanted } from './registry.ts';
 import { GROUP_PINS, RULE_GROUPS, RULE_NAMES, RULE_PINS, type RuleGroup } from './rule-settings.ts';
 
-export const SYNC_STRATEGIES = ['verbatim', 'create-if-absent'] as const;
+export const SYNC_STRATEGIES = ['verbatim', 'create-if-absent', 'block'] as const;
 export type SyncStrategy = (typeof SYNC_STRATEGIES)[number];
 
 export interface CanonFile {
@@ -23,6 +24,7 @@ export interface CanonFile {
 	group?: string;
 	/**
 	 * For create-if-absent: other paths, any of which also satisfies the seed (a config has several legitimate names).
+	 * For block: other files the canon block may be in.
 	 */
 	satisfiedBy?: string[];
 }
@@ -44,6 +46,25 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const isNonEmptyString = (v: unknown): v is string => typeof v === 'string' && v !== '';
 
 const isStrategy = (v: unknown): v is SyncStrategy => SYNC_STRATEGIES.some((known) => known === v);
+
+const pathsOf = (f: CanonFile): string[] => [f.dest, ...(f.satisfiedBy ?? [])];
+
+// A path of a block entry belongs to that entry alone among the entries of one profile: another entry would write over
+// the file or put a second block in it.
+function checkBlockPaths(entries: readonly CanonFile[], profile: Profile): void {
+	const selected = entries.filter((e) => e.appliesTo.includes(profile));
+	for (const block of selected.filter((e) => e.strategy === 'block')) {
+		for (const other of selected) {
+			if (other === block) continue;
+			const shared = pathsOf(block).find((path) => pathsOf(other).includes(path));
+			if (shared !== undefined) {
+				throw new Error(
+					`canon manifest: path "${shared}" of "block" entry ${block.dest} is also a path of entry ${other.dest} for profile ${profile}`,
+				);
+			}
+		}
+	}
+}
 
 // A violation in the manifest is a defect of the package, not of the consumer: a plain Error, not StackConfigError.
 function checkEntry(raw: unknown, index: number, known: readonly string[]): CanonFile {
@@ -86,8 +107,8 @@ function checkEntry(raw: unknown, index: number, known: readonly string[]): Cano
 		file.group = group;
 	}
 	if (satisfiedBy !== undefined) {
-		if (strategy !== 'create-if-absent')
-			return bad('"satisfiedBy" needs strategy "create-if-absent"');
+		if (strategy !== 'create-if-absent' && strategy !== 'block')
+			return bad('"satisfiedBy" needs strategy "create-if-absent" or "block"');
 		if (
 			!Array.isArray(satisfiedBy) ||
 			satisfiedBy.length === 0 ||
@@ -96,6 +117,14 @@ function checkEntry(raw: unknown, index: number, known: readonly string[]): Cano
 			return bad('"satisfiedBy" must be a non-empty array of non-empty strings');
 		}
 		file.satisfiedBy = satisfiedBy;
+	}
+	// The markers are HTML comments.
+	if (file.strategy === 'block' && !pathsOf(file).every((path) => path.endsWith('.md'))) {
+		return bad('"block" needs .md files');
+	}
+	// A repeated path would be checked and written twice.
+	if (file.strategy === 'block' && new Set(pathsOf(file)).size < pathsOf(file).length) {
+		return bad('"block" repeats a path');
 	}
 	return file;
 }
@@ -109,6 +138,7 @@ function checkManifest(raw: unknown, known: readonly string[]): CanonFile[] {
 	// The plan would write both files, the applier would keep the last one, and every next plan would
 	// see drift for the entry that lost.
 	for (const profile of known) {
+		checkBlockPaths(entries, profile);
 		const seen = new Set<string>();
 		for (const e of entries) {
 			if (!e.appliesTo.includes(profile)) continue;
@@ -251,6 +281,16 @@ export function readCanonSource(pkg: CanonPackage): CanonSource {
 		...f,
 		content: readFileSync(join(dir, f.src), 'utf8'),
 	}));
+	for (const e of entries) {
+		if (e.strategy !== 'block') continue;
+		// A marker in the text of a block would read as a second or a broken block in every repository.
+		const [marker] = markerLines(e.content);
+		if (marker !== undefined) {
+			throw new Error(
+				`canon manifest: src "${e.src}" of a "block" entry has a marker line: ${marker}`,
+			);
+		}
+	}
 	const groups: CanonGroups = {
 		files: [...new Set(entries.flatMap((f) => (f.group == null ? [] : [f.group])))],
 		catalogs: Object.keys(catalogs).filter((g) => g !== 'dev'),

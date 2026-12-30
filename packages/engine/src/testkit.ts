@@ -5,6 +5,7 @@ import { dirname, join, sep } from 'node:path';
 
 import { stringify } from 'yaml';
 
+import { blockFile } from './block.ts';
 import { type Canon, canonFor, type CanonSource } from './canon.ts';
 import type { CanonPackage } from './canon-package.ts';
 import type { SyncPrTexts } from './canon-settings.ts';
@@ -165,7 +166,10 @@ export function catalogRefsFiles({ catalogs }: Pick<Canon, 'catalogs'>): Record<
 // a repository has one config, and its content comes from the canon.
 export function canonRepoFiles(canon: Canon): Map<string, string> {
 	const files = new Map<string, string>();
-	for (const f of canon.files) files.set(f.dest, f.content);
+	for (const f of canon.files) {
+		const block = f.strategy === 'block';
+		files.set(f.dest, block ? blockFile(f.content, canon.settings.command) : f.content);
+	}
 	for (const [path, text] of Object.entries(catalogRefsFiles(canon))) files.set(path, text);
 	// The release-age rule is on — the key already holds the value of the canon; it is off — there is no key.
 	const minutes = canon.settings.rules['release-age']?.minutes;

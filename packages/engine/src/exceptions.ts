@@ -124,6 +124,8 @@ const ADDRESS: { [C in FindingCode]: ((f: FindingOf<C>) => Address) | 'unsuppres
 	'action-input-pin': (f) => ({ file: f.file }),
 	// The seed belongs to the repository: an exception by file holds the "canon is not extended" finding.
 	'canon-not-extended': (f) => ({ file: f.file }),
+	// Broken markers or an unreadable path of a canon block: the address is that path, as for its file-drift.
+	'canon-block': (f) => ({ file: f.file }),
 	'unreadable-file': 'unsuppressible',
 	'stale-exception': 'unsuppressible',
 	// The exception for peers findings is the baseline itself; to opt out of the gate, remove the group from with.
