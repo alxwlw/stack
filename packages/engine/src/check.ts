@@ -89,9 +89,10 @@ export function plan(repo: Repo, canon: Canon, exceptions: readonly Exception[] 
 	];
 }
 
-// Findings over the repository snapshot in this order: the plan, the loader's unreadable files, canon blocks without
-// an edit, catalog entries without an edit, the report-only findings of the enabled rules in RULE_NAMES order. checkRepo adds the findings of the rule
-// groups; all of them together pass through the exceptions, then come the stale exceptions.
+// Findings over the repository snapshot in this order: the plan, the loader's unreadable files, canon blocks without an
+// edit, catalog entries without an edit, the report-only findings of the enabled rules in RULE_NAMES order. checkRepo
+// adds the findings of the rule groups; all of them together pass through the exceptions, then come the stale
+// exceptions.
 export function check(repo: Repo, canon: Canon, exceptions: Exception[]): Finding[] {
 	return resolveWith(repo, canon, exceptions, []);
 }

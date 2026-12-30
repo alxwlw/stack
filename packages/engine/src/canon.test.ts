@@ -448,6 +448,15 @@ test.each<[string, Record<string, unknown>]>([
 	);
 });
 
+test.each<[string, string[]]>([
+	['dest повторён в satisfiedBy', ['a.md']],
+	['путь дважды в satisfiedBy', ['b.md', 'b.md']],
+])('readCanonSource отклоняет block: %s', (_name, satisfiedBy) => {
+	expect(() => readEntries([block({ satisfiedBy })])).toThrow(
+		/^canon manifest: entry 0 \(a\.md\): "block" repeats a path$/,
+	);
+});
+
 // Чужая запись: засев, которому satisfiedBy разрешён.
 const other = (dest: string, satisfiedBy?: string[]): Record<string, unknown> =>
 	entry({ src: 'files/b', dest, strategy: 'create-if-absent', satisfiedBy });

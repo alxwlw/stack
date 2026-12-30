@@ -156,10 +156,10 @@ three kinds:
 | seed     | `"strategy": "create-if-absent"` | the repository, after the first `sync`              | only a missing file          |
 | block    | `"strategy": "block"`            | the canon inside its markers, the repository around | no block, or a different one |
 
-The findings are `file-missing`, `file-drift` and `canon-block`. Other legitimate names of a seed's config go in its
-`satisfiedBy`: when the repository has one, `sync` writes no second config. A block lives in `dest` or a `satisfiedBy`
-path, all `.md`: `sync` updates it in every file that holds it, else adds it to the first that exists or creates `dest`.
-Broken markers, or paths that exist but do not read, are `canon-block`: `sync` adds no block and fixes none of it.
+The findings are `file-missing`, `file-drift`, `canon-block`. A seed's `satisfiedBy` lists other legitimate names of its
+config: if one exists, `sync` writes no second config. A block is in `dest` or a `satisfiedBy` path, all `.md`: `sync`
+updates each file holding it, else adds it to the first readable as UTF-8, or creates `dest` if no path exists. Broken
+markers, or paths that exist with none readable as UTF-8, are `canon-block`: `sync` leaves them, adds no block.
 
 `sync` does not set the executable bit: a file it creates is not executable, so call a script of the canon through its
 interpreter, `node` or `bun` for instance.

@@ -122,6 +122,10 @@ function checkEntry(raw: unknown, index: number, known: readonly string[]): Cano
 	if (file.strategy === 'block' && !pathsOf(file).every((path) => path.endsWith('.md'))) {
 		return bad('"block" needs .md files');
 	}
+	// A repeated path would be checked and written twice.
+	if (file.strategy === 'block' && new Set(pathsOf(file)).size < pathsOf(file).length) {
+		return bad('"block" repeats a path');
+	}
 	return file;
 }
 

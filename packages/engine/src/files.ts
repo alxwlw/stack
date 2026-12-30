@@ -8,11 +8,13 @@ type CanonEntry = Canon['files'][number];
 // The paths that can hold the file of a seed or a block entry, dest first.
 const pathsOf = (f: CanonEntry): string[] => [f.dest, ...(f.satisfiedBy ?? [])];
 
-// The paths of a block entry that are read as text, each with the state of the block in it.
+// The paths of a block entry that are read as text, each with the state of the block in it. A text with U+FFFD did not
+// decode as UTF-8 without loss: writing it back would change the bytes outside the markers, so it is not read.
 function blockTexts(repo: Repo, f: CanonEntry, command: string) {
 	return pathsOf(f).flatMap((file) => {
 		const text = repo.files.get(file);
-		return text === undefined ? [] : [{ file, state: blockState(text, f.content, command) }];
+		if (text === undefined || text.includes('\uFFFD')) return [];
+		return [{ file, state: blockState(text, f.content, command) }];
 	});
 }
 

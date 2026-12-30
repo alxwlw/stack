@@ -275,6 +275,8 @@ test('block: dest — каталог, рядом читаемый файл — �
 	expect(blockFindings(dir).map(([code, target]) => [code, target])).toStrictEqual([
 		['file-drift', 'CLAUDE.md'],
 	]);
+	syncBlock(dir);
+	expect(read(dir, 'CLAUDE.md')).toBe(`${OWN}\n${BLOCK}`);
 });
 
 test('block: CLAUDE.md — ссылка на AGENTS.md: ссылка остаётся ссылкой, блок один', () => {
@@ -289,4 +291,25 @@ test('block: CLAUDE.md — ссылка на AGENTS.md: ссылка остаё�
 	expect(syncBlock(dir).map((d) => d.target)).toStrictEqual(['AGENTS.md', 'CLAUDE.md']);
 	expect(lstatSync(join(dir, 'CLAUDE.md')).isSymbolicLink()).toBe(true);
 	expect(read(dir, 'AGENTS.md')).toBe(BLOCK);
+});
+
+// «Прив» в CP1251: такие байты не читаются как UTF-8 без потерь.
+const CP1251 = Buffer.from([0x23, 0x20, 0xcf, 0xf0, 0x0a]);
+
+test('block: файл не в UTF-8 — canon-block, sync не меняет ни байта', () => {
+	const dir = repoDir({});
+	writeFileSync(join(dir, 'CLAUDE.md'), CP1251);
+	expect(blockFindings(dir)).toStrictEqual([unreadable('CLAUDE.md')]);
+	expect(syncBlock(dir)).toStrictEqual([]);
+	expect(readFileSync(join(dir, 'CLAUDE.md'))).toStrictEqual(CP1251);
+	expect(existsSync(join(dir, 'AGENTS.md'))).toBe(false);
+});
+
+test('block: файл не в UTF-8, рядом читаемый — блок дописывается в читаемый', () => {
+	const dir = repoDir({ 'AGENTS.md': OWN });
+	writeFileSync(join(dir, 'CLAUDE.md'), CP1251);
+	syncBlock(dir);
+	expect(read(dir, 'AGENTS.md')).toBe(`${OWN}\n${BLOCK}`);
+	expect(readFileSync(join(dir, 'CLAUDE.md'))).toStrictEqual(CP1251);
+	expect(blockFindings(dir)).toStrictEqual([]);
 });
