@@ -91,7 +91,7 @@ test('an empty repository: a file-missing finding per canon file, in canon order
 });
 
 // satisfiedBy: seeding a config that has several legitimate names (Renovate looks for renovate.json,
-// .github/renovate.json5 and so on): any existing variant satisfies the seed.
+// for renovate.json5 in .github and so on): any existing variant satisfies the seed.
 const seedWithAlternatives = testCanon({
 	files: [
 		{
