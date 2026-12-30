@@ -192,9 +192,10 @@ graph closed, and one in `tests/release.test.ts` keeps `rollout.ts` on it.
 
 The `v1` tag of this repository moves what others take from it: the reusable workflows `check.yml`, `gates.yml`,
 `sync.yml`, `renovate.yml` and `renovate-post-sync.yml` (`@v1`), `canon-publish.yml`, `canon-publish-registry.yml`,
-`canon-rollout.yml` and `canon-github-release.yml`, which canon repositories call the same way (each takes the engine
-and its actions from its own commit), the setup action, the sidecar action, and the files in `renovate/`, which forward
-to the presets of `alxwlw/canon` for the repositories that still name the former address. This repository calls
+`canon-rollout.yml` and `canon-github-release.yml` (since 1.30.0), which canon repositories call the same way (each
+takes the engine and its actions from its own commit), the setup action, the sidecar action, and the files in
+`renovate/`, which forward to the presets of `alxwlw/canon` for the repositories that still name the former address. This
+repository calls
 `canon-publish.yml`, `canon-github-release.yml` and `renovate.yml` by local path, so its own publish, GitHub Release and
 bot do not wait for the tag. After a release within major 1 the tag has to move to it.
 
@@ -266,7 +267,9 @@ and the commands that set it. Every command needs admin rights on the repository
 The ruleset `main`: a change comes through a pull request, which needs no approval; the required checks are the jobs of
 `ci.yml` and `check / build` of `site-docs.yml`, which all run on every pull request; a force push and the deletion of
 the branch are refused. The branch does not have to be up to date with `main` to merge. A test keeps the list equal to
-the jobs, so a job that is added, removed or renamed changes this file, and then the ruleset.
+the jobs, so a job that is added, removed or renamed changes this file, and then the ruleset. `check / build` is the
+exception: the job `build` belongs to the workflow of the site, called at `@main`, and a rename there leaves the check
+pending, see [When a required check hangs](#when-a-required-check-hangs).
 
 ```json
 {
@@ -307,7 +310,9 @@ the jobs, so a job that is added, removed or renamed changes this file, and then
 ```
 
 The ruleset `version tags`: a tag of a release is neither moved nor deleted. Creating one is free, and `v1` does not
-match the pattern, so [the move of `v1`](#move-the-floating-v1-tag) works as before.
+match the pattern, so [the move of `v1`](#move-the-floating-v1-tag) works as before. A version tag pushed to the wrong
+commit can be neither moved nor deleted: switch this ruleset off, delete the tag and switch it on, with the commands of
+[When a required check hangs](#when-a-required-check-hangs).
 
 ```json
 {

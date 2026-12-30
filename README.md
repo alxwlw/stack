@@ -37,17 +37,17 @@ Both have one version number and are released together.
 
 Call them as `alxwlw/stack/.github/workflows/<file>@v1`.
 
-| Workflow                     | What it does                                                          | Guide                                                         |
-| ---------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `check.yml`                  | checks that a repository has not drifted from its canon               | [Check](docs/workflows.md#check)                              |
-| `gates.yml`                  | runs lint, format, typecheck and test through moon                    | [Gates](docs/workflows.md#gates)                              |
-| `sync.yml`                   | applies a release of the canon and opens a pull request               | [Sync and rollout](docs/workflows.md#sync-and-rollout)        |
-| `renovate.yml`               | runs Renovate on a repository under a GitHub App                      | [Renovate](docs/workflows.md#renovate)                        |
-| `renovate-post-sync.yml`     | runs the post-sync script on Renovate branches and commits the result | [Post-sync](docs/workflows.md#post-sync-on-renovate-branches) |
-| `canon-publish.yml`          | publishes the packages of a canon to npm                              | [The first release](docs/canon-author.md#the-first-release)   |
-| `canon-publish-registry.yml` | publishes the packages of a canon to a private registry               | [The first release](docs/canon-author.md#the-first-release)   |
-| `canon-rollout.yml`          | starts the sync in every repository of a canon, in waves              | [Rollouts](docs/canon-author.md#rollouts)                     |
-| `canon-github-release.yml`   | writes the GitHub Release of a version from the changelogs            | [GitHub Release](docs/workflows.md#github-release)            |
+| Workflow                     | What it does                                                             | Guide                                                         |
+| ---------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `check.yml`                  | checks that a repository has not drifted from its canon                  | [Check](docs/workflows.md#check)                              |
+| `gates.yml`                  | runs lint, format, typecheck and test through moon                       | [Gates](docs/workflows.md#gates)                              |
+| `sync.yml`                   | applies a release of the canon and opens a pull request                  | [Sync and rollout](docs/workflows.md#sync-and-rollout)        |
+| `renovate.yml`               | runs Renovate on a repository under a GitHub App                         | [Renovate](docs/workflows.md#renovate)                        |
+| `renovate-post-sync.yml`     | runs the post-sync script on Renovate branches and commits the result    | [Post-sync](docs/workflows.md#post-sync-on-renovate-branches) |
+| `canon-publish.yml`          | publishes the packages of a canon to npm                                 | [The first release](docs/canon-author.md#the-first-release)   |
+| `canon-publish-registry.yml` | publishes the packages of a canon to a private registry                  | [The first release](docs/canon-author.md#the-first-release)   |
+| `canon-rollout.yml`          | starts the sync in every repository of a canon, in waves                 | [Rollouts](docs/canon-author.md#rollouts)                     |
+| `canon-github-release.yml`   | writes the GitHub Release of a version from the changelogs, since 1.30.0 | [GitHub Release](docs/workflows.md#github-release)            |
 
 ## Actions
 

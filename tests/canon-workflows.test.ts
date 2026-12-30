@@ -280,33 +280,43 @@ describe('steps of the shared canon workflows', () => {
 describe('canon-github-release.yml: the steps run', () => {
 	const [, , , notesStep, releaseStep] = stepsOf('canon-github-release.yml');
 
-	// `gh` writes one line per call, arguments closed by `|`, and answers with the given codes.
-	function runRelease(codes: { view: number; create: number }) {
+	// `gh` writes one line per call, arguments closed by `|`, answers with the given codes and lists `released`.
+	function runRelease(
+		codes: { view: number; create: number; list?: number },
+		released: string[] = [],
+		tag = 'v1.2.3',
+	) {
 		const dir = mkdtempSync(join(tmpdir(), 'canon-release-'));
 		const log = join(dir, 'gh.log');
 		writeFileSync(
 			join(dir, 'gh'),
 			`#!/usr/bin/env bash
 { printf '%s|' "$@"; echo; } >> '${log}'
-case "$2" in view) exit ${codes.view} ;; create) exit ${codes.create} ;; esac
+case "$2" in
+view) exit ${codes.view} ;;
+create) exit ${codes.create} ;;
+list) printf '%s' '${released.map((name) => `${name}\n`).join('')}'; exit ${codes.list ?? 0} ;;
+esac
 `,
 		);
 		chmodSync(join(dir, 'gh'), 0o755);
 		const res = runStep(releaseStep, {
-			env: { PATH: `${dir}:${process.env.PATH}`, RUNNER_TEMP: dir, TAG: 'v1.2.3' },
+			env: { PATH: `${dir}:${process.env.PATH}`, RUNNER_TEMP: dir, TAG: tag },
 		});
 		const calls = readFileSync(log, 'utf8').split('\n').slice(0, -1);
 		rmSync(dir, { recursive: true, force: true });
-		const text = `--title|v1.2.3|--notes-file|${dir}/release-notes.md|--verify-tag|`;
+		const text = `--title|${tag}|--notes-file|${dir}/release-notes.md|--verify-tag|`;
 		return { status: res.status, calls, text };
 	}
 
 	const VIEW = 'release|view|v1.2.3|--json|tagName|';
+	const LIST =
+		'release|list|--exclude-drafts|--exclude-pre-releases|--limit|1000|--json|tagName|--jq|.[].tagName|';
 
 	test('no release of the tag: it is created, only over an existing tag', () => {
 		const r = runRelease({ view: 1, create: 0 });
 		expect(r.status).toBe(0);
-		expect(r.calls).toStrictEqual([VIEW, `release|create|v1.2.3|${r.text}`]);
+		expect(r.calls).toStrictEqual([VIEW, LIST, `release|create|v1.2.3|${r.text}`]);
 	});
 
 	test('a release of the tag exists: its title and text are rewritten', () => {
@@ -318,7 +328,40 @@ case "$2" in view) exit ${codes.view} ;; create) exit ${codes.create} ;; esac
 	test('a failure of `gh release create` fails the step', () => {
 		const r = runRelease({ view: 1, create: 1 });
 		expect(r.status).toBe(1);
-		expect(r.calls).toStrictEqual([VIEW, `release|create|v1.2.3|${r.text}`]);
+		expect(r.calls).toStrictEqual([VIEW, LIST, `release|create|v1.2.3|${r.text}`]);
+	});
+
+	// [case, tag, published releases, whether the new release must leave the mark "Latest" where it is]
+	const marks: [string, string, string[], boolean][] = [
+		['a newer release is published', 'v1.2.3', ['v1.2.2', 'v1.3.0', 'v1.0.0'], true],
+		['only older releases', 'v1.2.3', ['v1.2.2', 'v1.0.0'], false],
+		['no release at all', 'v1.2.3', [], false],
+		['v1.10.0 is newer than v1.9.0', 'v1.9.0', ['v1.10.0'], true],
+		['v1.9.0 is older than v1.10.0', 'v1.10.0', ['v1.9.0'], false],
+		['a newer name without v', 'v1.2.3', ['1.3.0'], true],
+		['an equal version without v', 'v1.2.3', ['1.2.3'], false],
+		[
+			'names that are not versions',
+			'v1.2.3',
+			['v2', 'nightly', 'v9.0.0-rc.1', '@acme/app@9.9.9', 'app-v9.9.9'],
+			false,
+		],
+	];
+
+	test.each(marks)('%s', (_case, tag, released, older) => {
+		const r = runRelease({ view: 1, create: 0 }, released, tag);
+		expect(r.status).toBe(0);
+		expect(r.calls).toStrictEqual([
+			`release|view|${tag}|--json|tagName|`,
+			LIST,
+			`release|create|${tag}|${r.text}${older ? '--latest=false|' : ''}`,
+		]);
+	});
+
+	test('a failure of `gh release list` fails the step, and no release is created', () => {
+		const r = runRelease({ view: 1, create: 0, list: 1 });
+		expect(r.status).toBe(1);
+		expect(r.calls).toStrictEqual([VIEW, LIST]);
 	});
 
 	// The real engine over the changelogs of this repository, found the way the job finds it.

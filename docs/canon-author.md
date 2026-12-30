@@ -251,8 +251,8 @@ a `package.json` refers to it, so the pull request has the workflow without the 
    [exceptions](cli.md#exceptions) instead. In the same change delete what `sync` wrote there, or restore your own
    `.oxlintrc.json`: an exception on a file that equals the canon is a `stale-exception` finding.
 
-Apart from the linter: the canon from `create` also pins `npm`, 11.15.0 or later, in the `.prototools` at the root of
-the canon repository, because the `npm trust` command of its README needs that version.
+Apart from the linter: since 1.30.0 the canon from `create` also pins `npm`, 11.15.0 or later, in the `.prototools` at
+the root of the canon repository, because the `npm trust` command of its README needs that version.
 
 ### Which agent reads which file
 
@@ -323,9 +323,9 @@ App ID and a key of the bot, dispatches nothing and refuses to run in GitHub Act
 STACK_BOT_APP_ID=123456 STACK_BOT_PRIVATE_KEY="$(cat bot.pem)" pnpm exec stack-engine rollout --list
 ```
 
-The `check`, `<command>-lint.yml`, `sync`, private publish and rollout jobs run on `ubuntu-latest`. The variable
-`RUNNER_LABEL` moves them to your own runners: set it in each consumer for `check`, the linter and `sync`, and in the
-canon repository for publish and rollout. Publishing to npm always runs on a GitHub runner.
+The `check`, `<command>-lint.yml` (since 1.30.0), `sync`, private publish and rollout jobs run on `ubuntu-latest`. The
+variable `RUNNER_LABEL` moves them to your own runners: set it in each consumer for `check`, the linter and `sync`, and
+in the canon repository for publish and rollout. Publishing to npm always runs on a GitHub runner.
 
 ### A canon created earlier
 
@@ -450,7 +450,7 @@ git grep -n 'alxwlw/stack/.github/.*@v1'
 ```
 
 They are in `.github/workflows` (`ci.yml`, `publish.yml`, `rollout.yml`) and in `packages/canon/canon/files`
-(`<command>-check.yml`, `<command>-lint.yml`, `<command>-sync.yml`). The second group reaches consumers with your next release.
+(`<command>-check.yml`, `<command>-lint.yml` since 1.30.0, `<command>-sync.yml`). The second group reaches consumers with your next release.
 
 What the pin does not cover: `check.yml` and `sync.yml` call the setup action of `alxwlw/stack` at `@v1` themselves. In
 `sync.yml` that step runs in the job that holds the token of the bot. The publish and rollout workflows take their
