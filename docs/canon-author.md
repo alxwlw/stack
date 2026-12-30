@@ -230,7 +230,7 @@ Three traps:
   a project's .claude directory and CLAUDE.local.md count too). A CLAUDE.md next to AGENTS.md pulls it in with the line
   `@AGENTS.md`. Where a CLAUDE.md lies above your repositories, say in a directory that holds all your clones, name
   CLAUDE.md in `dest` and AGENTS.md in `satisfiedBy`. A repository that has only AGENTS.md still gets the block there,
-  so it needs a CLAUDE.md with that line. The price of that `dest`: in a repository with both files the block goes to
+  so it needs a CLAUDE.md with that line. The price of that `dest`: a repository with both files and no block yet gets it in
   CLAUDE.md, which Codex and opencode do not read there.
 - **Codex reads AGENTS.override.md instead of the AGENTS.md beside it.** A repository with that file does not show Codex
   the block of its AGENTS.md.

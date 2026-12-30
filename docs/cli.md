@@ -160,8 +160,7 @@ The findings are `file-missing` and `file-drift`, for a seed only `file-missing`
 seed's `satisfiedBy` lists other legitimate names of its config: if one exists, `sync` writes no second config. A block
 is in `dest` or a `satisfiedBy` path, all `.md`: `sync` updates each file holding it, else adds it to the first readable
 as UTF-8, or creates `dest` if no path exists. Broken markers, or existing paths none readable as UTF-8, are
-`canon-block`: `sync` leaves such files, adds no block
-([Instructions for agents](canon-author.md#instructions-for-agents)).
+`canon-block`: `sync` leaves such files, adds no block ([more](canon-author.md#instructions-for-agents)).
 
 `sync` creates files without the executable bit: call a script of the canon through its interpreter, such as `node`.
 
