@@ -16,6 +16,8 @@ const markdownIn = (dir: string): string[] =>
 const documents = (): string[] => [
 	'README.md',
 	'GLOSSARY.md',
+	'CONTRIBUTING.md',
+	'SECURITY.md',
 	...markdownIn('docs'),
 	...readdirSync(join(ROOT, 'packages'))
 		.map((pkg) => `packages/${pkg}/README.md`)
@@ -87,6 +89,14 @@ test('a relative link of a document leads to a repository file, and its anchor t
 	expect(documents()).toContain('packages/engine/README.md');
 	expect(checked).toContainEqual({ document: 'README.md', url: 'docs/release.md' });
 	expect(checked).toContainEqual({ document: 'docs/release.md', url: '../GLOSSARY.md' });
+	expect(checked).toContainEqual({
+		document: 'CONTRIBUTING.md',
+		url: 'docs/release.md#changesets',
+	});
+	expect(checked).toContainEqual({
+		document: 'SECURITY.md',
+		url: 'docs/canon-author.md#pinning-a-commit-instead-of-v1',
+	});
 	expect(
 		checked.flatMap(({ document, url }) => {
 			const why = broken(document, url);

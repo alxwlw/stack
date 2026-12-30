@@ -11,7 +11,14 @@ import { ROOT } from '../packages/engine/src/testkit.ts';
 const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
 
 const documents = (): string[] =>
-	['README.md', 'GLOSSARY.md', 'docs/**/*.md', 'packages/*/README.md']
+	[
+		'README.md',
+		'GLOSSARY.md',
+		'CONTRIBUTING.md',
+		'SECURITY.md',
+		'docs/**/*.md',
+		'packages/*/README.md',
+	]
 		.flatMap((pattern) => [...new Bun.Glob(pattern).scanSync(ROOT)])
 		// Decision records are history: their links are not rewritten.
 		.filter((file) => !file.startsWith('docs/adr/'))
@@ -20,7 +27,7 @@ const documents = (): string[] =>
 test('documents link to neither a section nor a file of the canon repository', () => {
 	const checked = documents();
 	// The guard must not go silently empty.
-	for (const file of ['README.md', 'GLOSSARY.md', 'docs/cli.md', 'packages/engine/README.md']) {
+	for (const file of ['README.md', 'SECURITY.md', 'docs/cli.md', 'packages/engine/README.md']) {
 		expect(checked).toContain(file);
 	}
 	expect(

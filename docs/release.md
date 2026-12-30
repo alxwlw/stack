@@ -35,6 +35,10 @@ pnpm changeset --minor @alxwlw/stack-engine -m 'The engine gains the `foo` rule.
 `packages/*/CHANGELOG.md`. `pnpm changeset status` shows what is waiting. `changeset publish` and `changeset git-tag`
 are not used: they tag each package, and `publish.yml` runs on one tag for both.
 
+Documents do not run ahead of the release: a merge to `main` rebuilds the site at once, so a text about something that
+npm does not have yet names the version it comes with, "Since X.Y.Z". The README of a package needs no such mark: its npm
+page changes only with a release.
+
 ## The release PR
 
 1. Branch from a fresh `main`.
@@ -252,3 +256,102 @@ the last release of major 1 left it.
 - Consumers of the canon get the new engine with the next release of the canon.
 - A canon of someone else updates when its author changes the version: see
   [Updating the engine](canon-author.md#updating-the-engine).
+
+## Repository settings
+
+What protects `main` and the version tags is set in the repository, not in a file of it. This section holds what is set
+and the commands that set it. Every command needs admin rights on the repository.
+
+The ruleset `main`: a change comes through a pull request, which needs no approval; the required checks are the jobs of
+`ci.yml` and `check / build` of `site-docs.yml`, which all run on every pull request; a force push and the deletion of
+the branch are refused. The branch does not have to be up to date with `main` to merge. A test keeps the list equal to
+the jobs, so a job that is added, removed or renamed changes this file, and then the ruleset.
+
+```json
+{
+	"name": "main",
+	"target": "branch",
+	"enforcement": "active",
+	"conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+	"rules": [
+		{ "type": "deletion" },
+		{ "type": "non_fast_forward" },
+		{
+			"type": "pull_request",
+			"parameters": {
+				"required_approving_review_count": 0,
+				"dismiss_stale_reviews_on_push": false,
+				"require_code_owner_review": false,
+				"require_last_push_approval": false,
+				"required_review_thread_resolution": false
+			}
+		},
+		{
+			"type": "required_status_checks",
+			"parameters": {
+				"strict_required_status_checks_policy": false,
+				"required_status_checks": [
+					{ "context": "ci" },
+					{ "context": "canon-contract" },
+					{ "context": "setup-action" },
+					{ "context": "setup-action-bare" },
+					{ "context": "sidecar-action" },
+					{ "context": "sidecar-action-container" },
+					{ "context": "check / build" }
+				]
+			}
+		}
+	]
+}
+```
+
+The ruleset `version tags`: a tag of a release is neither moved nor deleted. Creating one is free, and `v1` does not
+match the pattern, so [the move of `v1`](#move-the-floating-v1-tag) works as before.
+
+```json
+{
+	"name": "version tags",
+	"target": "tag",
+	"enforcement": "active",
+	"conditions": { "ref_name": { "include": ["refs/tags/v*.*.*"], "exclude": [] } },
+	"rules": [{ "type": "update" }, { "type": "deletion" }]
+}
+```
+
+Neither ruleset names anyone who may bypass it: the rules hold for the owner too. Save each block to a file of its own
+and create the rulesets from them:
+
+```bash
+gh api -X POST repos/alxwlw/stack/rulesets --input <file of the ruleset main>
+gh api -X POST repos/alxwlw/stack/rulesets --input <file of the ruleset version tags>
+```
+
+To change a ruleset that exists, take its id from `gh api repos/alxwlw/stack/rulesets` and send the file with
+`gh api -X PUT repos/alxwlw/stack/rulesets/<id> --input <file>`.
+
+The other settings: workflows of a pull request from any outside contributor wait for approval, not only those of a
+first-time one; private vulnerability reporting is on ([SECURITY.md](../SECURITY.md)); the wiki is off; the repository
+has a link to the site and topics.
+
+```bash
+gh api -X PUT repos/alxwlw/stack/actions/permissions/fork-pr-contributor-approval \
+  -f approval_policy=all_external_contributors
+gh api -X PUT repos/alxwlw/stack/private-vulnerability-reporting
+gh api -X PATCH repos/alxwlw/stack -F has_wiki=false -f homepage=https://alxwlw.com/docs/stack
+gh api -X PUT repos/alxwlw/stack/topics \
+  -f 'names[]=toolchain' -f 'names[]=monorepo' -f 'names[]=config-sync' -f 'names[]=ci' \
+  -f 'names[]=github-actions' -f 'names[]=bun'
+```
+
+### When a required check hangs
+
+A required check that no run reports stays pending and blocks every merge. Switch the ruleset off, merge the fix and
+switch it on again:
+
+```bash
+gh api -X PUT repos/alxwlw/stack/rulesets/<id> -f enforcement=disabled
+gh api -X PUT repos/alxwlw/stack/rulesets/<id> -f enforcement=active
+gh api repos/alxwlw/stack/rulesets/<id>
+```
+
+The last command shows that the ruleset is `active` and has its rules.

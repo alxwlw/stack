@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
+import { AUTHOR_COMMANDS } from '../packages/engine/src/author.ts';
 import { releasePackages } from '../packages/engine/src/release.ts';
 
 const ROOT = join(import.meta.dir, '..');
@@ -46,4 +47,15 @@ describe.each(PUBLISHED.map((p) => [p.name, p.dir] as const))('%s', (name, dir) 
 	test('repository.directory points to the package directory', () => {
 		expect(manifest.repository?.directory).toBe(`packages/${dir}`);
 	});
+});
+
+// The page is what a canon author reads before installing: a command missing there is found only through --help.
+test('the page of the engine names every command of `stack-engine`', () => {
+	const page = readFileSync(join(ROOT, 'packages/engine/README.md'), 'utf8');
+	const section = page.split('\n## ').find((s) => s.startsWith('`stack-engine`')) ?? '';
+	const commands = Object.keys(AUTHOR_COMMANDS);
+	expect(commands).toContain('create');
+	expect(
+		commands.filter((c) => !new RegExp(`(?:\\bstack-engine |\`)${c}\\b`).test(section)),
+	).toStrictEqual([]);
 });

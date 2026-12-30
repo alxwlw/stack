@@ -488,7 +488,7 @@ input, `tag` (required: the tag of a release, `v1.2.3`), and no secrets; the job
 dependencies, and writes the release with the token of the run. The title of the release is the tag. The job calls
 `gh`, so a runner of your own named by `RUNNER_LABEL` needs it.
 
-The text comes from the changelogs, through [`stack-engine release-notes`](cli.md#commands): what
+The text comes from the changelogs, through [`stack-engine release-notes`](../packages/engine/README.md#stack-engine-the-commands): what
 `packages/*/CHANGELOG.md` of each published package says about the version, under `## <package>`. A private package, a
 package without a changelog and a changelog without a section for the version are left out, and so is a section with
 only the lines changesets writes for a package nothing was said about. When no package says anything about the version,
