@@ -8,7 +8,7 @@ import { parse as parseYaml } from 'yaml';
 import { ROOT } from '../packages/engine/src/testkit.ts';
 import { runStep } from '../packages/engine/src/testkit-step.ts';
 
-// moon качает плагины toolchains с ghcr.io/moonrepo, а тот отвечает 403. Переменная переводит его на релизы GitHub.
+// moon downloads toolchain plugins from ghcr.io/moonrepo, and it answers 403. The variable moves it to GitHub releases.
 type Step = { name?: string; uses?: string; run?: string; shell?: string };
 
 const { steps } = (
@@ -23,7 +23,7 @@ afterEach(() => {
 	for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-/** Что шаг дописал в GITHUB_ENV при таком окружении джоба. */
+/** What the step added to GITHUB_ENV under this job environment. */
 function exported(env: Record<string, string>): string {
 	const dir = mkdtempSync(join(tmpdir(), 'stack-moon-'));
 	dirs.push(dir);
@@ -38,17 +38,17 @@ function exported(env: Record<string, string>): string {
 }
 
 test.each([
-	['переменной нет', {}],
-	['переменная пустая', { MOON_PLUGINS_USE_URL_DIST: '' }],
-])('джоб получает плагины moon из релизов GitHub: %s', (_, env) => {
+	['the variable is absent', {}],
+	['the variable is empty', { MOON_PLUGINS_USE_URL_DIST: '' }],
+])('a job gets the moon plugins from GitHub releases: %s', (_, env) => {
 	expect(exported(env)).toBe('BEFORE=1\nMOON_PLUGINS_USE_URL_DIST=true\n');
 });
 
-test.each(['true', 'false'])('значение, заданное джобом, остаётся: %s', (value) => {
+test.each(['true', 'false'])('a value set by the job stays: %s', (value) => {
 	expect(exported({ MOON_PLUGINS_USE_URL_DIST: value })).toBe('BEFORE=1\n');
 });
 
-test('шаг один и стоит раньше setup-toolchain', () => {
+test('there is one such step and it comes before setup-toolchain', () => {
 	const at = steps.indexOf(step as Step);
 	expect(at).toBeGreaterThan(-1);
 	expect(at).toBeLessThan(steps.findIndex((s) => s.uses?.startsWith('titon/setup-toolchain@')));

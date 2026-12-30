@@ -7,8 +7,8 @@ import { expect, test } from 'bun:test';
 const ROOT = join(import.meta.dir, '..');
 const SELF = relative(ROOT, import.meta.path);
 
-// В тестах пакетов `docs/*.md` — данные фикстур модельного репозитория потребителя
-// (их спеки и планы), а не ссылки на документы этого репозитория.
+// In package tests `docs/*.md` is fixture data of a model consumer repository
+// (its specs and plans), not a link to the documents of this repository.
 const FIXTURE_TESTS = /^packages\/.+\.test\.ts$/;
 
 function trackedFiles(): string[] {
@@ -16,7 +16,7 @@ function trackedFiles(): string[] {
 	return out
 		.split('\n')
 		.filter((f) => f.length > 0)
-		.filter((f) => f !== SELF) // примеры шаблонов в именах тестов этого файла — не ссылки
+		.filter((f) => f !== SELF) // the sample patterns in the test names of this file are not links
 		.filter((f) => !FIXTURE_TESTS.test(f));
 }
 
@@ -24,11 +24,11 @@ function textOf(file: string): string | undefined {
 	try {
 		return readFileSync(join(ROOT, file), 'utf8');
 	} catch {
-		return undefined; // нечитаемый (бинарный) файл — не ссылка
+		return undefined; // an unreadable (binary) file holds no link
 	}
 }
 
-test('каждая ссылка на docs/*.md ведёт в существующий файл', () => {
+test('every docs/*.md link leads to an existing file', () => {
 	const broken: string[] = [];
 	for (const file of trackedFiles()) {
 		const text = textOf(file);
@@ -40,7 +40,7 @@ test('каждая ссылка на docs/*.md ведёт в существую�
 	expect(broken).toEqual([]);
 });
 
-test('каждая ссылка «docs/release.md, «раздел»» называет существующий заголовок', () => {
+test('every "docs/release.md, «section»" link names an existing heading', () => {
 	const release = readFileSync(join(ROOT, 'docs', 'release.md'), 'utf8');
 	const headings = new Set([...release.matchAll(/^#{2,3} (.+)$/gm)].map((m) => m[1]));
 	const broken: string[] = [];
@@ -54,6 +54,6 @@ test('каждая ссылка «docs/release.md, «раздел»» назыв
 		}
 	}
 	expect(broken).toEqual([]);
-	// Контроль: без ссылок тест прошёл бы вхолостую.
+	// Control: without any link the test would pass vacuously.
 	expect(checked).toBeGreaterThan(0);
 });

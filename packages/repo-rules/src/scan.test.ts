@@ -357,7 +357,7 @@ describe('baseline', () => {
 
 	test('dropFixed leaves nothing stale and hides no violation', () => {
 		const { prev, next } = fixedCase();
-		// По одному срабатыванию на строку у max-lines, по числу записи у остальных правил.
+		// max-lines counts one hit per line, the other rules count the number of the record.
 		const hits = REPO_RULES.flatMap((rule) =>
 			Object.entries(next[rule]).flatMap(([path, n]) =>
 				Array.from({ length: rule === 'max-lines' ? 1 : n }, (_, i) => ({

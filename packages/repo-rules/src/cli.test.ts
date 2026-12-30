@@ -319,7 +319,7 @@ describe('repo-rules CLI', () => {
 	});
 
 	test('baseline --drop-fixed with nothing to lower writes nothing and prints nothing', () => {
-		// Четыре пробела и пути не по алфавиту: любая перезапись изменила бы байты.
+		// Four spaces and paths out of alphabetical order: any rewrite would change the bytes.
 		const hand =
 			'{\n    "version": 1,\n    "rules": {\n        "suppression-reason": {\n' +
 			'            "src/z.ts": 1,\n            "src/a.ts": 1\n        }\n    }\n}\n';
@@ -342,9 +342,9 @@ describe('repo-rules CLI', () => {
 	test('baseline --drop-fixed drops the entries of files that are gone', () => {
 		const r = repo({ 'src/a.ts': DISABLE, 'src/b.ts': DISABLE, 'src/c.ts': DISABLE });
 		expect(cli(['-C', r.root, 'baseline', '--init']).code).toBe(0);
-		r.git('rm', '-q', 'src/a.ts'); // удалён и из индекса
-		rmSync(join(r.root, 'src/b.ts')); // отслеживается, на диске нет
-		renameSync(join(r.root, 'src/c.ts'), join(r.root, 'src/d.ts')); // новый путь не отслеживается
+		r.git('rm', '-q', 'src/a.ts'); // removed from the index too
+		rmSync(join(r.root, 'src/b.ts')); // tracked, missing on disk
+		renameSync(join(r.root, 'src/c.ts'), join(r.root, 'src/d.ts')); // the new path is not tracked
 		expect(cli(['-C', r.root, 'baseline', '--drop-fixed']).stdout).toBe(
 			`repo-rules baseline: lowered 3 entr(ies) in ${FILE}\n`,
 		);

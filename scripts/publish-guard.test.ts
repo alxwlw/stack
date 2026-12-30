@@ -58,7 +58,7 @@ function trackedFiles(): string[] {
 		.filter((f) => f !== SELF); // this file's own banned-list data, not a leak
 }
 
-test('публикуемая поверхность (git-tracked, минус docs/plans и docs/specs) не содержит имён приватных организаций/репозиториев потребителей', () => {
+test('the published surface (git-tracked, minus docs/plans and docs/specs) holds no names of private organizations or consumer repositories', () => {
 	const pattern = bannedPattern();
 	const hits: string[] = [];
 	for (const file of trackedFiles()) {

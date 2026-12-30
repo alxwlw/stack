@@ -7,18 +7,18 @@ import { expect, test } from 'bun:test';
 
 import { fakeBin, ROOT } from '../packages/engine/src/testkit.ts';
 
-// Текст пробы health-url при ответе не 2xx. Отдельный файл: sidecar-action.test.ts у предела в 800 строк.
+// The text of a health-url probe on a non-2xx answer. A separate file: sidecar-action.test.ts is at the 800-line limit.
 
-// Настоящий бинарь, а не шим proto: окружение шага собрано с нуля.
+// The real binary, not the proto shim: the step environment is built from scratch.
 const NODE = spawnSync('node', ['-p', 'process.execPath'], { encoding: 'utf8' }).stdout.trim();
 
-test('sidecar: health-url отвечает не 2xx весь timeout — в отказе статус HTTP', async () => {
+test('sidecar: health-url answers non-2xx for the whole timeout, the refusal holds the HTTP status', async () => {
 	using server = Bun.serve({
 		port: 0,
 		hostname: '127.0.0.1',
 		fetch: () => new Response('x', { status: 503 }),
 	});
-	// Раннер на машине: inspect сетей отказывает, контейнер идёт, порт ведёт на сервер теста.
+	// Runner on the machine: the network inspect refuses, the container runs, the port leads to the test server.
 	const docker = `
 case "$1 $*" in
 container\\ *State*) echo 'true 0' ;;

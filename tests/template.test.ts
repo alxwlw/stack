@@ -1,5 +1,5 @@
-// Репозиторий, который пишет `stack-engine create`: его workflow зовут наши в рамках договора, проверка и выпуск
-// проходят без сети. Движок подложен ссылкой, поэтому `pnpm install` не нужен.
+// The repository written by `stack-engine create`: its workflows call ours within the contract, checking and release
+// pass without the network. The engine is linked in, so `pnpm install` is not needed.
 import { spawnSync } from 'node:child_process';
 import {
 	appendFileSync,
@@ -49,7 +49,7 @@ const PUBLISH = {
 	closed: '.github/workflows/canon-publish-registry.yml',
 };
 
-/** Команда автора в репозитории канона, в этом же процессе. */
+/** A command of the author in the canon repository, in this same process. */
 async function author(cwd: string, ...argv: string[]) {
 	const lines: string[] = [];
 	const code = await runAuthor(
@@ -59,7 +59,7 @@ async function author(cwd: string, ...argv: string[]) {
 	return { code, lines };
 }
 
-/** Содержимое всех файлов каталога, кроме node_modules и .git. */
+/** The content of all files of the directory, except node_modules and .git. */
 function snapshot(dir: string): Record<string, string> {
 	return Object.fromEntries(
 		readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -92,7 +92,7 @@ type Workflow = {
 describe.each<['public' | 'closed', string | undefined]>([
 	['public', undefined],
 	['closed', 'npm.pkg.github.com'],
-])('созданный репозиторий: %s', (kind, registry) => {
+])('the created repository: %s', (kind, registry) => {
 	const root = mkdtempSync(join(tmpdir(), `stack-template-${kind}-`));
 	createCanon({
 		dir: root,
@@ -109,21 +109,21 @@ describe.each<['public' | 'closed', string | undefined]>([
 	const files = snapshot(root);
 	const text = (path: string): string => {
 		const found = files[path];
-		if (found === undefined) throw new Error(`нет файла ${path}`);
+		if (found === undefined) throw new Error(`no file ${path}`);
 		return found;
 	};
 	const workflow = (path: string): Workflow => parseYaml(text(path)) as Workflow;
-	// Свои workflow канона и те, что он кладёт потребителю.
+	// The own workflows of the canon and those it puts into a consumer.
 	const workflows = Object.keys(files).filter((path) => path.endsWith('.yml'));
 
-	// Репозиторий потребителя, который оставил шаг ci.yml, и вход канона в нём.
+	// A consumer repository left by a ci.yml step, and the canon entry in it.
 	let consumer = '';
 	const entry = (...argv: string[]) =>
 		runTool('bun', [join(root, 'packages/canon/src/cli.mjs'), ...argv], consumer);
 
 	describe('ci.yml', () => {
 		const steps = workflow('.github/workflows/ci.yml').jobs['ci']?.steps ?? [];
-		// pnpm exec берёт команду из node_modules/.bin, которой без установки нет.
+		// pnpm exec takes the command from node_modules/.bin, which does not exist without an install.
 		const env = (over: Record<string, string>) =>
 			testEnv({
 				...fakeBin({ pnpm: `shift 2; exec bun '${ENGINE_DIR}/src/author-bin.mjs' "$@"` }).env,
@@ -141,7 +141,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			consumer = join(tmp, made);
 		});
 
-		test('schema.json свежий: шаг зелёный, после правки настроек — красный', () => {
+		test('schema.json is fresh: the step is green, after a settings edit it is red', () => {
 			const step = steps.find((s) => s.run?.includes('schema'));
 			expect(step?.run).toBe('pnpm exec stack-engine schema --check');
 			expect(runStep(step, { env: env({}), cwd: root }).status).toBe(0);
@@ -156,7 +156,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			]);
 		});
 
-		test('пустой репозиторий принял канон: файлы на месте, check зелёный', () => {
+		test('an empty repository adopted the canon: the files are in place, check is green', () => {
 			expect(Object.keys(snapshot(consumer))).toStrictEqual([
 				'.acme.jsonc',
 				'.editorconfig',
@@ -168,13 +168,13 @@ describe.each<['public' | 'closed', string | undefined]>([
 			]);
 		});
 
-		test('повторный sync ничего не меняет, правка файла канона краснит check', () => {
+		test('a repeated sync changes nothing, an edit of a canon file turns check red', () => {
 			const before = snapshot(consumer);
 			const again = entry('sync');
 			expect(again.status, again.ctx).toBe(0);
 			expect(snapshot(consumer)).toStrictEqual(before);
 
-			appendFileSync(join(consumer, '.editorconfig'), '# мимо канона\n');
+			appendFileSync(join(consumer, '.editorconfig'), '# not from the canon\n');
 			const drift = entry('check');
 			expect(drift.status, drift.ctx).toBe(1);
 			expect(drift.stderr).toContain('.editorconfig');
@@ -183,10 +183,10 @@ describe.each<['public' | 'closed', string | undefined]>([
 		});
 	});
 
-	describe('инструкции агентам', () => {
+	describe('agent instructions', () => {
 		const cli = (cwd: string, ...argv: string[]) =>
 			runTool('bun', [join(root, 'packages/canon/src/cli.mjs'), ...argv], cwd);
-		// Потребитель, принявший канон: свои файлы лежат в нём до первого sync.
+		// A consumer that adopted the canon: its own files are in it before the first sync.
 		const connect = (own: Record<string, string> = {}): string => {
 			const dir = mkdtempSync(join(tmpdir(), 'stack-template-agents-'));
 			const all = { 'package.json': '{ "name": "consumer", "private": true }\n', ...own };
@@ -202,7 +202,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 		const BEGIN = '<!-- BEGIN:acme - written by `acme sync`, edits here are overwritten -->';
 		const block = (): string => `${BEGIN}\n\n${source().trim()}\n\n<!-- END:acme -->\n`;
 
-		test('без файлов агентов: sync создаёт AGENTS.md с одним блоком, check зелёный', () => {
+		test('without agent files: sync creates AGENTS.md with one block, check is green', () => {
 			const dir = connect();
 			expect(read(dir, 'AGENTS.md')).toBe(block());
 			expect(existsSync(join(dir, 'CLAUDE.md'))).toBe(false);
@@ -210,9 +210,9 @@ describe.each<['public' | 'closed', string | undefined]>([
 			expect(r.status, r.ctx).toBe(0);
 		});
 
-		test('правка внутри блока — check красный и называет файл, после блока — зелёный', () => {
+		test('an edit inside the block turns check red and names the file, after the block it stays green', () => {
 			const dir = connect();
-			appendFileSync(join(dir, 'AGENTS.md'), '\nСвоё правило репозитория.\n');
+			appendFileSync(join(dir, 'AGENTS.md'), '\nA rule of the repository itself.\n');
 			const outside = cli(dir, 'check');
 			expect(outside.status, outside.ctx).toBe(0);
 
@@ -223,21 +223,21 @@ describe.each<['public' | 'closed', string | undefined]>([
 			expect(inside.stderr).toContain('canon block in AGENTS.md differs from canon');
 		});
 
-		test('есть только CLAUDE.md: блок дописан в него, AGENTS.md не создан', () => {
-			const dir = connect({ 'CLAUDE.md': '# Своё\n' });
-			expect(read(dir, 'CLAUDE.md')).toBe(`# Своё\n\n${block()}`);
+		test('there is only CLAUDE.md: the block is appended to it, AGENTS.md is not created', () => {
+			const dir = connect({ 'CLAUDE.md': '# Own\n' });
+			expect(read(dir, 'CLAUDE.md')).toBe(`# Own\n\n${block()}`);
 			expect(existsSync(join(dir, 'AGENTS.md'))).toBe(false);
 			const r = cli(dir, 'check');
 			expect(r.status, r.ctx).toBe(0);
 		});
 
-		test('текст блока: команда и пакет подставлены, каждый названный путь есть у потребителя', () => {
+		test('the block text: command and package are filled in, every named path exists in the consumer', () => {
 			const words = source();
 			const quoted = [...words.matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? '');
 			expect(quoted).toContain('@acme/canon');
 			expect(quoted).toContain('acme sync');
 			expect(quoted).toContain('pnpm exec acme check');
-			// Пути — в кавычках и адресом ссылки на файл настроек; workflow названы именами внутри своего каталога.
+			// Paths are in backticks and as the link address of the settings file; workflows are named by names inside their directory.
 			const linked = [...words.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1] ?? '');
 			const paths = [...new Set([...quoted, ...linked])].filter(
 				(q) => q !== '@acme/canon' && !q.includes(' ') && /^\.|\/|\.yml$/.test(q),
@@ -255,15 +255,15 @@ describe.each<['public' | 'closed', string | undefined]>([
 				existsSync(join(dir, path.endsWith('.yml') ? `.github/workflows/${path}` : path));
 			expect(paths.filter((path) => !there(path))).toStrictEqual([]);
 			expect(words).toContain('https://github.com/acme/canon');
-			// Заглушку «впишите сюда» прочёл бы агент потребителя.
+			// The consumer agent would read a "fill in here" placeholder.
 			expect(words).not.toMatch(/__[A-Z]+__|TODO|your style here|fill in/i);
 		});
 	});
 
-	test('actionlint принимает workflow репозитория и потребителя', () => {
+	test('actionlint accepts the workflows of the repository and of the consumer', () => {
 		const dir = mkdtempSync(join(tmpdir(), 'stack-template-lint-'));
 		mkdirSync(join(dir, WORKFLOWS), { recursive: true });
-		// Локальный `uses: ./…` actionlint сверяет только внутри репозитория git.
+		// actionlint checks a local `uses: ./…` only inside a git repository.
 		spawnSync('git', ['init', '-q', dir]);
 		for (const path of workflows) cpSync(join(root, path), join(dir, WORKFLOWS, basename(path)));
 		const r = runTool(protoBin('actionlint'), ['-no-color'], dir);
@@ -271,9 +271,9 @@ describe.each<['public' | 'closed', string | undefined]>([
 		expect(workflows).toHaveLength(5);
 	}, 30_000);
 
-	test('вызовы продукта: список точен, входы и секреты в рамках договора, права вызывающего не уже', () => {
+	test('product calls: the list is exact, inputs and secrets within the contract, caller permissions not narrower', () => {
 		const calls = workflows.flatMap((path) => callsOf(path, text(path)));
-		// Без ref — свой ci.yml из publish.yml.
+		// Without a ref it is the own ci.yml from publish.yml.
 		const ours = calls.filter((c) => c.ref !== null);
 		expect(ours.map((c) => [c.from, c.target])).toStrictEqual([
 			['.github/workflows/ci.yml', '.github/actions/setup/action.yml'],
@@ -303,7 +303,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 		}
 	});
 
-	test('право публикации — только у джоба публикации, остальным — чтение', () => {
+	test('the publish permission is only on the publish job, the rest read', () => {
 		const rights = Object.fromEntries(
 			workflows.map((path) => {
 				const { permissions, jobs } = workflow(path);
@@ -325,8 +325,8 @@ describe.each<['public' | 'closed', string | undefined]>([
 		});
 	});
 
-	// Договор вызова сверяет имена входов и секретов; когда workflow запускается и что в них передаёт — здесь, целиком.
-	describe('проводка workflow', () => {
+	// The call contract checks the names of inputs and secrets; when a workflow runs and what it passes in them is here, in full.
+	describe('workflow wiring', () => {
 		const wiring = (path: string) => {
 			const { on, concurrency, jobs } = workflow(path);
 			return { on, concurrency, jobs };
@@ -339,14 +339,14 @@ describe.each<['public' | 'closed', string | undefined]>([
 			'app-id': '${{ secrets.ACME_BOT_APP_ID }}',
 			'app-private-key': '${{ secrets.ACME_BOT_PRIVATE_KEY }}',
 		};
-		// PR отменяет свой прежний прогон, push — нет.
+		// A PR cancels its previous run, a push does not.
 		const perRun = {
 			group:
 				"${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}",
 			'cancel-in-progress': "${{ github.event_name == 'pull_request' }}",
 		};
 
-		test('ci.yml: PR, push в main и вызов из publish.yml; шаг проверяет канон на пустом репозитории', () => {
+		test('ci.yml: a PR, a push to main and a call from publish.yml; the step checks the canon on an empty repository', () => {
 			const { on, concurrency, jobs } = wiring('.github/workflows/ci.yml');
 			expect(on).toStrictEqual({
 				pull_request: null,
@@ -369,7 +369,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			]);
 		});
 
-		test('publish.yml: по тегу версии, после проверок', () => {
+		test('publish.yml: on a version tag, after the checks', () => {
 			expect(wiring('.github/workflows/publish.yml')).toStrictEqual({
 				on: { push: { tags: ['v[0-9]*.[0-9]*.[0-9]*'] } },
 				concurrency: {
@@ -396,7 +396,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			});
 		});
 
-		test('rollout.yml: после publish по тегу и руками, версия из входа или из имени тега', () => {
+		test('rollout.yml: after publish on a tag and by hand, the version from the input or the tag name', () => {
 			const version = '${{ inputs.version || github.event.workflow_run.head_branch }}';
 			expect(wiring('.github/workflows/rollout.yml')).toStrictEqual({
 				on: {
@@ -428,11 +428,11 @@ describe.each<['public' | 'closed', string | undefined]>([
 					},
 				},
 			});
-			// workflow_run узнаёт publish.yml по имени.
+			// workflow_run recognizes publish.yml by name.
 			expect(workflow('.github/workflows/publish.yml').name).toBe('publish');
 		});
 
-		test('check у потребителя: пакет, команда и файл настроек канона; закрытый — с реестром и токеном чтения', () => {
+		test('check in a consumer: the package, command and settings file of the canon; a closed one has the registry and read token', () => {
 			expect(wiring(`${CANON_FILES}acme-check.yml`)).toStrictEqual({
 				on: { pull_request: null, push: { branches: ['main'] } },
 				concurrency: perRun,
@@ -446,7 +446,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			});
 		});
 
-		test('sync у потребителя: версия из запуска, ключи бота; закрытый — с реестром и токеном чтения', () => {
+		test('sync in a consumer: the version from the run, the bot keys; a closed one has the registry and read token', () => {
 			expect(wiring(`${CANON_FILES}acme-sync.yml`)).toStrictEqual({
 				on: {
 					workflow_dispatch: {
@@ -474,15 +474,15 @@ describe.each<['public' | 'closed', string | undefined]>([
 		});
 	});
 
-	test('гигиена workflow: permissions, concurrency и timeout-minutes на месте', () => {
+	test('workflow hygiene: permissions, concurrency and timeout-minutes are in place', () => {
 		const own = new Map(workflows.map((path) => [`${WORKFLOWS}${basename(path)}`, text(path)]));
 		expect(checkWorkflowHygiene(own)).toStrictEqual([]);
 	});
 
-	test('пакет уходит туда, где его ищут публикация и потребитель', () => {
+	test('the package goes where publishing and the consumer look for it', () => {
 		const [pkg, ...others] = releasePackages(root);
 		expect(others).toStrictEqual([]);
-		// Строка области — та, что setup пишет в npmrc джобы по входам registry и registry-scope.
+		// The scope line is the one setup writes into the job npmrc from the registry and registry-scope inputs.
 		const calls = [
 			workflow('.github/workflows/publish.yml').jobs['publish'],
 			workflow(`${CANON_FILES}acme-check.yml`).jobs['check'],
@@ -500,7 +500,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 		});
 	});
 
-	test('check-tag первого тега зелёный; version меняет манифест и каталог и возвращает их байт в байт', async () => {
+	test('check-tag of the first tag is green; version changes the manifest and catalog and restores them byte for byte', async () => {
 		expect(await author(root, 'check-tag', 'v0.1.0')).toStrictEqual({ code: 0, lines: [] });
 		expect((await author(root, 'version', '0.2.0')).code).toBe(0);
 		const changed = snapshot(root);
@@ -514,7 +514,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 		expect(JSON.parse(changed['packages/canon/canon/catalogs.json'] ?? '')).toStrictEqual({
 			dev: { '@acme/canon': '0.2.0' },
 		});
-		// README ставит версию заглушки и возвращает 0.1.0 до первого тега.
+		// The README sets a stub version and restores 0.1.0 before the first tag.
 		expect((await author(root, 'version', '0.1.0')).code).toBe(0);
 		expect(snapshot(root)).toStrictEqual(files);
 	});
@@ -522,7 +522,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 	describe('README.md', () => {
 		const readme = text('README.md');
 
-		test('команды существуют', () => {
+		test('the commands exist', () => {
 			const used = (program: string) =>
 				[...readme.matchAll(new RegExp(`(?:exec |\`)${program} ([a-z][\\w-]*)`, 'g'))].map(
 					(m) => m[1] ?? '',
@@ -535,23 +535,23 @@ describe.each<['public' | 'closed', string | undefined]>([
 			expect(consumers.filter((name) => !Object.hasOwn(COMMANDS, name))).toStrictEqual([]);
 		});
 
-		// Без каталога `pnpm add` пишет диапазон, и первый же check красный (inline-version).
-		test('подключение: пакет встаёт в каталог dev, оба условия названы до команды', () => {
+		// Without a catalog `pnpm add` writes a range, and the very first check is red (inline-version).
+		test('connecting: the package goes into the dev catalog, both conditions are named before the command', () => {
 			const add = '\npnpm add -D --save-catalog-name=dev @acme/canon\n';
 			expect(readme).toContain(add);
 			const before = readme.slice(readme.indexOf('Connect a repository'), readme.indexOf(add));
 			expect(before).toContain('pnpm 10.12.1 or later');
-			// Свежий выпуск pnpm не ставит: своё правило репозитория или переход с pnpm 10 на пин канона.
+			// pnpm does not install a fresh release: because of an own rule of the repository or the move from pnpm 10 to the canon pin.
 			const words = before.replaceAll('\n', ' ');
 			expect(words).toContain('sets `minimumReleaseAge`, or it is still on pnpm 10,');
 			expect(words).toContain("add `'@acme/canon'` to `minimumReleaseAgeExclude`");
 		});
 
 		test.each([
-			['без перевода строки в конце', 'engine-strict=true'],
-			['с переводом строки', 'engine-strict=true\n'],
-			['пустой', ''],
-		])('подключение: область встаёт в .npmrc своей строкой, файл %s', (_name, before) => {
+			['without a trailing newline', 'engine-strict=true'],
+			['with a newline', 'engine-strict=true\n'],
+			['empty', ''],
+		])('connecting: the scope goes into .npmrc on its own line, file %s', (_name, before) => {
 			const commands = readme.split('\n').filter((line) => line.endsWith('>> .npmrc'));
 			expect(commands).toHaveLength(registry === undefined ? 0 : 1);
 			if (registry === undefined) return;
@@ -566,7 +566,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			expect(parseNpmrc(npmrc, {}).scopeRegistry('@acme/canon')).toBe(`https://${registry}`);
 		});
 
-		test('назван каждый секрет, который читают workflow', () => {
+		test('every secret the workflows read is named', () => {
 			const secrets = new Set(
 				workflows.flatMap((path) => [...text(path).matchAll(/secrets\.(\w+)/g)].map((m) => m[1])),
 			);
@@ -574,7 +574,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			for (const name of secrets) expect(readme).toContain(`gh secret set ${name} --repo acme/`);
 		});
 
-		test('ссылки на создание бота несут права и выключенный webhook', () => {
+		test('the bot creation links carry the permissions and a disabled webhook', () => {
 			const links = [...readme.matchAll(/\((https:\/\/github\.com\/[^)]*\/apps\/new[^)]*)\)/g)].map(
 				(m) => new URL(m[1] ?? ''),
 			);
@@ -597,7 +597,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 		});
 	});
 
-	test('пины шаблона — те же, что у этого репозитория', () => {
+	test('the template pins are those of this repository', () => {
 		const rootPins = parsePins(readFileSync(join(ROOT, '.prototools'), 'utf8'));
 		const { proto, node, pnpm, bun } = rootPins;
 		for (const path of ['.prototools', `${CANON_FILES}prototools`]) {
@@ -610,7 +610,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 		);
 	});
 
-	test('чужие actions — тех же версий, что в ci.yml этого репозитория', () => {
+	test('third-party actions have the same versions as in ci.yml of this repository', () => {
 		const foreign = (source: string) =>
 			new Set(
 				[...source.matchAll(/uses: (\S+)/g)]
@@ -624,7 +624,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 	});
 });
 
-test('руководство «A canon created earlier»: фрагмент — YAML с тем же if, что в шаблоне rollout.yml', () => {
+test('the guide "A canon created earlier": the snippet is YAML with the same if as in the template rollout.yml', () => {
 	type Rollout = { jobs: { dispatch: { if: string } } };
 	const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 	const section =
@@ -640,7 +640,7 @@ test('руководство «A canon created earlier»: фрагмент — Y
 	);
 });
 
-test('руководство «Instructions for agents»: запись манифеста — та, что в шаблоне', () => {
+test('the guide "Instructions for agents": the manifest entry is the one in the template', () => {
 	const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 	const section =
 		read('docs/canon-author.md').split('\n## Instructions for agents\n')[1]?.split('\n## ')[0] ??

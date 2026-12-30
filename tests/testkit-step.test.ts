@@ -8,44 +8,44 @@ import { fakeBin, repoDir, ROOT } from '../packages/engine/src/testkit.ts';
 import { runStep, type WorkflowStep } from '../packages/engine/src/testkit-step.ts';
 
 test.each<[string, WorkflowStep, string[]]>([
-	['без shell:', { run: 'echo hi' }, ['-e', '-c', 'echo hi']],
+	['without shell:', { run: 'echo hi' }, ['-e', '-c', 'echo hi']],
 	[
 		'shell: bash',
 		{ run: 'echo hi', shell: 'bash' },
 		['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', 'echo hi'],
 	],
-])('аргументы bash, шаг %s', (_name, step, args) => {
+])('bash arguments, step %s', (_name, step, args) => {
 	const r = runStep(step, { env: fakeBin({ bash: String.raw`printf '%s\n' "$@"` }).env });
 	expect(r.stdout).toBe(args.map((a) => `${a}\n`).join(''));
 });
 
 test.each<[string, WorkflowStep, number]>([
-	['без shell: ошибка в середине конвейера не видна', { run: 'false | true' }, 0],
-	['с shell: bash конвейер падает', { run: 'false | true', shell: 'bash' }, 1],
-])('настоящий bash: %s', (_name, step, status) => {
+	['without shell: an error in the middle of a pipeline is not seen', { run: 'false | true' }, 0],
+	['with shell: bash the pipeline fails', { run: 'false | true', shell: 'bash' }, 1],
+])('real bash: %s', (_name, step, status) => {
 	expect(runStep(step, { env: { PATH: process.env.PATH ?? '' } }).status).toBe(status);
 });
 
 test.each<[string, WorkflowStep | undefined]>([
-	['шага нет', undefined],
-	['у шага нет run', {}],
-])('%s — ошибка «нет run»', (_name, step) => {
+	['there is no step', undefined],
+	['the step has no run', {}],
+])('%s is a "no run" error', (_name, step) => {
 	expect(() => runStep(step, { env: {} })).toThrow('it has no run');
 });
 
-test.each(['sh', 'python'])('shell: %s — ошибка называет значение shell', (shell) => {
+test.each(['sh', 'python'])('shell: %s is an error that names the shell value', (shell) => {
 	expect(() => runStep({ run: 'true', shell }, { env: {} })).toThrow(`shell: ${shell}`);
 });
 
-test('окружение шага — ровно переданное, каталог — переданный cwd', () => {
+test('the step environment is exactly the passed one, the directory is the passed cwd', () => {
 	const cwd = repoDir({});
-	process.env.STEP_PROBE_OWN = 'из процесса теста';
+	process.env.STEP_PROBE_OWN = 'from the test process';
 	try {
 		const r = runStep(
-			{ run: 'echo "${STEP_PROBE_OWN-нет} ${STEP_PROBE_GIVEN-нет}"; pwd -P' },
-			{ env: { PATH: process.env.PATH ?? '', STEP_PROBE_GIVEN: 'передана' }, cwd },
+			{ run: 'echo "${STEP_PROBE_OWN-none} ${STEP_PROBE_GIVEN-none}"; pwd -P' },
+			{ env: { PATH: process.env.PATH ?? '', STEP_PROBE_GIVEN: 'given' }, cwd },
 		);
-		expect(r.stdout).toBe(`нет передана\n${realpathSync(cwd)}\n`);
+		expect(r.stdout).toBe(`none given\n${realpathSync(cwd)}\n`);
 	} finally {
 		delete process.env.STEP_PROBE_OWN;
 	}
@@ -53,7 +53,7 @@ test('окружение шага — ровно переданное, ката�
 
 type Defaults = { defaults?: { run?: { shell?: string } } };
 
-test('workflow не задают defaults.run.shell: runStep смотрит только на shell: шага', () => {
+test('workflows set no defaults.run.shell: runStep looks only at the shell: of a step', () => {
 	const dir = join(ROOT, '.github', 'workflows');
 	const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
 	expect(files.length).toBeGreaterThan(0);
@@ -68,7 +68,7 @@ test('workflow не задают defaults.run.shell: runStep смотрит то
 	}
 });
 
-test('шаг run: в composite action всегда называет shell', () => {
+test('a run: step in a composite action always names shell', () => {
 	const files = [
 		...new Bun.Glob('.github/actions/*/action.{yml,yaml}').scanSync({ cwd: ROOT }),
 	].sort();

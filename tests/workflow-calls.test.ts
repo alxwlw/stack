@@ -26,14 +26,14 @@ import {
 	WORKFLOWS,
 } from './testkit-calls.ts';
 
-// Свой вызов reusable workflow и своего action должен укладываться в контракт цели: иначе workflow падает при запуске.
-// Таблицу вызовов строит обход файлов, а не список в тесте: новый `uses:` попадает под проверку сам. Вызовы
-// канон-файлов проверяет репозиторий канона.
+// An own call of a reusable workflow or an own action must fit the contract of the target: otherwise the workflow fails at start.
+// The call table is built by walking files, not by a list in the test: a new `uses:` is checked automatically. Calls
+// of canon files are checked by the canon repository.
 const rootFiles = [...ownWorkflows().keys()];
 const rootCalls = ownCalls();
 const calls = rootCalls;
 
-test('обход находит свои вызовы', () => {
+test('the walk finds the own calls', () => {
 	const pairs = new Set(rootCalls.map((c) => `${c.from} → ${c.target}`));
 	const W = WORKFLOWS;
 	const action = (name: string) => `.github/actions/${name}/action.yml`;
@@ -53,12 +53,12 @@ test('обход находит свои вызовы', () => {
 		`${W}renovate-self.yml → ${W}renovate.yml`,
 		`${W}sync.yml → ${action('setup')}`,
 	]);
-	// Пол: вызовы своих action из шагов, что уже стоят, — ci.yml 14, canon-publish.yml и canon-publish-registry.yml по
-	// два, canon-rollout, check, gates, publish, renovate-post-sync и sync по одному. Новые его только поднимают.
+	// A floor: the calls of own actions from steps that exist: ci.yml 14, canon-publish.yml and canon-publish-registry.yml
+	// two each, canon-rollout, check, gates, publish, renovate-post-sync and sync one each. New ones only raise it.
 	expect(rootCalls.filter((c) => c.step !== null).length).toBeGreaterThanOrEqual(24);
 });
 
-describe('вызовы в рамках контракта цели', () => {
+describe('calls within the contract of the target', () => {
 	test.each(
 		calls.map(
 			(c) =>
@@ -69,13 +69,13 @@ describe('вызовы в рамках контракта цели', () => {
 	});
 });
 
-test('reusable workflow стека зовёт свой action по alxwlw/stack/…@v1: ./ у потребителя — его репозиторий', () => {
+test('a stack reusable workflow calls its own action by alxwlw/stack/…@v1: ./ in a consumer is its repository', () => {
 	const reusable = rootFiles.filter((f) =>
 		declaresWorkflowCall((parseYaml(readFileSync(join(ROOT, f), 'utf8')) as Workflow).on),
 	);
 	expect(reusable.length).toBeGreaterThan(0);
-	// Эти три берут action из чекаута своего же коммита, а не с v1; их шаги держит tests/canon-workflows.test.ts. По
-	// именам, а не по приставке canon-: новый файл с `./.github/actions/…` исключением не становится.
+	// These three take the action from a checkout of their own commit, not from v1; tests/canon-workflows.test.ts keeps their steps. By
+	// name, not by the canon- prefix: a new file with `./.github/actions/…` does not become an exception.
 	const ownCheckout = ['canon-publish.yml', 'canon-publish-registry.yml', 'canon-rollout.yml'].map(
 		(f) => `${WORKFLOWS}${f}`,
 	);
@@ -87,11 +87,11 @@ test('reusable workflow стека зовёт свой action по alxwlw/stack/
 		expect({ from: c.from, ref: c.ref }).toEqual({ from: c.from, ref: 'v1' });
 });
 
-test('свой setup с registry без registry-token-var: job несёт переменную умолчания action', () => {
+test('an own setup with registry without registry-token-var: the job carries the default variable of the action', () => {
 	expectRegistryTokenEnv(calls);
 });
 
-test('проводка registry: свой setup в check.yml, sync.yml, gates.yml и renovate-post-sync.yml получает input registry самого workflow', () => {
+test('registry wiring: the own setup in check.yml, sync.yml, gates.yml and renovate-post-sync.yml gets the registry input of the workflow itself', () => {
 	for (const f of ['check.yml', 'sync.yml', 'gates.yml', 'renovate-post-sync.yml']) {
 		const wf = parseYaml(readFileSync(join(ROOT, WORKFLOWS, f), 'utf8')) as Workflow;
 		const withs = Object.values(wf.jobs ?? {}).flatMap((j) =>
@@ -103,15 +103,15 @@ test('проводка registry: свой setup в check.yml, sync.yml, gates.ym
 	}
 });
 
-// Renovate этого репозитория идёт только под GitHub App: PAT владельца в вызов не передаётся.
-test('renovate-self.yml: в renovate.yml уходят ровно app-id и app-private-key из секретов App', () => {
+// Renovate of this repository runs only under the GitHub App: no owner PAT is passed into the call.
+test('renovate-self.yml: exactly app-id and app-private-key from the App secrets go into renovate.yml', () => {
 	expect(ownWorkflow('renovate-self.yml').jobs?.renovate?.secrets).toStrictEqual({
 		'app-id': '${{ secrets.RENOVATE_APP_ID }}',
 		'app-private-key': '${{ secrets.RENOVATE_APP_PRIVATE_KEY }}',
 	});
 });
 
-test('рассылка: параметры волн идут из входов canon-rollout.yml в окружение шага', () => {
+test('rollout: the wave parameters go from the canon-rollout.yml inputs into the step environment', () => {
 	const called = parseYaml(
 		readFileSync(join(ROOT, '.github/workflows/canon-rollout.yml'), 'utf8'),
 	) as { jobs?: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }> };
@@ -125,23 +125,23 @@ test('рассылка: параметры волн идут из входов c
 		'STACK_BOT_PRIVATE_KEY',
 		'VERSION',
 	]);
-	// Параметры волн — переменные репозитория, не секреты: их значение видно в логе и в настройках.
+	// The wave parameters are repository variables, not secrets: their value is visible in the log and in the settings.
 	expect(step?.env?.ROLLOUT_WAVE_SIZE).toBe('${{ inputs.wave-size }}');
 	expect(step?.env?.ROLLOUT_WAVE_PAUSE_MINUTES).toBe('${{ inputs.wave-pause-minutes }}');
 });
 
-test('sync.yml: вход install объявлен — его передают копии канон-файла до 1.12.0', () => {
+test('sync.yml: the install input is declared, canon file copies before 1.12.0 pass it', () => {
 	const wf = parseYaml(readFileSync(join(ROOT, WORKFLOWS, 'sync.yml'), 'utf8')) as Workflow;
 	expect(workflowCallOf(wf.on)?.inputs?.install).toMatchObject({ type: 'boolean', default: true });
 });
 
-// Согласованность вызывающего и вызываемого не видят ни правило гигиены (оно видит один файл), ни actionlint: право,
-// которого вызывающий не даёт, делает workflow недействительным целиком («Error calling workflow … is requesting …»), а
-// равные группы concurrency — тупик или отмену вызывающего.
+// Neither the hygiene rule (it sees one file) nor actionlint sees that caller and callee agree: a permission
+// the caller does not give makes the whole workflow invalid ("Error calling workflow … is requesting …"), and
+// equal concurrency groups mean a deadlock or a cancelled caller.
 const ceilingCalls = [...ownWorkflows()].flatMap(([p, t]) => ceilingCallsOf(p, t));
 const ceilingRows = ceilingCalls.map((c) => [`${c.from}#${c.job} → ${c.callee}`, c] as const);
 
-test('потолок и группы собраны у каждого своего джоба с uses:', () => {
+test('the ceiling and groups are collected for every own job with uses:', () => {
 	expect(ceilingCalls.length).toBeGreaterThan(0);
 	expect(ceilingCalls.map((c) => `${c.from}#${c.job}`)).toStrictEqual(
 		rootCalls.filter((c) => c.step === null).map((c) => `${c.from}#${c.job}`),
@@ -149,9 +149,9 @@ test('потолок и группы собраны у каждого своег
 });
 
 test.each(ceilingRows)(
-	'права вызываемого не шире прав вызывающего: %s',
+	'the callee permissions are not wider than the caller permissions: %s',
 	(_name, { ceiling, callee }) => {
-		// Пустой список с любой стороны — тест не проверил бы ничего.
+		// An empty list on either side would mean the test checks nothing.
 		expect(ceiling).not.toBeUndefined();
 		const requests = permissionRequests(callee);
 		expect(requests.length).toBeGreaterThan(0);
@@ -160,7 +160,7 @@ test.each(ceilingRows)(
 );
 
 test.each(ceilingRows)(
-	'группа concurrency вызывающего не совпадает с группами вызываемого: %s',
+	'the caller concurrency group does not coincide with the callee groups: %s',
 	(_name, { callee, callerGroups }) => {
 		const wf = ownWorkflow(callee);
 		const taken = [
@@ -172,11 +172,11 @@ test.each(ceilingRows)(
 	},
 );
 
-describe('у джоба с uses: нет timeout-minutes', () => {
+describe('a job with uses: has no timeout-minutes', () => {
 	const usesJobs = (text: string) =>
 		Object.values((parseYaml(text) as Workflow).jobs ?? {}).filter((j) => j.uses !== undefined);
 
-	test('есть что проверять', () => {
+	test('there is something to check', () => {
 		expect([...ownWorkflows().values()].flatMap(usesJobs).length).toBeGreaterThan(0);
 	});
 
@@ -186,7 +186,7 @@ describe('у джоба с uses: нет timeout-minutes', () => {
 });
 
 describe('ceilingCallsOf', () => {
-	test('права джоба важнее верхних, группы — workflow и джоба, чужой uses: пропущен', () => {
+	test('job permissions outweigh the top-level ones, groups come from workflow and job, a foreign uses: is skipped', () => {
 		const text = [
 			'permissions: { contents: read }',
 			'concurrency: top',
@@ -222,12 +222,12 @@ describe('ceilingCallsOf', () => {
 	});
 
 	test.each([
-		['нет', undefined, []],
-		['пустая', null, []],
-		['строка', 'g', ['g']],
-		['поле group', { group: 'g' }, ['g']],
-		['без group', { 'cancel-in-progress': true }, []],
-		['group не строка', { group: 7 }, []],
+		['absent', undefined, []],
+		['null', null, []],
+		['a string', 'g', ['g']],
+		['the group field', { group: 'g' }, ['g']],
+		['without group', { 'cancel-in-progress': true }, []],
+		['group is not a string', { group: 7 }, []],
 	])('groupOf: concurrency %s', (_name, concurrency, expected) => {
 		expect(groupOf(concurrency)).toStrictEqual(expected);
 	});
@@ -235,10 +235,10 @@ describe('ceilingCallsOf', () => {
 
 describe('declaresWorkflowCall', () => {
 	test.each([
-		['нет on', undefined, false],
-		['пустой on:', null, false],
-		['on без workflow_call', { push: null }, false],
-		['пустой workflow_call:', { workflow_call: null }, true],
+		['no on', undefined, false],
+		['empty on:', null, false],
+		['on without workflow_call', { push: null }, false],
+		['empty workflow_call:', { workflow_call: null }, true],
 		['workflow_call: {}', { workflow_call: {} }, true],
 		['on: workflow_call', 'workflow_call', true],
 		['on: push', 'push', false],
@@ -248,7 +248,7 @@ describe('declaresWorkflowCall', () => {
 		expect(declaresWorkflowCall(on as Workflow['on'])).toBe(expected);
 	});
 
-	test('ключ из прототипа не считается', () => {
+	test('a key from the prototype does not count', () => {
 		expect(declaresWorkflowCall({} as Workflow['on'])).toBe(false);
 	});
 });
@@ -270,43 +270,43 @@ describe('callProblems', () => {
 	};
 	const ok: Call = { ...call, with: ['a'], secrets: ['s'] };
 
-	test('вызов в рамках контракта — без проблем', () => {
+	test('a call within the contract has no problems', () => {
 		expect(callProblems(ok, contract)).toEqual([]);
 	});
 
-	test('лишний ключ with — проблема с именем ключа', () => {
+	test('an extra with key is a problem that names the key', () => {
 		const p = callProblems({ ...ok, with: ['a', 'zzz'] }, contract);
 		expect(p).toHaveLength(1);
 		expect(p[0]).toContain('with.zzz');
 	});
 
-	test('обязательный input без default не передан — проблема', () => {
+	test('a required input without a default not passed is a problem', () => {
 		const p = callProblems({ ...ok, with: [] }, contract);
 		expect(p).toHaveLength(1);
 		expect(p[0]).toContain('with.a');
 	});
 
-	test('обязательный input с default можно не передавать', () => {
+	test('a required input with a default may be omitted', () => {
 		expect(callProblems({ ...ok, with: ['a'] }, contract)).toEqual([]);
 	});
 
-	test('лишний секрет — проблема с именем секрета', () => {
+	test('an extra secret is a problem that names the secret', () => {
 		const p = callProblems({ ...ok, secrets: ['s', 'zzz'] }, contract);
 		expect(p).toHaveLength(1);
 		expect(p[0]).toContain('secrets.zzz');
 	});
 
-	test('обязательный секрет не передан — проблема', () => {
+	test('a required secret not passed is a problem', () => {
 		const p = callProblems({ ...ok, secrets: [] }, contract);
 		expect(p).toHaveLength(1);
 		expect(p[0]).toContain('secrets.s');
 	});
 
-	test('secrets: inherit — секреты не сверяются', () => {
+	test('secrets: inherit means secrets are not checked', () => {
 		expect(callProblems({ ...ok, secrets: 'inherit' }, contract)).toEqual([]);
 	});
 
-	test('inherit не отменяет сверку with', () => {
+	test('inherit does not cancel the check of with', () => {
 		expect(callProblems({ ...ok, secrets: 'inherit', with: ['a', 'zzz'] }, contract)).toHaveLength(
 			1,
 		);
@@ -315,7 +315,7 @@ describe('callProblems', () => {
 
 describe('callsOf', () => {
 	test.each(['.canon-engine', '.product'])(
-		'action из чекаута в %s — тот же action репозитория',
+		'an action from a checkout in %s is the same action of the repository',
 		(dir) => {
 			const text = `jobs:\n  a:\n    steps:\n      - uses: ./${dir}/.github/actions/setup\n`;
 			expect(callsOf('f', text).map((c) => [c.target, c.ref])).toStrictEqual([
@@ -324,13 +324,13 @@ describe('callsOf', () => {
 		},
 	);
 
-	test('workflow без jobs — вызовов нет, джоб без env — пустое окружение', () => {
+	test('a workflow without jobs has no calls, a job without env has an empty environment', () => {
 		expect(callsOf('f', 'name: x\n')).toStrictEqual([]);
 		const text = 'jobs:\n  a:\n    steps:\n      - uses: ./.github/actions/setup\n';
 		expect(callsOf('f', text).map((c) => c.env)).toStrictEqual([{}]);
 	});
 
-	test('находит jobs.*.uses и steps.*.uses своего репо обоих видов, сторонние пропускает', () => {
+	test('finds jobs.*.uses and steps.*.uses of the own repo of both kinds, skips third-party ones', () => {
 		const text = [
 			'jobs:',
 			'  a:',
@@ -399,7 +399,7 @@ describe('callsOf', () => {
 });
 
 describe('contractOf', () => {
-	test('action: inputs из action.yml, секретов нет', () => {
+	test('action: inputs from action.yml, no secrets', () => {
 		const c = contractOf('.github/actions/setup/action.yml');
 		expect(Object.keys(c.inputs).toSorted()).toStrictEqual([
 			'git-identity',
@@ -412,21 +412,21 @@ describe('contractOf', () => {
 		expect(c.secrets).toStrictEqual({});
 	});
 
-	test('workflow без workflow_call — ошибка с путём, а не пустой контракт', () => {
+	test('a workflow without workflow_call is an error with the path, not an empty contract', () => {
 		expect(() => contractOf('.github/workflows/ci.yml')).toThrow(
-			'.github/workflows/ci.yml: нет on.workflow_call',
+			'.github/workflows/ci.yml: no on.workflow_call',
 		);
 	});
 
 	test.each<[string, Workflow['on']]>([
-		['пустой on:', null],
-		['on без workflow_call', {}],
-		['on строкой', 'workflow_call'],
+		['empty on:', null],
+		['on without workflow_call', {}],
+		['on as a string', 'workflow_call'],
 	])('workflowCallOf: %s — null', (_name, on) => {
 		expect(workflowCallOf(on)).toBeNull();
 	});
 
-	test('action, которого нет, — ошибка с путём, а не пустой контракт', () => {
+	test('an action that does not exist is an error with the path, not an empty contract', () => {
 		expect(() => contractOf('.github/actions/setpu/action.yml')).toThrow(
 			'.github/actions/setpu/action.yml',
 		);

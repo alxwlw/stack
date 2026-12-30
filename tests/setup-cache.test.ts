@@ -17,9 +17,9 @@ function toolchainStep(): Step {
 	return step;
 }
 
-describe('setup: кэш тулчейна', () => {
-	test('кэш Actions включён только на GitHub-hosted раннере', () => {
-		// На self-hosted ~/.proto живёт между джобами, а restore из Azure Blob шёл 10–18 мин (2026-11-30).
+describe('setup: toolchain cache', () => {
+	test('the Actions cache is on only on a GitHub-hosted runner', () => {
+		// On self-hosted ~/.proto lives between jobs, and a restore from Azure Blob took 10–18 min (2026-11-30).
 		expect(toolchainStep().with?.cache).toBe("${{ runner.environment == 'github-hosted' }}");
 	});
 });

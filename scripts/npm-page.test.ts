@@ -1,6 +1,6 @@
-// Страница пакета на npm собирается из самого пакета: README.md рядом с package.json, `description`, `keywords`
-// и `repository`. Корневой README туда не попадает — без этой проверки пакет канона и движок вышли с пустыми
-// страницами.
+// The npm page of a package is built from the package itself: README.md next to package.json, `description`, `keywords`
+// and `repository`. The root README does not get there: without this check the canon package and the engine shipped with empty
+// pages.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -17,7 +17,7 @@ interface Manifest {
 	repository?: { directory?: unknown };
 }
 
-test('есть что проверять', () => {
+test('there is something to check', () => {
 	expect(PUBLISHED.length).toBeGreaterThan(0);
 });
 
@@ -25,17 +25,17 @@ describe.each(PUBLISHED.map((p) => [p.name, p.dir] as const))('%s', (name, dir) 
 	const path = (file: string) => join(ROOT, 'packages', dir, file);
 	const manifest = JSON.parse(readFileSync(path('package.json'), 'utf8')) as Manifest;
 
-	test('README.md начинается с имени пакета', () => {
+	test('README.md starts with the package name', () => {
 		expect(existsSync(path('README.md'))).toBe(true);
 		expect(readFileSync(path('README.md'), 'utf8').split('\n')[0]).toBe(`# ${name}`);
 	});
 
-	test('description непустой', () => {
+	test('description is not empty', () => {
 		expect(manifest.description).toBeString();
 		expect(manifest.description).not.toBe('');
 	});
 
-	test('keywords — непустые строки без повторов', () => {
+	test('keywords are non-empty strings without repeats', () => {
 		const keywords = manifest.keywords as string[];
 		expect(keywords).toBeArray();
 		expect(keywords.length).toBeGreaterThan(0);
@@ -43,7 +43,7 @@ describe.each(PUBLISHED.map((p) => [p.name, p.dir] as const))('%s', (name, dir) 
 		expect(new Set(keywords).size).toBe(keywords.length);
 	});
 
-	test('repository.directory ведёт в каталог пакета', () => {
+	test('repository.directory points to the package directory', () => {
 		expect(manifest.repository?.directory).toBe(`packages/${dir}`);
 	});
 });

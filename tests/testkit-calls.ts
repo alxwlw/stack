@@ -1,6 +1,6 @@
-// Сверка вызова reusable workflow или action с договором цели: входы и секреты (callProblems) и права (excess). Одна на
-// свои workflow, канон владельца и репозиторий, который пишет `stack-engine create`. Здесь же — свои workflow репозитория
-// и вызовы в них.
+// Checks a call of a reusable workflow or action against the contract of the target: inputs and secrets (callProblems) and
+// permissions (excess). One for the own workflows, the owner canon and the repository that `stack-engine create` writes. The
+// own workflows of the repository and the calls in them are here too.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -9,8 +9,8 @@ import { parse as parseYaml } from 'yaml';
 
 import { ROOT } from '../packages/engine/src/testkit.ts';
 
-// Файл reusable, если ключ workflow_call есть в любой из форм `on`: пустой `workflow_call:` (null), `{}`,
-// строка `on: workflow_call`, список `on: [workflow_call]`. Проверка значения на null их теряет.
+// A file is reusable if the workflow_call key exists in any form of `on`: an empty `workflow_call:` (null), `{}`,
+// the string `on: workflow_call`, the list `on: [workflow_call]`. A null check on the value loses them.
 export function declaresWorkflowCall(on: unknown): boolean {
 	if (typeof on === 'string') return on === 'workflow_call';
 	if (Array.isArray(on)) return on.includes('workflow_call');
@@ -21,18 +21,18 @@ export const WORKFLOWS = '.github/workflows/';
 export const ACTIONS = '.github/actions/';
 
 export type Call = {
-	/** Корневой файл — путь от корня репо; канон-файл — `canon:<src из манифеста>` (dest у двух stack-check общий). */
+	/** A root file is a path from the repo root; a canon file is `canon:<src from the manifest>` (the two stack-check files share a dest). */
 	from: string;
 	job: string;
-	/** Индекс шага в `jobs.<job>.steps`; `null` у вызова reusable workflow. */
+	/** Index of the step in `jobs.<job>.steps`; `null` for a reusable workflow call. */
 	step: number | null;
-	/** Путь от корня репо к файлу контракта: `.github/workflows/<файл>.yml` или `.github/actions/<имя>/action.yml`. */
+	/** Path from the repo root to the contract file: `.github/workflows/<file>.yml` or `.github/actions/<name>/action.yml`. */
 	target: string;
-	/** `v1` у вызова по имени репо стека; `null` у локального `./`. */
+	/** `v1` for a call by the stack repo name; `null` for a local `./`. */
 	ref: string | null;
 	with: string[];
 	secrets: string[] | 'inherit';
-	/** `jobs.<job>.env` job, в котором стоит вызов, или `{}`. */
+	/** The `jobs.<job>.env` of the job holding the call, or `{}`. */
 	env: Record<string, unknown>;
 };
 
@@ -63,8 +63,8 @@ export type Workflow = {
 };
 
 const USES = /^(?:alxwlw\/stack\/|\.\/)\.github\/workflows\/([\w.-]+\.yml)(?:@(.+))?$/;
-// `.canon-engine/` — чекаут движка в общих workflow канона (canon-workflows.test.ts держит их шаги), `.product/` —
-// чекаут этого репозитория в джобе canon-contract (ci-contract.test.ts).
+// `.canon-engine/` is the engine checkout in the shared canon workflows (canon-workflows.test.ts keeps their steps), `.product/`
+// is the checkout of this repository in the canon-contract job (ci-contract.test.ts).
 export const ACTION_USES =
 	/^(?:alxwlw\/stack\/|\.\/(?:\.(?:canon-engine|product)\/)?)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
 
@@ -103,7 +103,7 @@ export function callsOf(from: string, text: string): Call[] {
 	});
 }
 
-// Свои workflow репозитория: путь от корня → текст, по алфавиту.
+// Own workflows of the repository: path from the root → text, alphabetically.
 export function ownWorkflows(): Map<string, string> {
 	const paths = [...new Bun.Glob(`${WORKFLOWS}*.{yml,yaml}`).scanSync({ cwd: ROOT })].toSorted();
 	return new Map(paths.map((p) => [p, readFileSync(join(ROOT, p), 'utf8')]));
@@ -111,7 +111,7 @@ export function ownWorkflows(): Map<string, string> {
 
 export const ownCalls = (): Call[] => [...ownWorkflows()].flatMap(([p, text]) => callsOf(p, text));
 
-// Разобранный свой workflow по имени файла; нет такого — пустой документ.
+// A parsed own workflow by file name; if there is none, an empty document.
 export const ownWorkflow = (name: string): Workflow =>
 	parseYaml(ownWorkflows().get(`${WORKFLOWS}${name}`) ?? '') as Workflow;
 
@@ -127,8 +127,8 @@ export function contractOf(target: string): Contract {
 		return { inputs: (parseYaml(text) as ActionManifest).inputs ?? {}, secrets: {} };
 	}
 	const on = (parseYaml(text) as Workflow).on;
-	// Цель без workflow_call нельзя звать вовсе: падаем, а не считаем контракт пустым.
-	if (!declaresWorkflowCall(on)) throw new Error(`${target}: нет on.workflow_call`);
+	// A target without workflow_call cannot be called at all: fail instead of treating the contract as empty.
+	if (!declaresWorkflowCall(on)) throw new Error(`${target}: no on.workflow_call`);
 	const wc = workflowCallOf(on);
 	return { inputs: wc?.inputs ?? {}, secrets: wc?.secrets ?? {} };
 }
@@ -136,23 +136,23 @@ export function contractOf(target: string): Contract {
 export function callProblems(call: Call, contract: Contract): string[] {
 	const problems: string[] = [];
 	for (const k of call.with) {
-		if (!(k in contract.inputs)) problems.push(`with.${k}: у ${call.target} нет такого input`);
+		if (!(k in contract.inputs)) problems.push(`with.${k}: ${call.target} has no such input`);
 	}
 	for (const [k, spec] of Object.entries(contract.inputs)) {
-		// Обязательный input с default GitHub подставит сам.
+		// GitHub fills in a required input that has a default.
 		if (spec.required === true && spec.default === undefined && !call.with.includes(k)) {
-			problems.push(`with.${k}: обязательный input не передан`);
+			problems.push(`with.${k}: a required input is not passed`);
 		}
 	}
-	// `secrets: inherit` отдаёт все секреты вызывающего — сверять нечего.
+	// `secrets: inherit` hands over all secrets of the caller: there is nothing to check.
 	if (call.secrets !== 'inherit') {
 		for (const k of call.secrets) {
 			if (!(k in contract.secrets))
-				problems.push(`secrets.${k}: у ${call.target} нет такого секрета`);
+				problems.push(`secrets.${k}: ${call.target} has no such secret`);
 		}
 		for (const [k, spec] of Object.entries(contract.secrets)) {
 			if (spec.required === true && !call.secrets.includes(k)) {
-				problems.push(`secrets.${k}: обязательный секрет не передан`);
+				problems.push(`secrets.${k}: a required secret is not passed`);
 			}
 		}
 	}
@@ -161,7 +161,7 @@ export function callProblems(call: Call, contract: Contract): string[] {
 
 export type Perms = string | Record<string, string> | null | undefined;
 
-// Уровни права: none < read < write; read-all и write-all раскрываются по списку прав GITHUB_TOKEN.
+// Permission levels: none < read < write; read-all and write-all expand by the list of GITHUB_TOKEN permissions.
 const LEVEL = { none: 0, read: 1, write: 2 } as const;
 const SCOPES = [
 	'actions',
@@ -192,7 +192,7 @@ function levels(p: Perms): Record<string, number> {
 	);
 }
 
-// Что вызываемый просит сверх потолка: по каждому праву запроса, у которого уровень выше.
+// What the callee asks beyond the ceiling: every requested permission whose level is higher.
 export function excess(ceiling: Perms, request: Perms): string[] {
 	const have = levels(ceiling);
 	return Object.entries(levels(request))
@@ -200,7 +200,7 @@ export function excess(ceiling: Perms, request: Perms): string[] {
 		.map(([scope]) => scope);
 }
 
-// Запросы вызываемого: верхние permissions и permissions каждого джоба.
+// Requests of the callee: the top-level permissions and the permissions of every job.
 export function permissionRequests(callee: string): Perms[] {
 	const wf = parseYaml(readFileSync(join(ROOT, WORKFLOWS, callee), 'utf8')) as {
 		permissions?: Perms;
@@ -219,7 +219,7 @@ export type CeilingCall = {
 	callerGroups: string[];
 };
 
-// Имя группы concurrency: строка или поле group.
+// The concurrency group name: a string or the group field.
 export function groupOf(concurrency: unknown): string[] {
 	if (typeof concurrency === 'string') return [concurrency];
 	if (
@@ -232,7 +232,7 @@ export function groupOf(concurrency: unknown): string[] {
 	return [];
 }
 
-// Джобы с `uses:` своего reusable workflow: потолок прав и группы concurrency вызывающего.
+// Jobs with `uses:` of an own reusable workflow: the permission ceiling and the concurrency groups of the caller.
 export function ceilingCallsOf(from: string, text: string): CeilingCall[] {
 	const wf = parseYaml(text) as Workflow;
 	return Object.entries(wf.jobs ?? {}).flatMap(([job, j]) => {
@@ -243,7 +243,7 @@ export function ceilingCallsOf(from: string, text: string): CeilingCall[] {
 				from,
 				job,
 				callee: m[1],
-				// Потолок вызываемого — permissions джоба с `uses:`, иначе верхние вызывающего.
+				// The ceiling of the callee is the permissions of the job with `uses:`, else the top-level ones of the caller.
 				ceiling: j.permissions ?? wf.permissions,
 				callerGroups: [...groupOf(wf.concurrency), ...groupOf(j.concurrency)],
 			},
@@ -251,8 +251,8 @@ export function ceilingCallsOf(from: string, text: string): CeilingCall[] {
 	});
 }
 
-// Вызов своего setup с registry без registry-token-var читает токен из переменной умолчания action: job обязан её
-// нести. Вызовы передаёт тест workflow-calls; канон-файлы проверяет репозиторий канона.
+// A call of the own setup with registry but no registry-token-var reads the token from the default variable of the action: the job
+// must carry it. The calls are passed by the workflow-calls test; canon files are checked by the canon repository.
 export function expectRegistryTokenEnv(calls: readonly Call[]): void {
 	const action = parseYaml(readFileSync(join(ROOT, `${ACTIONS}setup/action.yml`), 'utf8')) as {
 		runs?: { steps?: { env?: Record<string, unknown> }[] };
@@ -260,7 +260,7 @@ export function expectRegistryTokenEnv(calls: readonly Call[]): void {
 	const defaults = (action.runs?.steps ?? []).flatMap((s) =>
 		s.env?.DEFAULT_TOKEN_VAR === undefined ? [] : [s.env.DEFAULT_TOKEN_VAR],
 	);
-	// Умолчание задано в action.yml ровно одним шагом; тест не держит свою копию имени.
+	// The default is set in action.yml by exactly one step; the test keeps no copy of the name.
 	expect(defaults).toHaveLength(1);
 	const DEFAULT = defaults[0] as string;
 	const rows = calls.filter(
@@ -280,7 +280,7 @@ export function expectRegistryTokenEnv(calls: readonly Call[]): void {
 			has: true,
 		});
 	}
-	// Умолчание получает секрет, который объявляет сам workflow.
+	// The default gets the secret that the workflow itself declares.
 	for (const c of rows.filter((r) =>
 		['check.yml', 'sync.yml', 'gates.yml', 'renovate-post-sync.yml'].some(
 			(f) => r.from === `${WORKFLOWS}${f}`,

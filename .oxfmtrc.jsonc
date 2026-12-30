@@ -1,5 +1,5 @@
 {
-	// Стиль репозитория.
+	// The style of the repository.
 	"useTabs": true,
 	"tabWidth": 2,
 	"singleQuote": true,
@@ -9,6 +9,6 @@
 	"arrowParens": "always",
 	"endOfLine": "lf",
 
-	// По умолчанию true: переупорядочил бы ключи каждого package.json.
+	// Default is true: it would reorder the keys of every package.json.
 	"sortPackageJson": false,
 }

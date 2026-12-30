@@ -16,7 +16,7 @@ function call(argv: string[], out?: (s: string) => void) {
 
 afterAll(cleanup);
 
-test('main: удалённая проверка — красный diff называет выход строкой hint', () => {
+test('main: for a removed assertion the red diff names the way out in a hint line', () => {
 	const r = repo({ 'a.test.ts': 'expect(1);\nexpect(2);\n' });
 	r.git('checkout', '-q', '-b', 'feat');
 	r.write({ 'a.test.ts': 'expect(1);\n' });
@@ -28,7 +28,7 @@ test('main: удалённая проверка — красный diff назы
 	);
 });
 
-test('main: каталог вне git — код 2 и одна строка «repo-rules: …», без исключения', () => {
+test('main: a directory outside git gives code 2 and one "repo-rules: …" line, without an exception', () => {
 	const r = call(['-C', mkdtempSync(join(tmpdir(), 'rr-main-')), 'check']);
 	expect(r.code).toBe(2);
 	expect(r.out).toStrictEqual([]);
@@ -36,7 +36,7 @@ test('main: каталог вне git — код 2 и одна строка «re
 	expect(r.err[0]).toStartWith('repo-rules: git rev-parse failed');
 });
 
-test('main: неизвестный флаг — код 2, строка начинается с «repo-rules: » и несёт usage', () => {
+test('main: an unknown flag gives code 2, the line starts with "repo-rules: " and carries the usage', () => {
 	const r = call(['check', '--nope']);
 	expect(r.code).toBe(2);
 	expect(r.err).toHaveLength(1);
@@ -44,14 +44,14 @@ test('main: неизвестный флаг — код 2, строка начи�
 	expect(r.err[0]).toContain('repo-rules [-C <dir>] check [--json]');
 });
 
-test('main: --version — код 0 и версия из package.json пакета', () => {
+test('main: --version gives code 0 and the version from the package.json of the package', () => {
 	const pkg = JSON.parse(readFileSync(join(import.meta.dir, '..', 'package.json'), 'utf8')) as {
 		version: string;
 	};
 	expect(call(['--version'])).toStrictEqual({ code: 0, out: [pkg.version], err: [] });
 });
 
-test('main: ошибка не RepoRulesError — «internal error» и код 2', () => {
+test('main: an error that is not RepoRulesError gives "internal error" and code 2', () => {
 	const r = call(['--version'], () => {
 		throw new Error('boom');
 	});

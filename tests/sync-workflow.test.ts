@@ -27,7 +27,7 @@ const syncSteps = syncJob?.steps;
 const callIdx = syncSteps?.findIndex((s) => s.name === 'open the sync-PR') ?? -1;
 const callStep = syncSteps?.[callIdx];
 
-/** Шаг вызова с заглушкой bunx: аргументы пишутся в файл по строке, код выхода — `exit`. */
+/** The call step with a bunx stub: arguments are written to a file line by line, the exit code is `exit`. */
 function runCall(
 	env: { INSTALL: string; BASE: string; PACKAGE?: string },
 	exit = 0,
@@ -55,7 +55,7 @@ function runCall(
 	return { status: res.status, args };
 }
 
-test('sync.yml: токен приложения, checkout, setup, вызов sync-pr — и ничего больше', () => {
+test('sync.yml: the app token, checkout, setup, the sync-pr call and nothing else', () => {
 	expect(syncSteps).toHaveLength(4);
 	expect(syncSteps?.map((s) => s.uses?.replace(/@.*$/, '') ?? s.name)).toStrictEqual([
 		'actions/create-github-app-token',
@@ -65,20 +65,20 @@ test('sync.yml: токен приложения, checkout, setup, вызов syn
 	]);
 });
 
-test('sync.yml: в run нет git, gh, чтения package.json и своего ожидания реестра', () => {
+test('sync.yml: run holds no git, no gh, no reading of package.json and no registry wait of its own', () => {
 	for (const s of (syncSteps ?? []).filter((x) => x.run !== undefined)) {
 		expect(s.run).not.toMatch(/\b(git|gh|curl|node|sleep)\b/);
 		expect(s.run).not.toContain('package.json');
 	}
 });
 
-test('sync.yml: ни джоб, ни шаги не гасят ошибку — без continue-on-error', () => {
+test('sync.yml: neither the job nor the steps swallow an error, there is no continue-on-error', () => {
 	expect(syncJob).toBeDefined();
 	expect(syncJob).not.toHaveProperty('continue-on-error');
 	for (const s of syncSteps ?? []) expect(s).not.toHaveProperty('continue-on-error');
 });
 
-test('шаг вызова: окружение — пакет, версия, base, install, токен и slug приложения', () => {
+test('the call step: the environment holds package, version, base, install, the app token and slug', () => {
 	expect(callStep?.env).toEqual({
 		PACKAGE: '${{ inputs.package }}',
 		VERSION: '${{ inputs.version }}',
@@ -90,19 +90,19 @@ test('шаг вызова: окружение — пакет, версия, base
 	expect(callStep?.if).toBeUndefined();
 });
 
-test('шаг вызова: base пустой, install true — bunx @alxwlw/canon@1.2.3 sync-pr --base=', () => {
+test('the call step: empty base and install true give bunx @alxwlw/canon@1.2.3 sync-pr --base=', () => {
 	const r = runCall({ INSTALL: 'true', BASE: '' });
 	expect(r.status).toBe(0);
 	expect(r.args).toEqual(['@alxwlw/canon@1.2.3', 'sync-pr', '--base=']);
 });
 
-test('шаг вызова: install false от старой копии канон-файла — --no-install', () => {
+test('the call step: install false from an old canon file copy gives --no-install', () => {
 	const r = runCall({ INSTALL: 'false', BASE: 'staging' });
 	expect(r.args).toEqual(['@alxwlw/canon@1.2.3', 'sync-pr', '--base=staging', '--no-install']);
 });
 
 test.each(['@acme/canon', '@a/b; touch x'])(
-	'шаг вызова: пакет %s — bunx зовёт его одним аргументом',
+	'the call step: package %s is passed to bunx as one argument',
 	(pkg) => {
 		const r = runCall({ INSTALL: 'true', BASE: 'main', PACKAGE: pkg });
 		expect(r.status).toBe(0);
@@ -110,6 +110,9 @@ test.each(['@acme/canon', '@a/b; touch x'])(
 	},
 );
 
-test.each([1, 2])('шаг вызова: bunx вышел с %i — шаг вышел с тем же кодом', (code) => {
-	expect(runCall({ INSTALL: 'true', BASE: '' }, code).status).toBe(code);
-});
+test.each([1, 2])(
+	'the call step: bunx exited with %i and the step exits with the same code',
+	(code) => {
+		expect(runCall({ INSTALL: 'true', BASE: '' }, code).status).toBe(code);
+	},
+);

@@ -4,17 +4,17 @@ import { PR_CANCEL_CONCURRENCY as EXPECTED } from '../packages/engine/src/testki
 import { checkWorkflowHygiene } from '../packages/engine/src/workflow-hygiene.ts';
 import { excess, ownWorkflow as ownWf, ownWorkflows, permissionRequests } from './testkit-calls.ts';
 
-// Гигиена своих workflow (permissions, concurrency, timeout-minutes) и права reusable workflow. Права вызываемого
-// против прав вызывающего — в workflow-calls.test.ts.
+// Hygiene of the own workflows (permissions, concurrency, timeout-minutes) and permissions of reusable workflows. Callee
+// permissions against caller permissions are in workflow-calls.test.ts.
 
 const own = ownWorkflows();
 
-test('workflow самого stack проходят гигиену', () => {
+test('the workflows of stack itself pass hygiene', () => {
 	expect(own.size).toBeGreaterThanOrEqual(7);
 	expect(checkWorkflowHygiene(own)).toEqual([]);
 });
 
-describe('excess: уровни прав', () => {
+describe('excess: permission levels', () => {
 	test('{} — none, read-all — read, write-all — write', () => {
 		expect(excess({}, { contents: 'read' })).toEqual(['contents']);
 		expect(excess('read-all', { contents: 'read' })).toEqual([]);
@@ -26,19 +26,19 @@ describe('excess: уровни прав', () => {
 		expect(excess({ contents: 'read' }, { contents: 'none' })).toEqual([]);
 	});
 
-	test('пустые permissions: у вызывающего нет ничего, в read-all — все четырнадцать прав', () => {
+	test('empty permissions: the caller has nothing, read-all holds all fourteen permissions', () => {
 		expect(excess(null, { contents: 'read' })).toStrictEqual(['contents']);
 		expect(excess({}, 'read-all')).toHaveLength(14);
-		// none не просит ничего.
+		// none asks for nothing.
 		expect(excess({}, { packages: 'none' })).toStrictEqual([]);
 	});
 });
 
-test('permissionRequests: верхние permissions workflow; джобы без своих прав в список не входят', () => {
+test('permissionRequests: the top-level permissions of the workflow; jobs without their own are not listed', () => {
 	expect(permissionRequests('canon-publish.yml')).toStrictEqual([
 		{ contents: 'read', 'id-token': 'write' },
 	]);
-	// Права джоба идут за верхними.
+	// The job permissions follow the top-level ones.
 	expect(permissionRequests('publish.yml')).toStrictEqual([
 		{ contents: 'read' },
 		{ contents: 'read', 'id-token': 'write' },
@@ -46,10 +46,10 @@ test('permissionRequests: верхние permissions workflow; джобы без
 });
 
 test.each(['check.yml', 'sync.yml', 'renovate.yml', 'gates.yml', 'renovate-post-sync.yml'])(
-	'права %s — в пределах ограниченной политики по умолчанию',
+	'permissions of %s fit within the restricted default policy',
 	(callee) => {
-		// Копия канона без `permissions` у потребителя, пока sync-PR не смержен, а `v1` уже перенесён,
-		// получает политику по умолчанию: contents: read и packages: read.
+		// A canon copy without `permissions` in a consumer, while the sync-PR is not merged and `v1` is already moved,
+		// gets the default policy: contents: read and packages: read.
 		const policy = { contents: 'read', packages: 'read' };
 		const reqs = permissionRequests(callee);
 		expect(reqs.length).toBeGreaterThan(0);
@@ -57,7 +57,7 @@ test.each(['check.yml', 'sync.yml', 'renovate.yml', 'gates.yml', 'renovate-post-
 	},
 );
 
-describe('stack-check и ci.yml: PR отменяет, push — нет', () => {
+describe('stack-check and ci.yml: a PR cancels, a push does not', () => {
 	test('ci.yml', () => {
 		expect(ownWf('ci.yml').concurrency).toStrictEqual(EXPECTED);
 	});

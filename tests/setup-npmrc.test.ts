@@ -12,10 +12,10 @@ import { runStep } from '../packages/engine/src/testkit-step.ts';
 
 const ROOT = join(import.meta.dir, '..');
 
-// На self-hosted раннере ~/.npmrc живёт между джобами всех репозиториев. Шаг токена
-// дописывал туда свою строку, только если её там ещё не было, — и строка того же реестра от другого
-// джоба (sync.yml с ${STACK_REGISTRY_TOKEN}) оставалась последней: pnpm брал её, ci потребителя с
-// GT_READ получал 401. Шаг гоняется в bash как есть, последняя проверка — настоящим pnpm.
+// On a self-hosted runner ~/.npmrc lives between the jobs of all repositories. The token step
+// appended its line there only if it was not there yet, so the line of the same registry from another
+// job (sync.yml with ${STACK_REGISTRY_TOKEN}) stayed last: pnpm took it, and the ci of a consumer with
+// GT_READ got 401. The step runs in bash as it is, the last check uses the real pnpm.
 type Step = { name?: string; run?: string; env?: Record<string, string> };
 const steps =
 	(
@@ -33,7 +33,7 @@ afterEach(() => {
 
 type Job = { home: string; temp: string; githubEnv: string };
 
-/** Свежий джоб: HOME (с ~/.npmrc, если он задан), RUNNER_TEMP и пустой файл GITHUB_ENV. */
+/** A fresh job: HOME (with ~/.npmrc if given), RUNNER_TEMP and an empty GITHUB_ENV file. */
 function job(homeNpmrc?: string): Job {
 	const dir = mkdtempSync(join(tmpdir(), 'setup-npmrc-'));
 	dirs.push(dir);
@@ -47,7 +47,7 @@ function job(homeNpmrc?: string): Job {
 	return { home, temp, githubEnv };
 }
 
-/** Шаг токена; `env` — входы шага и окружение джоба. */
+/** The token step; `env` holds the step inputs and the job environment. */
 function runTokenStep(
 	j: Job,
 	env: Record<string, string>,
@@ -76,12 +76,12 @@ function runTokenStep(
 
 const lines = (path: string): string[] => readFileSync(path, 'utf8').split('\n').filter(Boolean);
 
-test('шаг токена найден в action.yml, умолчание — STACK_REGISTRY_TOKEN', () => {
+test('the token step is found in action.yml, the default is STACK_REGISTRY_TOKEN', () => {
 	expect(tokenStep?.run).toBeString();
 	expect(DEFAULT).toBe('STACK_REGISTRY_TOKEN');
 });
 
-test('без ~/.npmrc: файл джоба с одной строкой токена, путь в GITHUB_ENV, ~/.npmrc не создан', () => {
+test('without ~/.npmrc: a job file with one token line, its path in GITHUB_ENV, no ~/.npmrc is created', () => {
 	const j = job();
 	const r = runTokenStep(j, { REGISTRY: 'npm.pkg.github.com' });
 	expect(r.status).toBe(0);
@@ -91,17 +91,17 @@ test('без ~/.npmrc: файл джоба с одной строкой токе
 	expect(existsSync(join(j.home, '.npmrc'))).toBe(false);
 });
 
-test('строки того же реестра в ~/.npmrc от других джобов уходят из файла джоба, прочее остаётся, ~/.npmrc не тронут', () => {
+test('lines of the same registry that other jobs left in ~/.npmrc drop out of the job file, the rest stays, ~/.npmrc is untouched', () => {
 	const shared = [
 		'@acme:registry=https://npm.pkg.github.com',
 		'//npm.pkg.github.com/:_authToken=${GT_READ}',
 		'//registry.example/:_authToken=${OTHER}',
-		// Последней — строка другого джоба, с пробелами вокруг `=`: ключ тот же.
+		// Last comes the line of another job, with spaces around `=`: the key is the same.
 		'//npm.pkg.github.com/:_authToken = ${STACK_REGISTRY_TOKEN}',
 		'',
 	].join('\n');
 	const j = job(shared);
-	// Значения переменных в окружении шага: в файл джоба уходит только ссылка ${GT_READ}.
+	// The values of the variables are in the step environment: only the reference ${GT_READ} goes into the job file.
 	const r = runTokenStep(j, {
 		REGISTRY: 'npm.pkg.github.com',
 		TOKEN_VAR: 'GT_READ',
@@ -120,7 +120,7 @@ test('строки того же реестра в ~/.npmrc от других д
 	expect(readFileSync(join(j.home, '.npmrc'), 'utf8')).toBe(shared);
 });
 
-test('второй вызов в том же джобе берёт за основу файл джоба: строки обоих реестров на месте', () => {
+test('a second call in the same job builds on the job file: the lines of both registries are there', () => {
 	const j = job('//a.example/:_authToken=${STALE}\n');
 	const first = runTokenStep(j, { REGISTRY: 'a.example', TOKEN_VAR: 'A' });
 	expect(first.status).toBe(0);
@@ -140,27 +140,27 @@ test('второй вызов в том же джобе берёт за осно
 
 test.each<[string, Record<string, string>, string]>([
 	[
-		'registry-token-var без registry',
+		'registry-token-var without registry',
 		{ TOKEN_VAR: 'GT_READ' },
 		'registry-token-var needs registry',
 	],
 	[
-		'неверное имя переменной',
+		'invalid variable name',
 		{ REGISTRY: 'npm.pkg.github.com', TOKEN_VAR: 'GT-READ' },
 		'registry-token-var must be the name of an environment variable, got: GT-READ',
 	],
 	[
-		'registry со схемой',
+		'registry with a scheme',
 		{ REGISTRY: 'https://npm.pkg.github.com' },
 		'registry must be a host without a scheme and a trailing /, got: https://npm.pkg.github.com',
 	],
-	['registry-scope без registry', { SCOPE: '@acme' }, 'registry-scope needs registry'],
+	['registry-scope without registry', { SCOPE: '@acme' }, 'registry-scope needs registry'],
 	[
-		'registry-scope не область npm',
+		'registry-scope is not an npm scope',
 		{ REGISTRY: 'npm.pkg.github.com', SCOPE: '@Acme/canon' },
 		'registry-scope must be an npm scope such as @acme, got: @Acme/canon',
 	],
-])('%s — ошибка, ничего не экспортировано', (_name, env, error) => {
+])('%s is an error, nothing is exported', (_name, env, error) => {
 	const r = runTokenStep(job(), env);
 	expect({ status: r.status, stdout: r.stdout, exported: r.exported }).toStrictEqual({
 		status: 1,
@@ -169,14 +169,14 @@ test.each<[string, Record<string, string>, string]>([
 	});
 });
 
-test('шаг токена идёт и при одном registry-scope; SCOPE берётся из входа', () => {
+test('the token step runs with registry-scope alone too; SCOPE comes from the input', () => {
 	expect(tokenStep?.env?.SCOPE).toBe('${{ inputs.registry-scope }}');
 	expect((tokenStep as { if?: string }).if).toBe(
 		"inputs.registry != '' || inputs.registry-token-var != '' || inputs.registry-scope != ''",
 	);
 });
 
-test('registry-scope: в файле джоба реестр области и строка токена, ~/.npmrc не тронут', () => {
+test('registry-scope: the job file holds the scope registry and the token line, ~/.npmrc is untouched', () => {
 	const j = job();
 	const r = runTokenStep(j, { REGISTRY: 'npm.pkg.github.com', SCOPE: '@acme' });
 	expect(r.status).toBe(0);
@@ -187,7 +187,7 @@ test('registry-scope: в файле джоба реестр области и с
 	expect(existsSync(join(j.home, '.npmrc'))).toBe(false);
 });
 
-test('registry-scope: прежняя строка этой области уходит, чужие области остаются', () => {
+test('registry-scope: the former line of this scope goes, other scopes stay', () => {
 	const shared = [
 		'@acme:registry=https://old.example/',
 		'@acme.io:registry=https://io.example/',
@@ -207,22 +207,22 @@ test('registry-scope: прежняя строка этой области ухо
 	expect(readFileSync(join(j.home, '.npmrc'), 'utf8')).toBe(shared);
 });
 
-test('без RUNNER_TEMP шаг падает и называет переменную, ничего не экспортировано', () => {
+test('without RUNNER_TEMP the step fails and names the variable, nothing is exported', () => {
 	const r = runTokenStep(job(), { REGISTRY: 'npm.pkg.github.com', RUNNER_TEMP: '' });
 	expect(r.status).not.toBe(0);
 	expect(r.stderr).toContain('RUNNER_TEMP: RUNNER_TEMP is not set\n');
 	expect(r.exported).toStrictEqual({});
 });
 
-// Сквозной тест держит главное — pnpm читает файл джоба, а не ~/.npmrc. Фильтр чужих строк он не
-// держит (своя строка в файле джоба и так последняя): это делает тест точного списка строк выше.
-test('pnpm шлёт токен этого джоба, хотя последняя строка ключа в ~/.npmrc — чужая', async () => {
+// The end-to-end test holds the main thing: pnpm reads the job file, not ~/.npmrc. It does not hold the filter of
+// foreign lines (the own line is last in the job file anyway): the exact-line-list test above does that.
+test('pnpm sends the token of this job though the last line of the key in ~/.npmrc is a foreign one', async () => {
 	const seen: (string | null)[] = [];
 	const server = Bun.serve({
 		port: 0,
 		hostname: '127.0.0.1',
 		fetch(req: Request): Response {
-			// Только пути теста: посторонний `GET /` на новый порт получает 404 и в журнал не идёт.
+			// Only the paths of the test: a stray `GET /` to a new port gets 404 and is not logged.
 			if (!/^[/]@probe/.test(new URL(req.url).pathname)) return new Response(null, { status: 404 });
 			seen.push(req.headers.get('authorization'));
 			const tarball = new URL('/@probe/pkg/-/pkg-1.0.0.tgz', req.url).href;
@@ -242,7 +242,7 @@ test('pnpm шлёт токен этого джоба, хотя последня�
 	});
 	try {
 		const host = `127.0.0.1:${server.port}`;
-		// Как на раннере после sync: своя строка уже есть, чужая дописана после неё.
+		// As on a runner after sync: the own line is already there, a foreign one is appended after it.
 		const j = job(`//${host}/:_authToken=\${GOOD}\n//${host}/:_authToken=\${STALE}\n`);
 		const r = runTokenStep(j, { REGISTRY: host, TOKEN_VAR: 'GOOD' });
 		expect(r.status).toBe(0);
@@ -250,8 +250,8 @@ test('pnpm шлёт токен этого джоба, хотя последня�
 		mkdirSync(project);
 		writeFileSync(join(project, 'package.json'), '{"name":"probe","version":"0.0.0"}\n');
 		writeFileSync(join(project, '.npmrc'), `@probe:registry=http://${host}/\n`);
-		// На раннере `pnpm` в PATH — шим proto: во временном каталоге с чужим HOME он не находит версию.
-		// Настоящий бинарник по пину репозитория (protoBin разбирает и NDJSON proto в окружении агента).
+		// On a runner `pnpm` in PATH is the proto shim: in a temporary directory with a foreign HOME it finds no version.
+		// The real binary at the repository pin (protoBin also parses the NDJSON of proto in an agent environment).
 		const pnpm = Bun.spawn([protoBin('pnpm'), 'view', '@probe/pkg', 'version'], {
 			cwd: project,
 			env: {
@@ -281,9 +281,9 @@ test('pnpm шлёт токен этого джоба, хотя последня�
 	}
 }, 30_000);
 
-// bunx не читает .npmrc каталога: область и токен он берёт из файла джоба. Локальный реестр говорит по http, а шаг
-// пишет https://: схема в записанном файле заменяется, остальное — как написал шаг.
-test('bunx в каталоге без .npmrc ставит пакет области из реестра файла джоба с его токеном', async () => {
+// bunx does not read the .npmrc of the directory: it takes the scope and token from the job file. The local registry speaks http,
+// while the step writes https://: the scheme in the written file is replaced, the rest is as the step wrote it.
+test('bunx in a directory without .npmrc installs a scoped package from the job file registry with its token', async () => {
 	const j = job();
 	const source = join(j.temp, 'source', 'package');
 	mkdirSync(source, { recursive: true });
@@ -304,7 +304,7 @@ test('bunx в каталоге без .npmrc ставит пакет облас�
 		hostname: '127.0.0.1',
 		fetch(req: Request): Response {
 			const { pathname } = new URL(req.url);
-			// Только пути теста: посторонний `GET /` на новый порт получает 404 и в журнал не идёт.
+			// Only the paths of the test: a stray `GET /` to a new port gets 404 and is not logged.
 			if (!/^[/](?:@acme|t[/])/.test(pathname)) return new Response(null, { status: 404 });
 			seen.push(`${pathname} ${req.headers.get('authorization') ?? '-'}`);
 			if (pathname.endsWith('.tgz')) return new Response(bytes);
@@ -332,7 +332,7 @@ test('bunx в каталоге без .npmrc ставит пакет облас�
 		const tmp = join(j.temp, 'tmp');
 		mkdirSync(cwd);
 		mkdirSync(tmp);
-		// Кэш и TMPDIR свои: иначе bunx взял бы пакет прошлого прогона и реестр не спросил.
+		// Own cache and TMPDIR: otherwise bunx would take the package of a past run and not ask the registry.
 		const bunx = Bun.spawn([process.execPath, 'x', '@acme/canon@1.0.0'], {
 			cwd,
 			env: {
