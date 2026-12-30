@@ -207,7 +207,7 @@ export const AUTHOR_COMMANDS: Record<string, AuthorCommand> = {
 		summary: 'print the text of a GitHub Release',
 		about: [
 			'Puts together what the changelog of every package of packages/* that is not private says about the version of the tag, "v1.2.3" or "1.2.3", each under the name of its package.',
-			'A package without a CHANGELOG.md, without a section for the version, or whose section names updated dependencies only is left out.',
+			'A package without a CHANGELOG.md, without a section for the version, or whose section says "No changes in this release." or names updated dependencies only is left out.',
 			'The text goes to stdout. Nothing is sent or written.',
 		],
 		exits: {

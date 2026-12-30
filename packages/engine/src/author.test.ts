@@ -182,7 +182,7 @@ describe('help and arguments', () => {
 			'what the changelog of every package of packages/* that is not private says',
 		);
 		expect(text).toContain(
-			'A package without a CHANGELOG.md, without a section for the version, or whose section names updated dependencies only is left out.',
+			'A package without a CHANGELOG.md, without a section for the version, or whose section says "No changes in this release." or names updated dependencies only is left out.',
 		);
 		expect(text).toContain('The text goes to stdout. Nothing is sent or written.');
 	});

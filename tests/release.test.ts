@@ -85,14 +85,14 @@ test('the packages of the repository are engine and repo-rules, repo-rules is pu
 	]);
 });
 
-// The engine depends on repo-rules at an exact version, so repo-rules goes out first: an interrupted publish leaves no
-// engine version in the registry that cannot be installed. A rerun of the same tag publishes the rest.
 test('release notes from the changelogs of this repository: 1.29.0 has the changes of the engine only', () => {
 	const notes = releaseNotes(ROOT, 'v1.29.0');
 	expect(notes).toStartWith(`## ${ENGINE.name}\n\n### Minor Changes\n`);
 	expect(notes).not.toContain(`${RULES.name}\n\n`);
 });
 
+// The engine depends on repo-rules at an exact version, so repo-rules goes out first: an interrupted publish leaves no
+// engine version in the registry that cannot be installed. A rerun of the same tag publishes the rest.
 describe('publish order', () => {
 	const product = () => releasePackages(ROOT);
 

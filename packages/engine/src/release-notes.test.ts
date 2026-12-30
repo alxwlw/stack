@@ -1,12 +1,9 @@
 // The text of a GitHub Release: the section of one version from the changelog of every published package, on
 // temporary trees. The changelogs of this repository are read in tests/release.test.ts.
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-
 import { describe, expect, test } from 'bun:test';
 
 import { changelogSection, releaseNotes } from './release-notes.ts';
+import { repoDir } from './testkit.ts';
 
 const ENGINE = `# @acme/engine
 
@@ -39,19 +36,16 @@ const ENGINE_130 =
 
 /** `packages/<dir>` with a manifest, and with a CHANGELOG.md when the text is given. */
 function tree(packages: Record<string, { changelog?: string; private?: true }>): string {
-	const root = mkdtempSync(join(tmpdir(), 'stack-release-notes-'));
+	const files: Record<string, string> = {};
 	for (const [dir, { changelog, private: hidden }] of Object.entries(packages)) {
-		const manifest = join(root, 'packages', dir, 'package.json');
-		mkdirSync(dirname(manifest), { recursive: true });
-		writeFileSync(
-			manifest,
-			JSON.stringify({ name: `@acme/${dir}`, version: '1.30.0', private: hidden }),
-		);
-		if (changelog !== undefined) {
-			writeFileSync(join(root, 'packages', dir, 'CHANGELOG.md'), changelog);
-		}
+		files[`packages/${dir}/package.json`] = JSON.stringify({
+			name: `@acme/${dir}`,
+			version: '1.30.0',
+			private: hidden,
+		});
+		if (changelog !== undefined) files[`packages/${dir}/CHANGELOG.md`] = changelog;
 	}
-	return root;
+	return repoDir(files);
 }
 
 const nothingAbout = /no changelog of packages\/\* says anything about 1\.30\.0/;
