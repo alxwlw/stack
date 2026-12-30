@@ -8,8 +8,9 @@ The canon itself is `packages/canon/canon`: the files in `files/`, where each on
 packages in `catalogs.json`, rules in `settings.json`. After a change there run `pnpm exec stack-engine schema`: it
 rewrites the JSON schema of the config file that a consumer gets, and CI compares it.
 
-`files/agents.md` is what coding agents read in a consumer: `__COMMAND__ sync` keeps it as a block in AGENTS.md, or in
-CLAUDE.md where a repository has that file and no AGENTS.md. Add your style and stack there, one statement per rule;
+`files/agents.md` is what coding agents read in a consumer: `__COMMAND__ sync` adds it as a block to AGENTS.md, or to
+CLAUDE.md where a repository has that file and no AGENTS.md, and keeps it up to date where it stands. Add your style
+and stack there, one statement per rule;
 [Instructions for agents](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md#instructions-for-agents) says
 how.
 
