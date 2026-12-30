@@ -122,8 +122,8 @@ minimumReleaseAgeExclude:
 
 ## Instructions for agents
 
-A coding agent learns a canon late: it writes code, and `check` or CI turns red afterwards. An entry of the manifest
-with `"strategy": "block"` puts your style and stack into the instruction file of each repository, so that the agent
+Since 1.29.0. A coding agent learns a canon late: it writes code, and `check` or CI turns red afterwards. An entry of
+the manifest with `"strategy": "block"` puts your style and stack into the instruction file of each repository, so that the agent
 reads them first. You need both halves. A sentence that no tool checks is only a request, and a rule that the agent has
 not read costs a round of fixes.
 
@@ -199,8 +199,18 @@ Write statements that a tool can check, and name the rule to yourself before you
 | A package that the canon pins is declared `catalog:dev` | `inline-version`                    |
 
 The first two are rules of oxlint. They catch something only where your canon ships a linter config and the repository
-runs the linter in CI: the canon from `create` does neither, and until then nothing catches these two. The second also
-needs type-aware linting. The third is a rule of `check`, on when `rules` in `settings.json` lists it.
+runs the linter in CI. The third is a rule of `check`, on when `rules` in `settings.json` lists it.
+
+Since 1.30.0 the canon from `create` ships both halves, so the first rule is enforced: `.oxlintrc.json` with the category
+`correctness` and `typescript/no-explicit-any` as errors, `oxlint` in the `dev` catalog, and `<command>-lint.yml`, which
+runs the linter in each consumer. The second rule needs type-aware linting, which that config does not turn on. The
+workflow passes `--disable-nested-config`, so a `.oxlintrc.json` in a subdirectory cannot turn a rule off; remove the
+flag in your canon if the packages of a monorepo need configs of their own. An `oxlint-disable` comment still silences a
+rule, in the diff of the pull request.
+
+A canon created earlier has neither half, and `create` does not update what it has written. To add them by hand, put
+into your canon what a new repository from `create` has: `files/oxlintrc.json` and `files/<command>-lint.yml`, their two
+entries in `manifest.json`, and `oxlint` in `catalogs.json`.
 
 - A statement holds in every repository that gets the block. One that does not is written with its condition
   ("where the repository has a formatter, run it") or left out.
@@ -279,9 +289,9 @@ App ID and a key of the bot, dispatches nothing and refuses to run in GitHub Act
 STACK_BOT_APP_ID=123456 STACK_BOT_PRIVATE_KEY="$(cat bot.pem)" pnpm exec stack-engine rollout --list
 ```
 
-The `check`, `sync`, private publish and rollout jobs run on `ubuntu-latest`. The variable `RUNNER_LABEL` moves them to
-your own runners: set it in each consumer for `check` and `sync`, and in the canon repository for publish and
-rollout. Publishing to npm always runs on a GitHub runner.
+The `check`, `<command>-lint.yml`, `sync`, private publish and rollout jobs run on `ubuntu-latest`. The variable
+`RUNNER_LABEL` moves them to your own runners: set it in each consumer for `check`, the linter and `sync`, and in the
+canon repository for publish and rollout. Publishing to npm always runs on a GitHub runner.
 
 ### A canon created earlier
 
@@ -406,7 +416,7 @@ git grep -n 'alxwlw/stack/.github/.*@v1'
 ```
 
 They are in `.github/workflows` (`ci.yml`, `publish.yml`, `rollout.yml`) and in `packages/canon/canon/files`
-(`<command>-check.yml`, `<command>-sync.yml`). The second group reaches consumers with your next release.
+(`<command>-check.yml`, `<command>-lint.yml`, `<command>-sync.yml`). The second group reaches consumers with your next release.
 
 What the pin does not cover: `check.yml` and `sync.yml` call the setup action of `alxwlw/stack` at `@v1` themselves. In
 `sync.yml` that step runs in the job that holds the token of the bot. The publish and rollout workflows take their

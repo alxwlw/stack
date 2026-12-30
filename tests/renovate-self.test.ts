@@ -107,6 +107,7 @@ test('the toolchain pins group: exactly the root and template files, all present
 		'packages/engine/src/guardrails-yamllint.ts',
 		'packages/engine/template/common/_prototools',
 		'packages/engine/template/common/package.json',
+		'packages/engine/template/common/packages/canon/canon/catalogs.json',
 		'packages/engine/template/common/packages/canon/canon/files/prototools',
 	];
 	expect(toolchain()?.matchFileNames).toStrictEqual(files);
@@ -147,6 +148,23 @@ describe('pins of the canon repository template', () => {
 				grouped: true,
 			});
 		}
+	});
+
+	// Renovate knows no catalogs.json: a regex manager reads it, and the group moves it with the root catalog.
+	test('the oxlint of the catalog: a regex manager reads it, one branch with the root catalog', () => {
+		const file = `${DIR}/common/packages/canon/canon/catalogs.json`;
+		const found = (own.customManagers ?? []).filter((c) => c.depNameTemplate === 'oxlint');
+		expect(found).toHaveLength(1);
+		const [manager] = found;
+		expect([manager?.customType, manager?.datasourceTemplate]).toStrictEqual(['regex', 'npm']);
+		expect(seenBy(manager?.managerFilePatterns, file)).toBe(true);
+		const values = (manager?.matchStrings ?? [])
+			.flatMap((m) => [...read(file).matchAll(new RegExp(m, 'g'))])
+			.map((m) => m.groups?.currentValue);
+		const pin = /^ {4}oxlint: (\S+)$/m.exec(read('pnpm-workspace.yaml'))?.[1];
+		expect(pin).toBeDefined();
+		expect(values).toStrictEqual([pin]);
+		expect([grouped('pnpm-workspace.yaml'), grouped(file)]).toStrictEqual([true, true]);
 	});
 
 	// A group of its own for the template would split an action across two branches, both red: the test keeps the versions equal.

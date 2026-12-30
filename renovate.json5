@@ -27,7 +27,11 @@
 		// Extends the default '.github/workflows': in the template the directory is named with an underscore. These files do not go into
 		// the toolchain pins group: they bump an action version in one branch with .github/workflows, where there is no group, and a test
 		// keeps them equal.
-		managerFilePatterns: ['/^packages/engine/template/[^/]+/_github/workflows/[^/]+\\.yml$/'],
+		managerFilePatterns: [
+			'/^packages/engine/template/[^/]+/_github/workflows/[^/]+\\.yml$/',
+			// The workflows that the canon writes into its consumers.
+			'/^packages/engine/template/[^/]+/packages/canon/canon/files/[^/]+\\.yml$/',
+		],
 	},
 	customManagers: [
 		// Pins of the guardrails group tools. The proto manager does not see them: it skips tools from [plugins]
@@ -97,6 +101,16 @@
 			depNameTemplate: 'pathspec',
 			datasourceTemplate: 'pypi',
 		},
+		{
+			customType: 'regex',
+			description: 'oxlint of the dev catalog of the canon repository template: Renovate does not read catalogs.json',
+			managerFilePatterns: [
+				'/^packages/engine/template/common/packages/canon/canon/catalogs\\.json$/',
+			],
+			matchStrings: ['"oxlint": "(?<currentValue>[^"]+)"'],
+			depNameTemplate: 'oxlint',
+			datasourceTemplate: 'npm',
+		},
 	],
 	packageRules: [
 		{
@@ -125,6 +139,7 @@
 				'packages/engine/src/guardrails-yamllint.ts',
 				'packages/engine/template/common/_prototools',
 				'packages/engine/template/common/package.json',
+				'packages/engine/template/common/packages/canon/canon/catalogs.json',
 				'packages/engine/template/common/packages/canon/canon/files/prototools',
 			],
 		},

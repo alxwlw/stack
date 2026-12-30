@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 
 import { beforeAll, describe, expect, test } from 'bun:test';
+import JSON5 from 'json5';
 import { parse as parseYaml } from 'yaml';
 
 import { AUTHOR_COMMANDS, runAuthor } from '../packages/engine/src/author.ts';
@@ -161,7 +162,9 @@ describe.each<['public' | 'closed', string | undefined]>([
 				'.acme.jsonc',
 				'.editorconfig',
 				'.github/workflows/acme-check.yml',
+				'.github/workflows/acme-lint.yml',
 				'.github/workflows/acme-sync.yml',
+				'.oxlintrc.json',
 				'.prototools',
 				'AGENTS.md',
 				'package.json',
@@ -237,17 +240,24 @@ describe.each<['public' | 'closed', string | undefined]>([
 			expect(quoted).toContain('@acme/canon');
 			expect(quoted).toContain('acme sync');
 			expect(quoted).toContain('pnpm exec acme check');
+			expect(quoted).toContain('typescript/no-explicit-any');
 			// Paths are in backticks and as the link address of the settings file; workflows are named by names inside their directory.
 			const linked = [...words.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1] ?? '');
 			const paths = [...new Set([...quoted, ...linked])].filter(
-				(q) => q !== '@acme/canon' && !q.includes(' ') && /^\.|\/|\.yml$/.test(q),
+				// A rule name of the linter has a slash and is not a path.
+				(q) =>
+					!['@acme/canon', 'typescript/no-explicit-any'].includes(q) &&
+					!q.includes(' ') &&
+					/^\.|\/|\.yml$/.test(q),
 			);
 			expect(paths.toSorted()).toStrictEqual([
 				'.acme.jsonc',
 				'.editorconfig',
 				'.github/workflows',
+				'.oxlintrc.json',
 				'.prototools',
 				'acme-check.yml',
+				'acme-lint.yml',
 				'acme-sync.yml',
 			]);
 			const dir = connect();
@@ -260,6 +270,111 @@ describe.each<['public' | 'closed', string | undefined]>([
 		});
 	});
 
+	describe('linter', () => {
+		const LINT = '.github/workflows/acme-lint.yml';
+		const lintSteps = () => workflow(`${CANON_FILES}acme-lint.yml`).jobs['lint']?.steps ?? [];
+		const lintStep = () => lintSteps().find((s) => s.run !== undefined);
+		const OFF = '{ "rules": { "typescript/no-explicit-any": "off" } }\n';
+		const ANY = 'export const parse = (x: any) => x;\n';
+		const cli = (cwd: string, ...argv: string[]) =>
+			runTool('bun', [join(root, 'packages/canon/src/cli.mjs'), ...argv], cwd);
+		const must = (cwd: string, ...argv: string[]) => {
+			const r = cli(cwd, ...argv);
+			expect(r.status, r.ctx).toBe(0);
+		};
+		const put = (dir: string, path: string, content: string) => {
+			mkdirSync(dirname(join(dir, path)), { recursive: true });
+			writeFileSync(join(dir, path), content);
+		};
+		// Outside the tree of this repository: oxlint would find a config of its own above.
+		const repo = (): string => {
+			const dir = mkdtempSync(join(tmpdir(), 'stack-template-oxlint-'));
+			put(dir, 'package.json', '{ "name": "consumer", "private": true }\n');
+			return dir;
+		};
+		// The step of the workflow as it is written, with the oxlint of this repository behind `pnpm exec`.
+		const lint = (cwd: string) => {
+			const bin = `[ "$1 $2" = "exec oxlint" ] || exit 97; shift 2; exec '${ROOT}/node_modules/.bin/oxlint' "$@"`;
+			const r = runStep(lintStep(), { env: testEnv(fakeBin({ pnpm: bin }).env), cwd });
+			return { status: r.status, output: r.stdout + r.stderr };
+		};
+
+		test.each<[string, Record<string, string>, number]>([
+			['no code at all', {}, 0],
+			['an any', { 'src/bad.ts': ANY }, 1],
+			[
+				'an any and a nested config that turns the rule off',
+				{ 'src/bad.ts': ANY, 'src/.oxlintrc.json': OFF },
+				1,
+			],
+			['unknown in place of any', { 'src/good.ts': ANY.replace('any', 'unknown') }, 0],
+		])('the step in a consumer, %s', (_name, own, status) => {
+			const dir = repo();
+			must(dir, 'init', '--profile', 'node');
+			must(dir, 'sync');
+			for (const [path, content] of Object.entries(own)) put(dir, path, content);
+			const r = lint(dir);
+			expect(r.status, r.output).toBe(status);
+			if (status === 1) expect(r.output).toContain('no-explicit-any');
+		});
+
+		test('a rule turned off in the config of the consumer: check is red and names the file, sync restores it', () => {
+			const dir = repo();
+			must(dir, 'init', '--profile', 'node');
+			must(dir, 'sync');
+			const canon = readFileSync(join(dir, '.oxlintrc.json'), 'utf8');
+			put(dir, '.oxlintrc.json', OFF);
+			const drift = cli(dir, 'check');
+			expect(drift.status, drift.ctx).toBe(1);
+			expect(drift.stderr).toContain('.oxlintrc.json');
+			must(dir, 'sync');
+			expect(readFileSync(join(dir, '.oxlintrc.json'), 'utf8')).toBe(canon);
+		});
+
+		test('a repository with its own linter holds both files by exceptions: sync leaves them, check is green', () => {
+			const dir = repo();
+			put(dir, '.oxlintrc.json', OFF);
+			must(dir, 'init', '--profile', 'node');
+			const config = JSON5.parse(readFileSync(join(dir, '.acme.jsonc'), 'utf8')) as object;
+			const reason = 'violations are not fixed yet';
+			const exceptions = ['.oxlintrc.json', LINT].map((file) => ({ file, reason }));
+			put(dir, '.acme.jsonc', JSON.stringify({ ...config, exceptions }));
+			must(dir, 'sync');
+			expect(readFileSync(join(dir, '.oxlintrc.json'), 'utf8')).toBe(OFF);
+			expect(existsSync(join(dir, LINT))).toBe(false);
+			must(dir, 'check');
+		});
+
+		test('the command of the agent instructions starts the command of the step', () => {
+			const command = /`(pnpm exec oxlint[^`]*)`/.exec(text(`${CANON_FILES}agents.md`))?.[1];
+			expect(command).toBe('pnpm exec oxlint --disable-nested-config');
+			expect(lintStep()?.run?.trim()).toStartWith(`${command} `);
+		});
+
+		test('lint in a consumer: the triggers and group of check; a closed one has the registry and read token', () => {
+			const { on, concurrency, jobs } = workflow(`${CANON_FILES}acme-lint.yml`);
+			const check = workflow(`${CANON_FILES}acme-check.yml`);
+			expect({ on, concurrency }).toStrictEqual({ on: check.on, concurrency: check.concurrency });
+			const setup = 'alxwlw/stack/.github/actions/setup@v1';
+			expect(jobs).toStrictEqual({
+				lint: {
+					'runs-on': "${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}",
+					'timeout-minutes': 15,
+					...(registry === undefined
+						? {}
+						: { env: { STACK_REGISTRY_TOKEN: '${{ secrets.ACME_REGISTRY_TOKEN }}' } }),
+					steps: [
+						{ uses: 'actions/checkout@v7' },
+						registry === undefined
+							? { uses: setup }
+							: { uses: setup, with: { registry, 'registry-scope': '@acme' } },
+						{ run: 'pnpm exec oxlint --disable-nested-config --no-error-on-unmatched-pattern' },
+					],
+				},
+			} as unknown as Record<string, Job>);
+		});
+	});
+
 	test('actionlint accepts the workflows of the repository and of the consumer', () => {
 		const dir = mkdtempSync(join(tmpdir(), 'stack-template-lint-'));
 		mkdirSync(join(dir, WORKFLOWS), { recursive: true });
@@ -268,7 +383,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 		for (const path of workflows) cpSync(join(root, path), join(dir, WORKFLOWS, basename(path)));
 		const r = runTool(protoBin('actionlint'), ['-no-color'], dir);
 		expect({ status: r.status, stdout: r.stdout }, r.ctx).toStrictEqual({ status: 0, stdout: '' });
-		expect(workflows).toHaveLength(5);
+		expect(workflows).toHaveLength(6);
 	}, 30_000);
 
 	test('product calls: the list is exact, inputs and secrets within the contract, caller permissions not narrower', () => {
@@ -280,6 +395,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			['.github/workflows/publish.yml', PUBLISH[kind]],
 			['.github/workflows/rollout.yml', '.github/workflows/canon-rollout.yml'],
 			[`${CANON_FILES}acme-check.yml`, '.github/workflows/check.yml'],
+			[`${CANON_FILES}acme-lint.yml`, '.github/actions/setup/action.yml'],
 			[`${CANON_FILES}acme-sync.yml`, '.github/workflows/sync.yml'],
 		]);
 		expect(calls.filter((c) => c.ref === null).map((c) => [c.from, c.job])).toStrictEqual([
@@ -321,6 +437,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			'.github/workflows/publish.yml': { top, jobs: { checks: undefined, publish } },
 			'.github/workflows/rollout.yml': { top, jobs: { dispatch: undefined } },
 			[`${CANON_FILES}acme-check.yml`]: { top, jobs: { check: undefined } },
+			[`${CANON_FILES}acme-lint.yml`]: { top, jobs: { lint: undefined } },
 			[`${CANON_FILES}acme-sync.yml`]: { top, jobs: { sync: undefined } },
 		});
 	});
@@ -512,7 +629,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			version: '0.2.0',
 		});
 		expect(JSON.parse(changed['packages/canon/canon/catalogs.json'] ?? '')).toStrictEqual({
-			dev: { '@acme/canon': '0.2.0' },
+			dev: { '@acme/canon': '0.2.0', oxlint: expect.any(String) as unknown },
 		});
 		// The README sets a stub version and restores 0.1.0 before the first tag.
 		expect((await author(root, 'version', '0.1.0')).code).toBe(0);
@@ -600,9 +717,17 @@ describe.each<['public' | 'closed', string | undefined]>([
 	test('the template pins are those of this repository', () => {
 		const rootPins = parsePins(readFileSync(join(ROOT, '.prototools'), 'utf8'));
 		const { proto, node, pnpm, bun } = rootPins;
+		const shared = { proto, node, pnpm, bun } as typeof rootPins;
 		for (const path of ['.prototools', `${CANON_FILES}prototools`]) {
-			expect(parsePins(text(path))).toStrictEqual({ proto, node, pnpm, bun } as typeof rootPins);
+			expect(parsePins(text(path))).toStrictEqual(shared);
 		}
+		const catalogs = JSON.parse(text('packages/canon/canon/catalogs.json')) as {
+			dev: Record<string, string>;
+		};
+		const workspace = parseYaml(readFileSync(join(ROOT, 'pnpm-workspace.yaml'), 'utf8')) as {
+			catalogs: { dev: Record<string, string> };
+		};
+		expect(catalogs.dev['oxlint']).toBe(workspace.catalogs.dev['oxlint'] ?? '');
 		const manager = (json: string) =>
 			(JSON.parse(json) as { packageManager: string }).packageManager;
 		expect(manager(text('package.json'))).toBe(

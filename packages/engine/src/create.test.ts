@@ -187,9 +187,11 @@ const pathsFor = (command: string): string[] =>
 		'package.json',
 		'packages/canon/canon/catalogs.json',
 		`packages/canon/canon/files/${command}-check.yml`,
+		`packages/canon/canon/files/${command}-lint.yml`,
 		`packages/canon/canon/files/${command}-sync.yml`,
 		'packages/canon/canon/files/agents.md',
 		'packages/canon/canon/files/editorconfig',
+		'packages/canon/canon/files/oxlintrc.json',
 		'packages/canon/canon/files/prototools',
 		'packages/canon/canon/manifest.json',
 		'packages/canon/canon/settings.json',
@@ -237,6 +239,7 @@ describe.each<[string, string | undefined]>([
 						'.github/workflows/publish.yml',
 						'README.md',
 						'packages/canon/canon/files/my-canon-check.yml',
+						'packages/canon/canon/files/my-canon-lint.yml',
 						'packages/canon/canon/files/my-canon-sync.yml',
 						'packages/canon/package.json',
 					],
@@ -291,7 +294,7 @@ describe.each<[string, string | undefined]>([
 			groups: [],
 		});
 		expect(readJson(dir, 'packages/canon/canon/catalogs.json')).toStrictEqual({
-			dev: { '@acme/canon': '0.1.0' },
+			dev: { '@acme/canon': '0.1.0', oxlint: expect.any(String) as unknown },
 		});
 	});
 });
@@ -341,7 +344,7 @@ test.each<[string, Flags]>([
 			parsed['toml']?.push(path);
 		}
 	}
-	expect(Object.values(parsed).map((paths) => paths.length)).toStrictEqual([6, 6, 2]);
+	expect(Object.values(parsed).map((paths) => paths.length)).toStrictEqual([7, 7, 2]);
 
 	const job = (file: string, name: string) =>
 		(

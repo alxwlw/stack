@@ -9,9 +9,15 @@
 		},
 		{ "src": "files/editorconfig", "dest": ".editorconfig", "appliesTo": ["node"] },
 		{ "src": "files/prototools", "dest": ".prototools", "appliesTo": ["node"] },
+		{ "src": "files/oxlintrc.json", "dest": ".oxlintrc.json", "appliesTo": ["node"] },
 		{
 			"src": "files/__COMMAND__-check.yml",
 			"dest": ".github/workflows/__COMMAND__-check.yml",
+			"appliesTo": ["node"]
+		},
+		{
+			"src": "files/__COMMAND__-lint.yml",
+			"dest": ".github/workflows/__COMMAND__-lint.yml",
 			"appliesTo": ["node"]
 		},
 		{
