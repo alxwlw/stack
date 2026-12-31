@@ -52,18 +52,21 @@ your formatter.
 
 You do not need an npm name, a repository on GitHub or a bot to see what your canon does to a repository. Run
 `pnpm install` in your canon, `acme-canon` here. Put a copy of one of your repositories next to it, a fresh `git clone`
-for one. Then run this in the root of the copy:
+for one. You need Node, Bun and pnpm there too. proto picks the version of a tool by the directory, so what it installed
+for your canon does not run in the copy: with proto, first give each of the three a version for the whole machine, the
+one in the `.prototools` of your canon, with `proto pin node <version> --to global` and the same for `bun` and `pnpm`.
+That changes your settings of proto, not the repository. Then run this in the root of the copy:
 
 ```bash
 node ../acme-canon/packages/canon/src/cli.mjs init --profile node
 node ../acme-canon/packages/canon/src/cli.mjs check
 ```
 
-This runs your canon from its directory. You need Node and Bun: the command starts under Node and hands itself over to
-Bun. `init` ends with exit code 0 and writes one file, the config file `.acme.jsonc`. `check` writes nothing. It ends
-with exit code 1 when the copy differs from the canon, and prints one line for each difference: a file, or a field such
-as `packageManager` in `package.json`. The last line says whether `sync` repairs all of these differences, some of
-them or none; the others you repair by hand. Neither `init` nor `check` changes `package.json`.
+This runs your canon from its directory: the command starts under Node and hands itself over to Bun. `init` ends with
+exit code 0 and writes one file, the config file `.acme.jsonc`. `check` writes nothing. It ends with exit code 1 when
+the copy differs from the canon, and prints one line for each difference: a file, or a field such as `packageManager` in
+`package.json`. The last line says whether `sync` repairs all of these differences, some of them or none; the others you
+repair by hand. Neither `init` nor `check` changes `package.json`.
 
 To read the changes themselves, run `sync` too. Do this in a copy only, because it writes over files:
 
@@ -174,8 +177,8 @@ so it is the example.
 In a canon that `create` wrote, add the parts in this order. `<tool>` stands for the package of your tool.
 
 1. Put the config of the tool into `files/`, and a workflow that runs it. `files/<command>-lint.yml` is a workflow to
-   copy: change its name and its last step. A canon created before 1.30.0
-   does not have it; a new repository from `create` in an empty directory does.
+   copy: change its name and its last step. A canon created before 1.30.0 does not have it; a new repository from
+   `create` in an empty directory does.
 2. Add an entry for each new file to the `files` list of `manifest.json`: it says where the file goes in a consumer.
    These are the two entries of the linter:
 
@@ -230,7 +233,8 @@ packages of a monorepo need configs of their own, remove the flag in both places
 `.eslintignore` file, in the root or in a subdirectory, keeps the files it names from the linter. Both show in the diff
 of the pull request.
 
-A canon created earlier has no linter, and `create` does not update what it has written. Add it by [the steps above](#add-a-tool-of-your-own):
+A canon created earlier has no linter, and `create` does not update what it has written. Add it by [the steps
+above](#add-a-tool-of-your-own):
 
 - the files `files/oxlintrc.json` and `files/<command>-lint.yml`, with the two entries shown there;
 - `oxlint` in the `dev` catalog of `catalogs.json`;

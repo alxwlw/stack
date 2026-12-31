@@ -12,7 +12,8 @@ This repository is the tool, made for TypeScript and JavaScript repositories tha
 ## Try it: one minute, no accounts
 
 You only need [Bun](https://bun.sh). Node.js is not needed, but if you have it, `oxlint` needs 20.19 or later in the 20
-line, or 22.12 or later. Run the commands in an empty directory.
+line, or 22.12 or later. Run the commands in an empty directory: `bun`, and a `node` from a version manager, have to
+start there.
 
 A canon is a package with the rules, config files and pinned versions that your repositories share. Create one for a
 company called Acme. Then make an empty project `app`, and install into it the canon and the linter `oxlint`:
@@ -124,7 +125,8 @@ release; you can [pin a commit](docs/canon-author.md#pinning-a-commit-instead-of
 
 ## What you need
 
-- **GitHub Actions.** The checks, the releases and the sync that opens the pull requests run there.
+- **GitHub Actions.** The checks, the releases and the sync that opens the pull requests run there. An organization that
+  limits which actions and reusable workflows may run has to allow those of `alxwlw/stack` and the ones they call.
 - **For your canon:** Node, pnpm and Bun, which [proto](https://moonrepo.dev/proto) installs in the versions the canon
   pins, and the [GitHub CLI](https://cli.github.com). You also create a
   [GitHub App of your own](docs/canon-author.md#the-bot): it is the bot that opens the pull requests.
@@ -133,8 +135,10 @@ release; you can [pin a commit](docs/canon-author.md#pinning-a-commit-instead-of
 - **For each repository you connect:** a `package.json` and pnpm 10.12.1 or later. Where `package.json` has a
   [`packageManager`](docs/cli.md#packagemanager) field that names pnpm, `sync` sets it to the pnpm version that the
   canon pins. You also need Node and Bun on your machine, because the [command](docs/cli.md#commands) runs on them; CI
-  installs its own. Install the App on the repository, and add the ID and the private key of the App to the
-  [secrets](docs/canon-author.md#secrets) of that repository.
+  installs its own. With proto, they need a
+  [version for the whole machine](docs/canon-author.md#try-the-canon-before-you-publish-it) until the first `sync`
+  brings `.prototools` into the repository. Install the App on the repository, and add the ID and the private key of
+  the App to the [secrets](docs/canon-author.md#secrets) of that repository.
 - **For a repository without `package.json`,** such as one with infrastructure: you
   [add a profile](docs/canon-author.md#repositories-without-packagejson) to the canon. A profile is a kind of
   repository, and it decides which files the repository gets. A new canon has one, `node`, for repositories with a
@@ -169,7 +173,8 @@ bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme
 ```
 
 It only writes files, into a new or empty directory: it installs, commits and sends nothing. For a private canon add
-`--registry`, for example `--registry npm.pkg.github.com` for GitHub Packages.
+`--registry`, for example `--registry npm.pkg.github.com` for GitHub Packages. Before you publish anything, you can
+[try the canon on a copy of a repository](docs/canon-author.md#try-the-canon-before-you-publish-it).
 
 The README it writes lists the steps up to the first release and the first connected repository. The
 [author's guide](docs/canon-author.md) explains them and covers what comes later: rollouts, pinning and updates of the
