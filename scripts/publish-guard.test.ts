@@ -35,9 +35,10 @@ function bannedPattern(): RegExp {
 }
 
 function trackedFiles(): string[] {
-	const out = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' });
+	const out = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' });
+	// `-z`: a name with a non-ASCII character arrives as it is, not quoted.
 	return out
-		.split('\n')
+		.split('\0')
 		.filter((f) => f.length > 0)
 		.filter((f) => !EXCLUDED_PREFIXES.some((p) => f.startsWith(p)))
 		.filter((f) => f !== SELF); // this file's own banned-list data, not a leak

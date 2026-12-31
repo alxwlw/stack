@@ -26,7 +26,7 @@ import {
 
 const ROOT = join(import.meta.dir, '..');
 
-// Derived, not listed (DP-027): packageSides puts every package on one side; the other one gates the canon.
+// Derived, not listed: packageSides puts every package on one side; the other one gates the canon.
 const packages = packageSides(ROOT).product;
 const packageDir = (name: string): string => join(ROOT, 'packages', name);
 

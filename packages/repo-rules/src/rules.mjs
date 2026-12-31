@@ -1,5 +1,5 @@
 // @ts-check
-/** The whole-repo rules of spec § 2. Each returns `{ line, message }` hits, with `line` 1-based. */
+/** The whole-repo rules. Each returns `{ line, message }` hits, with `line` 1-based. */
 import { dashReason, hasReason, lineOf } from './source.mjs';
 
 /** @typedef {import('./source.mjs').Family} Family */
@@ -17,7 +17,7 @@ const PY_NOQA = /#\s*(noqa)(?::\s*[A-Z]+\d+(?:\s*,\s*[A-Z]+\d+)*)?(.*)$/;
 const PY_TYPE_IGNORE = /#\s*(type:\s*ignore)(?:\[[^\]]*\])?(.*)$/;
 
 /**
- * `suppression-reason` (DP-024).
+ * `suppression-reason`.
  * @param {string[]} lines
  * @param {Family} family
  * @returns {Hit[]}
@@ -60,7 +60,7 @@ const SKIP = new RegExp(
 );
 
 /**
- * `focused-skipped-tests` (DP-014, static part). JS/TS test files only.
+ * `focused-skipped-tests` (static part). JS/TS test files only.
  * @param {string[]} lines
  * @returns {Hit[]}
  */
@@ -116,7 +116,7 @@ function closingParen(line, open) {
 }
 
 /**
- * `number-or-default` (DP-037, narrow pattern). JS/TS non-test files.
+ * `number-or-default` (narrow pattern). JS/TS non-test files.
  * @param {string[]} lines
  * @returns {Hit[]}
  */

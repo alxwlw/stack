@@ -368,7 +368,7 @@ const unmetViem: PeerEntry = {
 	importer: 'apps/web',
 	peer: '@turnkey/viem',
 	kind: 'unmet',
-	by: '@liqpro/liq-turnkey',
+	by: '@acme/wallet',
 	found: '0.14',
 };
 const missingEthers: PeerEntry = {
@@ -411,7 +411,7 @@ test('baseline: serialize and parse round-trip, sorted, tab by default, two spac
 			'\t\t\t"importer": "apps/web",',
 			'\t\t\t"peer": "@turnkey/viem",',
 			'\t\t\t"kind": "unmet",',
-			'\t\t\t"by": "@liqpro/liq-turnkey",',
+			'\t\t\t"by": "@acme/wallet",',
 			'\t\t\t"found": "0.14"',
 			'\t\t}',
 			'\t]',
@@ -483,7 +483,7 @@ test('comparePeers: new is added, gone is stale, a patch inside the line is neit
 			bad: {
 				'@turnkey/sdk-browser': [
 					{
-						parents: [by('@liqpro/liq-turnkey', '2.1.0')],
+						parents: [by('@acme/wallet', '2.1.0')],
 						optional: false,
 						wantedRange: '^8.2.1',
 						foundVersion: '6.0.0',
@@ -499,10 +499,10 @@ test('comparePeers: new is added, gone is stale, a patch inside the line is neit
 					importer: 'apps/web',
 					peer: '@turnkey/sdk-browser',
 					kind: 'unmet',
-					by: '@liqpro/liq-turnkey',
+					by: '@acme/wallet',
 					found: '6',
 				},
-				detail: '@liqpro/liq-turnkey@2.1.0 wants ^8.2.1, found 6.0.0',
+				detail: '@acme/wallet@2.1.0 wants ^8.2.1, found 6.0.0',
 			},
 		],
 		stale: [unmetViem],
@@ -545,7 +545,7 @@ test('comparePeers: a version of the declaring package, a pre-release and a patc
 			bad: {
 				'@turnkey/viem': [
 					{
-						parents: [by('@liqpro/liq-turnkey', '2.1.0')],
+						parents: [by('@acme/wallet', '2.1.0')],
 						optional: false,
 						wantedRange: '^0.14.37',
 						foundVersion: viem,

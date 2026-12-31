@@ -1,5 +1,5 @@
 // @ts-check
-/** The CLI as a function: `run(argv, env, out, err)` → exit code (spec § 1). */
+/** The CLI as a function: `run(argv, env, out, err)` → exit code. */
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
@@ -163,7 +163,7 @@ export function main(argv, env, out, err) {
 	try {
 		return run(argv, env, out, err);
 	} catch (e) {
-		// 2, never 0 or 1: an error must not read as «clean» or as «violations found».
+		// 2, never 0 or 1: an error must not read as "clean" or as "violations found".
 		if (e instanceof RepoRulesError) err(`repo-rules: ${e.message}`);
 		else err(`repo-rules: internal error: ${/** @type {Error} */ (e).stack ?? e}`);
 		return 2;

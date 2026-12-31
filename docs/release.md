@@ -7,7 +7,7 @@ how it reaches the consumers is described in [Rollouts](canon-author.md#rollouts
 
 ## Versioning
 
-The two packages under `packages/*` (see «Lockstep version» in [GLOSSARY.md](../GLOSSARY.md)) share one version. It is a
+The two packages under `packages/*` (see "Lockstep version" in [GLOSSARY.md](../GLOSSARY.md)) share one version. It is a
 row of its own: the canon of the author has another one. A release is a tag `vX.Y.Z` on the commit that carries that
 version. Prerelease tags (`vX.Y.Z-rc.N`) are not supported. `publish.yml` runs `npm publish` without `--tag`, and npm 11
 refuses a prerelease version without one, so the `publish` job fails at its first package and nothing is published.
@@ -34,6 +34,11 @@ pnpm changeset --minor @alxwlw/stack-engine -m 'The engine gains the `foo` rule.
 [Changesets](https://github.com/changesets/changesets) collects these files into the next version and into
 `packages/*/CHANGELOG.md`. `pnpm changeset status` shows what is waiting. `changeset publish` and `changeset git-tag`
 are not used: they tag each package, and `publish.yml` runs on one tag for both.
+
+Documents do not run ahead of the release: a merge to `main` rebuilds the site at once, so a text about something that
+npm does not have yet names the version it comes with, "Since X.Y.Z". A README that only npm shows needs no such mark:
+the npm page changes only with a release. `packages/repo-rules/README.md` is also a page of the site, so it needs the
+mark.
 
 ## The release PR
 
@@ -90,7 +95,7 @@ with `npm view <name> dist-tags`.
 trusted publishing (OIDC, no npm token). A version that is already in the registry is skipped, so a re-run after a
 partial publish finishes the rest. A package with `publishConfig.registry` (neither of these two) goes to that registry
 instead, with the token of the npmrc of the job and without `--provenance`. When the registry answers a 5xx or the
-network fails during that «already published» check, the script does not publish blindly: the job fails naming the
+network fails during that "already published" check, the script does not publish blindly: the job fails naming the
 package, and a re-run is safe for the same reason. After publishing, the job waits (60 attempts, 10 s apart) until the
 registry lists every published version and a HEAD request on its tarball (`dist.tarball`) answers 200, and goes green
 only then: a version in the packument whose tarball still answers 404 is not ready (seen at 1.12.0).
@@ -107,6 +112,20 @@ A canon whose packages live in a private registry calls `canon-publish-registry.
 only) in place of `canon-publish.yml`: the same action, another permission (`packages: write` and no `id-token`).
 
 Publishing the engine starts no rollout: this repository holds no canon.
+
+### The GitHub Release
+
+After a `publish` that a tag push started and that succeeded, `github-release.yml` runs by itself. It calls
+`canon-github-release.yml`, which writes the GitHub Release of the tag from the changelogs, see
+[GitHub Release](workflows.md#github-release). To write it for an earlier tag, or again:
+
+```bash
+gh workflow run github-release.yml -f tag=vX.Y.Z
+```
+
+A red run does not undo the release: the packages are already published. Read the log, fix the cause and run the
+command above. A cause that is in the changelogs of the tag stays there, because the text is taken from the tag; write
+that release by hand.
 
 ## Rollout
 
@@ -172,11 +191,13 @@ graph closed, and one in `tests/release.test.ts` keeps `rollout.ts` on it.
 ## Move the floating v1 tag
 
 The `v1` tag of this repository moves what others take from it: the reusable workflows `check.yml`, `gates.yml`,
-`sync.yml`, `renovate.yml` and `renovate-post-sync.yml` (`@v1`), `canon-publish.yml`, `canon-publish-registry.yml` and
-`canon-rollout.yml`, which canon repositories call the same way (each takes the engine and its actions from its own
-commit), the setup action, the sidecar action, and the files in `renovate/`, which forward to the presets of `alxwlw/canon` for the repositories
-that still name the former address. This repository calls `canon-publish.yml` and `renovate.yml` by local path, so its
-own release and bot do not wait for the tag. After a release within major 1 the tag has to move to it.
+`sync.yml`, `renovate.yml` and `renovate-post-sync.yml` (`@v1`), `canon-publish.yml`, `canon-publish-registry.yml`,
+`canon-rollout.yml` and `canon-github-release.yml` (since 1.30.0), which canon repositories call the same way (each
+takes the engine and its actions from its own commit), the setup action, the sidecar action, and the files in
+`renovate/`, which forward to the presets of `alxwlw/canon` for the repositories that still name the former address. This
+repository calls
+`canon-publish.yml`, `canon-github-release.yml` and `renovate.yml` by local path, so its own publish, GitHub Release and
+bot do not wait for the tag. After a release within major 1 the tag has to move to it.
 
 Do it only when `publish` is green and `npm view <package>@X.Y.Z version` answers for **both** packages: a canon written
 by `create` of the new version calls these workflows at `v1`.
@@ -237,3 +258,106 @@ the last release of major 1 left it.
 - Consumers of the canon get the new engine with the next release of the canon.
 - A canon of someone else updates when its author changes the version: see
   [Updating the engine](canon-author.md#updating-the-engine).
+
+## Repository settings
+
+What protects `main` and the version tags is set in the repository, not in a file of it. This section holds what is set
+and the commands that set it. Every command needs admin rights on the repository.
+
+The ruleset `main`: a change comes through a pull request, which needs no approval; the required checks are the jobs of
+`ci.yml` and `check / build` of `site-docs.yml`, which all run on every pull request; a force push and the deletion of
+the branch are refused. The branch does not have to be up to date with `main` to merge. A test keeps the list equal to
+the jobs, so a job that is added, removed or renamed changes this file, and then the ruleset. `check / build` is the
+exception: the job `build` belongs to the workflow of the site, called at `@main`, and a rename there leaves the check
+pending, see [When a required check hangs](#when-a-required-check-hangs).
+
+```json
+{
+	"name": "main",
+	"target": "branch",
+	"enforcement": "active",
+	"conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+	"rules": [
+		{ "type": "deletion" },
+		{ "type": "non_fast_forward" },
+		{
+			"type": "pull_request",
+			"parameters": {
+				"required_approving_review_count": 0,
+				"dismiss_stale_reviews_on_push": false,
+				"require_code_owner_review": false,
+				"require_last_push_approval": false,
+				"required_review_thread_resolution": false
+			}
+		},
+		{
+			"type": "required_status_checks",
+			"parameters": {
+				"strict_required_status_checks_policy": false,
+				"required_status_checks": [
+					{ "context": "ci" },
+					{ "context": "canon-contract" },
+					{ "context": "setup-action" },
+					{ "context": "setup-action-bare" },
+					{ "context": "sidecar-action" },
+					{ "context": "sidecar-action-container" },
+					{ "context": "check / build" }
+				]
+			}
+		}
+	]
+}
+```
+
+The ruleset `version tags`: a tag of a release is neither moved nor deleted. Creating one is free, and `v1` does not
+match the pattern, so [the move of `v1`](#move-the-floating-v1-tag) works as before. A version tag pushed to the wrong
+commit can be neither moved nor deleted: switch this ruleset off, delete the tag and switch it on, with the commands of
+[When a required check hangs](#when-a-required-check-hangs).
+
+```json
+{
+	"name": "version tags",
+	"target": "tag",
+	"enforcement": "active",
+	"conditions": { "ref_name": { "include": ["refs/tags/v*.*.*"], "exclude": [] } },
+	"rules": [{ "type": "update" }, { "type": "deletion" }]
+}
+```
+
+Neither ruleset names anyone who may bypass it: the rules hold for the owner too. Save each block to a file of its own
+and create the rulesets from them:
+
+```bash
+gh api -X POST repos/alxwlw/stack/rulesets --input <file of the ruleset main>
+gh api -X POST repos/alxwlw/stack/rulesets --input <file of the ruleset version tags>
+```
+
+To change a ruleset that exists, take its id from `gh api repos/alxwlw/stack/rulesets` and send the file with
+`gh api -X PUT repos/alxwlw/stack/rulesets/<id> --input <file>`.
+
+The other settings: workflows of a pull request from any outside contributor wait for approval, not only those of a
+first-time one; private vulnerability reporting is on ([SECURITY.md](../SECURITY.md)); the wiki is off; the repository
+has a link to the site and topics.
+
+```bash
+gh api -X PUT repos/alxwlw/stack/actions/permissions/fork-pr-contributor-approval \
+  -f approval_policy=all_external_contributors
+gh api -X PUT repos/alxwlw/stack/private-vulnerability-reporting
+gh api -X PATCH repos/alxwlw/stack -F has_wiki=false -f homepage=https://alxwlw.com/docs/stack
+gh api -X PUT repos/alxwlw/stack/topics \
+  -f 'names[]=toolchain' -f 'names[]=config-sync' -f 'names[]=monorepo' -f 'names[]=coding-agents' \
+  -f 'names[]=drift' -f 'names[]=ci' -f 'names[]=pnpm' -f 'names[]=bun'
+```
+
+### When a required check hangs
+
+A required check that no run reports stays pending and blocks every merge. Switch the ruleset off, merge the fix and
+switch it on again:
+
+```bash
+gh api -X PUT repos/alxwlw/stack/rulesets/<id> -f enforcement=disabled
+gh api -X PUT repos/alxwlw/stack/rulesets/<id> -f enforcement=active
+gh api repos/alxwlw/stack/rulesets/<id>
+```
+
+The last command shows that the ruleset is `active` and has its rules.

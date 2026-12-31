@@ -1,5 +1,5 @@
 // @ts-check
-/** `removed-assertions` (DP-014, spec § 4). */
+/** `removed-assertions`. */
 import { git, RepoRulesError } from './git.mjs';
 import { matcher } from './glob.mjs';
 import { assertionPattern, familyOf, hasReason, lineOf } from './source.mjs';
@@ -7,7 +7,7 @@ import { assertionPattern, familyOf, hasReason, lineOf } from './source.mjs';
 /** @typedef {import('./config.mjs').Config} Config */
 
 /**
- * Assertions in the code part of a diff line: a commented-out `// expect(…)` is not one (DP-030).
+ * Assertions in the code part of a diff line: a commented-out `// expect(…)` is not one.
  * @param {string} text
  * @param {Side} side
  */
@@ -151,7 +151,7 @@ export function removedAssertions(root, cfg, base, env) {
 	);
 	const reasons = git(root, [
 		'log',
-		// `log.showSignature` would print «Good signature» lines on stdout: not a trailer.
+		// `log.showSignature` would print "Good signature" lines on stdout: not a trailer.
 		'--no-show-signature',
 		'--format=%(trailers:key=Tests-Removed,valueonly,separator=%x00)',
 		`${mb}..HEAD`,

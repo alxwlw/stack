@@ -146,7 +146,7 @@ test.each([
 	["['node', 'infra']", 'node'],
 	['--profile node', 'node'],
 	['profile infra', 'infra'],
-])('the profile guard catches: %s', (sample, name) => {
+])('the profile guard catches: %s (%s)', (sample, name) => {
 	expect(profileHits(sample, name).length).toBeGreaterThan(0);
 });
 

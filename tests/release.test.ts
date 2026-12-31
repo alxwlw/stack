@@ -15,6 +15,7 @@ import {
 	releasePackages,
 	WAIT_BUDGET,
 } from '../packages/engine/src/release.ts';
+import { releaseNotes } from '../packages/engine/src/release-notes.ts';
 import { repoDir, ROOT } from '../packages/engine/src/testkit.ts';
 import { callsOf, ownWorkflows, WORKFLOWS } from './testkit-calls.ts';
 
@@ -84,6 +85,12 @@ test('the packages of the repository are engine and repo-rules, repo-rules is pu
 	]);
 });
 
+test('release notes from the changelogs of this repository: 1.29.0 has the changes of the engine only', () => {
+	const notes = releaseNotes(ROOT, 'v1.29.0');
+	expect(notes).toStartWith(`## ${ENGINE.name}\n\n### Minor Changes\n`);
+	expect(notes).not.toContain(`${RULES.name}\n\n`);
+});
+
 // The engine depends on repo-rules at an exact version, so repo-rules goes out first: an interrupted publish leaves no
 // engine version in the registry that cannot be installed. A rerun of the same tag publishes the rest.
 describe('publish order', () => {
@@ -151,7 +158,7 @@ test('rollout.ts pulls only node:* and release.ts of the engine', () => {
 describe('a release rolls out to nobody', () => {
 	const own = [...ownWorkflows()];
 
-	test('no workflow of this repository is triggered by workflow_run', () => {
+	test('only the GitHub Release follows a publish by workflow_run', () => {
 		expect(own.map(([path]) => path)).toContain(`${WORKFLOWS}publish.yml`);
 		const after = own.filter(([, text]) => {
 			const { on } = parse(text) as { on?: unknown };
@@ -159,7 +166,9 @@ describe('a release rolls out to nobody', () => {
 			if (Array.isArray(on)) return on.includes('workflow_run');
 			return typeof on === 'object' && on !== null && Object.hasOwn(on, 'workflow_run');
 		});
-		expect(after.map(([path]) => path)).toStrictEqual([]);
+		expect(after.map(([path]) => path)).toStrictEqual([`${WORKFLOWS}github-release.yml`]);
+		const calls = after.flatMap(([path, text]) => callsOf(path, text));
+		expect(calls.map((c) => c.target)).toStrictEqual([`${WORKFLOWS}canon-github-release.yml`]);
 	});
 
 	test('no workflow of this repository calls canon-rollout.yml', () => {

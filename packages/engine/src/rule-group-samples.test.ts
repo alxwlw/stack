@@ -76,7 +76,8 @@ test.each(RULE_GROUPS)(
 	},
 );
 
-// What the test really asserts is that the file passes `tsc --build`.
+// The check is in the `@ts-expect-error` lines, and `tsc --build` runs it: neither `Record<RuleGroup, …>` table
+// compiles without `guardrails`. At run time the test only lists what is left of both tables.
 test('a group name without a sample and without an entry in the table does not compile', () => {
 	const { guardrails: _sample, ...twoSamples } = SAMPLES;
 	// @ts-expect-error — the samples lack guardrails

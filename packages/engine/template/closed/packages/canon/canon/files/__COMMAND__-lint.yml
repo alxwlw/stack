@@ -1,0 +1,26 @@
+name: __COMMAND__ lint
+# Written by `__COMMAND__ sync`: change it in __REPO__, not here.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  lint:
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    env:
+      STACK_REGISTRY_TOKEN: ${{ secrets.__PREFIX___REGISTRY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: alxwlw/stack/.github/actions/setup@v1
+        with:
+          registry: '__REGISTRY__'
+          registry-scope: '__SCOPE__'
+      # --disable-nested-config: a .oxlintrc.json in a subdirectory could turn a rule off, and `__COMMAND__ check` does not
+      # see that file. --no-error-on-unmatched-pattern: a repository without JavaScript or TypeScript stays green.
+      - run: pnpm exec oxlint --disable-nested-config --no-error-on-unmatched-pattern

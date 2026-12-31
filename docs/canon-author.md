@@ -100,7 +100,8 @@ Follow the README. Two points behind its commands:
 
 - For a private canon the scope line goes into the `.npmrc` of the repository and is committed. The token goes into
   `~/.npmrc` of your machine, so that it is not committed.
-- `--save-catalog-name=dev` puts the version into the catalog. A plain range would turn the first check red.
+- `--save-catalog-name=dev` puts the version into the catalog. With a plain range, in a repository with a
+  `pnpm-workspace.yaml`, `check` reports `inline-version`, and `sync` does not fix it.
 
 A repository takes part in rollouts when the bot is installed on it and `<command>-sync.yml` is on its default branch. Its
 secrets must be set, or the sync run fails.
@@ -122,8 +123,8 @@ minimumReleaseAgeExclude:
 
 ## Instructions for agents
 
-A coding agent learns a canon late: it writes code, and `check` or CI turns red afterwards. An entry of the manifest
-with `"strategy": "block"` puts your style and stack into the instruction file of each repository, so that the agent
+Since 1.29.0. A coding agent learns a canon late: it writes code, and `check` or CI turns red afterwards. An entry of
+the manifest with `"strategy": "block"` puts your style and stack into the instruction file of each repository, so that the agent
 reads them first. You need both halves. A sentence that no tool checks is only a request, and a rule that the agent has
 not read costs a round of fixes.
 
@@ -199,8 +200,8 @@ Write statements that a tool can check, and name the rule to yourself before you
 | A package that the canon pins is declared `catalog:dev` | `inline-version`                    |
 
 The first two are rules of oxlint. They catch something only where your canon ships a linter config and the repository
-runs the linter in CI: the canon from `create` does neither, and until then nothing catches these two. The second also
-needs type-aware linting. The third is a rule of `check`, on when `rules` in `settings.json` lists it.
+runs the linter in CI, see [The linter of a new canon](#the-linter-of-a-new-canon). The third is a rule of `check`, on
+when `rules` in `settings.json` lists it.
 
 - A statement holds in every repository that gets the block. One that does not is written with its condition
   ("where the repository has a formatter, run it") or left out.
@@ -209,6 +210,49 @@ needs type-aware linting. The third is a rule of `check`, on when `rules` in `se
   latter go into the rest of its own file.
 - The block of `create` names `pnpm exec`, so it applies to `node`. A profile
   [without `package.json`](#repositories-without-packagejson) needs an entry and a text of its own.
+
+### The linter of a new canon
+
+Since 1.30.0 the canon from `create` ships a linter: `.oxlintrc.json` with the category `correctness` and
+`typescript/no-explicit-any` as errors, `oxlint` in the `dev` catalog, and `<command>-lint.yml`, which runs the linter
+in each consumer that has `oxlint` installed. So the first rule of the table above is enforced. The second needs
+type-aware linting, which that config does not turn on.
+
+The workflow passes `--disable-nested-config`, so a `.oxlintrc.json` in a subdirectory cannot turn a rule off. If the
+packages of a monorepo need configs of their own, remove the flag in both places of your canon that name it,
+`files/<command>-lint.yml` and `files/agents.md`. An `oxlint-disable` comment still silences a rule, and an
+`.eslintignore` file, in the root or in a subdirectory, keeps the files it names from the linter. Both show in the diff
+of the pull request.
+
+A canon created earlier has no linter, and `create` does not update what it has written. A new repository from `create`
+in an empty directory shows every file and line below. First, put into your canon:
+
+1. `files/oxlintrc.json` and `files/<command>-lint.yml`.
+2. Their two entries in `manifest.json`.
+3. `oxlint` in the `dev` catalog of `catalogs.json`.
+4. In `files/agents.md`: the line on types, the two new files in the list of canon files, and the linter command with
+   its condition.
+
+Release the canon. Each consumer then does this once, in its sync pull request. `sync` brings a catalog entry only where
+a `package.json` refers to it, so the pull request has the workflow without the linter, and `<command>-lint.yml` is red.
+
+1. Install the linter, set the version of the canon and update the lockfile:
+
+   ```bash
+   pnpm add -D --save-catalog-name=dev oxlint
+   pnpm exec acme sync
+   pnpm install
+   ```
+
+   In the root of a pnpm workspace `pnpm add` also takes `-w`.
+
+2. Run `pnpm exec oxlint --disable-nested-config` and fix the findings.
+3. A repository that does not take the linter yet holds `.oxlintrc.json` and `.github/workflows/<command>-lint.yml` with
+   [exceptions](cli.md#exceptions) instead. In the same change delete what `sync` wrote there, or restore your own
+   `.oxlintrc.json`: an exception on a file that equals the canon is a `stale-exception` finding.
+
+Apart from the linter: since 1.30.0 the canon from `create` also pins `npm`, 11.15.0 or later, in the `.prototools` at
+the root of the canon repository, because the `npm trust` command of its README needs that version.
 
 ### Which agent reads which file
 
@@ -279,9 +323,9 @@ App ID and a key of the bot, dispatches nothing and refuses to run in GitHub Act
 STACK_BOT_APP_ID=123456 STACK_BOT_PRIVATE_KEY="$(cat bot.pem)" pnpm exec stack-engine rollout --list
 ```
 
-The `check`, `sync`, private publish and rollout jobs run on `ubuntu-latest`. The variable `RUNNER_LABEL` moves them to
-your own runners: set it in each consumer for `check` and `sync`, and in the canon repository for publish and
-rollout. Publishing to npm always runs on a GitHub runner.
+The `check`, `<command>-lint.yml` (since 1.30.0), `sync`, private publish and rollout jobs run on `ubuntu-latest`. The
+variable `RUNNER_LABEL` moves them to your own runners: set it in each consumer for `check`, the linter and `sync`, and
+in the canon repository for publish and rollout. Publishing to npm always runs on a GitHub runner.
 
 ### A canon created earlier
 
@@ -406,7 +450,7 @@ git grep -n 'alxwlw/stack/.github/.*@v1'
 ```
 
 They are in `.github/workflows` (`ci.yml`, `publish.yml`, `rollout.yml`) and in `packages/canon/canon/files`
-(`<command>-check.yml`, `<command>-sync.yml`). The second group reaches consumers with your next release.
+(`<command>-check.yml`, `<command>-lint.yml` since 1.30.0, `<command>-sync.yml`). The second group reaches consumers with your next release.
 
 What the pin does not cover: `check.yml` and `sync.yml` call the setup action of `alxwlw/stack` at `@v1` themselves. In
 `sync.yml` that step runs in the job that holds the token of the bot. The publish and rollout workflows take their

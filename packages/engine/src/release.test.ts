@@ -461,6 +461,7 @@ test('the stack-engine entry statically imports only node:* and engine files', (
 		'names.ts',
 		'npmrc.ts',
 		'registry.ts',
+		'release-notes.ts',
 		'release.ts',
 		'rollout.ts',
 		'start.mjs',

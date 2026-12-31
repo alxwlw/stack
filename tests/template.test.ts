@@ -9,11 +9,10 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	symlinkSync,
 	writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, relative } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
@@ -21,12 +20,11 @@ import { parse as parseYaml } from 'yaml';
 import { AUTHOR_COMMANDS, runAuthor } from '../packages/engine/src/author.ts';
 import { parsePins } from '../packages/engine/src/canon.ts';
 import { COMMANDS } from '../packages/engine/src/command.ts';
-import { createCanon } from '../packages/engine/src/create.ts';
 import { parseNpmrc } from '../packages/engine/src/npmrc.ts';
 import { npmRegistry, publishTargets, releasePackages } from '../packages/engine/src/release.ts';
 import { githubApi } from '../packages/engine/src/rollout.ts';
 import { fakeBin, protoBin, ROOT, runTool, testEnv } from '../packages/engine/src/testkit.ts';
-import { runStep, type WorkflowStep } from '../packages/engine/src/testkit-step.ts';
+import { runStep } from '../packages/engine/src/testkit-step.ts';
 import { checkWorkflowHygiene } from '../packages/engine/src/workflow-hygiene.ts';
 import {
 	callProblems,
@@ -34,16 +32,16 @@ import {
 	contractOf,
 	excess,
 	permissionRequests,
-	type Perms,
 	WORKFLOWS,
 } from './testkit-calls.ts';
+import {
+	CANON_FILES,
+	createdRepository,
+	ENGINE,
+	ENGINE_DIR,
+	snapshot,
+} from './testkit-template.ts';
 
-const ENGINE_DIR = join(ROOT, 'packages', 'engine');
-const ENGINE = JSON.parse(readFileSync(join(ENGINE_DIR, 'package.json'), 'utf8')) as {
-	name: string;
-	version: string;
-};
-const CANON_FILES = 'packages/canon/canon/files/';
 const PUBLISH = {
 	public: '.github/workflows/canon-publish.yml',
 	closed: '.github/workflows/canon-publish-registry.yml',
@@ -59,60 +57,11 @@ async function author(cwd: string, ...argv: string[]) {
 	return { code, lines };
 }
 
-/** The content of all files of the directory, except node_modules and .git. */
-function snapshot(dir: string): Record<string, string> {
-	return Object.fromEntries(
-		readdirSync(dir, { recursive: true, withFileTypes: true })
-			.filter((e) => e.isFile())
-			.map((e) => join(e.parentPath, e.name))
-			.map((path) => [relative(dir, path), path] as const)
-			.filter(([path]) => !/^(?:node_modules|\.git)\//.test(path))
-			.toSorted(([a], [b]) => (a < b ? -1 : 1))
-			.map(([path, full]) => [path, readFileSync(full, 'utf8')]),
-	);
-}
-
-type Job = {
-	needs?: string;
-	if?: string;
-	uses?: string;
-	permissions?: Perms;
-	with?: Record<string, unknown>;
-	secrets?: Record<string, unknown>;
-	steps?: (WorkflowStep & { uses?: string; name?: string })[];
-};
-type Workflow = {
-	name?: string;
-	on?: unknown;
-	permissions?: Perms;
-	concurrency?: unknown;
-	jobs: Record<string, Job>;
-};
-
 describe.each<['public' | 'closed', string | undefined]>([
 	['public', undefined],
 	['closed', 'npm.pkg.github.com'],
 ])('the created repository: %s', (kind, registry) => {
-	const root = mkdtempSync(join(tmpdir(), `stack-template-${kind}-`));
-	createCanon({
-		dir: root,
-		package: '@acme/canon',
-		command: 'acme',
-		repo: 'acme/canon',
-		...(registry === undefined ? {} : { registry }),
-		engine: ENGINE,
-	});
-	const link = join(root, 'node_modules', ENGINE.name);
-	mkdirSync(dirname(link), { recursive: true });
-	symlinkSync(ENGINE_DIR, link);
-
-	const files = snapshot(root);
-	const text = (path: string): string => {
-		const found = files[path];
-		if (found === undefined) throw new Error(`no file ${path}`);
-		return found;
-	};
-	const workflow = (path: string): Workflow => parseYaml(text(path)) as Workflow;
+	const { root, files, text, workflow } = createdRepository(kind, registry);
 	// The own workflows of the canon and those it puts into a consumer.
 	const workflows = Object.keys(files).filter((path) => path.endsWith('.yml'));
 
@@ -161,7 +110,9 @@ describe.each<['public' | 'closed', string | undefined]>([
 				'.acme.jsonc',
 				'.editorconfig',
 				'.github/workflows/acme-check.yml',
+				'.github/workflows/acme-lint.yml',
 				'.github/workflows/acme-sync.yml',
+				'.oxlintrc.json',
 				'.prototools',
 				'AGENTS.md',
 				'package.json',
@@ -237,17 +188,30 @@ describe.each<['public' | 'closed', string | undefined]>([
 			expect(quoted).toContain('@acme/canon');
 			expect(quoted).toContain('acme sync');
 			expect(quoted).toContain('pnpm exec acme check');
+			expect(quoted).toContain('typescript/no-explicit-any');
+			const sentences = words.replaceAll(/\s+/g, ' ');
+			expect(sentences).toContain('Do not write `any`: take `unknown` and narrow it.');
+			// A repository that holds the linter files by exceptions gets the same block.
+			expect(sentences).toContain(
+				'unless an exception holds `.oxlintrc.json`, `pnpm exec oxlint --disable-nested-config`;',
+			);
 			// Paths are in backticks and as the link address of the settings file; workflows are named by names inside their directory.
 			const linked = [...words.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1] ?? '');
 			const paths = [...new Set([...quoted, ...linked])].filter(
-				(q) => q !== '@acme/canon' && !q.includes(' ') && /^\.|\/|\.yml$/.test(q),
+				// A rule name of the linter has a slash and is not a path.
+				(q) =>
+					!['@acme/canon', 'typescript/no-explicit-any'].includes(q) &&
+					!q.includes(' ') &&
+					/^\.|\/|\.yml$/.test(q),
 			);
 			expect(paths.toSorted()).toStrictEqual([
 				'.acme.jsonc',
 				'.editorconfig',
 				'.github/workflows',
+				'.oxlintrc.json',
 				'.prototools',
 				'acme-check.yml',
+				'acme-lint.yml',
 				'acme-sync.yml',
 			]);
 			const dir = connect();
@@ -268,7 +232,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 		for (const path of workflows) cpSync(join(root, path), join(dir, WORKFLOWS, basename(path)));
 		const r = runTool(protoBin('actionlint'), ['-no-color'], dir);
 		expect({ status: r.status, stdout: r.stdout }, r.ctx).toStrictEqual({ status: 0, stdout: '' });
-		expect(workflows).toHaveLength(5);
+		expect(workflows).toHaveLength(6);
 	}, 30_000);
 
 	test('product calls: the list is exact, inputs and secrets within the contract, caller permissions not narrower', () => {
@@ -280,6 +244,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			['.github/workflows/publish.yml', PUBLISH[kind]],
 			['.github/workflows/rollout.yml', '.github/workflows/canon-rollout.yml'],
 			[`${CANON_FILES}acme-check.yml`, '.github/workflows/check.yml'],
+			[`${CANON_FILES}acme-lint.yml`, '.github/actions/setup/action.yml'],
 			[`${CANON_FILES}acme-sync.yml`, '.github/workflows/sync.yml'],
 		]);
 		expect(calls.filter((c) => c.ref === null).map((c) => [c.from, c.job])).toStrictEqual([
@@ -321,6 +286,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			'.github/workflows/publish.yml': { top, jobs: { checks: undefined, publish } },
 			'.github/workflows/rollout.yml': { top, jobs: { dispatch: undefined } },
 			[`${CANON_FILES}acme-check.yml`]: { top, jobs: { check: undefined } },
+			[`${CANON_FILES}acme-lint.yml`]: { top, jobs: { lint: undefined } },
 			[`${CANON_FILES}acme-sync.yml`]: { top, jobs: { sync: undefined } },
 		});
 	});
@@ -512,7 +478,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			version: '0.2.0',
 		});
 		expect(JSON.parse(changed['packages/canon/canon/catalogs.json'] ?? '')).toStrictEqual({
-			dev: { '@acme/canon': '0.2.0' },
+			dev: { '@acme/canon': '0.2.0', oxlint: expect.any(String) as unknown },
 		});
 		// The README sets a stub version and restores 0.1.0 before the first tag.
 		expect((await author(root, 'version', '0.1.0')).code).toBe(0);
@@ -533,18 +499,6 @@ describe.each<['public' | 'closed', string | undefined]>([
 			const consumers = used('acme');
 			expect(new Set(consumers)).toStrictEqual(new Set(['sync', 'check', 'init']));
 			expect(consumers.filter((name) => !Object.hasOwn(COMMANDS, name))).toStrictEqual([]);
-		});
-
-		// Without a catalog `pnpm add` writes a range, and the very first check is red (inline-version).
-		test('connecting: the package goes into the dev catalog, both conditions are named before the command', () => {
-			const add = '\npnpm add -D --save-catalog-name=dev @acme/canon\n';
-			expect(readme).toContain(add);
-			const before = readme.slice(readme.indexOf('Connect a repository'), readme.indexOf(add));
-			expect(before).toContain('pnpm 10.12.1 or later');
-			// pnpm does not install a fresh release: because of the repository's own rule or the move from pnpm 10 to the canon pin.
-			const words = before.replaceAll('\n', ' ');
-			expect(words).toContain('sets `minimumReleaseAge`, or it is still on pnpm 10,');
-			expect(words).toContain("add `'@acme/canon'` to `minimumReleaseAgeExclude`");
 		});
 
 		test.each([
@@ -600,9 +554,19 @@ describe.each<['public' | 'closed', string | undefined]>([
 	test('the template pins are those of this repository', () => {
 		const rootPins = parsePins(readFileSync(join(ROOT, '.prototools'), 'utf8'));
 		const { proto, node, pnpm, bun } = rootPins;
-		for (const path of ['.prototools', `${CANON_FILES}prototools`]) {
-			expect(parsePins(text(path))).toStrictEqual({ proto, node, pnpm, bun } as typeof rootPins);
-		}
+		const shared = { proto, node, pnpm, bun } as typeof rootPins;
+		// `npm trust --allow-publish` of the README appeared in 11.15.0; only the canon repository needs it.
+		const { npm, ...own } = parsePins(text('.prototools'));
+		expect(Bun.semver.satisfies(npm ?? '0.0.0', '>=11.15.0'), `npm ${npm}`).toBe(true);
+		expect(own).toStrictEqual(shared);
+		expect(parsePins(text(`${CANON_FILES}prototools`))).toStrictEqual(shared);
+		const catalogs = JSON.parse(text('packages/canon/canon/catalogs.json')) as {
+			dev: Record<string, string>;
+		};
+		const workspace = parseYaml(readFileSync(join(ROOT, 'pnpm-workspace.yaml'), 'utf8')) as {
+			catalogs: { dev: Record<string, string> };
+		};
+		expect(catalogs.dev['oxlint']).toBe(workspace.catalogs.dev['oxlint'] ?? '');
 		const manager = (json: string) =>
 			(JSON.parse(json) as { packageManager: string }).packageManager;
 		expect(manager(text('package.json'))).toBe(

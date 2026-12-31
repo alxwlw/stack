@@ -1,0 +1,27 @@
+name: github-release
+# After a release: writes its GitHub Release. Run it by hand to write the release of an earlier tag again.
+on:
+  workflow_run:
+    workflows: [publish]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: tag of a release, v1.2.3
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag || github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+jobs:
+  release:
+    # Only a publish started by the push of a tag is a release.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    permissions:
+      contents: write
+    uses: ./.github/workflows/canon-github-release.yml
+    with:
+      # After a publish this is the name of the tag.
+      tag: ${{ inputs.tag || github.event.workflow_run.head_branch }}

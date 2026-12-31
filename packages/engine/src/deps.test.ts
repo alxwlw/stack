@@ -46,7 +46,7 @@ test('inline-version: the text names the canon group, and both for a package in 
 	]);
 });
 
-test('a non-string dependency version is neither a crash nor a finding (DP-036)', () => {
+test('a non-string dependency version is neither a crash nor a finding', () => {
 	expect(() =>
 		found({ 'package.json': '{"devDependencies":{"oxlint":5,"react":null}}' }, 'inline-version'),
 	).not.toThrow();
