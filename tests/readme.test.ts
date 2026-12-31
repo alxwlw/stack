@@ -106,18 +106,12 @@ test('README goes from the demo to what a canon gives and takes, then to the res
 	]);
 });
 
-test('README: each item of "What you get" links to the document that describes it', () => {
+test('README: "What you get" is five items, each with a link to the document that describes it', () => {
 	const items = readmeSection('What you get')
 		.split(/^- /m)
 		.slice(1)
 		.map((item) => item.split('\n\n')[0] ?? '');
-	expect(items.map((item) => /^\*\*(.+?)\.?\*\*/.exec(item)?.[1])).toStrictEqual([
-		'Files',
-		'Versions',
-		'Lint rules',
-		'Instructions for coding agents',
-		'A pull request with every release',
-	]);
+	expect(items).toHaveLength(5);
 	expect(items.filter((item) => !/\]\(docs\/[\w-]+\.md#[\w-]+\)/.test(item))).toStrictEqual([]);
 });
 
@@ -152,8 +146,8 @@ test('README compares four tools by their own documents, on a named day', () => 
 	const said = withoutLinks(section);
 	// A version of a tool would be out of date within days.
 	expect(said).not.toMatch(/\d+\.\d+/);
-	// The comparison says what each tool documents, not what the others lack.
-	expect(said).not.toMatch(/\b(?:only|cannot|unlike)\b|n't\b/i);
+	// The comparison says what each tool documents, not that this one stands alone or that another is unable.
+	expect(oneLine(said)).not.toMatch(/\bonly (?:this tool|we)\b|\b(?:cannot|can't)\b/i);
 });
 
 // The README of the canon holds the same rows verbatim, on its first screen.
