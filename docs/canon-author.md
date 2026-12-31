@@ -55,7 +55,9 @@ You do not need an npm name, a repository on GitHub or a bot to see what your ca
 for one. You need Node, Bun and pnpm there too. proto picks the version of a tool by the directory, so what it installed
 for your canon does not run in the copy: with proto, first give each of the three a version for the whole machine, the
 one in the `.prototools` of your canon, with `proto pin node <version> --to global` and the same for `bun` and `pnpm`.
-That changes your settings of proto, not the repository. Then run this in the root of the copy:
+That changes your settings of proto, not the repository. In the copy, run `proto install node`, `proto install pnpm` and
+`proto install bun`, in this order: they install the versions that a file of the copy asks for, in its `.prototools`,
+`packageManager` or `.nvmrc` for one. Then run this in the root of the copy:
 
 ```bash
 node ../acme-canon/packages/canon/src/cli.mjs init --profile node
@@ -535,14 +537,16 @@ git grep -n 'alxwlw/stack/.github/.*@v1'
 They are in `.github/workflows` (`ci.yml`, `publish.yml`, `rollout.yml`) and in `packages/canon/canon/files`
 (`<command>-check.yml`, `<command>-lint.yml` since 1.30.0, `<command>-sync.yml`). The second group reaches consumers with your next release.
 
-What the pin does not cover: `check.yml` and `sync.yml` call the setup action of `alxwlw/stack` at `@v1` themselves. In
-`sync.yml` that step runs in the job that holds the token of the bot. The publish and rollout workflows take their
-actions and engine from their own commit, so a pin holds all their parts from `alxwlw/stack`. Actions of others, such as
-`actions/checkout`, are still called by their tags.
+What the pin does not cover: `check.yml`, `sync.yml`, `gates.yml` and `renovate-post-sync.yml` call the setup action of
+`alxwlw/stack` at `@v1` themselves. A canon from `create` calls only `check.yml` and `sync.yml` of these; the other two
+concern you if you call them. In `sync.yml` that step runs in the job that holds the token of the bot. The publish and
+rollout workflows take their actions and engine from their own commit, so a pin holds all their parts from
+`alxwlw/stack`. Actions of others, such as `actions/checkout`, are still called by their tags.
 
 For full control, fork `alxwlw/stack`. The publish and rollout workflows then take their actions and engine from your
-fork. In the fork, point the `setup@v1` lines of `check.yml` and `sync.yml` at a commit of the fork, and commit that.
-Then call the workflows and the setup action in your canon repository from the fork, at that new commit.
+fork. In the fork, point the `setup@v1` lines of `check.yml`, `sync.yml`, `gates.yml` and `renovate-post-sync.yml` at a
+commit of the fork, and commit that. Then call the workflows and the setup action in your canon repository from the fork,
+at that new commit.
 
 With a pin, fixes in these workflows and in the engine code of publish and rollout no longer come by themselves.
 

@@ -1,6 +1,14 @@
 // docs/canon-author.md against what it names: the order of its sections, the anchors others link to, the commands
-// that try a canon before it is published, and the parts of the linter in the canon that `create` writes.
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+// that try a canon before it is published, the parts of the linter in the canon that `create` writes, and the
+// workflows that a pinned commit does not cover.
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	symlinkSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -123,4 +131,23 @@ test('"Add a tool of your own": the manifest entries and the pin are those of th
 	const catalogs = JSON.parse(canon('catalogs.json')) as { dev: Record<string, string> };
 	expect(Object.keys(catalogs.dev)).toContain('oxlint');
 	expect(section).toContain('`oxlint` in the `dev` catalog of `catalogs.json`');
+});
+
+test('"Pinning a commit": both lists name every workflow that calls the setup action at @v1', () => {
+	const directory = join(ROOT, '.github/workflows');
+	const callers = readdirSync(directory)
+		.filter((file) =>
+			readFileSync(join(directory, file), 'utf8').includes('alxwlw/stack/.github/actions/setup@v1'),
+		)
+		.toSorted((a, b) => a.localeCompare(b));
+	// Each list may break across lines.
+	const section = docSection(GUIDE, 'Pinning a commit instead of `@v1`').replaceAll(/\s+/g, ' ');
+	const names = (list: RegExp) =>
+		[...(list.exec(section)?.[1] ?? '').matchAll(/`([^`]+\.yml)`/g)]
+			.map((m) => m[1] ?? '')
+			.toSorted((a, b) => a.localeCompare(b));
+	expect(names(/What the pin does not cover: (.*?) call the setup action/)).toStrictEqual(callers);
+	expect(names(/point the `setup@v1` lines of (.*?) at a commit of the fork/)).toStrictEqual(
+		callers,
+	);
 });
