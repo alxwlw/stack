@@ -140,8 +140,10 @@ test('README compares four tools by their own documents, on a named day', () => 
 		'projen',
 		'copier',
 	]);
-	// The link of the name leads to the tool; what is said about it has a source of its own.
-	expect(rows.filter((row) => !row.slice(1).join(' ').includes('](https://'))).toStrictEqual([]);
+	// The link of the name leads to the tool; how it updates and what it does to an edit have a source each.
+	const claims = rows.flatMap((row) => row.slice(2));
+	expect(claims).toHaveLength(8);
+	expect(claims.filter((claim) => !claim.includes('](https://'))).toStrictEqual([]);
 	expect(section).toContain('2026-12-31');
 	const said = withoutLinks(section);
 	// A version of a tool would be out of date within days.
