@@ -147,7 +147,7 @@ test('README compares four tools by their own documents, on a named day', () => 
 	// A version of a tool would be out of date within days.
 	expect(said).not.toMatch(/\d+\.\d+/);
 	// The comparison says what each tool documents, not that this one stands alone or that another is unable.
-	expect(oneLine(said)).not.toMatch(/\bonly (?:this tool|we)\b|\b(?:cannot|can't)\b/i);
+	expect(oneLine(said)).not.toMatch(/\b(?:the only|only (?:this tool|we)|cannot|can't)\b/i);
 });
 
 // The README of the canon holds the same rows verbatim, on its first screen.

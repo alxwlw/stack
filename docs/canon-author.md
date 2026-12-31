@@ -174,7 +174,8 @@ so it is the example.
 In a canon that `create` wrote, add the parts in this order. `<tool>` stands for the package of your tool.
 
 1. Put the config of the tool into `files/`, and a workflow that runs it. `files/<command>-lint.yml` is a workflow to
-   copy: change its name and its last step.
+   copy: change its name and its last step. A canon created before 1.30.0
+   does not have it; a new repository from `create` in an empty directory does.
 2. Add an entry for each new file to the `files` list of `manifest.json`: it says where the file goes in a consumer.
    These are the two entries of the linter:
 
@@ -229,7 +230,7 @@ packages of a monorepo need configs of their own, remove the flag in both places
 `.eslintignore` file, in the root or in a subdirectory, keeps the files it names from the linter. Both show in the diff
 of the pull request.
 
-A canon created earlier has no linter, and `create` does not update what it has written. Add it by the steps above:
+A canon created earlier has no linter, and `create` does not update what it has written. Add it by [the steps above](#add-a-tool-of-your-own):
 
 - the files `files/oxlintrc.json` and `files/<command>-lint.yml`, with the two entries shown there;
 - `oxlint` in the `dev` catalog of `catalogs.json`;

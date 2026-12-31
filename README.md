@@ -130,10 +130,11 @@ release; you can [pin a commit](docs/canon-author.md#pinning-a-commit-instead-of
   [GitHub App of your own](docs/canon-author.md#the-bot): it is the bot that opens the pull requests.
 - **To publish it:** a public canon goes to npm. You need an npm account, and the repository of the canon has to be
   public. A private canon goes to a private registry instead, such as GitHub Packages.
-- **For each repository you connect:** a `package.json` and pnpm 10.12.1 or later. `sync` sets `packageManager` to the
-  pnpm version that the canon pins. You also need Node and Bun on your machine, because the
-  [command](docs/cli.md#commands) runs on them; CI installs its own. Install the App on the repository, and add the ID
-  and the private key of the App to the [secrets](docs/canon-author.md#secrets) of that repository.
+- **For each repository you connect:** a `package.json` and pnpm 10.12.1 or later. Where `package.json` has a
+  [`packageManager`](docs/cli.md#packagemanager) field that names pnpm, `sync` sets it to the pnpm version that the
+  canon pins. You also need Node and Bun on your machine, because the [command](docs/cli.md#commands) runs on them; CI
+  installs its own. Install the App on the repository, and add the ID and the private key of the App to the
+  [secrets](docs/canon-author.md#secrets) of that repository.
 - **For a repository without `package.json`,** such as one with infrastructure: you
   [add a profile](docs/canon-author.md#repositories-without-packagejson) to the canon. A profile is a kind of
   repository, and it decides which files the repository gets. A new canon has one, `node`, for repositories with a
@@ -146,7 +147,7 @@ pnpm, and fails where another package manager is used.
 ## How it differs
 
 This tool keeps files, versions and rules the same in many repositories at once. Every release of the canon opens a pull
-request in each of them, and a repository that keeps its own file in place of the canon's records the reason. The tools
+request in each of them, and a repository that keeps its own version of a canon file has to give a reason. The tools
 below solve problems close to this one, and one of them may suit you better. The table follows their own documentation,
 read on 2026-12-31.
 
