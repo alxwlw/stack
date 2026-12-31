@@ -5,7 +5,8 @@ One style and one stack for every repository your coding agents touch.
 Write the versions, lint rules, CI and agent instructions once, in a canon of your own. `sync` puts them into each
 repository, `check` turns CI red when a copy drifts, and each release opens a pull request everywhere.
 
-This repository is the tool. The versions and rules of the author's own repositories live in
+This repository is the tool, made for TypeScript and JavaScript repositories that are on GitHub and use pnpm: see
+[what you need](#what-you-need). The versions and rules of the author's own repositories live in
 [alxwlw/canon](https://github.com/alxwlw/canon).
 
 ## Try it: one minute, no accounts
@@ -122,8 +123,6 @@ The CI part of all this comes from this repository, as [reusable workflows](docs
 release; you can [pin a commit](docs/canon-author.md#pinning-a-commit-instead-of-v1) instead.
 
 ## What you need
-
-The tool is made for TypeScript and JavaScript repositories that are on GitHub and use pnpm.
 
 - **GitHub Actions.** The checks, the releases and the sync that opens the pull requests run there.
 - **For the canon:** Node, pnpm and Bun, which [proto](https://moonrepo.dev/proto) installs in the versions the canon

@@ -71,7 +71,7 @@ test('docs/workflows.md opens with every reusable workflow and every action, and
 	expect(tables(workflowsSection('Actions'))).toStrictEqual({ Action: quoted(actions) });
 });
 
-test('the first screen of README: what the tool is for, what it does, where the canon of the author is', () => {
+test('the first screen of README: what the tool is for, what it does, which repositories it takes, where the canon of the author is', () => {
 	const [title, blank, ...rest] = README.split('\n');
 	expect([title, blank]).toStrictEqual(['# stack', '']);
 	const screen = rest.join('\n').split(/^## /m)[0] ?? '';
@@ -85,6 +85,10 @@ test('the first screen of README: what the tool is for, what it does, where the 
 		'Write the versions, lint rules, CI and agent instructions once, in a canon of your own. `sync` puts them into each repository, `check` turns CI red when a copy drifts, and each release opens a pull request everywhere.',
 	]);
 	expect(paragraphs[2]).toContain('](https://github.com/alxwlw/canon)');
+	// A reader with other repositories learns it here, not after the demo.
+	expect(
+		['TypeScript', 'GitHub', 'pnpm'].filter((name) => !paragraphs[2]?.includes(name)),
+	).toStrictEqual([]);
 });
 
 test('README goes from the demo to what a canon gives and takes, then to the rest', () => {
