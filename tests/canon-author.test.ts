@@ -1,0 +1,126 @@
+// docs/canon-author.md against what it names: the order of its sections, the anchors others link to, the commands
+// that try a canon before it is published, and the parts of the linter in the canon that `create` writes.
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { expect, test } from 'bun:test';
+
+import { ROOT, runTool } from '../packages/engine/src/testkit.ts';
+import { anchors, docSection, prose } from './testkit-docs.ts';
+import { CANON_FILES, createdRepository, snapshot } from './testkit-template.ts';
+
+const GUIDE = 'docs/canon-author.md';
+const guide = readFileSync(join(ROOT, GUIDE), 'utf8');
+
+test('the sections go from the path to the first consumer to what comes later', () => {
+	expect(prose(guide).filter((line) => line.startsWith('## '))).toStrictEqual([
+		'## What you get',
+		'## Create the repository',
+		'## Try the canon before you publish it',
+		'## The bot',
+		'## Secrets',
+		'## The first release',
+		'## Connecting repositories',
+		'## Add a tool of your own',
+		'## Instructions for agents',
+		'## Rollouts',
+		'## Repositories without `package.json`',
+		'## Moving your Renovate presets',
+		'## Pinning a commit instead of `@v1`',
+		'## Updating the engine',
+	]);
+});
+
+// Linked from the changelog and from the README that `create` has written into canons of others.
+test('every anchor that is linked from outside is there, once', () => {
+	const found = anchors(guide);
+	for (const anchor of [
+		'instructions-for-agents',
+		'rollouts',
+		'the-first-release',
+		'the-bot',
+		'secrets',
+		'pinning-a-commit-instead-of-v1',
+		'updating-the-engine',
+		'repositories-without-packagejson',
+		'moving-your-renovate-presets',
+		'the-linter-of-a-new-canon',
+		'a-canon-created-earlier',
+	]) {
+		expect(found).toContain(anchor);
+		// A second heading of the same name gets `-1`.
+		expect(found).not.toContain(`${anchor}-1`);
+	}
+});
+
+test('"Try the canon": the commands run next to a new canon and change what the section says', () => {
+	const blocks = [
+		...docSection(GUIDE, 'Try the canon before you publish it').matchAll(
+			/^```bash\n([\s\S]*?)^```$/gm,
+		),
+	].map((match) => (match[1] ?? '').trimEnd().split('\n'));
+	const [look = [], apply = [], ...others] = blocks;
+	expect(others).toStrictEqual([]);
+
+	const base = mkdtempSync(join(tmpdir(), 'stack-try-'));
+	symlinkSync(createdRepository('public', undefined).root, join(base, 'acme-canon'));
+	const app = join(base, 'app');
+	mkdirSync(app);
+	const own = {
+		'.editorconfig': 'root = true\n',
+		'package.json': '{ "name": "app", "private": true, "packageManager": "pnpm@10.12.1" }\n',
+		'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
+	};
+	for (const [path, content] of Object.entries(own)) writeFileSync(join(app, path), content);
+	const run = (line: string) => runTool('sh', ['-c', line], app);
+
+	const [init, check, ...more] = look.map(run);
+	expect(more).toStrictEqual([]);
+	expect(init?.status, init?.ctx).toBe(0);
+	expect(check?.status, check?.ctx).toBe(1);
+	// The findings go to stderr.
+	const found = `${check?.stdout}${check?.stderr}`;
+	expect(found).toContain('package.json:packageManager');
+	const { '.acme.jsonc': config, ...rest } = snapshot(app);
+	expect(config).toContain('"profile": "node"');
+	expect(rest).toStrictEqual(own);
+
+	// The second block, up to the two commands of git: the copy here is not a repository.
+	expect(apply.slice(1)).toStrictEqual(['git status', 'git diff']);
+	const sync = run(apply[0] ?? '');
+	expect(sync.status, sync.ctx).toBe(0);
+	const after = snapshot(app);
+	expect(after['package.json']).not.toContain('pnpm@10.12.1');
+	// Each file that `sync` wrote has a finding of its own in what `check` printed before.
+	const written = Object.keys(after).filter(
+		(path) => path !== '.acme.jsonc' && after[path] !== own[path as keyof typeof own],
+	);
+	expect(written).toContain('.editorconfig');
+	expect(written.filter((path) => !found.includes(` ${path}`))).toStrictEqual([]);
+});
+
+test('"Add a tool of your own": the manifest entries and the pin are those of the linter in the template', () => {
+	const section = docSection(GUIDE, 'Add a tool of your own');
+	const canon = (path: string) =>
+		readFileSync(join(ROOT, 'packages/engine/template/common/packages/canon/canon', path), 'utf8');
+	const blocks = [...section.matchAll(/^ *```json\n([\s\S]*?)^ *```$/gm)].map((m) => m[1] ?? '');
+	expect(blocks).toHaveLength(1);
+	const manifest = JSON.parse(canon('manifest.json').replaceAll('__COMMAND__', '<command>')) as {
+		files: { src: string }[];
+	};
+	const linter = manifest.files.filter((entry) => /oxlintrc|-lint\.yml$/.test(entry.src));
+	expect(linter).toHaveLength(2);
+	expect(JSON.parse(blocks[0] ?? 'null')).toStrictEqual(linter);
+	for (const { src } of linter) {
+		expect(section).toContain(`\`${src}\``);
+		// The file of the entry is one that `create` writes.
+		const file = src.replace('<command>', 'acme');
+		expect(Object.keys(createdRepository('public', undefined).files)).toContain(
+			`${CANON_FILES}${file.replace('files/', '')}`,
+		);
+	}
+	const catalogs = JSON.parse(canon('catalogs.json')) as { dev: Record<string, string> };
+	expect(Object.keys(catalogs.dev)).toContain('oxlint');
+	expect(section).toContain('`oxlint` in the `dev` catalog of `catalogs.json`');
+});
