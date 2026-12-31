@@ -7,6 +7,91 @@
 
 The engine of a toolchain canon, with the shared workflows and actions that keep a family of repositories in line.
 
+## Try it: one minute, no accounts
+
+You only need [Bun](https://bun.sh). Run the commands in an empty directory.
+
+A canon is a package with the rules, config files and pinned versions that your repositories share. Create one for a
+company called Acme, then an empty repository `app` that installs it next to the linter `oxlint`:
+
+```bash
+bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme --repo acme/canon
+mkdir app && cd app && echo '{ "name": "app", "private": true }' > package.json
+bun add -d ../acme-canon/packages/canon oxlint
+```
+
+```text
+…
+Next: README.md in …
+…
+installed @acme/canon@../acme-canon/packages/canon with binaries:
+ - acme
+```
+
+`create` wrote your canon into `acme-canon`. It is an ordinary directory, and nothing was published. `app` got the
+canon from that directory, and with it the command `acme`. Now connect `app` to the canon:
+
+```bash
+bunx acme init --profile node
+bunx acme check
+bunx acme sync
+bunx acme check
+```
+
+```text
+file-missing: AGENTS.md — canon file missing: AGENTS.md
+…
+file-missing: .oxlintrc.json — canon file missing: .oxlintrc.json
+…
+7 finding(s). Fix with: acme sync
+created AGENTS.md with the canon block
+…
+canon applied
+canon: no drift
+```
+
+`init` wrote the config file of `app`, `.acme.jsonc`. `check` changes nothing: it lists how `app` differs from the
+canon, and fails. `sync` writes the files, so the second `check` passes. One of them, `AGENTS.md`, is what coding agents
+read. It now tells them: "Do not write `any`: take `unknown` and narrow it." Write an `any` anyway:
+
+```bash
+echo 'export const parse = (input: any) => input;' > parse.ts
+bunx oxlint parse.ts
+```
+
+```text
+  × typescript(no-explicit-any): Unexpected `any`. Specify a different type.
+…
+Found 0 warnings and 1 error.
+```
+
+The linter rejects it, because the `.oxlintrc.json` of the canon turns that rule on. Someone in a hurry, a person or an
+agent, can switch the rule off:
+
+```bash
+echo '{ "rules": { "typescript/no-explicit-any": "off" } }' > .oxlintrc.json
+bunx oxlint parse.ts
+bunx acme check
+bunx acme sync
+bunx oxlint parse.ts
+```
+
+```text
+Found 0 warnings and 0 errors.
+file-drift: .oxlintrc.json — .oxlintrc.json differs from canon
+1 finding(s). Fix with: acme sync
+updated .oxlintrc.json
+canon applied
+  × typescript(no-explicit-any): Unexpected `any`. Specify a different type.
+…
+Found 0 warnings and 1 error.
+```
+
+That fooled the linter, but not `check`: the file no longer matches the canon. `sync` puts the whole file of the canon
+back, and the `any` is an error again.
+
+You can delete `acme-canon` and `app` now. A real canon starts with [your own canon](#your-own-canon).
+
 ## What it is
 
 A canon is a set of config files, CI workflows and pinned versions that several repositories share. This repository
