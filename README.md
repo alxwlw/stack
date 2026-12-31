@@ -1,11 +1,12 @@
 # stack
 
-| Repository     | What it is                                                          | Go there to                                                   |
-| -------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `alxwlw/stack` | the tool: the engine, shared workflows and actions                  | fix or learn how sync, check and CI work, make your own canon |
-| `alxwlw/canon` | the content: versions, rules and files of the author's repositories | bump a version, change a rule or a shared file                |
+One style and one stack for every repository your coding agents touch.
 
-The engine of a toolchain canon, with the shared workflows and actions that keep a family of repositories in line.
+Write the versions, lint rules, CI and agent instructions once, in a canon of your own. `sync` puts them into each
+repository, `check` turns CI red when a copy drifts, and each release opens a pull request everywhere.
+
+This repository is the tool. The versions and rules of the author's own repositories live in
+[alxwlw/canon](https://github.com/alxwlw/canon).
 
 ## Try it: one minute, no accounts
 
@@ -93,22 +94,80 @@ back, and the `any` is an error again.
 
 You can delete `acme-canon` and `app` now. A real canon starts with [your own canon](#your-own-canon).
 
-## What it is
+## What you get
 
-A canon is a set of config files, CI workflows and pinned versions that several repositories share. This repository
-holds what works on a canon:
+Your canon is one npm package. Every repository you connect gets from it:
 
-- the **engine**: a command that seeds a repository with the files of a canon, keeps them in sync and fails CI when a
-  copy drifts;
-- **reusable workflows** and **actions** that check the repositories, release a canon and open a pull request in every
-  repository it serves.
+- **Files.** Config files and CI workflows, the same everywhere. A new canon starts with a few, and you add your own:
+  [Files and seeds](docs/cli.md#files-and-seeds).
+- **Versions.** Tools such as Node and pnpm are pinned in `.prototools`, shared packages in the
+  [catalogs](docs/cli.md#catalogs) of `pnpm-workspace.yaml`.
+- **Lint rules.** A new canon ships a config for the linter oxlint and a workflow that runs it in CI:
+  [The linter of a new canon](docs/canon-author.md#the-linter-of-a-new-canon).
+- **Instructions for coding agents.** A block in AGENTS.md or CLAUDE.md names the rules before the agent writes code:
+  [Instructions for agents](docs/canon-author.md#instructions-for-agents).
+- **A pull request with every release** of the canon, opened in the repository by a bot of your own:
+  [Rollouts](docs/canon-author.md#rollouts).
 
-The files, pinned versions and rule settings that the rules of the engine hold a repository to come from a canon package.
-The defaults of the inputs `package`, `command` and `config` of the workflows name the author's canon, so another canon
-passes its own.
+`sync` overwrites, it does not merge: a file of the canon replaces yours whole, unless the canon marks it as a seed,
+which is written once and then belongs to the repository. In AGENTS.md or CLAUDE.md `sync` writes its own block and
+leaves the rest alone. In `package.json` and `pnpm-workspace.yaml` it changes single entries, such as `packageManager`.
 
-A canon can also carry instructions for coding agents: a block about its stack and style that `sync` keeps in AGENTS.md
-or CLAUDE.md, see [Instructions for agents](docs/canon-author.md#instructions-for-agents).
+Run `check` first: it lists what `sync` would change and writes nothing. To keep a file of your own, name it under
+[`exceptions`](docs/cli.md#exceptions) in the config file of the repository, with a reason. The reason is required, and
+`sync` then leaves the file as it is.
+
+The CI part of all this comes from this repository, as [reusable workflows](docs/workflows.md#reusable-workflows) and
+[actions](docs/workflows.md#actions). The workflow files of your canon call them at `@v1`, a tag that moves with each
+release; you can [pin a commit](docs/canon-author.md#pinning-a-commit-instead-of-v1) instead.
+
+## What you need
+
+The tool is made for TypeScript and JavaScript repositories that are on GitHub and use pnpm.
+
+- **GitHub Actions.** The checks, the releases and the sync that opens the pull requests run there.
+- **For the canon:** Node, pnpm and Bun, which [proto](https://moonrepo.dev/proto) installs in the versions the canon
+  pins, and the [GitHub CLI](https://cli.github.com). An npm account for a public canon, whose repository is public too,
+  or a private registry, such as GitHub Packages, for a private one. A
+  [GitHub App of your own](docs/canon-author.md#the-bot): it is the bot that opens the pull requests.
+- **For each repository you connect:** a `package.json` and pnpm 10.12.1 or later, which `sync` moves to the pnpm of
+  the canon. Node and Bun on your machine, because the [command](docs/cli.md#commands) runs on them; CI installs its
+  own. The App installed on the repository, with its [secrets](docs/canon-author.md#secrets) set.
+- **For a repository without `package.json`,** one with infrastructure for example: a
+  [second profile](docs/canon-author.md#repositories-without-packagejson), which you add to the canon.
+
+Not supported: CI systems other than GitHub Actions, and npm or yarn as the package manager of a connected repository.
+
+## How it differs
+
+This tool keeps files, versions and rules the same in many repositories at once. Every release of the canon opens a pull
+request in each of them, and a repository that keeps a file of its own records the reason. The tools below solve
+problems close to this one, and one of them may suit you better. The table follows their own documentation, read on
+2026-12-31.
+
+| Tool                                                                       | Best at                                                                                                                                                                          | How an update reaches a repository                                                                                                                                                     | What happens to a local edit                                                                                                                                                                                                                                                                         |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [repo-file-sync-action](https://github.com/BetaHuhn/repo-file-sync-action) | Pushing the same files or directories from one repository to many, with almost nothing to set up in the targets                                                                  | The action runs in the source repository and [opens a pull request](https://github.com/BetaHuhn/repo-file-sync-action#-introduction) in each target                                    | The next sync pull request replaces it; [`replace: false`](https://github.com/BetaHuhn/repo-file-sync-action#dont-replace-existing-files) keeps a file that is already there                                                                                                                         |
+| [ruler](https://github.com/intellectronica/ruler)                          | Writing agent rules once for [more than 30 coding agents](https://github.com/intellectronica/ruler#supported-ai-agents), each in its own format, MCP servers and skills included | Within one repository: edit `.ruler/` and run `ruler apply`. Delivery from one repository to others: not found                                                                         | The next `ruler apply` [overwrites it](https://github.com/intellectronica/ruler#limitations); a file that was there before ruler gets a `.bak` copy first. The documentation [suggests a CI check](https://github.com/intellectronica/ruler#scenario-2-working-with-worktrees) that finds such edits |
+| [projen](https://github.com/projen/projen)                                 | Defining the whole configuration of a project as typed code and sharing it as a package                                                                                          | Each repository upgrades the package: with `projen upgrade`, or in Node.js projects with [a daily workflow](https://projen.io/docs/project-types/node/#dependency-upgrades) of its own | The CI build [fails](https://github.com/projen/projen#features) when a generated file was changed by hand; the change goes into `.projenrc` instead                                                                                                                                                  |
+| [copier](https://github.com/copier-org/copier)                             | Starting projects in any language from a template and keeping them up to date with it                                                                                            | `copier update` in each project takes the latest version of the template; Renovate [supports it](https://docs.renovatebot.com/modules/manager/copier/) too                             | It stays: the update [applies it again](https://copier.readthedocs.io/en/stable/updating/#how-the-update-works) and marks the conflicts                                                                                                                                                              |
+
+"Not found" means that it was not found in the documentation, not that the tool lacks it.
+
+## Your own canon
+
+`stack-engine create` writes the repository of your canon, with its CI, release and rollout:
+
+```bash
+bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme --repo acme/canon
+```
+
+It only writes files, into a new or empty directory: it installs, commits and sends nothing. For a private canon add
+`--registry`, for example `--registry npm.pkg.github.com` for GitHub Packages.
+
+The README it writes lists the steps up to the first release and the first connected repository. The
+[author's guide](docs/canon-author.md) explains them and covers what comes later: rollouts, pinning and updates of the
+engine.
 
 ## Packages
 
@@ -119,21 +178,12 @@ Both have one version number and are released together.
 | `@alxwlw/stack-engine` | the engine of `init`, `sync` and `check` ([commands](docs/cli.md), [rule groups](docs/rules.md)), and the command `stack-engine` that creates and releases [a canon](docs/canon-author.md) |
 | `@alxwlw/repo-rules`   | whole-repository checks with a shrink-only baseline, [on their own](packages/repo-rules/README.md) or in it                                                                                |
 
-The repository also serves [reusable workflows](docs/workflows.md#reusable-workflows) and
-[actions](docs/workflows.md#actions) at `@v1`.
-
-## Your own canon
-
-`stack-engine create` writes a repository for your canon, with its CI, release and rollout:
-
-```bash
-bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme --repo acme/canon
-```
-
-[Your own canon](docs/canon-author.md) covers what comes after: the bot, the secrets, the first release, rollouts and
-pinning.
-
 ## The canon of the author
+
+| Repository     | What it is                                                          | Go there to                                                   |
+| -------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `alxwlw/stack` | the tool: the engine, shared workflows and actions                  | fix or learn how sync, check and CI work, make your own canon |
+| `alxwlw/canon` | the content: versions, rules and files of the author's repositories | bump a version, change a rule or a shared file                |
 
 `@alxwlw/canon`, with its oxlint and TypeScript presets, is the author's canon. It lives in
 [alxwlw/canon](https://github.com/alxwlw/canon), and its README is the guide for a repository that adopts it.
@@ -152,6 +202,11 @@ pinning.
 - [`@alxwlw/stack-engine`](packages/engine/README.md): the package of the engine and the other commands of
   `stack-engine`.
 - [Decision records](docs/adr): decisions about the engine and the canon, with their reasons.
+
+## Contributing and security
+
+- Fixes are welcome. Issues are open, and no answer time is promised for them: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Report a vulnerability privately, not in an issue. The first answer comes within 7 days: [SECURITY.md](SECURITY.md).
 
 ## License
 
