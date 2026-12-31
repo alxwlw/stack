@@ -105,6 +105,22 @@ describe.each<['public' | 'closed', string | undefined]>([
 		expect(words).toContain('**Only select repositories**');
 	});
 
+	test('with proto, the tools get a version for the connected repository before the first pnpm add', () => {
+		const words = section.slice(0, section.indexOf('pnpm add -D')).replaceAll('\n', ' ');
+		const advice = words.slice(words.indexOf('With proto, '));
+		for (const said of [
+			'With proto, ',
+			'proto picks the version of a tool by the directory',
+			'no `.prototools` before the first `sync`',
+			'the one in the `.prototools` of this repository',
+			'`proto pin node <version> --to global` and the same for `bun` and `pnpm`',
+			'Run `proto install node` and `proto install pnpm` in `__OWNER__/app` too',
+			'in `packageManager` or `.nvmrc` for one',
+		]) {
+			expect(advice).toContain(said.replace('__OWNER__', 'acme'));
+		}
+	});
+
 	test('without exceptions check is red before sync and names what sync changes', () => {
 		const dir = consumer();
 		const r = cli(dir, 'check');
@@ -131,11 +147,26 @@ describe.each<['public' | 'closed', string | undefined]>([
 		for (const words of [
 			'`sync` writes each file of the canon whole',
 			'`.editorconfig` or `.oxlintrc.json`',
-			'raises `packageManager`',
+			'sets a `packageManager` that names another pnpm, older or newer, to the pnpm of the canon',
 			'`exceptions` list of `.acme.jsonc`',
 		]) {
 			expect(warning).toContain(words);
 		}
+	});
+
+	test('sync lowers a packageManager that is newer than the pnpm of the canon', () => {
+		const dir = consumer();
+		const manifest = JSON.parse(read(dir, 'package.json')) as object;
+		writeFileSync(
+			join(dir, 'package.json'),
+			JSON.stringify({ ...manifest, packageManager: 'pnpm@99.0.0' }),
+		);
+		must(dir, 'sync');
+		const { pnpm } = parsePins(text('packages/canon/canon/files/prototools'));
+		expect(pnpm).not.toBe('99.0.0');
+		expect(
+			(JSON.parse(read(dir, 'package.json')) as { packageManager: string }).packageManager,
+		).toBe(`pnpm@${pnpm}`);
 	});
 
 	test('what sync does not fix is left for the hand: engines.node stays red, and the text says so before sync', () => {

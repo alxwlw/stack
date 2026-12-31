@@ -103,6 +103,13 @@ minimumReleaseAgeExclude:
   - '@alxwlw/repo-rules'
 ```
 
+With proto, the tools that run here may not run in `__OWNER__/app`: proto picks the version of a tool by the directory,
+and that repository may have no `.prototools` before the first `sync`. First give each of `node`, `pnpm` and `bun` a
+version for the whole machine, the one in the `.prototools` of this repository, with
+`proto pin node <version> --to global` and the same for `bun` and `pnpm`. That changes your settings of proto, not a
+repository. Run `proto install node` and `proto install pnpm` in `__OWNER__/app` too: they install a version that a
+file of that repository asks for, in `packageManager` or `.nvmrc` for one.
+
 Then, in the root of `__OWNER__/app`:
 
 ```bash
@@ -116,8 +123,8 @@ In the root of a pnpm workspace `pnpm add` also takes `-w`.
 This `check` is red, and nothing has changed yet: it lists what `sync` is going to change. What its last line counts as
 "to fix by hand" `sync` leaves alone, an `engines.node` that the node of the canon does not satisfy for one: fix that by
 hand before the last `check`. `sync` writes each file of the canon whole, over your `.editorconfig` or `.oxlintrc.json`
-if you have one (in `AGENTS.md` or `CLAUDE.md` only the block of the canon), and raises `packageManager` to the pnpm of
-the canon. To keep something of your own, name it with a reason in the `exceptions` list of `.__COMMAND__.jsonc`, which
+if you have one (in `AGENTS.md` or `CLAUDE.md` only the block of the canon), and sets a `packageManager` that names
+another pnpm, older or newer, to the pnpm of the canon. To keep something of your own, name it with a reason in the `exceptions` list of `.__COMMAND__.jsonc`, which
 `init` wrote empty, before `sync`. For example:
 
 ```jsonc
