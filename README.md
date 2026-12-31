@@ -12,7 +12,7 @@ The engine of a toolchain canon, with the shared workflows and actions that keep
 You only need [Bun](https://bun.sh). Run the commands in an empty directory.
 
 A canon is a package with the rules, config files and pinned versions that your repositories share. Create one for a
-company called Acme, then an empty repository `app` that installs it next to the linter `oxlint`:
+company called Acme. Then make an empty project `app`, and install into it the canon and the linter `oxlint`:
 
 ```bash
 bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme --repo acme/canon
