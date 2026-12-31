@@ -114,8 +114,9 @@ describe.each<['public' | 'closed', string | undefined]>([
 			'no `.prototools` before the first `sync`',
 			'the one in the `.prototools` of this repository',
 			'`proto pin node <version> --to global` and the same for `bun` and `pnpm`',
-			'Run `proto install node` and `proto install pnpm` in `__OWNER__/app` too',
-			'in `packageManager` or `.nvmrc` for one',
+			// In this order: pnpm needs node, and the command of the canon starts Bun.
+			'run `proto install node`, `proto install pnpm` and `proto install bun`, in this order',
+			'in its `.prototools`, `packageManager` or `.nvmrc` for one',
 		]) {
 			expect(advice).toContain(said.replace('__OWNER__', 'acme'));
 		}
