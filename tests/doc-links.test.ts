@@ -140,6 +140,8 @@ test('`docs/rules.md` exists and names all sections', () => {
 test('`docs/workflows.md` exists and names all sections', () => {
 	const sections = prose(read('docs/workflows.md')).filter((line) => line.startsWith('## '));
 	expect(sections).toStrictEqual([
+		'## Reusable workflows',
+		'## Actions',
 		'## Another canon',
 		'## Setup action',
 		'## Check',
