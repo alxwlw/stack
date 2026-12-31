@@ -92,6 +92,20 @@ test('the section pairs each block of commands with a block of their output', ()
 	expect(commands.filter((line) => line.includes('#'))).toStrictEqual([]);
 });
 
+// The linter runs on the Node of the reader's PATH when there is one (the `node` line of its launcher), so README names
+// the versions it takes. They are the linter's own: an update that moves them has to reach README.
+test('the section names the versions of Node the linter runs on', () => {
+	const { engines } = JSON.parse(
+		readFileSync(join(ROOT, 'node_modules', 'oxlint', 'package.json'), 'utf8'),
+	) as { engines: { node: string } };
+	const floors = engines.node.split(' || ').map((range) => {
+		const [, operator, major, minor] = /^(\^|>=)(\d+)\.(\d+)\.0$/.exec(range) ?? [];
+		if (operator === undefined) throw new Error(`oxlint engines.node: unknown range "${range}"`);
+		return `${major}.${minor} or later${operator === '^' ? ` in the ${major} line` : ''}`;
+	});
+	expect(section.replaceAll('\n', ' ')).toContain(`\`oxlint\` needs ${floors.join(', or ')}.`);
+});
+
 test('the shown output says what the story is about and nothing that changes by itself', () => {
 	const shown = steps.map((step) => step.shown.join('\n'));
 	for (const told of ['file-missing: .oxlintrc.json', 'Fix with: acme sync', 'canon: no drift']) {

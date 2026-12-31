@@ -9,7 +9,8 @@ The engine of a toolchain canon, with the shared workflows and actions that keep
 
 ## Try it: one minute, no accounts
 
-You only need [Bun](https://bun.sh). Run the commands in an empty directory.
+You only need [Bun](https://bun.sh). Node.js is not needed, but if you have it, `oxlint` needs 20.19 or later in the 20
+line, or 22.12 or later. Run the commands in an empty directory.
 
 A canon is a package with the rules, config files and pinned versions that your repositories share. Create one for a
 company called Acme. Then make an empty project `app`, and install into it the canon and the linter `oxlint`:
