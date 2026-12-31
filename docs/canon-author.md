@@ -62,8 +62,8 @@ node ../acme-canon/packages/canon/src/cli.mjs check
 This runs your canon from its directory. You need Node and Bun: the command starts under Node and hands itself over to
 Bun. `init` ends with exit code 0 and writes one file, the config file `.acme.jsonc`. `check` writes nothing. It ends
 with exit code 1 when the copy differs from the canon, and prints one line for each difference: a file, or a field such
-as `packageManager` in `package.json`. `sync` repairs these differences, except those that the last line counts as
-"to fix by hand". Neither `init` nor `check` changes `package.json`.
+as `packageManager` in `package.json`. The last line says whether `sync` repairs all of these differences, some of
+them or none; the others you repair by hand. Neither `init` nor `check` changes `package.json`.
 
 To read the changes themselves, run `sync` too. Do this in a copy only, because it writes over files:
 
@@ -171,8 +171,50 @@ so it is the example.
 | a workflow in `files/`         | `files/<command>-lint.yml`  | CI does not run the tool, and neither does `check` |
 | a line in `files/agents.md`    | the command before a commit | an agent learns about the tool from a red CI       |
 
-Each file of `files/` also needs an entry in `manifest.json`: it says where the file goes in a consumer. A change
-reaches the consumers with the next release.
+In a canon that `create` wrote, add the parts in this order. `<tool>` stands for the package of your tool.
+
+1. Put the config of the tool into `files/`, and a workflow that runs it. `files/<command>-lint.yml` is a workflow to
+   copy: change its name and its last step.
+2. Add an entry for each new file to the `files` list of `manifest.json`: it says where the file goes in a consumer.
+   These are the two entries of the linter:
+
+   ```json
+   [
+   	{ "src": "files/oxlintrc.json", "dest": ".oxlintrc.json", "appliesTo": ["node"] },
+   	{
+   		"src": "files/<command>-lint.yml",
+   		"dest": ".github/workflows/<command>-lint.yml",
+   		"appliesTo": ["node"]
+   	}
+   ]
+   ```
+
+3. Add the tool to the `dev` catalog of `catalogs.json`, at the version you want.
+4. In `files/agents.md`, name the command to run before a commit, with its condition, and add the new files to the list
+   of canon files.
+
+`check` compares each canon file of a consumer byte for byte. Keep every file of `files/` in the form your formatter
+leaves as it is, or exclude their copies in the config of the formatter.
+
+Then run `pnpm exec stack-engine schema` and release the canon, as its README describes for a later release. Each
+consumer then does this once, in its sync pull request. `sync` brings a catalog entry only where a `package.json` refers
+to it, so the pull request has the new workflow but not the tool. In a repository that does not have the tool yet, that
+workflow is red until you do this:
+
+1. Install the tool, set the version of the canon and update the lockfile:
+
+   ```bash
+   pnpm add -D --save-catalog-name=dev <tool>
+   pnpm exec acme sync
+   pnpm install
+   ```
+
+   In the root of a pnpm workspace `pnpm add` also takes `-w`.
+
+2. Run the command of the new workflow and fix what it finds.
+3. A repository that does not take the tool yet holds its config and its workflow with [exceptions](cli.md#exceptions)
+   instead. In the same change delete what `sync` wrote there, or restore your own config: an exception on a file that
+   equals the canon is a `stale-exception` finding.
 
 ### The linter of a new canon
 
@@ -187,47 +229,15 @@ packages of a monorepo need configs of their own, remove the flag in both places
 `.eslintignore` file, in the root or in a subdirectory, keeps the files it names from the linter. Both show in the diff
 of the pull request.
 
-A canon created earlier has no linter, and `create` does not update what it has written. The steps below add it. Another
-tool of your own goes in the same way, with its own files. A new repository from `create` in an empty directory shows
-every file and line that the steps name. First, put into your canon:
+A canon created earlier has no linter, and `create` does not update what it has written. Add it by the steps above:
 
-1. `files/oxlintrc.json` and `files/<command>-lint.yml`.
-2. An entry for each of the two in the `files` list of `manifest.json`:
+- the files `files/oxlintrc.json` and `files/<command>-lint.yml`, with the two entries shown there;
+- `oxlint` in the `dev` catalog of `catalogs.json`;
+- in `files/agents.md`, the line on types, the two new files and the linter command with its condition;
+- in each consumer, `oxlint` as the `<tool>`, then `pnpm exec oxlint --disable-nested-config`. A repository that does
+  not take the linter yet holds `.oxlintrc.json` and `.github/workflows/<command>-lint.yml` with exceptions.
 
-   ```json
-   [
-   	{ "src": "files/oxlintrc.json", "dest": ".oxlintrc.json", "appliesTo": ["node"] },
-   	{
-   		"src": "files/<command>-lint.yml",
-   		"dest": ".github/workflows/<command>-lint.yml",
-   		"appliesTo": ["node"]
-   	}
-   ]
-   ```
-
-3. `oxlint` in the `dev` catalog of `catalogs.json`, at the version you want.
-4. In `files/agents.md`: the line on types, the two new files in the list of canon files, and the linter command with
-   its condition.
-
-Then run `pnpm exec stack-engine schema`.
-
-Release the canon. Each consumer then does this once, in its sync pull request. `sync` brings a catalog entry only where
-a `package.json` refers to it, so the pull request has the workflow without the linter, and `<command>-lint.yml` is red.
-
-1. Install the linter, set the version of the canon and update the lockfile:
-
-   ```bash
-   pnpm add -D --save-catalog-name=dev oxlint
-   pnpm exec acme sync
-   pnpm install
-   ```
-
-   In the root of a pnpm workspace `pnpm add` also takes `-w`.
-
-2. Run `pnpm exec oxlint --disable-nested-config` and fix the findings.
-3. A repository that does not take the linter yet holds `.oxlintrc.json` and `.github/workflows/<command>-lint.yml` with
-   [exceptions](cli.md#exceptions) instead. In the same change delete what `sync` wrote there, or restore your own
-   `.oxlintrc.json`: an exception on a file that equals the canon is a `stale-exception` finding.
+A new repository from `create` in an empty directory shows every file and line named here.
 
 Apart from the linter: since 1.30.0 the canon from `create` also pins `npm`, 11.15.0 or later, in the `.prototools` at
 the root of the canon repository, because the `npm trust` command of its README needs that version.
