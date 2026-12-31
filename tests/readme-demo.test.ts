@@ -111,6 +111,8 @@ test('the commands of the demo end and print as README shows', async () => {
 	expect(codes, log).toStrictEqual([0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1]);
 	// The reader sees the first finding early.
 	expect(codes.findIndex((code) => code !== 0)).toBeLessThan(8);
+	// The registry answers as npm would: a package it lacks would show as a warning of `bun add`.
+	expect(log).not.toContain('warn:');
 
 	let next = 0;
 	for (const step of steps) {
