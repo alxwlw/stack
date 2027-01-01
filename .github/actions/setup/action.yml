@@ -74,7 +74,7 @@ runs:
         if [ -z "${MOON_PLUGINS_USE_URL_DIST:-}" ]; then
           echo "MOON_PLUGINS_USE_URL_DIST=true" >> "$GITHUB_ENV"
         fi
-    - uses: titon/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+    - uses: titon/setup-toolchain@c4aa12fe097d6e6170213db1e7dbe63ab1e23955 # v0.6.6
       with:
         proto-version: ${{ steps.proto.outputs.version }}
         auto-install: true
