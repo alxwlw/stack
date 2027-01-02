@@ -50,14 +50,15 @@ your formatter.
 
 ## Try the canon before you publish it
 
-You do not need an npm name, a repository on GitHub or a bot to see what your canon does to a repository. Run
-`pnpm install` in your canon, `acme-canon` here. Put a copy of one of your repositories next to it, a fresh `git clone`
-for one. You need Node, Bun and pnpm there too. proto picks the version of a tool by the directory, so what it installed
-for your canon does not run in the copy: with proto, first give each of the three a version for the whole machine, the
-one in the `.prototools` of your canon, with `proto pin node <version> --to global` and the same for `bun` and `pnpm`.
-That changes your settings of proto, not the repository. In the copy, run `proto install node`, `proto install pnpm` and
-`proto install bun`, in this order: they install the versions that a file of the copy asks for, in its `.prototools`,
-`packageManager` or `.nvmrc` for one. Then run this in the root of the copy:
+You do not need an npm name, a repository on GitHub or a bot to see what your canon does to a repository. In your
+canon, `acme-canon` here, run `pnpm install`; with proto, run `proto install` there before it. Put a copy of one of your
+repositories next to the canon, a fresh `git clone` for one. You need Node, Bun and pnpm there too. proto picks the
+version of a tool by the directory, so what it installed for your canon does not run in the copy: with proto, first give
+each of the three a version for the whole machine, the one in the `.prototools` of your canon, with
+`proto pin node <version> --to global` and the same for `bun` and `pnpm`. That changes your settings of proto, not the
+repository. In the copy, run `proto install node`, `proto install pnpm` and `proto install bun`, in this order: they
+install the versions that a file of the copy asks for, in its `.prototools`, `packageManager` or `.nvmrc` for one. Then
+run this in the root of the copy:
 
 ```bash
 node ../acme-canon/packages/canon/src/cli.mjs init --profile node
@@ -98,6 +99,9 @@ The pull requests come from a GitHub App of your own. It needs write access to:
 | Contents      | the sync pushes its branch                       |
 | Pull requests | the sync opens the new one and closes older ones |
 | Workflows     | the canon ships workflow files                   |
+
+Install the App on the repositories that take your canon. It does not have to be installed on the canon repository: there
+the rollout needs only the two [secrets](#secrets) of the bot.
 
 **One account or several.** An App that is not public can be installed only on the account that owns it. If your
 repositories live in several organizations, set `public=true` in the link of the README, or make the App public in its

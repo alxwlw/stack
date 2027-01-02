@@ -108,6 +108,25 @@ test('"Try the canon": the commands run next to a new canon and change what the 
 	expect(written.filter((path) => !found.includes(` ${path}`))).toStrictEqual([]);
 });
 
+test('"Try the canon": with proto, the canon gets its tools before its install', () => {
+	const section = docSection(GUIDE, 'Try the canon before you publish it').replaceAll('\n', ' ');
+	// `proto install` with no tool name: the commands for the copy name one each.
+	const tools = section.indexOf('with proto, run `proto install` there before it');
+	expect(tools).toBeGreaterThan(section.indexOf('run `pnpm install`'));
+	expect(tools).toBeLessThan(section.indexOf('Put a copy'));
+});
+
+test('"The bot": the App is not needed on the canon repository, where the rollout takes two secrets', () => {
+	const section = docSection(GUIDE, 'The bot').replaceAll('\n', ' ');
+	expect(section).toContain('does not have to be installed on the canon repository');
+	expect(section).toContain('only the two [secrets](#secrets)');
+	const rollout = createdRepository('public', undefined).text('.github/workflows/rollout.yml');
+	expect([...rollout.matchAll(/secrets\.(\w+)/g)].map((match) => match[1])).toStrictEqual([
+		'ACME_BOT_APP_ID',
+		'ACME_BOT_PRIVATE_KEY',
+	]);
+});
+
 test('"Add a tool of your own": the manifest entries and the pin are those of the linter in the template', () => {
 	const section = docSection(GUIDE, 'Add a tool of your own');
 	const canon = (path: string) =>

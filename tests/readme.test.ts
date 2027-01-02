@@ -115,6 +115,15 @@ test('README: "What you get" is five items, each with a link to the document tha
 	expect(items.filter((item) => !/\]\(docs\/[\w-]+\.md#[\w-]+\)/.test(item))).toStrictEqual([]);
 });
 
+test('README: "What you need" names the system library that Node misses on a minimal Linux', () => {
+	const item =
+		readmeSection('What you need')
+			.split(/^- /m)
+			.find((entry) => entry.startsWith('**For your canon:**')) ?? '';
+	expect(oneLine(item)).toContain('`libatomic.so.1`');
+	expect(oneLine(item)).toContain('On Debian and Ubuntu the package is `libatomic1`');
+});
+
 // The connect step of a new canon is where the reader meets this floor.
 test('README asks a repository for the pnpm that the README of a new canon asks for', () => {
 	const connect = readFileSync(join(ROOT, 'packages/engine/template/public/README.md'), 'utf8');

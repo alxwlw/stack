@@ -129,7 +129,9 @@ release; you can [pin a commit](docs/canon-author.md#pinning-a-commit-instead-of
   limits which actions and reusable workflows may run has to allow those of `alxwlw/stack` and the ones they call.
 - **For your canon:** Node, pnpm and Bun, which [proto](https://moonrepo.dev/proto) installs in the versions the canon
   pins, and the [GitHub CLI](https://cli.github.com). You also create a
-  [GitHub App of your own](docs/canon-author.md#the-bot): it is the bot that opens the pull requests.
+  [GitHub App of your own](docs/canon-author.md#the-bot): it is the bot that opens the pull requests. On a minimal
+  Linux, such as a container, Node may not start without the system library `libatomic.so.1`. On Debian and Ubuntu the
+  package is `libatomic1`.
 - **To publish it:** a public canon goes to npm. You need an npm account, and the repository of the canon has to be
   public. A private canon goes to a private registry instead, such as GitHub Packages.
 - **For each repository you connect:** a `package.json` and pnpm 10.12.1 or later. Where `package.json` has a

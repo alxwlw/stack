@@ -16,7 +16,11 @@ how.
 
 The steps below lead to the first release and the first consumer. You need git, Node, pnpm, Bun and the
 [GitHub CLI](https://cli.github.com), signed in with `gh auth login`. With [proto](https://moonrepo.dev/proto)
-`proto install` brings Node, npm, pnpm and Bun at the versions of `.prototools`.
+`proto install` brings Node, npm, pnpm and Bun at the versions of `.prototools`. On a minimal Linux, such as a container,
+Node may then not start without the system library `libatomic.so.1`: on Debian and Ubuntu, install `libatomic1`. Before
+you publish anything, you can
+[try the canon on a copy of a repository](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md#try-the-canon-before-you-publish-it),
+without accounts.
 
 ## 1. Push this repository
 
@@ -29,6 +33,9 @@ git add .
 git commit -m 'feat: the first version of the canon'
 gh repo create __REPO__ --public --source . --push
 ```
+
+While a version is less than a day old, `pnpm install` adds it to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`.
+Commit those lines: without them CI refuses the fresh version.
 
 The repository is public because npm records where a package was built only for a public one. Go on when the `ci`
 workflow is green.
@@ -93,8 +100,11 @@ gh secret set __PREFIX___BOT_APP_ID --repo __OWNER__/app
 gh secret set __PREFIX___BOT_PRIVATE_KEY --repo __OWNER__/app < bot.pem
 ```
 
-The release is minutes old. If `pnpm-workspace.yaml` of `__OWNER__/app` sets `minimumReleaseAge`, or the repository is
-still on pnpm 10, first add these three packages to `minimumReleaseAgeExclude` in that file: pnpm refuses them otherwise.
+The release is minutes old, and not only your canon: the engine it uses can be less than a day old too. If
+`pnpm-workspace.yaml` of `__OWNER__/app` sets `minimumReleaseAge`, or the repository is still on pnpm 10, first add these
+three packages to `minimumReleaseAgeExclude` in that file: pnpm refuses them otherwise. On pnpm 10 without a delay of its
+own, `pnpm add` still passes, and it is the `pnpm install` after `sync` that fails: `sync` moves the repository to the
+pnpm of the canon, which refuses them.
 
 ```yaml
 minimumReleaseAgeExclude:

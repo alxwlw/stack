@@ -41,6 +41,7 @@ import {
 	ENGINE_DIR,
 	snapshot,
 } from './testkit-template.ts';
+import { anchors } from './testkit-docs.ts';
 
 const PUBLISH = {
 	public: '.github/workflows/canon-publish.yml',
@@ -499,6 +500,37 @@ describe.each<['public' | 'closed', string | undefined]>([
 			const consumers = used('acme');
 			expect(new Set(consumers)).toStrictEqual(new Set(['sync', 'check', 'init']));
 			expect(consumers.filter((name) => !Object.hasOwn(COMMANDS, name))).toStrictEqual([]);
+		});
+
+		// Step 1, split at its commands.
+		const [before = '', step = ''] = readme.split('\n## 1. Push this repository\n');
+		const [, commands = '', after = ''] = (step.split('\n## ')[0] ?? '').split(/^```(?:bash)?$/m);
+
+		test('the try-out without accounts is offered before the first command', () => {
+			expect(commands).toContain('gh repo create');
+			const link =
+				/\[try the canon on a copy of a repository\]\(https:\/\/github\.com\/alxwlw\/stack\/blob\/main\/(docs\/[\w-]+\.md)#([\w-]+)\)/.exec(
+					before,
+				);
+			const [, path = '', anchor = ''] = link ?? [];
+			expect(path).toBe('docs/canon-author.md');
+			expect(anchor).toBe('try-the-canon-before-you-publish-it');
+			expect(anchors(readFileSync(join(ROOT, path), 'utf8'))).toContain(anchor);
+		});
+
+		test('the library that Node misses on a minimal Linux stands where proto install is first named', () => {
+			const paragraph =
+				readme.split('\n\n').find((part) => part.includes('`proto install`'))?.replaceAll('\n', ' ') ??
+				'';
+			expect(paragraph).toContain('`libatomic.so.1`');
+			expect(paragraph).toContain('on Debian and Ubuntu, install `libatomic1`');
+		});
+
+		test('after the first commands: the lines that pnpm install adds belong in the commit', () => {
+			const words = after.replaceAll('\n', ' ');
+			expect(words).toContain('less than a day old');
+			expect(words).toContain('`minimumReleaseAgeExclude` in `pnpm-workspace.yaml`');
+			expect(words).toContain('Commit those lines: without them CI refuses the fresh version');
 		});
 
 		test.each([
