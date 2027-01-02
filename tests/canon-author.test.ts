@@ -94,9 +94,10 @@ test('the former name names every place to change', () => {
 			'`.github/workflows/`',
 			'`canon/files/`',
 			'`minimumReleaseAgeExclude`',
+			// The version to put there.
+			'version 1.31.0 or later',
 		].filter((place) => !places.join('\n').includes(place)),
 	).toStrictEqual([]);
-	expect(section).toContain('1.31.0');
 	expect(docSection(GUIDE, 'Updating the engine')).toContain('](#the-former-name)');
 });
 
