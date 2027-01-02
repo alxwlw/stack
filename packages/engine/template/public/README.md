@@ -16,9 +16,11 @@ how.
 
 The steps below lead to the first release and the first consumer. You need git, Node, pnpm, Bun and the
 [GitHub CLI](https://cli.github.com), signed in with `gh auth login`. With [proto](https://moonrepo.dev/proto)
-`proto install` brings Node, npm, pnpm and Bun at the versions of `.prototools`. On a minimal Linux, such as a container,
-Node may then not start without the system library `libatomic.so.1`: on Debian and Ubuntu, install `libatomic1`. Before
-you publish anything, you can
+`proto install` brings Node, npm, pnpm and Bun at the versions of `.prototools`. Read that file and run
+`proto trust .prototools` first, here and later in a repository where `sync` has written one: otherwise proto warns that
+it has not been trusted and does not apply its `proto` version. On a minimal Linux, such as a container, Node may then
+not start without the system library `libatomic.so.1`: on Debian and Ubuntu, install `libatomic1`. Before you publish
+anything, you can
 [try the canon on a copy of a repository](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md#try-the-canon-before-you-publish-it),
 without accounts.
 
@@ -49,8 +51,10 @@ filled in, permissions included:
 - [organization](https://github.com/organizations/__OWNER__/settings/apps/new?name=__COMMAND__-canon-bot&url=https://github.com/__REPO__&public=false&webhook_active=false&actions=write&contents=write&pull_requests=write&workflows=write)
 - [personal account](https://github.com/settings/apps/new?name=__COMMAND__-canon-bot&url=https://github.com/__REPO__&public=false&webhook_active=false&actions=write&contents=write&pull_requests=write&workflows=write)
 
-Change the name if it is taken: it has to be the only one on GitHub. On the page of the new App note the **App ID**, then
-generate a private key. Save the file you get as `bot.pem` in this directory; git ignores it.
+Change the name if it is taken: it has to be the only one on GitHub. On the page of the new App note the **App ID**.
+Then make a private key: the message at the top of that page links to **Key pairs**, later found under **Credentials** in
+the left menu of the App, and **New key** there downloads the file. Save it as `bot.pem` in this directory; git ignores
+it.
 
 Give both to this repository. The first command asks for the App ID:
 
@@ -136,7 +140,9 @@ This `check` is red, and nothing has changed yet: it lists what `sync` is going 
 "to fix by hand" `sync` leaves alone, an `engines.node` that the node of the canon does not satisfy for one: fix that by
 hand before the last `check`. `sync` writes each file of the canon whole, over your `.editorconfig` or `.oxlintrc.json`
 if you have one (in `AGENTS.md` or `CLAUDE.md` only the block of the canon), and sets a `packageManager` that names
-another pnpm, older or newer, to the pnpm of the canon. To keep something of your own, name it with a reason in the
+another pnpm, older or newer, to the pnpm of the canon. `pnpm add` takes the newest `oxlint`: a `catalog-drift` line
+about it means that `sync` sets the version of the canon, even an older one. To keep something of your own, name it with
+a reason in the
 `exceptions` list of `.__COMMAND__.jsonc`, which `init` wrote empty, before `sync`. For example:
 
 ```jsonc

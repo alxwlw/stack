@@ -125,6 +125,64 @@ describe.each<['public' | 'closed', string | undefined]>([
 		}
 	});
 
+	test('the private key of the bot: the link of the message, the page Key pairs and its button', () => {
+		const words = readme
+			.slice(readme.indexOf('## 2. Create the bot'), readme.indexOf('gh secret set'))
+			.replaceAll('\n', ' ');
+		for (const said of [
+			'**App ID**',
+			'message at the top',
+			'**Key pairs**',
+			'**Credentials**',
+			'**New key**',
+			'`bot.pem`',
+		]) {
+			expect(words).toContain(said);
+		}
+	});
+
+	// The version that `pnpm add` took can be newer than the one of the canon.
+	test('a newer oxlint is catalog-drift, sync sets the older one of the canon, and the text says so', () => {
+		const dir = consumer();
+		const workspace = read(dir, 'pnpm-workspace.yaml');
+		writeFileSync(
+			join(dir, 'pnpm-workspace.yaml'),
+			workspace.replace('oxlint: ^1.0.0', 'oxlint: ^99.0.0'),
+		);
+		const r = cli(dir, 'check');
+		expect(r.stderr).toContain('catalog-drift: ');
+		expect(r.stderr).toContain('^99.0.0 instead of ');
+		must(dir, 'sync');
+		const { dev } = JSON.parse(text('packages/canon/canon/catalogs.json')) as {
+			dev: { oxlint: string };
+		};
+		const after = parseYaml(read(dir, 'pnpm-workspace.yaml')) as {
+			catalogs: { dev: { oxlint: string } };
+		};
+		expect(after.catalogs.dev.oxlint).toBe(dev.oxlint);
+		for (const said of [
+			'`pnpm add` takes the newest `oxlint`',
+			'`catalog-drift`',
+			'version of the canon',
+			'even an older one',
+		]) {
+			expect(warning).toContain(said);
+		}
+	});
+
+	// proto 0.66 does not apply the `proto` line of a file that is not trusted, in either repository.
+	test('with proto, the command that trusts .prototools stands where proto install is first named', () => {
+		const words = readme.slice(0, readme.indexOf('## 1. ')).replaceAll('\n', ' ');
+		const advice = words.slice(words.indexOf('With [proto]'));
+		for (const said of [
+			'has not been trusted',
+			'`proto trust .prototools`',
+			'where `sync` has written',
+		]) {
+			expect(advice).toContain(said);
+		}
+	});
+
 	test('without exceptions check is red before sync and names what sync changes', () => {
 		const dir = consumer();
 		const r = cli(dir, 'check');
