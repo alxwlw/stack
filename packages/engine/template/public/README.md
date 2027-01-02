@@ -124,7 +124,8 @@ version for the whole machine, the one in the `.prototools` of this repository, 
 `proto pin node <version> --to global` and the same for `bun` and `pnpm`. That changes your settings of proto, not a
 repository. In `__OWNER__/app`, run `proto install node`, `proto install pnpm` and `proto install bun`, in this
 order: they install the versions that a file of that repository asks for, in its `.prototools`, `packageManager` or
-`.nvmrc` for one.
+`.nvmrc` for one. Where no file of it names a tool, proto installs the latest version of that tool, and the command
+still runs the version you set for the whole machine. `sync` then pins the version of the canon.
 
 Then, in the root of `__OWNER__/app`:
 
@@ -140,7 +141,9 @@ This `check` is red, and nothing has changed yet: it lists what `sync` is going 
 "to fix by hand" `sync` leaves alone, an `engines.node` that the node of the canon does not satisfy for one: fix that by
 hand before the last `check`. `sync` writes each file of the canon whole, over your `.editorconfig` or `.oxlintrc.json`
 if you have one (in `AGENTS.md` or `CLAUDE.md` only the block of the canon), and sets a `packageManager` that names
-another pnpm, older or newer, to the pnpm of the canon. `pnpm add` takes the newest `oxlint`: a `catalog-drift` line
+another pnpm, older or newer, to the pnpm of the canon. The canon replaces your `.editorconfig` whole, on purpose: it
+holds the style of every repository. To keep an indentation of your own, hold the file with an exception, or change the
+file in the canon. `pnpm add` takes the newest `oxlint`: a `catalog-drift` line
 about it means that `sync` sets the version of the canon, even an older one. To keep something of your own, name it with
 a reason in the
 `exceptions` list of `.__COMMAND__.jsonc`, which `init` wrote empty, before `sync`. For example:

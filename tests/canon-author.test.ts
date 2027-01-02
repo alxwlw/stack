@@ -37,10 +37,12 @@ test('the sections go from the path to the first consumer to what comes later', 
 		'## Moving your Renovate presets',
 		'## Pinning a commit instead of `@v1`',
 		'## Updating the engine',
+		'## The former name',
 	]);
 });
 
-// Linked from the changelog and from the README that `create` has written into canons of others.
+// Linked from the changelog, from the README that `create` has written into canons of others, and from the package
+// under the former name.
 test('every anchor that is linked from outside is there, once', () => {
 	const found = anchors(guide);
 	for (const anchor of [
@@ -56,11 +58,46 @@ test('every anchor that is linked from outside is there, once', () => {
 		'the-linter-of-a-new-canon',
 		'a-canon-created-earlier',
 		'try-the-canon-before-you-publish-it',
+		'the-former-name',
 	]) {
 		expect(found).toContain(anchor);
 		// A second heading of the same name gets `-1`.
 		expect(found).not.toContain(`${anchor}-1`);
 	}
+});
+
+// A canon made before the rename has the former names in files that `create` wrote once and never updates.
+test('the former name names every place to change', () => {
+	const section = docSection(GUIDE, 'The former name');
+	const rows = section
+		.split('\n')
+		.filter((line) => line.startsWith('|'))
+		.slice(2)
+		.map((row) =>
+			row
+				.split('|')
+				.slice(1, 3)
+				.map((cell) => /`([^`]+)`/.exec(cell)?.[1]),
+		);
+	expect(rows).toStrictEqual([
+		// The former names are written in parts: tests/product-name.test.ts reads this file.
+		[`@alxwlw/stack-${'engine'}`, 'keepcanon'],
+		[`stack-${'engine'}`, 'keepcanon'],
+		[`alxwlw/${'stack'}/.github/`, 'alxwlw/keepcanon/.github/'],
+	]);
+	const places = section.split('\n').filter((line) => line.startsWith('- '));
+	expect(
+		[
+			'`package.json`',
+			'`bunfig.toml`',
+			'`src/cli.mjs`',
+			'`.github/workflows/`',
+			'`canon/files/`',
+			'`minimumReleaseAgeExclude`',
+		].filter((place) => !places.join('\n').includes(place)),
+	).toStrictEqual([]);
+	expect(section).toContain('1.31.0');
+	expect(docSection(GUIDE, 'Updating the engine')).toContain('](#the-former-name)');
 });
 
 test('"Try the canon": the commands run next to a new canon and change what the section says', () => {

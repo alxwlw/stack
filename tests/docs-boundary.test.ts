@@ -52,7 +52,7 @@ test('README links to the canon repository twice: on the first screen and in the
 			),
 		);
 	// The text before the first section starts with the title.
-	expect(linking).toStrictEqual(['# stack', 'The canon of the author']);
+	expect(linking).toStrictEqual(['# keepcanon', 'The canon of the author']);
 });
 
 test('the check job of the site builds the section of this product', () => {

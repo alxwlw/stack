@@ -1,6 +1,6 @@
-# Stack canon
+# Glossary
 
-The vocabulary of the toolchain canon and its `stack` CLI: what a repo adopts, what drifts, and how the canon travels out to repos.
+The vocabulary of a toolchain canon and its command: what a repo adopts, what drifts, and how the canon travels out to repos. The examples use a canon with the command `acme`.
 
 ## Language
 
@@ -23,7 +23,7 @@ The repository a canon is developed and released from: its **Canon package** und
 _Avoid_: canon (the files themselves), fork
 
 **Consumer**:
-A repository that adopts the canon and is kept in line with it by `stack sync` and `stack check` (for example `acme/app`). It states how in its config file, named by the canon, .stack.jsonc for the owner's (`readStackConfig`, `packages/engine/src/config.ts`). Loaded once per command as a value by `loadRepo` (`packages/engine/src/repo.ts`): the content of the files it could read, and which paths exist. An unreadable or unparsable `package.json` (root or nested), `pnpm-workspace.yaml`, Renovate config, moon's toolchain or workspace config, or **Peer baseline** becomes exactly one `unreadable-file` finding; the rules are pure functions of that value and the canon. The shape of that file is declared once, by `CONFIG_KEYS`, the profiles of the canon's settings, `EXCEPTION_SHAPES` and the canon's group names (`knownGroups`): `readStackConfig` rejects any other key or shape, `canonFor` rejects an unknown group, and the schema file of the canon package must equal what `stackConfigSchema` builds from them.
+A repository that adopts the canon and is kept in line with it by `acme sync` and `acme check` (for example `acme/app`). It states how in its config file, named by the canon, .acme.jsonc for the command `acme` (`readStackConfig`, `packages/engine/src/config.ts`). Loaded once per command as a value by `loadRepo` (`packages/engine/src/repo.ts`): the content of the files it could read, and which paths exist. An unreadable or unparsable `package.json` (root or nested), `pnpm-workspace.yaml`, Renovate config, moon's toolchain or workspace config, or **Peer baseline** becomes exactly one `unreadable-file` finding; the rules are pure functions of that value and the canon. The shape of that file is declared once, by `CONFIG_KEYS`, the profiles of the canon's settings, `EXCEPTION_SHAPES` and the canon's group names (`knownGroups`): `readStackConfig` rejects any other key or shape, `canonFor` rejects an unknown group, and the schema file of the canon package must equal what `stackConfigSchema` builds from them.
 _Avoid_: client, downstream, target repo
 
 **Profile**:
@@ -31,11 +31,11 @@ The kind of repository a consumer declares, one of the names the canon lists in 
 _Avoid_: preset, flavour, template
 
 **Group**:
-A named opt-in slice of the canon, switched on through `with` in `.stack.jsonc`. There are four kinds: a **file group** (the `group` field of a manifest entry), a **catalog group** (a key of `canon/catalogs.json` other than `dev`, which every consumer gets), a **rule group** (switches on a rule of `stack check` rather than a file or a catalog: the canon offers them in `groups` of its settings, from the names `RULE_GROUPS` in `packages/engine/src/rule-settings.ts` knows, enabled ones in `Canon.rules`; the owner's canon offers three: `peers`, `repo-rules` and `guardrails`) and a **deprecated group** (accepted for old configs, enables nothing; `deprecatedGroups` of the canon's settings names it with the reason the schema prints). File and catalog group names come from `CanonSource.groups` in `packages/engine/src/canon.ts`; `knownGroups` takes all four kinds from the source. A rule group is one function of the run context and its port that returns findings and notes (`RuleGroupModule` in `packages/engine/src/rule-group.ts`); `checkRepo` walks the enabled ones through `RULE_GROUP_MODULES` (`packages/engine/src/check.ts`), keyed by `RULE_GROUPS`, so a name without an entry does not compile.
+A named opt-in slice of the canon, switched on through `with` in `.acme.jsonc`. There are four kinds: a **file group** (the `group` field of a manifest entry), a **catalog group** (a key of `canon/catalogs.json` other than `dev`, which every consumer gets), a **rule group** (switches on a rule of `acme check` rather than a file or a catalog: the canon offers them in `groups` of its settings, from the names `RULE_GROUPS` in `packages/engine/src/rule-settings.ts` knows, enabled ones in `Canon.rules`; the owner's canon offers three: `peers`, `repo-rules` and `guardrails`) and a **deprecated group** (accepted for old configs, enables nothing; `deprecatedGroups` of the canon's settings names it with the reason the schema prints). File and catalog group names come from `CanonSource.groups` in `packages/engine/src/canon.ts`; `knownGroups` takes all four kinds from the source. A rule group is one function of the run context and its port that returns findings and notes (`RuleGroupModule` in `packages/engine/src/rule-group.ts`); `checkRepo` walks the enabled ones through `RULE_GROUP_MODULES` (`packages/engine/src/check.ts`), keyed by `RULE_GROUPS`, so a name without an entry does not compile.
 _Avoid_: feature, module, flag
 
 **Rule**:
-A built-in rule of `stack check` outside a **Group**; its name is the code of its findings. The canon switches rules on by name through the `rules` key of its Canon settings, with the parameters the rule takes (`renovate-preset` takes `preset`, the address of the canon's Renovate preset, and optionally `moved`, a map from each former preset address to the one `sync` writes instead); a name the engine does not know, and a rule without a parameter it needs, is a defect of the canon package. What the engine can do is `RULE_MODULES` in `packages/engine/src/check.ts`, keyed by `RULE_NAMES` (`packages/engine/src/rule-settings.ts`), so a name without an entry does not compile; the findings come in the order of `RULE_NAMES`, not in the order of the settings. Files and catalogs are not rules: they are the canon itself.
+A built-in rule of `acme check` outside a **Group**; its name is the code of its findings. The canon switches rules on by name through the `rules` key of its Canon settings, with the parameters the rule takes (`renovate-preset` takes `preset`, the address of the canon's Renovate preset, and optionally `moved`, a map from each former preset address to the one `sync` writes instead); a name the engine does not know, and a rule without a parameter it needs, is a defect of the canon package. What the engine can do is `RULE_MODULES` in `packages/engine/src/check.ts`, keyed by `RULE_NAMES` (`packages/engine/src/rule-settings.ts`), so a name without an entry does not compile; the findings come in the order of `RULE_NAMES`, not in the order of the settings. Files and catalogs are not rules: they are the canon itself.
 _Avoid_: check, policy, group (a **Group** is a slice a consumer switches on)
 
 ### What the canon holds
@@ -77,7 +77,7 @@ An input of a named action's step (`uses` before its first `@`) that the canon's
 _Avoid_: tool version input, action pin
 
 **Own package**:
-A package that reaches a Consumer with the Canon and matches an own-package pattern of the Canon settings (`@alxwlw/` in the owner's canon): a Catalog entry of the dev Catalog, or a dependency of the canon package. Sync keeps each in `minimumReleaseAgeExclude`, at its version (the `dev` Catalog entry, else the exact version in the dependencies of the canon package, else the canon's version) and the versions the lock file still holds, once `minimumReleaseAge` is above zero or the rule `release-age` writes it in the same run, and `stack sync-pr` waits for each in the registry. `ownPackages` in `packages/engine/src/own-packages.ts`.
+A package that reaches a Consumer with the Canon and matches an own-package pattern of the Canon settings (`@alxwlw/` in the owner's canon): a Catalog entry of the dev Catalog, or a dependency of the canon package. Sync keeps each in `minimumReleaseAgeExclude`, at its version (the `dev` Catalog entry, else the exact version in the dependencies of the canon package, else the canon's version) and the versions the lock file still holds, once `minimumReleaseAge` is above zero or the rule `release-age` writes it in the same run, and `acme sync-pr` waits for each in the registry. `ownPackages` in `packages/engine/src/own-packages.ts`.
 _Avoid_: internal package, scoped package
 
 **Release age**:
@@ -91,7 +91,7 @@ One statement that a consumer departs from the canon, with a `code` (`FindingCod
 _Avoid_: violation, error, issue
 
 **Drift**:
-A finding that `stack sync` can close, because it carries a `Change` (an edit of one file as data) that `applyChanges` writes, one write per file. A held drift drops its change and the rest still apply. The changes of one moved `catalog-source` pair (the references, the deletion of the old entry, the write of the canon's entry) are valid only together: one Exception address holds the references and the old entry, and a pair whose canon entry an Exception holds is not moved. A finding without a change, such as `engines-node`, is only reported. `Drift`, `Change`, `isDrift` in `packages/engine/src/findings.ts`; `applyChanges` in `packages/engine/src/apply.ts`.
+A finding that `acme sync` can close, because it carries a `Change` (an edit of one file as data) that `applyChanges` writes, one write per file. A held drift drops its change and the rest still apply. The changes of one moved `catalog-source` pair (the references, the deletion of the old entry, the write of the canon's entry) are valid only together: one Exception address holds the references and the old entry, and a pair whose canon entry an Exception holds is not moved. A finding without a change, such as `engines-node`, is only reported. `Drift`, `Change`, `isDrift` in `packages/engine/src/findings.ts`; `applyChanges` in `packages/engine/src/apply.ts`.
 _Avoid_: diff, mismatch
 
 **Exception**:
@@ -99,7 +99,7 @@ A recorded reason, in the config file of the canon, why a consumer deliberately 
 _Avoid_: ignore, override, waiver
 
 **Peer baseline**:
-The peer-dependency issues a consumer with the `peers` group already has, recorded in the file `.<command>-peers-baseline.json` (`peersBaselineFile`: `command` from the canon's settings; for the owner's canon, `stack`), at the consumer's root, as `PeerEntry` records: importer, peer, kind (`unmet`, `missing`, `conflict`), the package that declares the peer, and for `unmet` the line of the version found (`versionLine`: the major, `0.minor`, or `0.0.patch`). Check compares what `pnpm peers check --lockfile-only --json` reports (`peersOutcome`, read through the `PeersReader` port) with it (`comparePeers`): an issue not recorded is a `peer-dependency` finding, a record no longer reported is `stale-peer-baseline`, and no lockfile or no usable pnpm answer is `peers-unavailable`. None of the three is held by an exception: the baseline plays that part. `packages/engine/src/peers.ts`, `readPeers` and `checkPeers` in `packages/engine/src/peers-rule.ts`.
+The peer-dependency issues a consumer with the `peers` group already has, recorded in the file `.<command>-peers-baseline.json` (`peersBaselineFile`: `command` from the canon's settings, such as `acme`), at the consumer's root, as `PeerEntry` records: importer, peer, kind (`unmet`, `missing`, `conflict`), the package that declares the peer, and for `unmet` the line of the version found (`versionLine`: the major, `0.minor`, or `0.0.patch`). Check compares what `pnpm peers check --lockfile-only --json` reports (`peersOutcome`, read through the `PeersReader` port) with it (`comparePeers`): an issue not recorded is a `peer-dependency` finding, a record no longer reported is `stale-peer-baseline`, and no lockfile or no usable pnpm answer is `peers-unavailable`. None of the three is held by an exception: the baseline plays that part. `packages/engine/src/peers.ts`, `readPeers` and `checkPeers` in `packages/engine/src/peers-rule.ts`.
 _Avoid_: allowlist, snapshot, exceptions list
 
 **Note**:
@@ -107,7 +107,7 @@ A line of Check's output saying that part of a rule group was skipped or accepte
 _Avoid_: warning, info finding
 
 **Repo rules**:
-The rules of `@alxwlw/repo-rules` that Check runs in process for a consumer with the `repo-rules` group, at the version the engine depends on. A violation (repo-rules' own word for a place that breaks a rule) is a `repo-rules-violation` finding, an entry higher than reality is `stale-repo-rules-baseline`, and a call that did not run or whose answer cannot be read is `repo-rules-unavailable`. None of the three is held by an exception: the baseline of repo-rules plays that part. `stack sync-pr` lowers the fixed entries of that baseline before its commit and records no growth (`repoRulesDropFixedCall`, `repoRulesDropFixed`). `RepoRulesReader`, `readRepoRules` in `packages/engine/src/repo-rules.ts`, `checkRepoRules` and `repoRulesGroup` in `packages/engine/src/repo-rules-rule.ts`.
+The rules of `@alxwlw/repo-rules` that Check runs in process for a consumer with the `repo-rules` group, at the version the engine depends on. A violation (repo-rules' own word for a place that breaks a rule) is a `repo-rules-violation` finding, an entry higher than reality is `stale-repo-rules-baseline`, and a call that did not run or whose answer cannot be read is `repo-rules-unavailable`. None of the three is held by an exception: the baseline of repo-rules plays that part. `acme sync-pr` lowers the fixed entries of that baseline before its commit and records no growth (`repoRulesDropFixedCall`, `repoRulesDropFixed`). `RepoRulesReader`, `readRepoRules` in `packages/engine/src/repo-rules.ts`, `checkRepoRules` and `repoRulesGroup` in `packages/engine/src/repo-rules-rule.ts`.
 _Avoid_: lint, policy
 
 **Guardrails**:
@@ -125,15 +125,15 @@ _Avoid_: service, helper container
 ### Commands
 
 **Check**:
-Reports every finding of a consumer and fails when any is not held by an exception; it also returns notes (`CheckReport`), which do not change the exit code. The findings of the rule groups pass the same `resolve` as the others. `stack check` is the `check` entry of `COMMANDS` in `packages/engine/src/command.ts`; it calls `checkRepo` in `packages/engine/src/check.ts`. Its lines and exit code are assembled by `checkOutput` in `packages/engine/src/output.ts`, the one module that turns a finding into a line.
+Reports every finding of a consumer and fails when any is not held by an exception; it also returns notes (`CheckReport`), which do not change the exit code. The findings of the rule groups pass the same `resolve` as the others. `acme check` is the `check` entry of `COMMANDS` in `packages/engine/src/command.ts`; it calls `checkRepo` in `packages/engine/src/check.ts`. Its lines and exit code are assembled by `checkOutput` in `packages/engine/src/output.ts`, the one module that turns a finding into a line.
 _Avoid_: lint, audit, verify
 
 **Sync**:
-Applies every drift the exceptions do not hold, so a following check has nothing left among the drifts. `stack sync` is the `sync` entry of `COMMANDS` in `packages/engine/src/command.ts`; it calls `syncRepo` in `packages/engine/src/check.ts`. Its lines are assembled by `syncOutput` in `packages/engine/src/output.ts`.
+Applies every drift the exceptions do not hold, so a following check has nothing left among the drifts. `acme sync` is the `sync` entry of `COMMANDS` in `packages/engine/src/command.ts`; it calls `syncRepo` in `packages/engine/src/check.ts`. Its lines are assembled by `syncOutput` in `packages/engine/src/output.ts`.
 _Avoid_: update, apply, fix
 
 **Peer baseline update**:
-The only writer of the **Peer baseline**: `--init` records every current issue in a new file, no flag drops fixed records and refuses new ones, `--allow-grow` records the current set; `stack sync-pr` runs it as `drop-fixed`, which only drops fixed records and stays silent otherwise. A baseline that does not parse is never overwritten. `stack peers-baseline` is the `peers-baseline` entry of `COMMANDS` in `packages/engine/src/command.ts`; it calls `peersBaseline` in `packages/engine/src/peers-baseline.ts`.
+The only writer of the **Peer baseline**: `--init` records every current issue in a new file, no flag drops fixed records and refuses new ones, `--allow-grow` records the current set; `acme sync-pr` runs it as `drop-fixed`, which only drops fixed records and stays silent otherwise. A baseline that does not parse is never overwritten. `acme peers-baseline` is the `peers-baseline` entry of `COMMANDS` in `packages/engine/src/command.ts`; it calls `peersBaseline` in `packages/engine/src/peers-baseline.ts`.
 _Avoid_: regenerate, refresh
 
 ### Releasing
@@ -147,9 +147,9 @@ The git tag `v1`, moved to the latest `v1.x.y` release so others can pin a major
 _Avoid_: latest tag, alias tag
 
 **Rollout**:
-The push of a release of a canon out to its consumers: after its publish, `keepcanon rollout`, run by the reusable `canon-rollout.yml`, dispatches the sync workflow of the canon, `<command>-sync.yml`, in each consumer (a repository of an App installation with that workflow active), which runs `stack sync` and opens a PR. The consumer half ships in the package as `stack sync-pr` and closes the sync-PRs of older versions (`packages/engine/src/sync-pr.ts`); the sync workflow only calls that version of the package. A release of the engine rolls out nothing. `packages/engine/src/rollout.ts`, `.github/workflows/canon-rollout.yml`.
+The push of a release of a canon out to its consumers: after its publish, `keepcanon rollout`, run by the reusable `canon-rollout.yml`, dispatches the sync workflow of the canon, `<command>-sync.yml`, in each consumer (a repository of an App installation with that workflow active), which runs `acme sync` and opens a PR. The consumer half ships in the package as `acme sync-pr` and closes the sync-PRs of older versions (`packages/engine/src/sync-pr.ts`); the sync workflow only calls that version of the package. A release of the engine rolls out nothing. `packages/engine/src/rollout.ts`, `.github/workflows/canon-rollout.yml`.
 _Avoid_: deploy, propagation
 
 **Post-sync hook**:
-The `<command>:post-sync` script in a consumer's root `package.json`, where `<command>` is the canon's command (`stack:post-sync` for the owner's canon): the repository's own finishing step over what a version bump changed. `stack sync-pr` runs it for a sync PR (`packages/engine/src/sync-pr.ts`, with `VERSION` set); on `renovate/**` branches the reusable `renovate-post-sync.yml` runs it for a consumer with the group `renovate-post-sync`, without `VERSION` (its input `command` names the script, `stack` by default).
+The `<command>:post-sync` script in a consumer's root `package.json`, where `<command>` is the canon's command (`acme:post-sync` for the command `acme`): the repository's own finishing step over what a version bump changed. `acme sync-pr` runs it for a sync PR (`packages/engine/src/sync-pr.ts`, with `VERSION` set); on `renovate/**` branches the reusable `renovate-post-sync.yml` runs it for a consumer with the group `renovate-post-sync`, without `VERSION` (its input `command` names the script; the default is the command of the author's canon).
 _Avoid_: postinstall, post-upgrade task

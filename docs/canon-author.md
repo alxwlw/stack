@@ -578,3 +578,38 @@ pnpm exec keepcanon schema
 Commit the result and release as usual. `keepcanon version` changes the versions of your own packages, never the
 engine. Consumers get the new engine with your release. If some of them delay fresh versions, take an engine
 release older than their delay.
+
+A canon made before 1.31.0 also has former names to replace: see [The former name](#the-former-name).
+
+## The former name
+
+Before 1.31.0 the engine was the package `@alxwlw/stack-engine` in the repository `alxwlw/stack`. Since 1.31.0 it is the
+package `keepcanon` in the repository `alxwlw/keepcanon`. The versions published under the former name stay as they are,
+and `alxwlw/stack@v1` stays at 1.30.1. Nothing new is released under the former name.
+
+| Before 1.31.0           | Since 1.31.0                | What it is                       |
+| ----------------------- | --------------------------- | -------------------------------- |
+| `@alxwlw/stack-engine`  | `keepcanon`                 | the package of the engine        |
+| `stack-engine`          | `keepcanon`                 | the command of a canon author    |
+| `alxwlw/stack/.github/` | `alxwlw/keepcanon/.github/` | the shared workflows and actions |
+
+`create` does not update what it has written, so replace the names in your canon repository yourself:
+
+- `package.json` of the root and of `packages/canon`: the name of the engine, with the version 1.31.0 or later;
+- `bunfig.toml`, if your canon has a `preload` from the engine;
+- `packages/canon/src/cli.mjs` (`src/cli.mjs` of the canon package), and any other file that imports from the engine;
+- `.github/workflows/`: the `uses:` lines and the commands `stack-engine`;
+- `packages/canon/canon/files/` (`canon/files/` of the canon package): the `uses:` lines that reach your consumers;
+- the README of your canon and `minimumReleaseAgeExclude` of `pnpm-workspace.yaml`, where they name the former package.
+
+This lists the places that are left. The lock file and the changelogs match too: `pnpm install` rewrites the first, and
+the second are history.
+
+```bash
+git grep -nE 'stack-engine|alxwlw/stack/'
+```
+
+Then run `pnpm install` and `pnpm exec keepcanon schema`, and release the canon. The rollout brings the new workflow
+files to your consumers. A `uses:` line that a consumer wrote itself, and a `@alxwlw/stack-engine` line in its
+`minimumReleaseAgeExclude`, are replaced in that repository by hand. Where you pin a commit instead of `@v1`, take one
+of 1.31.0 or later.

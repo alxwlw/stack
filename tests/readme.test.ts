@@ -73,7 +73,7 @@ test('docs/workflows.md opens with every reusable workflow and every action, and
 
 test('the first screen of README: what the tool is for, what it does, which repositories it takes, where the canon of the author is', () => {
 	const [title, blank, ...rest] = README.split('\n');
-	expect([title, blank]).toStrictEqual(['# stack', '']);
+	expect([title, blank]).toStrictEqual(['# keepcanon', '']);
 	const screen = rest.join('\n').split(/^## /m)[0] ?? '';
 	const paragraphs = screen
 		.trim()

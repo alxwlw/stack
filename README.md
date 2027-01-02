@@ -1,4 +1,4 @@
-# stack
+# keepcanon
 
 One style and one stack for every repository your coding agents touch.
 

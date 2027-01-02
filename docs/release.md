@@ -160,7 +160,7 @@ list could not be read, every repository whose workflow could not be read and ev
 is dropped, because it can name the consumer. A run with `failed > 0` or with `consumers: 0` ends red.
 
 On the consumer side the reusable `sync.yml` runs `bunx <canon package>@X.Y.Z sync-pr` right away: the registry was
-already waited for in `publish`. Before `pnpm install`, `stack sync-pr` waits (12 attempts, 10 s apart) for every Own
+already waited for in `publish`. Before `pnpm install`, `sync-pr` waits (12 attempts, 10 s apart) for every Own
 package, the own entries of the canon's `dev` catalog and the own dependencies of the canon package; then it opens the
 PR. If a consumer's runner sees the registry later than the publisher did, `bunx` exits with code 1 before anything is
 changed. The log says `No version matching "X.Y.Z" found for specifier "<package>" (but package exists)`, or, when the
@@ -202,14 +202,14 @@ by `create` of the new version calls these workflows at `v1`.
 
 Before the move, run the tests of the canon of the author against the release. It calls what is about to move, and
 `v1` moves for its consumers at once. Run them in a clone of `alxwlw/canon` at its own `v1`, outside this repository,
-and in place of `/path/to/stack` give the absolute path of a tree of this repository at the release commit:
+and in place of `/path/to/keepcanon` give the absolute path of a tree of this repository at the release commit:
 
 ```bash
 canon="$(mktemp -d)"
 git clone --branch v1 https://github.com/alxwlw/canon "$canon"
 (
   cd "$canon" &&
-    export PROTO_TRUSTED_PATHS="$canon" STACK_PRODUCT_DIR=/path/to/stack &&
+    export PROTO_TRUSTED_PATHS="$canon" STACK_PRODUCT_DIR=/path/to/keepcanon &&
     proto install && pnpm install --frozen-lockfile && bun test
 )
 status=$?
@@ -339,7 +339,7 @@ has a link to the site and topics.
 gh api -X PUT repos/alxwlw/keepcanon/actions/permissions/fork-pr-contributor-approval \
   -f approval_policy=all_external_contributors
 gh api -X PUT repos/alxwlw/keepcanon/private-vulnerability-reporting
-gh api -X PATCH repos/alxwlw/keepcanon -F has_wiki=false -f homepage=https://alxwlw.com/docs/stack
+gh api -X PATCH repos/alxwlw/keepcanon -F has_wiki=false -f homepage=https://alxwlw.com/docs/keepcanon
 gh api -X PUT repos/alxwlw/keepcanon/topics \
   -f 'names[]=toolchain' -f 'names[]=config-sync' -f 'names[]=monorepo' -f 'names[]=coding-agents' \
   -f 'names[]=drift' -f 'names[]=ci' -f 'names[]=pnpm' -f 'names[]=bun'

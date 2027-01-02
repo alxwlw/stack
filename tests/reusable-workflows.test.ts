@@ -316,7 +316,7 @@ test('check.yml: the names of the check and history steps stay the same on the d
 
 describe('syncPr', () => {
 	test.each([
-		['release.md', /`stack sync-pr` waits \((\d+) attempts, (\d+) s apart\)/],
+		['release.md', /`sync-pr` waits \((\d+) attempts, (\d+) s apart\)/],
 		['cli.md', /(\d+) attempts (\d+) seconds apart/],
 	])('SYNC_PR_WAIT matches docs/%s', (file, pattern) => {
 		const m = pattern.exec(readFileSync(join(ROOT, 'docs', file), 'utf8'));

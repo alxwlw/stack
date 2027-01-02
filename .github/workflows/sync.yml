@@ -7,7 +7,7 @@ on:
         type: string
         required: true
       install:
-        description: 'deprecated: passed by copies of the canon file older than 1.12.0 (from STACK_SYNC_INSTALL); false means --no-install, with no registry wait, pnpm install or dedupe; whether to set up the toolchain and dependencies at all is decided by the root package.json'
+        description: 'deprecated: passed by copies of the canon file older than 1.12.0; false means --no-install, with no registry wait, pnpm install or dedupe; whether to set up the toolchain and dependencies at all is decided by the root package.json'
         type: boolean
         default: true
       base:

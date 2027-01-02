@@ -1,10 +1,9 @@
 # Rule groups
 
-A rule group is an extra check of `stack check`. The engine has three: `peers`, `repo-rules` and `guardrails`. This
-document continues [Commands and the config file](cli.md) on the same example, the author's canon: the command is
-`stack` and the config file of a repository is .stack.jsonc. A canon made by `keepcanon create` has a command and a
-config file of its own name: read `stack` and .stack.jsonc as yours. The words used here are defined in the
-[glossary](../GLOSSARY.md).
+A rule group is an extra check of `acme check`. The engine has three: `peers`, `repo-rules` and `guardrails`. This
+document continues [Commands and the config file](cli.md) on the same example: the command is `acme` and the config
+file of a repository is .acme.jsonc. `acme` stands for the command of your canon, so read both as yours. The words used
+here are defined in the [glossary](../GLOSSARY.md).
 
 A canon decides which of these groups it offers, by listing them under `groups` of its settings (see
 [Findings](cli.md#findings)), and a repository switches one on in `with` of its config file. The groups of the author's
@@ -16,12 +15,12 @@ turn a gate off, drop its group from `with`.
 A peer dependency that a repository does not declare itself is resolved by pnpm from whatever the lock file happens to
 hold. When a lock file refresh moves that peer to another major, nothing says so: `pnpm install --frozen-lockfile` stays
 quiet, and every version the diff shows can look fine. `pnpm peers check` sees it. The `peers` group makes it a gate of
-`stack check`, measured against a baseline of the issues the repository already has:
+`acme check`, measured against a baseline of the issues the repository already has:
 
 ```bash
-# .stack.jsonc: "with": ["peers"]
-npx stack peers-baseline --init   # once: record what is already there
-git add .stack-peers-baseline.json
+# .acme.jsonc: "with": ["peers"]
+npx acme peers-baseline --init   # once: record what is already there
+git add .acme-peers-baseline.json
 ```
 
 The baseline file is named after the command of the canon. `check` runs `pnpm peers check --lockfile-only --json` in the
@@ -44,7 +43,7 @@ is not part of the key, and of the version found only its line is. So a routine 
 peer that moves to another line gets a new key and fails the check.
 
 The command that writes the baseline, its flags and exit codes are described in
-[`stack peers-baseline`](cli.md#stack-peers-baseline). It records new issues only with `--init` or `--allow-grow`, so
+[`acme peers-baseline`](cli.md#acme-peers-baseline). It records new issues only with `--init` or `--allow-grow`, so
 accepting a new issue is a visible change of the baseline in the diff of a pull request. A
 [sync pull request](cli.md#sync-pull-request) drops fixed entries on its own in a repository with a root `package.json`,
 after the install, and commits the baseline with the rest of the canon; new entries stay findings for the CI of the pull
@@ -52,15 +51,15 @@ request.
 
 ## Repo rules
 
-The `repo-rules` group makes `stack check` run the `check` and `diff` commands of `@alxwlw/repo-rules` in process and turn
-their results into findings; without the group `stack check` does not call repo-rules. The rules are the version that the
+The `repo-rules` group makes `acme check` run the `check` and `diff` commands of `@alxwlw/repo-rules` in process and turn
+their results into findings; without the group `acme check` does not call repo-rules. The rules are the version that the
 engine depends on: the package does not have to be in the manifests of the repository, and a copy that the repository
 declares itself is not used by the group. The rules themselves, their baseline and their configuration are described in
 [the README of `@alxwlw/repo-rules`](../packages/repo-rules/README.md).
 
 ```bash
-# .stack.jsonc: "with": ["repo-rules"]
-npx stack repo-rules baseline --init   # once: record what is already there
+# .acme.jsonc: "with": ["repo-rules"]
+npx acme repo-rules baseline --init   # once: record what is already there
 git add .repo-rules-baseline.json
 ```
 
@@ -69,12 +68,12 @@ Without a baseline file every violation of the current rules is a finding. Three
 | Code                        | When                                                                                                                     |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `repo-rules-violation`      | a place breaks a rule and the baseline does not cover it, or `diff` finds a violation in the branch                      |
-| `stale-repo-rules-baseline` | a baseline entry is higher than reality; lower it with `stack repo-rules baseline`                                       |
+| `stale-repo-rules-baseline` | a baseline entry is higher than reality; lower it with `acme repo-rules baseline`                                        |
 | `repo-rules-unavailable`    | a call did not run or its answer cannot be read (a baseline that does not parse, a directory outside git, no merge-base) |
 
 `repo-rules-unavailable` is never read as no drift.
 
-The `diff` part compares the branch with a base. `--base <ref>` of `stack check` names it. Without the flag, in a
+The `diff` part compares the branch with a base. `--base <ref>` of `acme check` names it. Without the flag, in a
 `pull_request` or `pull_request_target` job of GitHub Actions the base is `origin/$GITHUB_BASE_REF` (an empty variable
 there is `repo-rules-unavailable`), and otherwise, on other events and locally, the part is skipped with a note on stderr.
 A note never changes the exit code.
@@ -86,18 +85,18 @@ In a pull request job the reusable workflow `check.yml` fetches the history that
 in pull requests](workflows.md#history-in-pull-requests). The step that fetches it runs on `pull_request` only.
 
 A repository that already wires repo-rules by hand keeps the same baseline file. The version of the engine may find more
-than the copy of the repository did: `stack repo-rules baseline --allow-grow` records the growth, and it shows in the diff
+than the copy of the repository did: `acme repo-rules baseline --allow-grow` records the growth, and it shows in the diff
 of the pull request.
 
 A [sync pull request](cli.md#sync-pull-request) lowers the fixed entries of this baseline, so that an entry that the new
 rules or the rewritten canon files no longer need leaves it in the same commit. An entry that grew and a new violation are
 not recorded: they stay findings for the CI of the pull request. When the step fails (a baseline file that does not parse,
-for one), `stack sync-pr` prints one line on stderr and goes on; for that file `stack check` on the pull request reports
+for one), `acme sync-pr` prints one line on stderr and goes on; for that file `acme check` on the pull request reports
 `repo-rules-unavailable`.
 
 ## Guardrails
 
-The `guardrails` group makes `stack check` run six tools (actionlint, shellcheck, gitleaks, hadolint, markdownlint-cli2
+The `guardrails` group makes `acme check` run six tools (actionlint, shellcheck, gitleaks, hadolint, markdownlint-cli2
 and yamllint) on the files git tracks, gitleaks also on the commits of a pull request, and turn their violations into
 findings. It also checks the [hygiene of the workflow files](#workflow-hygiene). Without the group no tool is run, no
 workflow is checked and nothing changes in the output.
@@ -110,7 +109,7 @@ findings. Before the first run there is no note to take a version from: yamllint
 `keepcanon`.
 
 ```bash
-# .stack.jsonc: "with": ["guardrails"]
+# .acme.jsonc: "with": ["guardrails"]
 proto trust     # locally, first: trust the .prototools of the repository
 proto install   # locally: the versions pinned in .prototools
 ```
@@ -153,7 +152,7 @@ The version of a tool comes from one of three places:
 - actionlint, shellcheck, gitleaks and hadolint: the pin in the `.prototools` of the repository; a missing pin is
   `guardrails-unavailable`;
 - markdownlint-cli2: the exact dependency of `keepcanon`. It runs as a library through a runner script of the
-  engine, under the same bun as `stack`, started with `--no-install` and with an empty bun config, so the `preload` of the
+  engine, under the same bun as the command, started with `--no-install` and with an empty bun config, so the `preload` of the
   bun config file of a repository does not run;
 - yamllint: the exact version `YAMLLINT_VERSION` in
   [`guardrails-yamllint.ts`](../packages/engine/src/guardrails-yamllint.ts), with its dependencies pinned beside it
@@ -179,7 +178,7 @@ The configs and pins are a choice of the canon, which may seed them; the checks 
 - markdownlint-cli2: a tracked config with `globs` in the repository root, named .markdownlint-cli2.jsonc,
   .markdownlint-cli2.yaml, .markdownlint-cli2.cjs or .markdownlint-cli2.mjs (the first of these when there are several).
   A config of plain markdownlint, such as .markdownlint.json, does not carry `globs`, and package.json is not read for
-  them. Without `globs` the tool is `guardrails-unavailable`. `stack` switches `fix` off, also when the config turns it
+  them. Without `globs` the tool is `guardrails-unavailable`. `check` switches `fix` off, also when the config turns it
   on, so no file is rewritten. A rule from a package (customRules by a package name) is not found in the copy, because the
   runner does not install packages: the tool is `guardrails-unavailable`;
 - hadolint: a config file is optional, .hadolint.yaml or .hadolint.yml (the first when there are both). It is read only
@@ -192,7 +191,7 @@ The configs and pins are a choice of the canon, which may seed them; the checks 
 Besides the files, gitleaks scans the commits from the merge-base of `HEAD` and the base branch up to `HEAD`, so a secret
 that a pull request adds and a later commit removes is still found. The base is chosen like this:
 
-- `--base <ref>` of `stack check`, when given;
+- `--base <ref>` of `acme check`, when given;
 - in a `pull_request` or `pull_request_target` job of GitHub Actions, `origin/<base branch>`;
 - otherwise the scan is skipped, with a note: no range is known.
 
@@ -206,14 +205,14 @@ The finding of a commit reads
 
 ### Secrets in the output and holding a finding
 
-`stack` never prints the value of a secret: gitleaks runs with `--redact`, and from its report `stack` reads only the
+`check` never prints the value of a secret: gitleaks runs with `--redact`, and from its report the engine reads only the
 rule, the file, the line, the description and the commit. To hold a finding use the means of gitleaks itself: the comment
 `# gitleaks:allow` on the line, the fingerprint of the finding in `.gitleaksignore` in the repository root, or an
 allowlist in the gitleaks config of the repository. The variables `GITLEAKS_CONFIG` and `GITLEAKS_CONFIG_TOML` are not
 passed to gitleaks, so the environment cannot replace the config of the repository. gitleaks reads the ignore file from
 the root also when it scans commits, so an untracked ignore file holds a finding of a commit locally and does not in CI.
 
-`stack` also sets the git config for the scan (`color.ui` and `color.diff` to `never`, `format.pretty`, `log.date` and
+The engine also sets the git config for the scan (`color.ui` and `color.diff` to `never`, `format.pretty`, `log.date` and
 `log.abbrevCommit` to their defaults): coloured output would hide a secret from gitleaks, and another log format would
 drop the commit of a finding. Any `ERR` or `FTL` line in the stderr of gitleaks is `guardrails-unavailable` with target
 `gitleaks`, or `gitleaks commits` for the scan of the commits, even with exit code 0.
@@ -222,7 +221,7 @@ The other tools are held by their own means too: hadolint by its inline directiv
 and `override` lists of its config file; markdownlint-cli2 by its inline comments and by the ignore options of its config;
 yamllint by its inline directives and by the ignore options of its config.
 
-`stack` removes the variables `HADOLINT_*`, `YAMLLINT_CONFIG_FILE` and `SHELLCHECK_OPTS` from the environment of the
+The engine removes the variables `HADOLINT_*`, `YAMLLINT_CONFIG_FILE` and `SHELLCHECK_OPTS` from the environment of the
 tools: the first change the levels, the ignores and the output of hadolint, the second replaces the yamllint config, the
 third changes the threshold and flags of shellcheck, and a setting of the environment of the caller would make the run
 differ from the run of a neighbour. The `UV_*` variables stay: the proxy, mirror and cache settings of uv are needed in
@@ -274,7 +273,7 @@ uv tool run -q --from yamllint==<version> --with pyyaml==<version> --with pathsp
 
 For yamllint and markdownlint-cli2 use the version of the note `guardrails <tool> <version>` of the run you want to
 reproduce. The two `--with` versions are not in the note: take `PYYAML_VERSION` and `PATHSPEC_VERSION` from
-`guardrails-yamllint.ts` of the engine version of that run (`stack --version` prints it). markdownlint-cli2 is run with
+`guardrails-yamllint.ts` of the engine version of that run (`acme --version` prints it). markdownlint-cli2 is run with
 `npx markdownlint-cli2@<version>` in the repository, with `fix` off in its config. These commands read the working tree,
 not the copy of the tracked files: untracked and ignored files are read too.
 
@@ -287,7 +286,7 @@ colour off and the default format, for example with
 GIT_CONFIG_VALUE_1=never GIT_CONFIG_KEY_2=format.pretty GIT_CONFIG_VALUE_2=medium` in front.
 
 These commands are for a plain shell. In an AI agent environment `proto bin` prints JSON lines instead of a path, and
-actionlint then runs without shellcheck and reports nothing for the `run:` steps; there, `stack check` is the way to
+actionlint then runs without shellcheck and reports nothing for the `run:` steps; there, `acme check` is the way to
 reproduce the exact run.
 
 ### Workflow hygiene

@@ -1,14 +1,13 @@
 # Workflows and actions
 
 `alxwlw/keepcanon` holds, next to the engine, the reusable workflows and actions that run a canon built on it in CI: the
-check of a repository, the sync of a release, Renovate. This document describes what they do, on the example of the
-author's canon: the command is `stack` and the config file of a repository is .stack.jsonc. A canon made by
-`keepcanon create` has a command and a config file of its own name: read `stack` and .stack.jsonc as yours. See [Your
-own canon](canon-author.md). Names that are the same for every canon keep `STACK` or `stack`, and you read them as they
-are: the variables `STACK_REGISTRY_TOKEN` and `STACK_APP_SLUG`, the label `stack.sidecar`, the concurrency group
-`stack-sync-<version>`. A consumer is a repository that takes a canon; this and the other words used here are defined in
-the [glossary](../GLOSSARY.md). The command itself is described in [Commands and the config file](cli.md), the extra
-checks in [Rule groups](rules.md).
+check of a repository, the sync of a release, Renovate. This document describes what they do, on the example of a canon
+with the command `acme` and the config file .acme.jsonc. `acme` stands for the command of your canon, so read both as
+yours. See [Your own canon](canon-author.md). The `STACK_*` names, such as `STACK_REGISTRY_TOKEN` and `STACK_APP_SLUG`,
+are part of the `v1` contract and do not depend on the command of a canon, and neither do the label `stack.sidecar` and
+the concurrency group `stack-sync-<version>`. A consumer is a repository that takes a canon; this and the other words
+used here are defined in the [glossary](../GLOSSARY.md). The command itself is described in
+[Commands and the config file](cli.md), the extra checks in [Rule groups](rules.md).
 
 The references below are at `@v1`, a tag that moves with each release of major 1. To fix what runs, see
 [Pinning a commit instead of `@v1`](canon-author.md#pinning-a-commit-instead-of-v1).
@@ -249,12 +248,12 @@ would be sent there (see [Variables and secrets](#variables-and-secrets)). The c
 The action also exports `ACTIONLINT_BIN`, `SHELLCHECK_BIN`, `GITLEAKS_BIN` and `HADOLINT_BIN` — the real binaries behind
 the proto shims, which race each other when run in parallel — only for those four tools, and only for one that the
 repository-root `.prototools` pins and `proto bin` resolves. It does not export `UV_BIN`: in CI `proto bin uv` passes the
-trust check. With the `guardrails` group, `stack check` takes the binaries from these variables and compares their
+trust check. With the `guardrails` group, `acme check` takes the binaries from these variables and compares their
 version with the pin (see [Versions and binaries](rules.md#versions-and-binaries)).
 
 ## Check
 
-The reusable `alxwlw/keepcanon/.github/workflows/check.yml@v1` runs `stack check` for a repository. It checks the repository
+The reusable `alxwlw/keepcanon/.github/workflows/check.yml@v1` runs `acme check` for a repository. It checks the repository
 out, fetches the history when the [history of a pull request](#history-in-pull-requests) is needed, runs the
 [setup action](#setup-action) and then:
 
@@ -454,8 +453,8 @@ App and dispatches `<command>-sync.yml` on the default branch of each one that i
 workflow active. A suspended installation is skipped.
 
 A repository becomes a consumer when the App is installed on it and its sync workflow is on the default branch. The
-sync workflow is itself a file of the canon, so the first adoption is a pull request you open yourself, with `stack init`
-and `stack sync`.
+sync workflow is itself a file of the canon, so the first adoption is a pull request you open yourself, with `acme init`
+and `acme sync`.
 
 ### The sync workflow
 
@@ -476,7 +475,7 @@ package: the publish is green only when every package is listed there and its ta
 A repository whose default branch only takes merges from another one gets its sync against that other branch through
 `base`; a canon can fill it from a repository variable.
 
-The pull request is on the branch `<command>/v<version>`, `stack/v<version>` here. Dispatching the same version again
+The pull request is on the branch `<command>/v<version>`, `acme/v<version>` here. Dispatching the same version again
 force-updates that branch and reuses the open pull request. The sync closes the open sync pull requests of the bot for
 older versions on the same base, so after a rollout at most the newest one is left; dispatching an old version again does
 not close the pull request of a newer one.
@@ -490,7 +489,7 @@ hour; what is long-lived is the private key of the App.
 
 ### The post-sync hook
 
-A consumer can add a repository-owned finishing step: a `<command>:post-sync` script (`stack:post-sync` here) in the
+A consumer can add a repository-owned finishing step: a `<command>:post-sync` script (`acme:post-sync` here) in the
 root `package.json`. On Renovate branches another workflow runs the same script, see [Post-sync on Renovate
 branches](#post-sync-on-renovate-branches). The order of the steps of `sync-pr` around the script, and what a failure of
 one does, are in [Sync pull request](cli.md#sync-pull-request); in that sync, run by `sync.yml`, the script can reach
@@ -598,7 +597,7 @@ already going on the same repository. The job stops after 60 minutes.
 ## Post-sync on Renovate branches
 
 A repository with generated files that follow a version (a copy of a catalog, a lock file of a sample, a rendered
-template) has its `stack:post-sync` script run by the sync pull request (see [The post-sync hook](#the-post-sync-hook)).
+template) has its `acme:post-sync` script run by the sync pull request (see [The post-sync hook](#the-post-sync-hook)).
 Renovate bumps versions too and runs no such step, so its branch goes to CI with those files stale. The reusable
 `alxwlw/keepcanon/.github/workflows/renovate-post-sync.yml@v1` closes that. A canon can ship its caller as a file, in an
 optional group for instance; a file written whole overwrites one of your own at that path. A caller, for a canon with the
@@ -636,10 +635,10 @@ branch gets no run until Renovate rebases it.
 It has two jobs, so that the branch's own code never runs next to a token that can write:
 
 - `compute`, on the `RUNNER_LABEL` runner, checks the branch out without keeping credentials, installs with
-  `pnpm install --frozen-lockfile` (the setup action), runs `pnpm run stack:post-sync` and hands the changes over as a
+  `pnpm install --frozen-lockfile` (the setup action), runs `pnpm run acme:post-sync` and hands the changes over as a
   patch. It has no App secrets; it has the registry read token when you pass one.
 - `push` runs no code of the branch. It applies the patch, refuses one that touches `.github/`, commits it as
-  `chore(deps): stack:post-sync` and pushes with a token of the App for this repository only, so that CI runs on the
+  `chore(deps): acme:post-sync` and pushes with a token of the App for this repository only, so that CI runs on the
   commit. The push goes only onto the commit the hook ran on. The job always runs on a GitHub-hosted runner, not on
   `RUNNER_LABEL`: the write token never appears on a persistent runner where the branch's code has just run. So each
   change the hook makes costs a short job of GitHub-hosted minutes.
@@ -663,7 +662,7 @@ What the script has to be ready for:
 
 | What you see                                                                                       | What is left                       | What to do                                                                                                                                                |
 | -------------------------------------------------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `compute` fails: there is no `stack:post-sync` script                                              | the branch is unchanged            | add the script on the base branch, or drop the caller (and the group of the canon that brought it; `sync` leaves the file); then rebase the open branches |
+| `compute` fails: there is no `acme:post-sync` script                                               | the branch is unchanged            | add the script on the base branch, or drop the caller (and the group of the canon that brought it; `sync` leaves the file); then rebase the open branches |
 | `compute` fails in the setup step: `pnpm install --frozen-lockfile` refuses the lock file          | the branch is unchanged            | get the lock file of the branch right: rebase it from the Renovate PR, or push the fix yourself (Renovate then treats the branch as edited by you)        |
 | `compute` fails there because a version is younger than `minimumReleaseAge`                        | the branch is unchanged            | the lock file is right: re-run later, or list the version in `minimumReleaseAgeExclude`                                                                   |
 | `compute` fails in the hook                                                                        | the branch is unchanged            | fix the script on the base branch and rebase the Renovate branch                                                                                          |
@@ -674,7 +673,7 @@ What the script has to be ready for:
 | `push` fails at the App token step                                                                 | the branch is unchanged            | install the App on the repository with Contents read and write, check the two secrets                                                                     |
 | `push` fails: the branch is no longer at the commit, or the server refused the push                | the hook's commit is not pushed    | branch moved: the newer push has its own run, unless it starts none (a push with `GITHUB_TOKEN`); branch deleted: nothing; refused: the reason is above   |
 | any other failure                                                                                  | the hook's commit is not pushed    | the reason is in the log of the failed step                                                                                                               |
-| both jobs are `skipped`                                                                            | nothing to do                      | the head commit is the workflow's own `chore(deps): stack:post-sync`, or the push deleted the branch                                                      |
+| both jobs are `skipped`                                                                            | nothing to do                      | the head commit is the workflow's own `chore(deps): acme:post-sync`, or the push deleted the branch                                                       |
 | no run at all on a Renovate branch: it was opened before the workflow file reached the base branch | the branch is as Renovate made it  | tick the rebase box in its pull request or in the Dependency Dashboard; with automerge, Renovate rebases by itself only on a conflict                     |
 
 A `compute` run that changes nothing is green, and `push` is then skipped.
@@ -709,7 +708,7 @@ group reads it for its `diff`, the `guardrails` group for the [commits](rules.md
 gitleaks scans. The step needs the credentials that `actions/checkout` leaves in place by default, for the fetch and for
 the later on-demand downloads. Without either group, on other events, and in a checkout that already has the whole
 history, nothing is fetched. If the base branch cannot be fetched, the job fails at that step. A workflow that calls
-`stack check` itself, without `check.yml`, provides the history itself: `fetch-depth: 0`, or `--base <ref>` naming a ref
+`acme check` itself, without `check.yml`, provides the history itself: `fetch-depth: 0`, or `--base <ref>` naming a ref
 that exists in the clone.
 
 ## Secret scanning

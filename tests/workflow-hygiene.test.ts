@@ -9,7 +9,7 @@ import { excess, ownWorkflow as ownWf, ownWorkflows, permissionRequests } from '
 
 const own = ownWorkflows();
 
-test('the workflows of stack itself pass hygiene', () => {
+test('the workflows of this repository pass hygiene', () => {
 	expect(own.size).toBeGreaterThanOrEqual(7);
 	expect(checkWorkflowHygiene(own)).toEqual([]);
 });

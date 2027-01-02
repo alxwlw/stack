@@ -171,6 +171,39 @@ test('call examples in documents meet the contracts of the workflows and actions
 	}
 });
 
+// The command, config file, workflow files and hook of the examples are those of a canon called `acme`. `stack` is the
+// command of the author's canon: in these documents it stands only as the default of a workflow input.
+const FORMER_EXAMPLE =
+	/`stack(?: [^`]*)?`(?! or)|(?:pnpm exec|npx|bunx) stack\b|\bstack (?:init|sync|check|sync-pr|peers-baseline|repo-rules|needs|--help|--version)\b|stack:post-sync|stack-(?:check|sync)\.yml|(?<![\w-])\.stack[.-]|\bstack\/v/;
+
+const DEFAULT_ROW = /^\| `(?:command|config)` +\|/;
+
+test('the examples call the canon acme', () => {
+	const checked = [
+		'docs/cli.md',
+		'docs/rules.md',
+		'docs/workflows.md',
+		'docs/canon-author.md',
+		'GLOSSARY.md',
+	];
+	const found = checked.flatMap((document) =>
+		read(document)
+			.split('\n')
+			.flatMap((line, i) =>
+				FORMER_EXAMPLE.test(line) && !(document === 'docs/workflows.md' && DEFAULT_ROW.test(line))
+					? [`${document}:${i + 1}`]
+					: [],
+			),
+	);
+	expect(found).toStrictEqual([]);
+	// The three documents with examples say whose command `acme` is.
+	expect(
+		checked
+			.slice(0, 3)
+			.filter((document) => !/`acme` stands for the command of your\s+canon/.test(read(document))),
+	).toStrictEqual([]);
+});
+
 test('README: the "Docs" section links to every document', () => {
 	const section = read('README.md').split('\n## Docs\n')[1]?.split('\n## ')[0] ?? '';
 	const linked = [...section.matchAll(/\]\((?:\.\/)?([^)#]+)\)/g)].map((match) => match[1]);

@@ -46,7 +46,7 @@ with, "Since X.Y.Z".
 
 ## The site
 
-The pages of [alxwlw.com/docs/stack](https://alxwlw.com/docs/stack) are built from [README.md](README.md) and the other
+The pages of [alxwlw.com/docs/keepcanon](https://alxwlw.com/docs/keepcanon) are built from [README.md](README.md) and the other
 documents that `push.paths` of [`site-docs.yml`](.github/workflows/site-docs.yml) lists. A push to `main` that changes
 one of them rebuilds the site. A pull request that can change the pages (it changes a Markdown file or an image, or
 deletes a file) first builds the site with its documents, and a broken link fails the check.

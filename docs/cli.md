@@ -1,34 +1,33 @@
 # Commands and the config file
 
 A canon is a set of config files and pinned versions that several repositories share. The engine,
-`keepcanon`, turns it into a command. This document describes that command on the example of the author's
-canon: the command is `stack` and the config file of a repository is .stack.jsonc. A canon made by `keepcanon create`
-has a command and a config file of its own name: read `stack` and .stack.jsonc as yours. See [Your own
-canon](canon-author.md). Names that are the same for every canon keep `STACK` or `stack`, such as the variables
-`STACK_APP_SLUG` and `STACK_REGISTRY_TOKEN`: read those as they are. The words used here are defined in the
-[glossary](../GLOSSARY.md).
+`keepcanon`, turns it into a command. This document describes that command on an example canon: the command
+is `acme` and the config file of a repository is .acme.jsonc. `acme` stands for the command of your canon, so read
+both as yours. See [Your own canon](canon-author.md). Some names are the same for every canon although they say
+`STACK` or stack, such as the variables `STACK_APP_SLUG` and `STACK_REGISTRY_TOKEN`: read those as they are. The words
+used here are defined in the [glossary](../GLOSSARY.md).
 
 The engine holds the mechanisms and no values. Profiles, groups, files, versions, rule parameters and the list of rules
 that are on all come from the canon package, the package that carries the canon and that a repository depends on.
 
 ## Commands
 
-| Command          | What it does                                                | Details                                         |
-| ---------------- | ----------------------------------------------------------- | ----------------------------------------------- |
-| `init`           | creates the config file for a profile                       | [The config file](#the-config-file)             |
-| `sync`           | writes what the canon owns into the repository              | [Files and seeds](#files-and-seeds)             |
-| `check`          | reports what has drifted from the canon; writes nothing     | [Check](#check)                                 |
-| `sync-pr`        | syncs, commits, pushes and opens a pull request             | [Sync pull request](#sync-pull-request)         |
-| `peers-baseline` | writes the baseline of the `peers` group                    | [`stack peers-baseline`](#stack-peers-baseline) |
-| `repo-rules`     | runs the repo-rules that come with the engine, on their own | [`stack repo-rules`](#stack-repo-rules)         |
+| Command          | What it does                                                | Details                                       |
+| ---------------- | ----------------------------------------------------------- | --------------------------------------------- |
+| `init`           | creates the config file for a profile                       | [The config file](#the-config-file)           |
+| `sync`           | writes what the canon owns into the repository              | [Files and seeds](#files-and-seeds)           |
+| `check`          | reports what has drifted from the canon; writes nothing     | [Check](#check)                               |
+| `sync-pr`        | syncs, commits, pushes and opens a pull request             | [Sync pull request](#sync-pull-request)       |
+| `peers-baseline` | writes the baseline of the `peers` group                    | [`acme peers-baseline`](#acme-peers-baseline) |
+| `repo-rules`     | runs the repo-rules that come with the engine, on their own | [`acme repo-rules`](#acme-repo-rules)         |
 
 The command runs on [Bun](https://bun.sh), which has to be on `PATH`. The entry that a package manager puts into
 `node_modules/.bin` runs a node script that starts Bun, so running it from there, or through `pnpm exec` or `npx`, takes
 both node and Bun:
 
-- without Bun it prints one line, `stack needs Bun on PATH, and it is not there. Install it:
+- without Bun it prints one line, `acme needs Bun on PATH, and it is not there. Install it:
   https://bun.sh/docs/installation`, and exits with code `2`; a `bun` that is found and cannot be started gives
-  `stack could not start Bun: <code>` and the same exit code;
+  `acme could not start Bun: <code>` and the same exit code;
 - without node the script does not start: the shell or `env` says that `node` is not found, and the exit code is `127`.
 
 `bunx` needs only Bun when `PATH` has no `node`: it then runs the script with Bun. When `PATH` has a `node`, `bunx` starts
@@ -37,7 +36,7 @@ command before Bun is reached. `keepcanon` starts the same way.
 
 ### Options and exit codes
 
-- `stack --help` lists the commands, `stack <command> --help` describes one of them, and `stack --version` prints the
+- `acme --help` lists the commands, `acme <command> --help` describes one of them, and `acme --version` prints the
   versions of the canon and the engine. Help and version read neither the repository nor its config file.
 - Every command except `repo-rules` accepts `--repo <path>`, to work on a repository other than the current directory.
 - Argument parsing is strict: an unknown flag, and a flag that belongs to another command, are errors.
@@ -48,27 +47,27 @@ command before Bun is reached. `keepcanon` starts the same way.
   included.
 - A command ends with `0` on success. Which commands can also end with `1`, and what it means, is said below.
 
-### `stack init`
+### `acme init`
 
 ```bash
-npx stack init --profile <profile> --with <group> --with <group>
+npx acme init --profile <profile> --with <group> --with <group>
 ```
 
-`npx stack` runs the command of a canon package that the repository has installed, so add that package to the repository
+`npx acme` runs the command of a canon package that the repository has installed, so add that package to the repository
 first: `pnpm add -D --save-catalog-name=dev <canon package>`, with `-w` in the root of a pnpm workspace. The flag puts
 the version into the `dev` catalog: with a plain range, a `pnpm-workspace.yaml` and the rule `inline-version`, the first
-check is red, and `sync` does not fix it. Without the package `npx` downloads the unrelated npm package `stack`. A
+check is red, and `sync` does not fix it. Without the package `npx` looks for an npm package named after the command, which is not your canon. A
 repository without `package.json` installs nothing and runs the command through `bunx`, see [Repositories without
 `package.json`](canon-author.md#repositories-without-packagejson).
 
-`--profile` is required, and its values come from the canon: `stack init --help` lists them. `--with` switches on an
+`--profile` is required, and its values come from the canon: `acme init --help` lists them. `--with` switches on an
 optional group; repeat it for more. `init` is the only command that creates the config file, and it refuses when the
 file is already there.
 
-### `stack sync`
+### `acme sync`
 
 ```bash
-npx stack sync
+npx acme sync
 ```
 
 `sync` seeds or updates every file of the canon that applies to the chosen profile and groups, pins the versions of the
@@ -79,18 +78,18 @@ What an [exception](#exceptions) holds is left as it is: `sync` prints it as `al
 reports the same item as allowed, so `sync` never turns a held item into a stale exception. `sync` exits with `0` even
 when something is left to fix by hand: `check` reports that.
 
-### `stack check`
+### `acme check`
 
 ```bash
-npx stack check
+npx acme check
 ```
 
 Wire it into CI to fail the build on drift instead of finding out later. The workflow for that is
 [`check.yml`](workflows.md#check). See [Check](#check) for what it reports.
 
-### `stack peers-baseline`
+### `acme peers-baseline`
 
-`stack peers-baseline [--init | --allow-grow]` writes the baseline of the `peers` group (see
+`acme peers-baseline [--init | --allow-grow]` writes the baseline of the `peers` group (see
 [Peer dependencies](rules.md#peer-dependencies)):
 
 - `--init` records every current peer issue in a new file;
@@ -105,23 +104,23 @@ Exit codes:
 - `2`: a usage or configuration error. The `peers` group is off, the file is missing, the file is already there with
   `--init`, or it does not parse (it is never overwritten then). `--init` and `--allow-grow` do not go together.
 
-### `stack repo-rules`
+### `acme repo-rules`
 
-`stack repo-rules <arguments>` runs [`@alxwlw/repo-rules`](../packages/repo-rules/README.md): everything after
+`acme repo-rules <arguments>` runs [`@alxwlw/repo-rules`](../packages/repo-rules/README.md): everything after
 `repo-rules` goes to it unchanged, so a repository does not declare that package in its manifests to use it. The rules
 are the version that the engine depends on, even when the repository has another copy of its own.
 
 `repo-rules` has to be the first argument. The directory is set by its own `-C <dir>`, and the `--repo` flag does not
-apply to it. Examples: `stack repo-rules baseline --init`, `stack repo-rules baseline --allow-grow`. The exit codes are
+apply to it. Examples: `acme repo-rules baseline --init`, `acme repo-rules baseline --allow-grow`. The exit codes are
 those of repo-rules: `0`, `1`, `2`. The rules as a part of `check` are described in [Repo rules](rules.md#repo-rules).
 
 ## The config file
 
-The config file lies in the root of a repository. It is JSON with comments, and trailing commas are allowed. `stack init`
+The config file lies in the root of a repository. It is JSON with comments, and trailing commas are allowed. `acme init`
 writes it:
 
 ```jsonc
-// .stack.jsonc
+// .acme.jsonc
 {
 	"$schema": "./node_modules/<canon package>/schema.json",
 	"profile": "<profile>",
@@ -137,7 +136,7 @@ writes it:
 | `with`       | no       | optional groups on top of the profile                                   |
 | `exceptions` | no       | where the repository differs on purpose, see [Exceptions](#exceptions)  |
 
-A group can add files, a catalog to take packages from, or an extra check of `stack check`. The extra checks that the
+A group can add files, a catalog to take packages from, or an extra check of `acme check`. The extra checks that the
 engine has are [`peers`](rules.md#peer-dependencies), [`repo-rules`](rules.md#repo-rules) and
 [`guardrails`](rules.md#guardrails); a canon says which of them it offers. A group whose files do not apply to the profile
 is accepted and adds no files; a catalog or a check of the same name still applies. A group that the canon has deprecated
@@ -258,7 +257,7 @@ into a map that lives elsewhere in the file: a needed entry that is missing ther
 without a fix, and an unused one is not reported. Change the version where the map is, or hold the finding.
 
 To take one more package of the canon, write the reference into `package.json`, for example `"some-lib":
-"catalog:<group>"` in a repository with that group, run `stack sync`, which adds the entry, then `pnpm install`.
+"catalog:<group>"` in a repository with that group, run `acme sync`, which adds the entry, then `pnpm install`.
 
 ### Inline versions
 
@@ -301,11 +300,11 @@ The package moves when all of this is true, and is only reported otherwise:
 
 A nested `pnpm-workspace.yaml` (a sample, a template) is not edited: `sync` rewrites the references in its
 `package.json` files together with the root's, but changes catalogs in the root workspace file only. Give the nested file
-its catalog entry by hand or from the `stack:post-sync` script of a [sync pull request](#sync-pull-request), otherwise
+its catalog entry by hand or from the `acme:post-sync` script of a [sync pull request](#sync-pull-request), otherwise
 `pnpm install` there fails with `No catalog entry … was found`.
 
 To move the rest by hand, point the references at the canon's catalog (those in `overrides` too), delete the old entry
-and run `stack sync`. To keep a package in its own catalog, hold it with an exception (see [Exceptions](#exceptions)). An
+and run `acme sync`. To keep a package in its own catalog, hold it with an exception (see [Exceptions](#exceptions)). An
 inline version is never moved.
 
 `overrides` are only reported. An `overrides` entry keyed by the name of a canon package is not reported when its value
@@ -507,15 +506,15 @@ hold the `package-manager` finding, so `sync` still moves the field to the canon
 ## Check
 
 `check` never writes anything. It prints what has drifted and what to fix by hand, and a hint under the list counts how
-many of the findings `stack sync` fixes.
+many of the findings `acme sync` fixes.
 
-| Exit code | Meaning                                                                                    |
-| --------- | ------------------------------------------------------------------------------------------ |
-| `0`       | nothing has drifted                                                                        |
-| `1`       | it found something: drift that `stack sync` fixes, or a report-only finding to fix by hand |
-| `2`       | a usage or configuration error, see [Options and exit codes](#options-and-exit-codes)      |
+| Exit code | Meaning                                                                                   |
+| --------- | ----------------------------------------------------------------------------------------- |
+| `0`       | nothing has drifted                                                                       |
+| `1`       | it found something: drift that `acme sync` fixes, or a report-only finding to fix by hand |
+| `2`       | a usage or configuration error, see [Options and exit codes](#options-and-exit-codes)     |
 
-`stack check --base <ref>` hands the ref to the diff part of the [`repo-rules` group](rules.md#repo-rules) and to the scan
+`acme check --base <ref>` hands the ref to the diff part of the [`repo-rules` group](rules.md#repo-rules) and to the scan
 of the [commits of a pull request](rules.md#commits-of-a-pull-request) of the `guardrails` group. It has no effect without
 either group.
 
@@ -651,32 +650,32 @@ is only reported. An exception whose `file` is the path of the config found hold
 
 ## Sync pull request
 
-`stack sync-pr [--base <branch>] [--no-install]` does the whole consumer side of a release in one command. It is meant for
+`acme sync-pr [--base <branch>] [--no-install]` does the whole consumer side of a release in one command. It is meant for
 the sync workflow (see [Sync and rollout](workflows.md#sync-and-rollout)): it commits the whole working tree and
 force-pushes. `GH_TOKEN` and `STACK_APP_SLUG`, the slug of the GitHub App, come from the environment. The version it
 applies is that of the canon package.
 
 The steps:
 
-1. `stack sync`.
+1. `acme sync`.
 2. Only in a repository with a root `package.json`:
    - wait until every [own package](#own-packages-and-the-exclude-list) is listed in the registry and its tarball answers,
      12 attempts 10 seconds apart (skipped with `--no-install`);
    - `proto install`: the pins that the sync has just raised must be installed first;
    - `pnpm install --no-frozen-lockfile` and `pnpm dedupe` (both skipped with `--no-install`);
-   - `pnpm run stack:post-sync`, if the root `package.json` has that script, with `VERSION` in its environment, so that
+   - `pnpm run acme:post-sync`, if the root `package.json` has that script, with `VERSION` in its environment, so that
      regenerated files land in the same pull request (see [The post-sync hook](workflows.md#the-post-sync-hook));
    - with the `peers` group, drop the fixed entries of the peers baseline.
 3. With the `repo-rules` group, in any repository and with `--no-install` too, lower the fixed entries of the repo-rules
    baseline.
-4. Commit the changed files as the bot of the GitHub App on the branch `stack/v<version>`, force-push, and open a pull
+4. Commit the changed files as the bot of the GitHub App on the branch `acme/v<version>`, force-push, and open a pull
    request into `--base` (the default branch of the repository by default), or reuse the open one.
 5. Close the open sync pull requests of the bot for older versions on the same base, with a comment that links the new
    one, and delete their branches unless another open pull request still uses one.
 
-To apply a release by hand, without the bot, lower the baselines yourself after `stack sync` and `pnpm install`: with the
-`peers` group run [`stack peers-baseline`](#stack-peers-baseline), with the `repo-rules` group
-`stack repo-rules baseline --drop-fixed` (see [`stack repo-rules`](#stack-repo-rules)). Both only take out what is fixed.
+To apply a release by hand, without the bot, lower the baselines yourself after `acme sync` and `pnpm install`: with the
+`peers` group run [`acme peers-baseline`](#acme-peers-baseline), with the `repo-rules` group
+`acme repo-rules baseline --drop-fixed` (see [`acme repo-rules`](#acme-repo-rules)). Both only take out what is fixed.
 
 `pnpm dedupe` collapses whatever was already duplicated on the base branch, as far as the version ranges allow, so the
 lockfile of the pull request can also change packages that the canon does not touch.

@@ -120,6 +120,8 @@ describe.each<['public' | 'closed', string | undefined]>([
 			// In this order: pnpm needs node, and the command of the canon starts Bun.
 			'run `proto install node`, `proto install pnpm` and `proto install bun`, in this order',
 			'in its `.prototools`, `packageManager` or `.nvmrc` for one',
+			'Where no file of it names a tool, proto installs the latest version of that tool',
+			'`sync` then pins the version of the canon',
 		]) {
 			expect(advice).toContain(said.replace('__OWNER__', 'acme'));
 		}
@@ -211,6 +213,8 @@ describe.each<['public' | 'closed', string | undefined]>([
 			'`.editorconfig` or `.oxlintrc.json`',
 			'sets a `packageManager` that names another pnpm, older or newer, to the pnpm of the canon',
 			'`exceptions` list of `.acme.jsonc`',
+			'replaces your `.editorconfig` whole, on purpose',
+			'with an exception, or change the file in the canon',
 		]) {
 			expect(warning).toContain(words);
 		}

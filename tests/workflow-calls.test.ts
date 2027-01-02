@@ -71,7 +71,7 @@ describe('calls within the contract of the target', () => {
 	});
 });
 
-test('a stack reusable workflow calls its own action by alxwlw/keepcanon/…@v1: ./ in a consumer is its repository', () => {
+test('a reusable workflow of this repository calls its own action by alxwlw/keepcanon/…@v1: ./ in a consumer is its repository', () => {
 	const reusable = rootFiles.filter((f) =>
 		declaresWorkflowCall((parseYaml(readFileSync(join(ROOT, f), 'utf8')) as Workflow).on),
 	);
