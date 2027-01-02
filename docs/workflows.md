@@ -1,9 +1,9 @@
 # Workflows and actions
 
-`alxwlw/stack` holds, next to the engine, the reusable workflows and actions that run a canon built on it in CI: the
+`alxwlw/keepcanon` holds, next to the engine, the reusable workflows and actions that run a canon built on it in CI: the
 check of a repository, the sync of a release, Renovate. This document describes what they do, on the example of the
 author's canon: the command is `stack` and the config file of a repository is .stack.jsonc. A canon made by
-`stack-engine create` has a command and a config file of its own name: read `stack` and .stack.jsonc as yours. See [Your
+`keepcanon create` has a command and a config file of its own name: read `stack` and .stack.jsonc as yours. See [Your
 own canon](canon-author.md). Names that are the same for every canon keep `STACK` or `stack`, and you read them as they
 are: the variables `STACK_REGISTRY_TOKEN` and `STACK_APP_SLUG`, the label `stack.sidecar`, the concurrency group
 `stack-sync-<version>`. A consumer is a repository that takes a canon; this and the other words used here are defined in
@@ -15,7 +15,7 @@ The references below are at `@v1`, a tag that moves with each release of major 1
 
 ## Reusable workflows
 
-Call them as `alxwlw/stack/.github/workflows/<file>@v1`.
+Call them as `alxwlw/keepcanon/.github/workflows/<file>@v1`.
 
 | Workflow                     | What it does                                                             | Guide                                                  |
 | ---------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------ |
@@ -31,7 +31,7 @@ Call them as `alxwlw/stack/.github/workflows/<file>@v1`.
 
 ## Actions
 
-Use them as `alxwlw/stack/.github/actions/<name>@v1`.
+Use them as `alxwlw/keepcanon/.github/actions/<name>@v1`.
 
 | Action          | What it does                                                       | Guide                                                  |
 | --------------- | ------------------------------------------------------------------ | ------------------------------------------------------ |
@@ -69,7 +69,7 @@ The secrets are passed by the caller under names of its own: `app-id` and `app-p
 `registry-token` for a private registry. Which workflow takes which is in
 [Variables and secrets](#variables-and-secrets).
 
-`stack-engine create` writes the check and sync workflows of a canon with its values filled in; those of a public canon
+`keepcanon create` writes the check and sync workflows of a canon with its values filled in; those of a public canon
 have no registry inputs and no registry token. The examples of this document are about one canon, `@acme/canon` with the
 command `acme`, published in GitHub Packages, a private registry, so its caller examples pass the registry inputs each
 workflow has. The check caller of `@acme/canon` reads:
@@ -87,7 +87,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   check:
-    uses: alxwlw/stack/.github/workflows/check.yml@v1
+    uses: alxwlw/keepcanon/.github/workflows/check.yml@v1
     with:
       package: '@acme/canon'
       command: acme
@@ -116,7 +116,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   sync:
-    uses: alxwlw/stack/.github/workflows/sync.yml@v1
+    uses: alxwlw/keepcanon/.github/workflows/sync.yml@v1
     with:
       package: '@acme/canon'
       version: ${{ inputs.version }}
@@ -149,7 +149,7 @@ a deadlock. A caller that puts `github.run_id` into its group keeps the two apar
 
 ## Setup action
 
-`alxwlw/stack/.github/actions/setup@v1` installs the toolchain pinned in `.prototools` (via `titon/setup-toolchain`)
+`alxwlw/keepcanon/.github/actions/setup@v1` installs the toolchain pinned in `.prototools` (via `titon/setup-toolchain`)
 and, with `install: 'true'` (the default), runs `pnpm install --frozen-lockfile` in
 `working-directory` (the repository root by default).
 
@@ -178,7 +178,7 @@ and the plugin for that comes from the closed address.
 email `ci@example.invalid` and `main` as the default branch. The default is `'false'`.
 
 ```yaml
-- uses: alxwlw/stack/.github/actions/setup@v1
+- uses: alxwlw/keepcanon/.github/actions/setup@v1
   with:
     git-identity: 'true'
 ```
@@ -215,7 +215,7 @@ jobs:
       NODE_AUTH_TOKEN: ${{ secrets.ACME_REGISTRY_TOKEN }}
     steps:
       - uses: actions/checkout@v5
-      - uses: alxwlw/stack/.github/actions/setup@v1
+      - uses: alxwlw/keepcanon/.github/actions/setup@v1
         with:
           registry: npm.pkg.github.com
           registry-scope: '@acme'
@@ -254,7 +254,7 @@ version with the pin (see [Versions and binaries](rules.md#versions-and-binaries
 
 ## Check
 
-The reusable `alxwlw/stack/.github/workflows/check.yml@v1` runs `stack check` for a repository. It checks the repository
+The reusable `alxwlw/keepcanon/.github/workflows/check.yml@v1` runs `stack check` for a repository. It checks the repository
 out, fetches the history when the [history of a pull request](#history-in-pull-requests) is needed, runs the
 [setup action](#setup-action) and then:
 
@@ -275,7 +275,7 @@ The job stops after 30 minutes. How to call it: [Another canon](#another-canon).
 
 ## Gates
 
-One reusable workflow, `alxwlw/stack/.github/workflows/gates.yml@v1`, runs the `lint`, `format`, `typecheck` and `test`
+One reusable workflow, `alxwlw/keepcanon/.github/workflows/gates.yml@v1`, runs the `lint`, `format`, `typecheck` and `test`
 tasks of a repository through moon. The task names are the contract. Call it from a workflow of your own, for example
 .github/workflows/gates.yml in a repository of the `acme` canon that has no `format` task:
 
@@ -293,7 +293,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   gates:
-    uses: alxwlw/stack/.github/workflows/gates.yml@v1
+    uses: alxwlw/keepcanon/.github/workflows/gates.yml@v1
     with:
       absent: format
       registry: npm.pkg.github.com
@@ -348,7 +348,7 @@ global git config run in a job of your own, with the setup action and [`git-iden
 
 ## Service containers
 
-`alxwlw/stack/.github/actions/sidecar@v1` starts a container next to a job (Postgres, Redis, MinIO), waits until it is
+`alxwlw/keepcanon/.github/actions/sidecar@v1` starts a container next to a job (Postgres, Redis, MinIO), waits until it is
 ready and removes it at the end of the job, a failed or cancelled one included. A job that does not run in `container:`
 reaches a `services:` container through a port published on the machine of Docker; a runner that itself runs in a
 container does not see that port. The action needs the `docker` CLI and works in two set-ups: a runner in a container,
@@ -365,7 +365,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - id: pg
-        uses: alxwlw/stack/.github/actions/sidecar@v1
+        uses: alxwlw/keepcanon/.github/actions/sidecar@v1
         with:
           image: postgres:18-alpine
           port: '5432'
@@ -440,7 +440,7 @@ filter also lists the containers of the jobs that are still running on this Dock
 
 ## Sync and rollout
 
-A release of a canon reaches its repositories as pull requests. In a canon made by `stack-engine create`, a successful
+A release of a canon reaches its repositories as pull requests. In a canon made by `keepcanon create`, a successful
 publish starts the rollout, which starts the sync workflow of each repository, which opens the pull request. The steps
 of the canon's side, waves, sending a release again and one repository alone are in
 [Rollouts](canon-author.md#rollouts).
@@ -514,7 +514,7 @@ input, `tag` (required: the tag of a release, `v1.2.3`), and no secrets; the job
 dependencies, and writes the release with the token of the run. The title of the release is the tag. The job calls
 `gh`, so a runner of your own named by `RUNNER_LABEL` needs it.
 
-The text comes from the changelogs, through [`stack-engine release-notes`](../packages/engine/README.md#stack-engine-the-commands): what
+The text comes from the changelogs, through [`keepcanon release-notes`](../packages/engine/README.md#keepcanon-the-commands): what
 `packages/*/CHANGELOG.md` of each published package says about the version, under `## <package>`. A private package, a
 package without a changelog and a changelog without a section for the version are left out, and so is a section with
 only the lines changesets writes for a package nothing was said about. When no package says anything about the version,
@@ -528,7 +528,7 @@ GitHub marks a newly published release "Latest" by default. When a release of a 
 run writes this one without the mark, so writing the release of an earlier tag does not move it.
 
 It is a workflow of its own rather than a job of `publish.yml`: the rollout waits for a successful publish, and a
-release that could not be written would stop it. `stack-engine create` does not write the calling file, because a new
+release that could not be written would stop it. `keepcanon create` does not write the calling file, because a new
 canon has no changelogs yet. To add it, put this in `.github/workflows/github-release.yml` of your canon:
 
 ```yaml
@@ -554,7 +554,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     permissions:
       contents: write
-    uses: alxwlw/stack/.github/workflows/canon-github-release.yml@v1
+    uses: alxwlw/keepcanon/.github/workflows/canon-github-release.yml@v1
     with:
       # After a publish this is the name of the tag.
       tag: ${{ inputs.tag || github.event.workflow_run.head_branch }}
@@ -569,7 +569,7 @@ gh workflow run github-release.yml -f tag=v1.2.3
 
 ## Renovate
 
-The reusable `alxwlw/stack/.github/workflows/renovate.yml@v1` runs Renovate on the repository that calls it, and on that
+The reusable `alxwlw/keepcanon/.github/workflows/renovate.yml@v1` runs Renovate on the repository that calls it, and on that
 one only, under a GitHub App. The presets, the schedule and what is merged automatically are the choice of a canon and of
 the Renovate config of the repository.
 
@@ -600,7 +600,7 @@ already going on the same repository. The job stops after 60 minutes.
 A repository with generated files that follow a version (a copy of a catalog, a lock file of a sample, a rendered
 template) has its `stack:post-sync` script run by the sync pull request (see [The post-sync hook](#the-post-sync-hook)).
 Renovate bumps versions too and runs no such step, so its branch goes to CI with those files stale. The reusable
-`alxwlw/stack/.github/workflows/renovate-post-sync.yml@v1` closes that. A canon can ship its caller as a file, in an
+`alxwlw/keepcanon/.github/workflows/renovate-post-sync.yml@v1` closes that. A canon can ship its caller as a file, in an
 optional group for instance; a file written whole overwrites one of your own at that path. A caller, for a canon with the
 command `acme`:
 
@@ -616,7 +616,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   post-sync:
-    uses: alxwlw/stack/.github/workflows/renovate-post-sync.yml@v1
+    uses: alxwlw/keepcanon/.github/workflows/renovate-post-sync.yml@v1
     with:
       command: acme
       registry: npm.pkg.github.com
@@ -714,13 +714,13 @@ that exists in the clone.
 
 ## Secret scanning
 
-The reusable `alxwlw/stack/.github/workflows/check.yml@v1` accepts `gitleaks: true`: it scans the whole history
+The reusable `alxwlw/keepcanon/.github/workflows/check.yml@v1` accepts `gitleaks: true`: it scans the whole history
 (`fetch-depth: 0`) with `gitleaks git`, which reads the .gitleaks.toml of the repository and uses gitleaks' default rules
 without one. It is off by default: a history that was never cleaned would turn the check red on the day of the change.
 
-A check workflow that a canon writes whole, as the one from `stack-engine create` is, shows any other `with:` entry as
+A check workflow that a canon writes whole, as the one from `keepcanon create` is, shows any other `with:` entry as
 drift. Enable the input from your own workflow that calls `check.yml`, or run a separate job: `actions/checkout` with
-`fetch-depth: 0` → `alxwlw/stack/.github/actions/setup@v1` with `install: false` → `gitleaks git --redact --no-banner .`.
+`fetch-depth: 0` → `alxwlw/keepcanon/.github/actions/setup@v1` with `install: false` → `gitleaks git --redact --no-banner .`.
 
 The input scans the whole history, beyond what the [`guardrails`](rules.md#guardrails) group scans (the files and the
 commits of the pull request). With both on, the commits of a pull request are scanned twice: that is a double scan, not a

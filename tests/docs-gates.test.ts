@@ -59,7 +59,7 @@ test('docs/workflows.md: the gates.yml call example works', () => {
 	expect(caller.concurrency).toStrictEqual(template.concurrency);
 	const jobs = Object.values(caller.jobs ?? {});
 	expect(jobs.map((job) => job.uses)).toStrictEqual([
-		'alxwlw/stack/.github/workflows/gates.yml@v1',
+		'alxwlw/keepcanon/.github/workflows/gates.yml@v1',
 	]);
 	const passed = Object.keys(jobs[0]?.with ?? {});
 	expect(passed.length).toBeGreaterThan(0);

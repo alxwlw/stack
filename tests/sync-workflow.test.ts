@@ -60,7 +60,7 @@ test('sync.yml: the app token, checkout, setup, the sync-pr call and nothing els
 	expect(syncSteps?.map((s) => s.uses?.replace(/@.*$/, '') ?? s.name)).toStrictEqual([
 		'actions/create-github-app-token',
 		'actions/checkout',
-		'alxwlw/stack/.github/actions/setup',
+		'alxwlw/keepcanon/.github/actions/setup',
 		'open the sync-PR',
 	]);
 });

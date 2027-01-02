@@ -1,4 +1,4 @@
-// Renovate of alxwlw/stack itself: own dependencies and toolchain pins, at the root and in the canon repository template. The
+// Renovate of alxwlw/keepcanon itself: own dependencies and toolchain pins, at the root and in the canon repository template. The
 // canon preset is not included here: it disables exactly what this repo moves; the automerge preset is included, as for
 // canon consumers. Updates → merge → tag → publish.
 {
@@ -120,12 +120,7 @@
 		},
 		{
 			description: 'Own packages and references to itself and the canon: package versions are set by the release (packages/engine/src/release.ts), v1 is moved by releases of this repository and the canon',
-			matchPackageNames: [
-				'@alxwlw/stack-engine',
-				'@alxwlw/repo-rules',
-				'alxwlw/stack',
-				'alxwlw/canon',
-			],
+			matchPackageNames: ['keepcanon', '@alxwlw/repo-rules', 'alxwlw/keepcanon', 'alxwlw/canon'],
 			enabled: false,
 		},
 		{

@@ -17,9 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Installs the tools of .prototools and the dependencies of pnpm-lock.yaml.
-      - uses: alxwlw/stack/.github/actions/setup@v1
+      - uses: alxwlw/keepcanon/.github/actions/setup@v1
       - name: schema.json matches the canon
-        run: pnpm exec stack-engine schema --check
+        run: pnpm exec keepcanon schema --check
       - name: an empty repository takes the canon and passes its check
         run: |
           repo="$(mktemp -d)"

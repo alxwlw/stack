@@ -17,7 +17,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: alxwlw/stack/.github/workflows/canon-publish-registry.yml@v1
+    uses: alxwlw/keepcanon/.github/workflows/canon-publish-registry.yml@v1
     with:
       registry: '__REGISTRY__'
       registry-scope: '__SCOPE__'

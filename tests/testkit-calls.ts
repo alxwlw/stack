@@ -1,6 +1,6 @@
 // Checks a call of a reusable workflow or action against the contract of the target: inputs and secrets (callProblems) and
 // permissions (excess). One for this repository's own workflows, the owner canon and the repository that
-// `stack-engine create` writes. The repository's own workflows and the calls in them are here too.
+// `keepcanon create` writes. The repository's own workflows and the calls in them are here too.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -62,11 +62,11 @@ export type Workflow = {
 	>;
 };
 
-const USES = /^(?:alxwlw\/stack\/|\.\/)\.github\/workflows\/([\w.-]+\.yml)(?:@(.+))?$/;
+const USES = /^(?:alxwlw\/keepcanon\/|\.\/)\.github\/workflows\/([\w.-]+\.yml)(?:@(.+))?$/;
 // `.canon-engine/` is the engine checkout in the shared canon workflows (canon-workflows.test.ts checks their steps), `.product/`
 // is the checkout of this repository in the canon-contract job (ci-contract.test.ts).
 export const ACTION_USES =
-	/^(?:alxwlw\/stack\/|\.\/(?:\.(?:canon-engine|product)\/)?)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
+	/^(?:alxwlw\/keepcanon\/|\.\/(?:\.(?:canon-engine|product)\/)?)\.github\/actions\/([\w.-]+)(?:@(.+))?$/;
 
 export function callsOf(from: string, text: string): Call[] {
 	const wf = parseYaml(text) as Workflow;

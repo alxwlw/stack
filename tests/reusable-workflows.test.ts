@@ -49,7 +49,9 @@ test('reusable check.yml: the history step is pull_request only, between checkou
 	expect(history?.if).toBe("github.event_name == 'pull_request'");
 	const at = steps.findIndex((s) => s.id === 'history');
 	const checkout = steps.findIndex((s) => s.uses?.startsWith('actions/checkout@'));
-	const setup = steps.findIndex((s) => s.uses?.startsWith('alxwlw/stack/.github/actions/setup@'));
+	const setup = steps.findIndex((s) =>
+		s.uses?.startsWith('alxwlw/keepcanon/.github/actions/setup@'),
+	);
 	expect(checkout).toBeGreaterThanOrEqual(0);
 	expect(at).toBeGreaterThan(checkout);
 	expect(setup).toBeGreaterThan(at);
@@ -231,7 +233,9 @@ test.each(['check.yml', 'sync.yml', 'renovate-post-sync.yml'])(
 	'%s: setup gets the registry-scope of the workflow itself, run holds no expressions',
 	(file) => {
 		const steps = Object.values(canonWf(file).jobs).flatMap((j) => j.steps);
-		const setup = steps.filter((s) => s.uses?.startsWith('alxwlw/stack/.github/actions/setup@'));
+		const setup = steps.filter((s) =>
+			s.uses?.startsWith('alxwlw/keepcanon/.github/actions/setup@'),
+		);
 		expect(setup.map((s) => s.with?.['registry-scope'])).toStrictEqual([
 			'${{ inputs.registry-scope }}',
 		]);

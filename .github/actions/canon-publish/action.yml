@@ -1,7 +1,7 @@
 name: canon publish
 description: >-
   releases the packages of a canon repository: an npm that can publish through OIDC, the tag against the version of every
-  package, then stack-engine publish. The working directory is the checkout of the canon repository, and the setup action
+  package, then keepcanon publish. The working directory is the checkout of the canon repository, and the setup action
   runs before it
 runs:
   using: composite

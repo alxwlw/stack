@@ -1,4 +1,4 @@
-// `stack-engine create`: writes the repository of a new canon from the template of this package. No network, no git and
+// `keepcanon create`: writes the repository of a new canon from the template of this package. No network, no git and
 // no install: the README it writes holds the steps that are left. schema.json is built by the readers of the canon,
 // which need the installed dependencies, so the command imports this file only when it runs `create`.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -6,6 +6,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { usage } from './args.ts';
+import type { Engine } from './author.ts';
 import { COMMAND_NAME } from './names.ts';
 import { PACKAGE_NAME } from './rule-settings.ts';
 import { schemaText } from './schema-file.ts';
@@ -18,8 +19,8 @@ export interface CreateOptions {
 	repo: string;
 	/** The host of a private npm registry, without a scheme; absent — the canon is public, on npm. */
 	registry?: string;
-	/** The engine the new canon depends on, at an exact version. */
-	engine: { name: string; version: string };
+	/** The engine the new canon depends on, at an exact version, and what it installs from npm with it. */
+	engine: Engine;
 }
 
 const TEMPLATE = fileURLToPath(new URL('../template/', import.meta.url));
@@ -79,10 +80,13 @@ export function checkCreateOptions(o: CreateOptions): void {
 	}
 	const scope = scopeOf(o.package);
 	if (scope === undefined) usage('--registry needs a scoped package name such as @acme/canon');
-	// The registry of a scope serves all of it, and the engine is not there.
-	if (scope === scopeOf(o.engine.name)) {
+	// The registry of a scope serves all of it, and neither the engine nor what it depends on is there.
+	const names = [o.engine.name, ...Object.keys(o.engine.dependencies)];
+	const onNpm = names.find((name) => scopeOf(name) === scope);
+	if (onNpm !== undefined) {
+		const role = onNpm === o.engine.name ? 'the engine of the canon' : 'a dependency of the engine';
 		usage(
-			`--registry cannot take ${scope}: the engine of the canon, ${o.engine.name}, is on npm in that scope, and consumers would look for it in ${o.registry}`,
+			`--registry cannot take ${scope}: ${role}, ${onNpm}, is on npm in that scope, and consumers would look for it in ${o.registry}`,
 		);
 	}
 	const [host = ''] = o.registry.toLowerCase().split(/[:/]/);

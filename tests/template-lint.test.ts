@@ -1,4 +1,4 @@
-// The linter that a canon from `stack-engine create` brings to its consumers: `.oxlintrc.json`, the catalog entry and
+// The linter that a canon from `keepcanon create` brings to its consumers: `.oxlintrc.json`, the catalog entry and
 // `<command>-lint.yml`, whose step runs here with the oxlint of this repository.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -154,7 +154,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 		const { on, concurrency, jobs } = workflow(`${CANON_FILES}acme-lint.yml`);
 		const check = workflow(`${CANON_FILES}acme-check.yml`);
 		expect({ on, concurrency }).toStrictEqual({ on: check.on, concurrency: check.concurrency });
-		const setup = 'alxwlw/stack/.github/actions/setup@v1';
+		const setup = 'alxwlw/keepcanon/.github/actions/setup@v1';
 		expect(jobs).toStrictEqual({
 			lint: {
 				'runs-on': "${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}",

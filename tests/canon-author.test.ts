@@ -182,7 +182,9 @@ test('"Pinning a commit": both lists name every workflow that calls the setup ac
 	const directory = join(ROOT, '.github/workflows');
 	const callers = readdirSync(directory)
 		.filter((file) =>
-			readFileSync(join(directory, file), 'utf8').includes('alxwlw/stack/.github/actions/setup@v1'),
+			readFileSync(join(directory, file), 'utf8').includes(
+				'alxwlw/keepcanon/.github/actions/setup@v1',
+			),
 		)
 		.toSorted((a, b) => a.localeCompare(b));
 	// Each list may break across lines.

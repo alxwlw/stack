@@ -47,7 +47,7 @@ jobs:
       STACK_REGISTRY_TOKEN: ${{ secrets.registry-token }}
     steps:
       - uses: actions/checkout@v7
-      - uses: alxwlw/stack/.github/actions/setup@v1
+      - uses: alxwlw/keepcanon/.github/actions/setup@v1
         with:
           install: ${{ inputs.install }}
           registry: ${{ inputs.registry }}

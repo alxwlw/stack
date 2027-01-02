@@ -1,4 +1,4 @@
-// `stack-engine create`: refusals before the first write, and the files of a new repository. How the created
+// `keepcanon create`: refusals before the first write, and the files of a new repository. How the created
 // repository works (its workflows, check and release) is tested on the canon side, which knows the product addresses in
 // the template.
 import {
@@ -15,19 +15,21 @@ import { join, relative } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { parse as parseYaml } from 'yaml';
 
-import { runAuthor } from './author.ts';
+import { type Engine, runAuthor } from './author.ts';
 import { createCanon, render } from './create.ts';
 import { npmRegistry } from './release.ts';
 import { githubApi } from './rollout.ts';
 
 // The engine's scope is not the canon's: a closed canon is not created in the engine's scope.
-const ENGINE = { name: '@tools/engine', version: '7.8.9' };
+const ENGINE = { name: '@tools/engine', version: '7.8.9', dependencies: {} };
 
-async function run(cwd: string, ...argv: string[]) {
+const run = (cwd: string, ...argv: string[]) => runAs(ENGINE, cwd, ...argv);
+
+async function runAs(engine: Engine, cwd: string, ...argv: string[]) {
 	const out: string[] = [];
 	const err: string[] = [];
 	const code = await runAuthor(
-		{ argv: ['create', ...argv], env: {}, cwd, engine: ENGINE },
+		{ argv: ['create', ...argv], env: {}, cwd, engine },
 		{
 			print: (stream, line) => void (stream === 'out' ? out : err).push(line),
 			publisher: npmRegistry,
@@ -65,7 +67,7 @@ describe('refusal: code 2, one line, no directory created', () => {
 
 	test.each(['package', 'command', 'repo'])('no --%s', async (flag) => {
 		const without = Object.entries(GOOD).flatMap(([f, v]) => (f === flag ? [] : [`--${f}`, v]));
-		const line = `create needs --${flag}. See stack-engine create --help`;
+		const line = `create needs --${flag}. See keepcanon create --help`;
 		expect(await refusal(...without)).toBe(line);
 		// An empty value is an unset shell variable.
 		expect(await refusal(...argv({ [flag]: '' }))).toBe(line);
@@ -128,6 +130,27 @@ describe('refusal: code 2, one line, no directory created', () => {
 		expect(await refusal(...args)).toBe(
 			'--registry cannot take @tools: the engine of the canon, @tools/engine, is on npm in that scope, and consumers would look for it in npm.example.com',
 		);
+	});
+
+	// The engine itself has no scope; the scope of one of its dependencies is as unreachable through another registry.
+	test('--registry with a package in the scope of a dependency of the engine', async () => {
+		const engine = {
+			name: 'keepcanon',
+			version: '1.31.0',
+			dependencies: { json5: '^2.2.3', '@tools/rules': '1.31.0' },
+		};
+		const cwd = fresh();
+		const registry = 'npm.example.com';
+		const closed = await runAs(engine, cwd, 'new', ...argv({ package: '@tools/canon', registry }));
+		expect({ code: closed.code, written: readdirSync(cwd) }).toStrictEqual({
+			code: 2,
+			written: [],
+		});
+		expect(closed.err).toStrictEqual([
+			'--registry cannot take @tools: a dependency of the engine, @tools/rules, is on npm in that scope, and consumers would look for it in npm.example.com',
+		]);
+		const other = await runAs(engine, cwd, 'new', ...argv({ package: '@acme/canon', registry }));
+		expect({ code: other.code, err: other.err }).toStrictEqual({ code: 0, err: [] });
 	});
 
 	test('a directory that is not empty or not a directory: the path is named, the content is unchanged', async () => {

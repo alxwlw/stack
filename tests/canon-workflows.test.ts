@@ -272,7 +272,7 @@ describe('steps of the shared canon workflows', () => {
 		];
 		expect(texts).toHaveLength(5);
 		for (const text of texts) {
-			expect(text).not.toMatch(/pnpm (install|exec)|bunx|npx|alxwlw\/stack\//);
+			expect(text).not.toMatch(/pnpm (install|exec)|bunx|npx|alxwlw\/keepcanon\//);
 		}
 	});
 });
@@ -385,7 +385,7 @@ esac
 	test('the notes of a released version go into the file', () => {
 		const r = runNotes('v1.29.0');
 		expect({ status: r.status, stderr: r.stderr }).toStrictEqual({ status: 0, stderr: '' });
-		expect(r.notes).toStartWith('## @alxwlw/stack-engine\n\n### Minor Changes\n');
+		expect(r.notes).toStartWith('## keepcanon\n\n### Minor Changes\n');
 	});
 
 	test('the floating tag v1 fails the step', () => {
@@ -571,7 +571,7 @@ describe('calling workflows of this repository', () => {
 		const example = /^```yaml\n([\s\S]*?)^```$/m.exec(section ?? '')?.[1] ?? '';
 		const own = readFileSync(join(ROOT, '.github/workflows/github-release.yml'), 'utf8').replace(
 			'./.github/workflows/canon-github-release.yml',
-			'alxwlw/stack/.github/workflows/canon-github-release.yml@v1',
+			'alxwlw/keepcanon/.github/workflows/canon-github-release.yml@v1',
 		);
 		expect(parseYaml(example)).toStrictEqual(parseYaml(own));
 	});

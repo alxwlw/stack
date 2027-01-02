@@ -1,6 +1,6 @@
 # Releasing the engine
 
-How a release of `@alxwlw/stack-engine` and `@alxwlw/repo-rules` goes out, step by step. The workflows named here are
+How a release of `keepcanon` and `@alxwlw/repo-rules` goes out, step by step. The workflows named here are
 the source of truth; this page explains the order and the reasons behind it. A release of a canon is a different one:
 how it reaches the consumers is described in [Rollouts](canon-author.md#rollouts) and
 [Sync and rollout](workflows.md#sync-and-rollout).
@@ -22,7 +22,7 @@ refuses a prerelease version without one, so the `publish` job fails at its firs
 A change a user of a package will notice ships with a file in `.changeset/`, in the same PR:
 
 ```bash
-pnpm changeset --minor @alxwlw/stack-engine -m 'The engine gains the `foo` rule.'
+pnpm changeset --minor keepcanon -m 'The engine gains the `foo` rule.'
 ```
 
 - **Package**: the one whose behaviour changed. The other one gets the same version through the `fixed` group in
@@ -55,7 +55,7 @@ mark.
 
    `bun packages/engine/src/author-bin.mjs version X.Y.Z` sets an explicit version everywhere, without a changelog.
 
-3. Read the diff: the version and the changelog texts. A new package needs no workflow edit: `stack-engine` finds every
+3. Read the diff: the version and the changelog texts. A new package needs no workflow edit: `keepcanon` finds every
    `packages/*` directory with a `package.json` by itself, and the `publish` job publishes whatever it finds. The README
    table and the tests that name the packages do need it. See also
    [First release of a new package name](#first-release-of-a-new-package-name).
@@ -88,8 +88,8 @@ with `npm view <name> dist-tags`.
 4. Job `publish` calls the reusable `canon-publish.yml`, the workflow any canon repository publishes to npm with. It runs
    on a GitHub runner, installs no dependencies, takes the engine from the commit of the workflow itself and runs the
    `canon-publish` action: an npm that can publish through OIDC (11.5.1 or later), then
-   `stack-engine check-tag "$GITHUB_REF_NAME"`, which fails when the version of any package differs from the tag, then
-   `stack-engine publish`. npm trusted publishing is set up for the name of the calling file, `publish.yml`.
+   `keepcanon check-tag "$GITHUB_REF_NAME"`, which fails when the version of any package differs from the tag, then
+   `keepcanon publish`. npm trusted publishing is set up for the name of the calling file, `publish.yml`.
 
 `publish` publishes every non-private package under `packages/` from its own directory, with `--provenance`, through npm
 trusted publishing (OIDC, no npm token). A version that is already in the registry is skipped, so a re-run after a
@@ -100,7 +100,7 @@ package, and a re-run is safe for the same reason. After publishing, the job wai
 registry lists every published version and a HEAD request on its tarball (`dist.tarball`) answers 200, and goes green
 only then: a version in the packument whose tarball still answers 404 is not ready (seen at 1.12.0).
 
-`stack-engine publish` publishes a package after every package of the repository that its `dependencies`,
+`keepcanon publish` publishes a package after every package of the repository that its `dependencies`,
 `peerDependencies` or `optionalDependencies` name, directly or through others, and otherwise in the alphabetical order of
 the directories: `repo-rules` goes before `engine`. It stops at the first error, so a publish that stops half way leaves
 no version that cannot be installed. Packages that need each other are the exception: whichever goes first cannot be
@@ -134,7 +134,7 @@ canon of the author is released from [`alxwlw/canon`](https://github.com/alxwlw/
 
 `canon-rollout.yml` takes the version, the App credentials and the inputs `wave-size` and `wave-pause-minutes`, which the
 caller fills from its repository variables `ROLLOUT_WAVE_SIZE` and `ROLLOUT_WAVE_PAUSE_MINUTES`. It runs
-`stack-engine rollout` with the engine of its own commit. The command reads the command of the canon from its canon package and signs a JWT for the
+`keepcanon rollout` with the engine of its own commit. The command reads the command of the canon from its canon package and signs a JWT for the
 GitHub App, walks its installations with their installation tokens, and dispatches `<command>-sync.yml` with the version
 as input, on the default branch of every consumer. A consumer is a repository of an installation that is not archived,
 not disabled and has this workflow active, so each canon reaches its own consumers only; there is no list to join. An
@@ -181,7 +181,7 @@ which does not exist, so every consumer would fail; and a stray ref such as `mai
 ### Why the rollout job skips install
 
 `canon-rollout.yml` calls the setup action with `install: false`. The job holds the App private key, so it must not run
-third-party code from `node_modules`; it also starts faster. That is why everything `stack-engine` imports statically
+third-party code from `node_modules`; it also starts faster. That is why everything `keepcanon` imports statically
 from its entry `packages/engine/src/author-bin.mjs` is `node:*` modules and engine files with the same property, among
 them `rollout.ts`, `registry.ts` (the registry wait) and `npmrc.ts` (the registry and the token of a package), the last
 two shared with the canon command. `schema` and `create` need the installed readers of the canon, so `schema-file.ts`
@@ -324,23 +324,23 @@ Neither ruleset names anyone who may bypass it: the rules hold for the owner too
 and create the rulesets from them:
 
 ```bash
-gh api -X POST repos/alxwlw/stack/rulesets --input <file of the ruleset main>
-gh api -X POST repos/alxwlw/stack/rulesets --input <file of the ruleset version tags>
+gh api -X POST repos/alxwlw/keepcanon/rulesets --input <file of the ruleset main>
+gh api -X POST repos/alxwlw/keepcanon/rulesets --input <file of the ruleset version tags>
 ```
 
-To change a ruleset that exists, take its id from `gh api repos/alxwlw/stack/rulesets` and send the file with
-`gh api -X PUT repos/alxwlw/stack/rulesets/<id> --input <file>`.
+To change a ruleset that exists, take its id from `gh api repos/alxwlw/keepcanon/rulesets` and send the file with
+`gh api -X PUT repos/alxwlw/keepcanon/rulesets/<id> --input <file>`.
 
 The other settings: workflows of a pull request from any outside contributor wait for approval, not only those of a
 first-time one; private vulnerability reporting is on ([SECURITY.md](../SECURITY.md)); the wiki is off; the repository
 has a link to the site and topics.
 
 ```bash
-gh api -X PUT repos/alxwlw/stack/actions/permissions/fork-pr-contributor-approval \
+gh api -X PUT repos/alxwlw/keepcanon/actions/permissions/fork-pr-contributor-approval \
   -f approval_policy=all_external_contributors
-gh api -X PUT repos/alxwlw/stack/private-vulnerability-reporting
-gh api -X PATCH repos/alxwlw/stack -F has_wiki=false -f homepage=https://alxwlw.com/docs/stack
-gh api -X PUT repos/alxwlw/stack/topics \
+gh api -X PUT repos/alxwlw/keepcanon/private-vulnerability-reporting
+gh api -X PATCH repos/alxwlw/keepcanon -F has_wiki=false -f homepage=https://alxwlw.com/docs/stack
+gh api -X PUT repos/alxwlw/keepcanon/topics \
   -f 'names[]=toolchain' -f 'names[]=config-sync' -f 'names[]=monorepo' -f 'names[]=coding-agents' \
   -f 'names[]=drift' -f 'names[]=ci' -f 'names[]=pnpm' -f 'names[]=bun'
 ```
@@ -351,9 +351,9 @@ A required check that no run reports stays pending and blocks every merge. Switc
 switch it on again:
 
 ```bash
-gh api -X PUT repos/alxwlw/stack/rulesets/<id> -f enforcement=disabled
-gh api -X PUT repos/alxwlw/stack/rulesets/<id> -f enforcement=active
-gh api repos/alxwlw/stack/rulesets/<id>
+gh api -X PUT repos/alxwlw/keepcanon/rulesets/<id> -f enforcement=disabled
+gh api -X PUT repos/alxwlw/keepcanon/rulesets/<id> -f enforcement=active
+gh api repos/alxwlw/keepcanon/rulesets/<id>
 ```
 
 The last command shows that the ruleset is `active` and has its rules.

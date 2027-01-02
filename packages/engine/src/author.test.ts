@@ -1,10 +1,11 @@
-// The stack-engine canon author command: help, arguments, the canon package and the registry choice, through runAuthor on
+// The keepcanon canon author command: help, arguments, the canon package and the registry choice, through runAuthor on
 // temporary trees; the process tests cover only what node, the shebang and PATH do.
 import { spawnSync } from 'node:child_process';
 import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	symlinkSync,
 	writeFileSync,
@@ -28,7 +29,7 @@ import { ROOT, testEnv } from './testkit.ts';
 
 const BIN = join(ROOT, 'packages', 'engine', 'src', 'author-bin.mjs');
 // The name and version are fake: the command takes them from its input, not from its own text.
-const ENGINE = { name: '@acme/engine', version: '7.8.9' };
+const ENGINE = { name: '@acme/engine', version: '7.8.9', dependencies: {} };
 
 function tree(files: Record<string, unknown>): string {
 	const root = mkdtempSync(join(tmpdir(), 'stack-author-'));
@@ -56,7 +57,7 @@ async function run(argv: string[], cwd = tree({}), env: NodeJS.ProcessEnv = {}) 
 	return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
-const GENERAL_HELP = `Usage: stack-engine <command> [options]
+const GENERAL_HELP = `Usage: keepcanon <command> [options]
 
 Creates a canon repository and releases it. Every command but create runs from its root.
 
@@ -71,7 +72,7 @@ Commands:
   schema         write schema.json of the canon package
 
 Options:
-  -h, --help  show this help; "stack-engine <command> --help" describes a command
+  -h, --help  show this help; "keepcanon <command> --help" describes a command
   --version   print the name and the version of the engine`;
 
 // The end of a command's help: flags and exit codes.
@@ -106,7 +107,7 @@ describe('help and arguments', () => {
 	test('publish --help: command help to stdout, code 0, registry and tree are not read', async () => {
 		const r = await run(['publish', '--help']);
 		expect({ code: r.code, err: r.err }).toStrictEqual({ code: 0, err: '' });
-		expect(r.out).toStartWith('Usage: stack-engine publish\n\nPublishes every package of');
+		expect(r.out).toStartWith('Usage: keepcanon publish\n\nPublishes every package of');
 		expect(r.out).toContain('publishConfig.registry');
 		// The help is wrapped to width, so the line breaks are joined.
 		expect(r.out.replaceAll('\n', ' ')).toContain(
@@ -145,7 +146,7 @@ describe('help and arguments', () => {
 		],
 	])('help %s: usage, description and exit codes', async (name, usageLine, exits) => {
 		const { out } = await run([name, '-h']);
-		expect(out).toStartWith(`Usage: stack-engine ${usageLine}\n\n`);
+		expect(out).toStartWith(`Usage: keepcanon ${usageLine}\n\n`);
 		expect(out).toEndWith(tail(...exits));
 	});
 
@@ -168,7 +169,7 @@ describe('help and arguments', () => {
 		],
 	])('help %s: usage, flag and exit codes', async (name, usageLine, flag, exits) => {
 		const { out } = await run([name, '-h']);
-		expect(out).toStartWith(`Usage: stack-engine ${usageLine}\n\n`);
+		expect(out).toStartWith(`Usage: keepcanon ${usageLine}\n\n`);
 		expect(out).toContain(`\nOptions:\n  ${flag}\n  -h, --help  show this help\n`);
 		expect(out).toEndWith(
 			`\n\nExit codes:\n${exits.map((e, code) => `  ${code}  ${e}`).join('\n')}`,
@@ -190,7 +191,7 @@ describe('help and arguments', () => {
 	test('create help: required flags without brackets, the registry in brackets', async () => {
 		const { out } = await run(['create', '-h']);
 		expect(out).toStartWith(
-			'Usage: stack-engine create <dir> --package <name> --command <name> --repo <owner/name> [--registry <host>]\n\nWrites a repository with a small canon in packages/canon,',
+			'Usage: keepcanon create <dir> --package <name> --command <name> --repo <owner/name> [--registry <host>]\n\nWrites a repository with a small canon in packages/canon,',
 		);
 		expect(out).toContain('\n  --repo <owner/name>  GitHub repository the canon will live in');
 		expect(out).toContain('The directory must be new or empty.');
@@ -222,19 +223,19 @@ describe('help and arguments', () => {
 	});
 
 	test.each<[string[], string]>([
-		[['publish', '--bogus'], "Unknown option '--bogus'. See stack-engine publish --help"],
-		[['--bogus'], "Unknown option '--bogus'. See stack-engine --help"],
-		[['version'], 'version needs <X.Y.Z>. See stack-engine version --help'],
-		[['create', '--repo', 'a/b'], 'create needs <dir>. See stack-engine create --help'],
-		[['check-tag'], 'check-tag needs <tag>. See stack-engine check-tag --help'],
-		[['check-tag', ''], 'check-tag needs <tag>. See stack-engine check-tag --help'],
-		[['release-notes'], 'release-notes needs <tag>. See stack-engine release-notes --help'],
-		[['version', ''], 'version needs <X.Y.Z>. See stack-engine version --help'],
-		[['publish', 'dry-run'], 'unexpected argument "dry-run". See stack-engine publish --help'],
-		[['version', '1.2.3', '4.5.6'], 'unexpected argument "4.5.6". See stack-engine version --help'],
+		[['publish', '--bogus'], "Unknown option '--bogus'. See keepcanon publish --help"],
+		[['--bogus'], "Unknown option '--bogus'. See keepcanon --help"],
+		[['version'], 'version needs <X.Y.Z>. See keepcanon version --help'],
+		[['create', '--repo', 'a/b'], 'create needs <dir>. See keepcanon create --help'],
+		[['check-tag'], 'check-tag needs <tag>. See keepcanon check-tag --help'],
+		[['check-tag', ''], 'check-tag needs <tag>. See keepcanon check-tag --help'],
+		[['release-notes'], 'release-notes needs <tag>. See keepcanon release-notes --help'],
+		[['version', ''], 'version needs <X.Y.Z>. See keepcanon version --help'],
+		[['publish', 'dry-run'], 'unexpected argument "dry-run". See keepcanon publish --help'],
+		[['version', '1.2.3', '4.5.6'], 'unexpected argument "4.5.6". See keepcanon version --help'],
 		[
 			['publish'],
-			'publish needs NPM, the absolute path to the npm CLI, in the environment. See stack-engine publish --help',
+			'publish needs NPM, the absolute path to the npm CLI, in the environment. See keepcanon publish --help',
 		],
 	])('%j: code 2 and one line', async (argv, err) => {
 		expect(await run(argv)).toStrictEqual({ code: 2, out: '', err });
@@ -274,13 +275,13 @@ describe('help and arguments', () => {
 
 		test('help names a flag with a value and one without', async () => {
 			const r = await run(['probe', '--help']);
-			expect(r.out).toStartWith('Usage: stack-engine probe [--list] [--to <dir>]\n');
+			expect(r.out).toStartWith('Usage: keepcanon probe [--list] [--to <dir>]\n');
 			expect(r.out).toContain('--list      only list\n');
 		});
 
 		test('a flag of another command is an Unknown option', async () => {
 			const r = await run(['publish', '--list']);
-			expect(r.err).toBe("Unknown option '--list'. See stack-engine publish --help");
+			expect(r.err).toBe("Unknown option '--list'. See keepcanon publish --help");
 		});
 	});
 });
@@ -611,18 +612,23 @@ describe('publish to a registry of its own', () => {
 });
 
 // Launched as a process: shebang and exec bit, a link as from node_modules/.bin, the handover to Bun from under node.
-describe('stack-engine entry point', () => {
+describe('keepcanon entry point', () => {
 	const NODE = spawnSync('node', ['-p', 'process.execPath'], { encoding: 'utf8' }).stdout.trim();
 	const engine = JSON.parse(
 		readFileSync(join(ROOT, 'packages', 'engine', 'package.json'), 'utf8'),
-	) as { name: string; version: string; bin: Record<string, string> };
+	) as {
+		name: string;
+		version: string;
+		bin: Record<string, string>;
+		dependencies: Record<string, string>;
+	};
 
 	test('the package bin names the entry point', () => {
-		expect(engine.bin).toStrictEqual({ 'stack-engine': 'src/author-bin.mjs' });
+		expect(engine.bin).toStrictEqual({ keepcanon: 'src/author-bin.mjs' });
 	});
 
 	test('through a link from another directory: name and version from the engine package.json', () => {
-		const link = join(mkdtempSync(join(tmpdir(), 'stack-bin-link-')), 'stack-engine');
+		const link = join(mkdtempSync(join(tmpdir(), 'stack-bin-link-')), 'keepcanon');
 		symlinkSync(BIN, link);
 		const r = spawnSync(link, ['--version'], {
 			cwd: dirname(link),
@@ -636,6 +642,25 @@ describe('stack-engine entry point', () => {
 		});
 	}, 20_000);
 
+	// The engine itself has no scope: what keeps a canon out of the scope of its dependencies is their names, and the
+	// process has to hand them to `create` from its own package.json.
+	test('create refuses the scope of a dependency of this engine for another registry', () => {
+		const dependency = Object.keys(engine.dependencies).find((name) => name.startsWith('@')) ?? '';
+		const scope = dependency.slice(0, dependency.indexOf('/'));
+		const cwd = mkdtempSync(join(tmpdir(), 'stack-scope-'));
+		const flags = ['--package', `${scope}/canon`, '--command', 'acme', '--repo', 'acme/canon'];
+		const r = spawnSync(BIN, ['create', 'new', ...flags, '--registry', 'npm.example.com'], {
+			cwd,
+			env: testEnv(),
+			encoding: 'utf8',
+		});
+		expect({ code: r.status, err: r.stderr, written: readdirSync(cwd) }).toStrictEqual({
+			code: 2,
+			err: `--registry cannot take ${scope}: a dependency of the engine, ${dependency}, is on npm in that scope, and consumers would look for it in npm.example.com\n`,
+			written: [],
+		});
+	}, 20_000);
+
 	test('bun is not on PATH: a line with the command name and code 2', () => {
 		const dir = mkdtempSync(join(tmpdir(), 'stack-bare-'));
 		symlinkSync(NODE, join(dir, 'node'));
@@ -646,7 +671,7 @@ describe('stack-engine entry point', () => {
 		expect({ code: r.status, out: r.stdout, err: r.stderr }).toStrictEqual({
 			code: 2,
 			out: '',
-			err: 'stack-engine needs Bun on PATH, and it is not there. Install it: https://bun.sh/docs/installation\n',
+			err: 'keepcanon needs Bun on PATH, and it is not there. Install it: https://bun.sh/docs/installation\n',
 		});
 	}, 20_000);
 });

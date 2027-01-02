@@ -50,12 +50,12 @@ describe.each(PUBLISHED.map((p) => [p.name, p.dir] as const))('%s', (name, dir) 
 });
 
 // The page is what a canon author reads before installing: a command missing there is found only through --help.
-test('the page of the engine names every command of `stack-engine`', () => {
+test('the page of the engine names every command of `keepcanon`', () => {
 	const page = readFileSync(join(ROOT, 'packages/engine/README.md'), 'utf8');
-	const section = page.split('\n## ').find((s) => s.startsWith('`stack-engine`')) ?? '';
+	const section = page.split('\n## ').find((s) => s.startsWith('`keepcanon`')) ?? '';
 	const commands = Object.keys(AUTHOR_COMMANDS);
 	expect(commands).toContain('create');
 	expect(
-		commands.filter((c) => !new RegExp(`(?:\\bstack-engine |\`)${c}\\b`).test(section)),
+		commands.filter((c) => !new RegExp(`(?:\\bkeepcanon |\`)${c}\\b`).test(section)),
 	).toStrictEqual([]);
 });

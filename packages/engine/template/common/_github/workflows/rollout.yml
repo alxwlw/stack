@@ -20,7 +20,7 @@ jobs:
   dispatch:
     # Only a publish started by the push of a tag is a release.
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
-    uses: alxwlw/stack/.github/workflows/canon-rollout.yml@v1
+    uses: alxwlw/keepcanon/.github/workflows/canon-rollout.yml@v1
     with:
       # After a publish this is the name of the tag.
       version: ${{ inputs.version || github.event.workflow_run.head_branch }}

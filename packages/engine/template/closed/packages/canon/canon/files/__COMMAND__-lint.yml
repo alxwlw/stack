@@ -17,7 +17,7 @@ jobs:
       STACK_REGISTRY_TOKEN: ${{ secrets.__PREFIX___REGISTRY_TOKEN }}
     steps:
       - uses: actions/checkout@v7
-      - uses: alxwlw/stack/.github/actions/setup@v1
+      - uses: alxwlw/keepcanon/.github/actions/setup@v1
         with:
           registry: '__REGISTRY__'
           registry-scope: '__SCOPE__'

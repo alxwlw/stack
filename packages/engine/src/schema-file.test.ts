@@ -1,4 +1,4 @@
-// `stack-engine schema`: the schema file of a canon package, on a temporary repository with the acme canon.
+// `keepcanon schema`: the schema file of a canon package, on a temporary repository with the acme canon.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,7 +14,7 @@ import { githubApi } from './rollout.ts';
 import { schemaText } from './schema-file.ts';
 import { writeAcmeCanon } from './testkit-acme.ts';
 
-const STALE = 'packages/canon/schema.json is stale: run stack-engine schema';
+const STALE = 'packages/canon/schema.json is stale: run keepcanon schema';
 
 function acmeRepo(): { root: string; dir: string; schema: string } {
 	const root = mkdtempSync(join(tmpdir(), 'stack-schema-'));
@@ -26,7 +26,12 @@ function acmeRepo(): { root: string; dir: string; schema: string } {
 async function run(cwd: string, ...argv: string[]) {
 	const lines: string[] = [];
 	const code = await runAuthor(
-		{ argv: ['schema', ...argv], env: {}, cwd, engine: { name: 'e', version: '1.0.0' } },
+		{
+			argv: ['schema', ...argv],
+			env: {},
+			cwd,
+			engine: { name: 'e', version: '1.0.0', dependencies: {} },
+		},
 		{
 			print: (stream, line) => void lines.push(`${stream}: ${line}`),
 			publisher: npmRegistry,

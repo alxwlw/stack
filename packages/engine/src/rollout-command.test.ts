@@ -1,4 +1,4 @@
-// `stack-engine rollout`: the canon package and the workflow name, arguments and exit codes through runAuthor on temporary
+// `keepcanon rollout`: the canon package and the workflow name, arguments and exit codes through runAuthor on temporary
 // trees and as a process through the entry; GitHub is a fake port or a replaced fetch.
 import { generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -43,7 +43,12 @@ async function rollout(
 	const out: string[] = [];
 	const err: string[] = [];
 	const code = await runAuthor(
-		{ argv: ['rollout', ...argv], env, cwd, engine: { name: 'e', version: '1.0.0' } },
+		{
+			argv: ['rollout', ...argv],
+			env,
+			cwd,
+			engine: { name: 'e', version: '1.0.0', dependencies: {} },
+		},
 		{
 			print: (stream, line) => void (stream === 'out' ? out : err).push(line),
 			publisher: npmRegistry,
@@ -138,10 +143,10 @@ describe('a refusal before the first request to GitHub', () => {
 	});
 
 	test.each<[string[], string]>([
-		[['--lst'], "Unknown option '--lst'. See stack-engine rollout --help"],
-		[['extra'], 'unexpected argument "extra". See stack-engine rollout --help'],
-		[['--list', 'extra'], 'unexpected argument "extra". See stack-engine rollout --help'],
-		[['list'], 'unexpected argument "list". See stack-engine rollout --help'],
+		[['--lst'], "Unknown option '--lst'. See keepcanon rollout --help"],
+		[['extra'], 'unexpected argument "extra". See keepcanon rollout --help'],
+		[['--list', 'extra'], 'unexpected argument "extra". See keepcanon rollout --help'],
+		[['list'], 'unexpected argument "list". See keepcanon rollout --help'],
 	])('%j is an unknown argument, code 2', async (argv, message) => {
 		const h = harness();
 		const r = await rollout(h, { VERSION: '1.2.3', ...SECRETS }, argv);
@@ -205,7 +210,7 @@ test('code 1 when --list found a discovery failure or not a single consumer', as
 	expect(empty.out).toEqual(['installations: 0, consumers: 0, failed: 0']);
 });
 
-// The production assembly of the port and the output lives only in the entry process: we run `stack-engine rollout` from a canon
+// The production assembly of the port and the output lives only in the entry process: we run `keepcanon rollout` from a canon
 // repository as a subprocess with `--preload`, which replaces `fetch`. Env is built explicitly: the runner's secrets and
 // GITHUB_STEP_SUMMARY do not leak in. The mode of the fake is `FAKE_MODE`.
 const FAKE_FETCH = `globalThis.fetch = (async (input: string | URL | Request) => {
@@ -268,7 +273,7 @@ function keys(): Record<string, string> {
 	};
 }
 
-test('stack-engine rollout as a process: production assembly, the counters in stdout and summary, code 0', () => {
+test('keepcanon rollout as a process: production assembly, the counters in stdout and summary, code 0', () => {
 	const res = runScript({ ...keys(), FAKE_MODE: 'ok' });
 	const line = 'installations: 1, consumers: 1, dispatched: 1, failed: 0';
 	expect(res.stdout).toContain(line);
@@ -276,33 +281,33 @@ test('stack-engine rollout as a process: production assembly, the counters in st
 	expect(res.exitCode).toBe(0);
 });
 
-test('stack-engine rollout as a process: dispatch answers 422: code 1, the counters are printed, the repository name is in neither stdout nor stderr', () => {
+test('keepcanon rollout as a process: dispatch answers 422: code 1, the counters are printed, the repository name is in neither stdout nor stderr', () => {
 	const res = runScript({ ...keys(), FAKE_MODE: 'dispatch422' });
 	expect(res.stdout).toContain('installations: 1, consumers: 1, dispatched: 0, failed: 1');
 	expect(res.exitCode).toBe(1);
 	expect(res.stdout + res.stderr).not.toContain('secret-internal-name');
 });
 
-test('stack-engine rollout as a process: no consumers give consumers: 0 and code 1', () => {
+test('keepcanon rollout as a process: no consumers give consumers: 0 and code 1', () => {
 	const res = runScript({ ...keys(), FAKE_MODE: 'none' });
 	expect(res.stdout).toContain('installations: 1, consumers: 0, dispatched: 0, failed: 0');
 	expect(res.exitCode).toBe(1);
 });
 
-test('stack-engine rollout as a process: no secrets give a non-zero exit code', () => {
+test('keepcanon rollout as a process: no secrets give a non-zero exit code', () => {
 	const res = runScript({ VERSION: 'v1.2.3', FAKE_MODE: 'ok' });
 	expect(res.stderr).toContain('are not set');
 	expect(res.exitCode).not.toBe(0);
 });
 
-test('stack-engine rollout as a process: --list prints the names, /dispatches is not requested, code 0', () => {
+test('keepcanon rollout as a process: --list prints the names, /dispatches is not requested, code 0', () => {
 	// The fake answers /dispatches with 500: a call would have turned the exit code red.
 	const res = runScript({ ...keys(), FAKE_MODE: 'dispatch500' }, ['--list']);
 	expect(res.stdout).toBe('acme/secret-internal-name\ninstallations: 1, consumers: 1, failed: 0\n');
 	expect(res.exitCode).toBe(0);
 });
 
-test('stack-engine rollout as a process: --list with GITHUB_ACTIONS=true gives a non-zero code, the name is in neither stdout nor stderr', () => {
+test('keepcanon rollout as a process: --list with GITHUB_ACTIONS=true gives a non-zero code, the name is in neither stdout nor stderr', () => {
 	const res = runScript({ ...keys(), FAKE_MODE: 'ok', GITHUB_ACTIONS: 'true' }, ['--list']);
 	expect(res.exitCode).not.toBe(0);
 	expect(res.stderr).toContain('does not run in CI');

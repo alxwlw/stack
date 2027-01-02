@@ -187,7 +187,7 @@ test('engine: every import of the tarball leads into the tarball or into depende
 }, 30_000);
 
 // npm itself drops .gitignore and .npmrc from the archive and reads nested .npmignore and files: a template file that is not
-// there will not be written by `stack-engine create`.
+// there will not be written by `keepcanon create`.
 test('engine: the tarball holds every template file of a canon repository', () => {
 	const root = join(ROOT, 'packages', 'engine', 'template');
 	const files = readdirSync(root, { recursive: true, withFileTypes: true })

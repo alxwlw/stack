@@ -62,7 +62,8 @@ test.each([
 	expect(FORMER_NAME.test(sample)).toBe(true);
 });
 
-test.each(['@alxwlw/stack-engine', '@alxwlw/canon', 'github>alxwlw/stack//renovate'])(
+// Names that only start like the former one, written in parts: tests/product-name.test.ts reads this file.
+test.each([`@alxwlw/stack-${'engine'}`, '@alxwlw/canon', `github>alxwlw/${'stack'}//renovate`])(
 	'the former name is not caught: %s',
 	(sample) => {
 		expect(FORMER_NAME.test(sample)).toBe(false);

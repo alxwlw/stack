@@ -1,7 +1,7 @@
 # Your own canon
 
 A canon is a set of config files, CI workflows and pinned versions that a family of repositories shares.
-`stack-engine create` writes a repository for your canon. Its `README.md` lists the steps up to the first
+`keepcanon create` writes a repository for your canon. Its `README.md` lists the steps up to the first
 consumer. This guide does not repeat them. It explains the choices behind them and covers what comes later.
 Everything up to [Connecting repositories](#connecting-repositories) is on the way to the first consumer. Read the
 sections after it when you need them.
@@ -13,11 +13,11 @@ stands for your command.
 
 - A canon repository of yours. The canon is data in `packages/canon/canon`: files, a manifest, catalogs and settings.
 - A command of your own, `acme`, with `init`, `sync` and `check`. The code behind it is the engine,
-  `@alxwlw/stack-engine`, a dependency of your package.
+  `keepcanon`, a dependency of your package.
 - A release on a version tag, and a rollout that opens a pull request in every consumer, a repository that takes your
   canon (see the [glossary](../GLOSSARY.md)).
 
-The workflows that do this live in `alxwlw/stack`. Your files call them at `@v1`, a tag that moves with each release of
+The workflows that do this live in `alxwlw/keepcanon`. Your files call them at `@v1`, a tag that moves with each release of
 major 1, so fixes reach you by themselves. It also means you trust that tag: see
 [Pinning a commit instead of `@v1`](#pinning-a-commit-instead-of-v1). The commands, the config file and the rules are
 described in [Commands and the config file](cli.md), rule groups in [Rule groups](rules.md), workflow inputs in
@@ -27,9 +27,9 @@ described in [Commands and the config file](cli.md), rule groups in [Rule groups
 
 ```bash
 # a public canon, published to npm
-bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme --repo acme/canon
+bunx keepcanon create acme-canon --package @acme/canon --command acme --repo acme/canon
 # a canon in a private registry, here GitHub Packages
-bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme --repo acme/canon --registry npm.pkg.github.com
+bunx keepcanon create acme-canon --package @acme/canon --command acme --repo acme/canon --registry npm.pkg.github.com
 ```
 
 The command writes files into a new or empty directory. It installs, commits and sends nothing.
@@ -43,9 +43,10 @@ The command writes files into a new or empty directory. It installs, commits and
   exact version written there, or at the version of the canon when the entry is not exact (a range, `workspace:`). For one
   from another repository, write its exact version there or put it into the `dev` catalog, or the sync blocks.
 - **Scope of a private canon.** Its registry line in `.npmrc` takes the whole scope. GitHub Packages serves a scope only
-  from repositories of the account of that name. `@alxwlw` is refused with `--registry`: the engine is on npm there.
+  from repositories of the account of that name. `@alxwlw` is refused with `--registry`: a dependency of the engine is on
+  npm there.
 
-`schema.json` of your canon package is written by `stack-engine schema` and compared byte for byte in CI: keep it out of
+`schema.json` of your canon package is written by `keepcanon schema` and compared byte for byte in CI: keep it out of
 your formatter.
 
 ## Try the canon before you publish it
@@ -172,7 +173,7 @@ entries by hand:
 
 ```yaml
 minimumReleaseAgeExclude:
-  - '@alxwlw/stack-engine'
+  - 'keepcanon'
   - '@alxwlw/repo-rules'
 ```
 
@@ -215,7 +216,7 @@ In a canon that `create` wrote, add the parts in this order. `<tool>` stands for
 `check` compares each canon file of a consumer byte for byte. Keep every file of `files/` in the form your formatter
 leaves as it is, or exclude their copies in the config of the formatter.
 
-Then run `pnpm exec stack-engine schema` and release the canon, as its README describes for a later release. Each
+Then run `pnpm exec keepcanon schema` and release the canon, as its README describes for a later release. Each
 consumer then does this once, in its sync pull request. `sync` brings a catalog entry only where a `package.json` refers
 to it, so the pull request has the new workflow but not the tool. In a repository that does not have the tool yet, that
 workflow is red until you do this:
@@ -286,7 +287,7 @@ The canon from `create` has the entry and its text, `files/agents.md`:
 A canon created earlier gets them by adding both, after an [update of the engine](#updating-the-engine) to a release
 that knows `block`. The next release of the canon then brings the block to the consumers of the profiles in `appliesTo`,
 in its rollout pull request. Until then its consumers see no block. The engine update alone adds the code `canon-block`
-to the config schema, so run `stack-engine schema` with it.
+to the config schema, so run `keepcanon schema` with it.
 
 The text file holds the text alone. `sync` writes it between two markers, named after your command:
 
@@ -418,7 +419,7 @@ To see which repositories the next rollout would reach, run this in the canon re
 App ID and a key of the bot, dispatches nothing and refuses to run in GitHub Actions, because it prints names:
 
 ```bash
-STACK_BOT_APP_ID=123456 STACK_BOT_PRIVATE_KEY="$(cat bot.pem)" pnpm exec stack-engine rollout --list
+STACK_BOT_APP_ID=123456 STACK_BOT_PRIVATE_KEY="$(cat bot.pem)" pnpm exec keepcanon rollout --list
 ```
 
 The `check`, `<command>-lint.yml` (since 1.30.0), `sync`, private publish and rollout jobs run on `ubuntu-latest`. The
@@ -470,7 +471,7 @@ A profile is a kind of repository: it decides which files a consumer gets. The c
    }
    ```
 
-5. Run `pnpm exec stack-engine schema`. In `.github/workflows/ci.yml` you can repeat the `init`, `sync` and `check`
+5. Run `pnpm exec keepcanon schema`. In `.github/workflows/ci.yml` you can repeat the `init`, `sync` and `check`
    lines for `--profile infra` in an empty directory.
 6. Release the canon, as the README describes for a later release: set the new version, commit, push, tag, push the
    tag. Wait until the `publish` workflow is green. Only the released package knows the new profile.
@@ -534,29 +535,29 @@ be listed as a former one: after a second move, point every former address at th
 
 ## Pinning a commit instead of `@v1`
 
-The key of your bot passes through workflows of `alxwlw/stack` that you call at `@v1`. A moved tag changes what runs with
+The key of your bot passes through workflows of `alxwlw/keepcanon` that you call at `@v1`. A moved tag changes what runs with
 that key. To decide yourself when it changes, replace `@v1` with a commit SHA. This prints the commit behind `v1`:
 
 ```bash
-git ls-remote https://github.com/alxwlw/stack 'refs/tags/v1^{}'
+git ls-remote https://github.com/alxwlw/keepcanon 'refs/tags/v1^{}'
 ```
 
 And this lists every place in your canon repository:
 
 ```bash
-git grep -n 'alxwlw/stack/.github/.*@v1'
+git grep -n 'alxwlw/keepcanon/.github/.*@v1'
 ```
 
 They are in `.github/workflows` (`ci.yml`, `publish.yml`, `rollout.yml`) and in `packages/canon/canon/files`
 (`<command>-check.yml`, `<command>-lint.yml` since 1.30.0, `<command>-sync.yml`). The second group reaches consumers with your next release.
 
 What the pin does not cover: `check.yml`, `sync.yml`, `gates.yml` and `renovate-post-sync.yml` call the setup action of
-`alxwlw/stack` at `@v1` themselves. A canon from `create` calls only `check.yml` and `sync.yml` of these; the other two
+`alxwlw/keepcanon` at `@v1` themselves. A canon from `create` calls only `check.yml` and `sync.yml` of these; the other two
 concern you if you call them. In `sync.yml` that step runs in the job that holds the token of the bot. The publish and
 rollout workflows take their actions and engine from their own commit, so a pin holds all their parts from
-`alxwlw/stack`. Actions of others, such as `actions/checkout`, are still called by their tags.
+`alxwlw/keepcanon`. Actions of others, such as `actions/checkout`, are still called by their tags.
 
-For full control, fork `alxwlw/stack`. The publish and rollout workflows then take their actions and engine from your
+For full control, fork `alxwlw/keepcanon`. The publish and rollout workflows then take their actions and engine from your
 fork. In the fork, point the `setup@v1` lines of `check.yml`, `sync.yml`, `gates.yml` and `renovate-post-sync.yml` at a
 commit of the fork, and commit that. Then call the workflows and the setup action in your canon repository from the fork,
 at that new commit.
@@ -567,13 +568,13 @@ With a pin, fixes in these workflows and in the engine code of publish and rollo
 
 Your canon pins one exact version of the engine, in two places: `dependencies` of `packages/canon/package.json` and
 `devDependencies` of the root `package.json`. Read the
-[changelog](https://github.com/alxwlw/stack/blob/main/packages/engine/CHANGELOG.md), set the new version in both, then:
+[changelog](https://github.com/alxwlw/keepcanon/blob/main/packages/engine/CHANGELOG.md), set the new version in both, then:
 
 ```bash
 pnpm install
-pnpm exec stack-engine schema
+pnpm exec keepcanon schema
 ```
 
-Commit the result and release as usual. `stack-engine version` changes the versions of your own packages, never the
+Commit the result and release as usual. `keepcanon version` changes the versions of your own packages, never the
 engine. Consumers get the new engine with your release. If some of them delay fresh versions, take an engine
 release older than their delay.

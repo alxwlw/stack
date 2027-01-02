@@ -1,4 +1,4 @@
-// The repository written by `stack-engine create`: its workflows call ours within the contract, checking and release
+// The repository written by `keepcanon create`: its workflows call ours within the contract, checking and release
 // pass without the network. The engine is linked in, so `pnpm install` is not needed.
 import { spawnSync } from 'node:child_process';
 import {
@@ -93,7 +93,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 
 		test('schema.json is fresh: the step is green, after a settings edit it is red', () => {
 			const step = steps.find((s) => s.run?.includes('schema'));
-			expect(step?.run).toBe('pnpm exec stack-engine schema --check');
+			expect(step?.run).toBe('pnpm exec keepcanon schema --check');
 			expect(runStep(step, { env: env({}), cwd: root }).status).toBe(0);
 
 			const stale = mkdtempSync(join(tmpdir(), 'stack-template-stale-'));
@@ -102,7 +102,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			const r = runStep(step, { env: env({}), cwd: stale });
 			expect([r.status, r.stderr]).toStrictEqual([
 				1,
-				'packages/canon/schema.json is stale: run stack-engine schema\n',
+				'packages/canon/schema.json is stale: run keepcanon schema\n',
 			]);
 		});
 
@@ -298,7 +298,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			const { on, concurrency, jobs } = workflow(path);
 			return { on, concurrency, jobs };
 		};
-		const PRODUCT = 'alxwlw/stack/.github/workflows';
+		const PRODUCT = 'alxwlw/keepcanon/.github/workflows';
 		const closed = registry === undefined ? {} : { registry, 'registry-scope': '@acme' };
 		const readToken =
 			registry === undefined ? {} : { 'registry-token': '${{ secrets.ACME_REGISTRY_TOKEN }}' };
@@ -324,7 +324,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			expect(jobs['ci']?.steps?.map((s) => s.run)).toStrictEqual([
 				undefined,
 				undefined,
-				'pnpm exec stack-engine schema --check',
+				'pnpm exec keepcanon schema --check',
 				[
 					'repo="$(mktemp -d)"',
 					`echo '{ "name": "consumer", "private": true }' > "$repo/package.json"`,
@@ -494,7 +494,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 				[...readme.matchAll(new RegExp(`(?:exec |\`)${program} ([a-z][\\w-]*)`, 'g'))].map(
 					(m) => m[1] ?? '',
 				);
-			const authors = used('stack-engine');
+			const authors = used('keepcanon');
 			expect(authors).toContain('version');
 			expect(authors.filter((name) => !Object.hasOwn(AUTHOR_COMMANDS, name))).toStrictEqual([]);
 			const consumers = used('acme');
@@ -509,7 +509,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 		test('the try-out without accounts is offered before the first command', () => {
 			expect(commands).toContain('gh repo create');
 			const link =
-				/\[try the canon on a copy of a repository\]\(https:\/\/github\.com\/alxwlw\/stack\/blob\/main\/(docs\/[\w-]+\.md)#([\w-]+)\)/.exec(
+				/\[try the canon on a copy of a repository\]\(https:\/\/github\.com\/alxwlw\/keepcanon\/blob\/main\/(docs\/[\w-]+\.md)#([\w-]+)\)/.exec(
 					before,
 				);
 			const [, path = '', anchor = ''] = link ?? [];
@@ -614,7 +614,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 			new Set(
 				[...source.matchAll(/uses: (\S+)/g)]
 					.map((m) => m[1] ?? '')
-					.filter((uses) => !/^(?:alxwlw\/stack\/|\.\/)/.test(uses)),
+					.filter((uses) => !/^(?:alxwlw\/keepcanon\/|\.\/)/.test(uses)),
 			);
 		const here = foreign(readFileSync(join(ROOT, WORKFLOWS, 'ci.yml'), 'utf8'));
 		const used = [...new Set(workflows.flatMap((path) => [...foreign(text(path))]))];

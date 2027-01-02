@@ -72,7 +72,7 @@ jobs:
           if grep -qE '"(repo-rules|guardrails)"' "$CONFIG" 2>/dev/null && [ "$(git rev-parse --is-shallow-repository)" = true ]; then
             git fetch --no-tags --filter=blob:none --unshallow origin "+refs/heads/$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
           fi
-      - uses: alxwlw/stack/.github/actions/setup@v1
+      - uses: alxwlw/keepcanon/.github/actions/setup@v1
         with:
           install: ${{ inputs.install }}
           registry: ${{ inputs.registry }}

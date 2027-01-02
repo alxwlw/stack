@@ -18,4 +18,4 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: alxwlw/stack/.github/workflows/canon-publish.yml@v1
+    uses: alxwlw/keepcanon/.github/workflows/canon-publish.yml@v1

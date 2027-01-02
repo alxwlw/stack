@@ -127,7 +127,7 @@ describe('the product does not read the canon', () => {
 		"on: { push: { branches: ['renovate/**'] } }",
 		"const BRANCH = 'renovate/dep-1.x';",
 		"join(ROOT, '.github/workflows/renovate.yml')",
-		'packages/stack-engine',
+		`packages/${STACK}-engine`,
 		"packedPaths(packageDir('engine'))",
 		`readdirSync(join(ROOT, '${PRESETS}'))`,
 		`read('${PRESETS}/automerge.json5')`,

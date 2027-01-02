@@ -86,7 +86,7 @@ test.each(ENGINE_SOURCES)('%s does not name the owner outside the repo-rules imp
 });
 
 test.each([
-	"'github>alxwlw/stack//renovate/canon.json5#v1'",
+	`'github>${OWNER_SCOPE}/stack//renovate/canon.json5#v1'`,
 	'// package @alxwlw/repo-rules',
 	"import x from '@alxwlw/tsconfig';",
 ])('the owner guard catches: %s', (sample) => {
@@ -228,7 +228,7 @@ const ENGINE_TOOL_FRAGMENTS: Readonly<Record<string, readonly string[]>> = {
 	],
 	// The node binary runs the canon entry.
 	'start.test.ts': ["spawnSync('node'", "join(dir, 'node')", "const TOOL = 'node'"],
-	// The node binary runs the stack-engine entry: under node and through a link without bun on PATH.
+	// The node binary runs the keepcanon entry: under node and through a link without bun on PATH.
 	'author.test.ts': ["spawnSync('node'", "join(dir, 'node')"],
 	'deps.test.ts': ['"node": "^24"', '"node": "^25"', '"node": 20'],
 	'testkit.ts': ['"node": ">=26.8.1"'],
@@ -371,8 +371,8 @@ test.each([
 	["appliesTo: ['infra']", ["profile: 'infra'"]],
 	["'@alxwlw/canon'", ["owner: '@alxwlw/canon'"]],
 	[
-		"'github>alxwlw/stack//renovate/canon.json5#v1'",
-		["owner: 'github>alxwlw/stack//renovate/canon.json5#v1'"],
+		`'github>${OWNER_SCOPE}/stack//renovate/canon.json5#v1'`,
+		[`owner: 'github>${OWNER_SCOPE}/stack//renovate/canon.json5#v1'`],
 	],
 ])('the side guard catches: %s', (sample, expected) => {
 	expect(sideViolations('sample.test.ts', sample)).toStrictEqual(expected);
@@ -460,7 +460,7 @@ test.each([
 });
 
 test.each([
-	"import { main } from '@alxwlw/stack-engine';",
+	"import { main } from 'keepcanon';",
 	"import { run } from '@alxwlw/repo-rules';",
 	"import { canonFor } from './canon.ts';",
 	"join(import.meta.dir, '../../repo-rules/src/cli.mjs')",

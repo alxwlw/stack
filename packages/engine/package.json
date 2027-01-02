@@ -1,5 +1,5 @@
 {
-	"name": "@alxwlw/stack-engine",
+	"name": "keepcanon",
 	"version": "1.30.1",
 	"description": "Engine that checks and syncs a repository against the canon its canon package brings.",
 	"keywords": [
@@ -15,7 +15,7 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/alxwlw/stack.git",
+		"url": "git+https://github.com/alxwlw/keepcanon.git",
 		"directory": "packages/engine"
 	},
 	"exports": {
@@ -28,7 +28,7 @@
 		"./package.json": "./package.json"
 	},
 	"bin": {
-		"stack-engine": "src/author-bin.mjs"
+		"keepcanon": "src/author-bin.mjs"
 	},
 	"files": [
 		"src",

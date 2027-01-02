@@ -5,13 +5,13 @@ A canon: the config files, CI workflows and pinned versions a family of reposito
 in each consumer, a repository that takes the canon.
 
 The canon itself is `packages/canon/canon`: the files in `files/`, where each one goes in `manifest.json`, versions of
-packages in `catalogs.json`, rules in `settings.json`. After a change there run `pnpm exec stack-engine schema`: it
+packages in `catalogs.json`, rules in `settings.json`. After a change there run `pnpm exec keepcanon schema`: it
 rewrites the JSON schema of the config file that a consumer gets, and CI compares it.
 
 `files/agents.md` is what coding agents read in a consumer: `__COMMAND__ sync` adds it as a block to AGENTS.md, or to
 CLAUDE.md where a repository has that file and no AGENTS.md, and keeps it up to date where it stands. Add your style
 and stack there, one statement per rule;
-[Instructions for agents](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md#instructions-for-agents) says
+[Instructions for agents](https://github.com/alxwlw/keepcanon/blob/main/docs/canon-author.md#instructions-for-agents) says
 how.
 
 The steps below lead to the first release and the first consumer. You need git, Node, pnpm, Bun and the
@@ -21,7 +21,7 @@ The steps below lead to the first release and the first consumer. You need git, 
 it has not been trusted and does not apply its `proto` version. On a minimal Linux, such as a container, Node may then
 not start without the system library `libatomic.so.1`: on Debian and Ubuntu, install `libatomic1`. Before you publish
 anything, you can
-[try the canon on a copy of a repository](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md#try-the-canon-before-you-publish-it),
+[try the canon on a copy of a repository](https://github.com/alxwlw/keepcanon/blob/main/docs/canon-author.md#try-the-canon-before-you-publish-it),
 without accounts.
 
 ## 1. Push this repository
@@ -76,7 +76,7 @@ The `publish` workflow repeats the checks, publishes the version and waits until
 workflow sends it to the consumers. This first time it ends red with `consumers: 0`, because there are none
 yet.
 
-For a later release run `pnpm exec stack-engine version 0.2.0`, commit and push that, then tag `v0.2.0`.
+For a later release run `pnpm exec keepcanon version 0.2.0`, commit and push that, then tag `v0.2.0`.
 
 ## 4. Connect a repository
 
@@ -152,7 +152,7 @@ The exception on `.prototools` holds `packageManager` too. The repository then k
 installs the tools from it, so it has to name `node`, `pnpm` and `bun`. If there is none, copy
 `packages/canon/canon/files/prototools` of this repository there, delete its first line, which says that `sync` writes the
 file, and set its `pnpm` to the version the repository uses.
-[Exceptions](https://github.com/alxwlw/stack/blob/main/docs/cli.md#exceptions) says what else can be held.
+[Exceptions](https://github.com/alxwlw/keepcanon/blob/main/docs/cli.md#exceptions) says what else can be held.
 
 ```bash
 pnpm exec __COMMAND__ sync
@@ -184,5 +184,5 @@ guard the repository, and the next release opens a pull request in it.
 
 Delete `bot.pem` when you are done. GitHub makes another key when the next repository needs one.
 
-The [author's guide](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md) explains these choices and what
+The [author's guide](https://github.com/alxwlw/keepcanon/blob/main/docs/canon-author.md) explains these choices and what
 comes later: rollouts, repositories without `package.json`, pinning and engine updates.

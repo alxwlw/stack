@@ -80,9 +80,9 @@ test('own packages and references to itself and to the canon are disabled by one
 	expect(off).toHaveLength(1);
 	// The exact list: a '!name' in it would cancel the disabling.
 	expect(off[0]?.matchPackageNames).toStrictEqual([
-		'@alxwlw/stack-engine',
+		'keepcanon',
 		'@alxwlw/repo-rules',
-		'alxwlw/stack',
+		'alxwlw/keepcanon',
 		'alxwlw/canon',
 	]);
 	expect(conditions(off[0])).toStrictEqual(['matchPackageNames']);
@@ -169,7 +169,7 @@ describe('pins of the canon repository template', () => {
 
 	// A group of its own for the template would split an action across two branches, both red: the test keeps the versions equal.
 	test('third-party actions: the github-actions manager, without a group, as in .github/workflows', () => {
-		const found = withPin(/uses: (?!alxwlw\/stack\/|\.\/)\S+@/);
+		const found = withPin(/uses: (?!alxwlw\/keepcanon\/|\.\/)\S+@/);
 		expect(found.length).toBeGreaterThan(0);
 		for (const f of found) {
 			expect({

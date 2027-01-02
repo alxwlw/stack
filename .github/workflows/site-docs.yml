@@ -33,7 +33,7 @@ jobs:
     with:
       product: stack
   rebuild:
-    if: github.event_name == 'push' && github.repository == 'alxwlw/stack'
+    if: github.event_name == 'push' && github.repository == 'alxwlw/keepcanon'
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions: {}

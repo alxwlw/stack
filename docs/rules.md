@@ -2,7 +2,7 @@
 
 A rule group is an extra check of `stack check`. The engine has three: `peers`, `repo-rules` and `guardrails`. This
 document continues [Commands and the config file](cli.md) on the same example, the author's canon: the command is
-`stack` and the config file of a repository is .stack.jsonc. A canon made by `stack-engine create` has a command and a
+`stack` and the config file of a repository is .stack.jsonc. A canon made by `keepcanon create` has a command and a
 config file of its own name: read `stack` and .stack.jsonc as yours. The words used here are defined in the
 [glossary](../GLOSSARY.md).
 
@@ -107,7 +107,7 @@ what they report or hold it with the means of the tool itself, and add the keys 
 [workflow hygiene](#workflow-hygiene) to your own workflow files. An exception in the config file does not hold these
 findings. Before the first run there is no note to take a version from: yamllint's is `YAMLLINT_VERSION` in
 [`guardrails-yamllint.ts`](../packages/engine/src/guardrails-yamllint.ts), markdownlint-cli2's is the dependency of
-`@alxwlw/stack-engine`.
+`keepcanon`.
 
 ```bash
 # .stack.jsonc: "with": ["guardrails"]
@@ -152,7 +152,7 @@ The version of a tool comes from one of three places:
 
 - actionlint, shellcheck, gitleaks and hadolint: the pin in the `.prototools` of the repository; a missing pin is
   `guardrails-unavailable`;
-- markdownlint-cli2: the exact dependency of `@alxwlw/stack-engine`. It runs as a library through a runner script of the
+- markdownlint-cli2: the exact dependency of `keepcanon`. It runs as a library through a runner script of the
   engine, under the same bun as `stack`, started with `--no-install` and with an empty bun config, so the `preload` of the
   bun config file of a repository does not run;
 - yamllint: the exact version `YAMLLINT_VERSION` in

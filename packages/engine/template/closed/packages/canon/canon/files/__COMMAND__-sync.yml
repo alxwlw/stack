@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   sync:
-    uses: alxwlw/stack/.github/workflows/sync.yml@v1
+    uses: alxwlw/keepcanon/.github/workflows/sync.yml@v1
     with:
       version: ${{ inputs.version }}
       package: '__PACKAGE__'

@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   check:
-    uses: alxwlw/stack/.github/workflows/check.yml@v1
+    uses: alxwlw/keepcanon/.github/workflows/check.yml@v1
     with:
       package: '__PACKAGE__'
       command: '__COMMAND__'

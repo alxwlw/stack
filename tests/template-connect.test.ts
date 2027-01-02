@@ -1,4 +1,4 @@
-// "Connect a repository" of the README that `stack-engine create` writes, read literally: its commands, and its
+// "Connect a repository" of the README that `keepcanon create` writes, read literally: its commands, and its
 // fragments of pnpm-workspace.yaml and of the config file, placed into a consumer that has files of its own.
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

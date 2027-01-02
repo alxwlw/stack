@@ -1,4 +1,4 @@
-// The command of a canon author, `stack-engine`: argv, environment, cwd and ports on input, an exit code on output.
+// The command of a canon author, `keepcanon`: argv, environment, cwd and ports on input, an exit code on output.
 // Imports only `node:*` and engine files that do the same: publishing and the rollout run without installed
 // dependencies; what needs them (`create` and `schema`) is imported when it runs.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -26,11 +26,12 @@ import {
 import { releaseNotes } from './release-notes.ts';
 import { consoleOutput, exitCode, type GitHubApi, listConsumers, runRollout } from './rollout.ts';
 
-const PROGRAM = 'stack-engine';
+const PROGRAM = 'keepcanon';
 
 export interface Engine {
 	name: string;
 	version: string;
+	dependencies: Readonly<Record<string, string>>;
 }
 
 export interface AuthorPorts {

@@ -71,7 +71,7 @@ describe('calls within the contract of the target', () => {
 	});
 });
 
-test('a stack reusable workflow calls its own action by alxwlw/stack/…@v1: ./ in a consumer is its repository', () => {
+test('a stack reusable workflow calls its own action by alxwlw/keepcanon/…@v1: ./ in a consumer is its repository', () => {
 	const reusable = rootFiles.filter((f) =>
 		declaresWorkflowCall((parseYaml(readFileSync(join(ROOT, f), 'utf8')) as Workflow).on),
 	);
@@ -199,7 +199,7 @@ describe('ceilingCallsOf', () => {
 			'  a:',
 			'    uses: ./.github/workflows/check.yml',
 			'  b:',
-			'    uses: alxwlw/stack/.github/workflows/sync.yml@v1',
+			'    uses: alxwlw/keepcanon/.github/workflows/sync.yml@v1',
 			'    permissions: { contents: write }',
 			'    concurrency: { group: own }',
 			'  c:',
@@ -339,7 +339,7 @@ describe('callsOf', () => {
 		const text = [
 			'jobs:',
 			'  a:',
-			'    uses: alxwlw/stack/.github/workflows/check.yml@main',
+			'    uses: alxwlw/keepcanon/.github/workflows/check.yml@main',
 			'    secrets: inherit',
 			'  b:',
 			'    uses: ./.github/workflows/sync.yml',
@@ -350,7 +350,7 @@ describe('callsOf', () => {
 			'    env: { T: x }',
 			'    steps:',
 			'      - uses: actions/checkout@v7',
-			'      - uses: alxwlw/stack/.github/actions/setup@v1',
+			'      - uses: alxwlw/keepcanon/.github/actions/setup@v1',
 			'        with: { install: false, registry: r }',
 			'      - run: echo',
 			'      - uses: ./.github/actions/setup',

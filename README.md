@@ -19,7 +19,7 @@ A canon is a package with the rules, config files and pinned versions that your 
 company called Acme. Then make an empty project `app`, and install into it the canon and the linter `oxlint`:
 
 ```bash
-bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme --repo acme/canon
+bunx keepcanon create acme-canon --package @acme/canon --command acme --repo acme/canon
 mkdir app && cd app && echo '{ "name": "app", "private": true }' > package.json
 bun add -d ../acme-canon/packages/canon oxlint
 ```
@@ -126,7 +126,7 @@ release; you can [pin a commit](docs/canon-author.md#pinning-a-commit-instead-of
 ## What you need
 
 - **GitHub Actions.** The checks, the releases and the sync that opens the pull requests run there. An organization that
-  limits which actions and reusable workflows may run has to allow those of `alxwlw/stack` and the ones they call.
+  limits which actions and reusable workflows may run has to allow those of `alxwlw/keepcanon` and the ones they call.
 - **For your canon:** Node, pnpm and Bun, which [proto](https://moonrepo.dev/proto) installs in the versions the canon
   pins, and the [GitHub CLI](https://cli.github.com). You also create a
   [GitHub App of your own](docs/canon-author.md#the-bot): it is the bot that opens the pull requests. On a minimal
@@ -168,10 +168,10 @@ read on 2026-12-31.
 
 ## Your own canon
 
-`stack-engine create` writes the repository of your canon, with its CI, release and rollout:
+`keepcanon create` writes the repository of your canon, with its CI, release and rollout:
 
 ```bash
-bunx @alxwlw/stack-engine create acme-canon --package @acme/canon --command acme --repo acme/canon
+bunx keepcanon create acme-canon --package @acme/canon --command acme --repo acme/canon
 ```
 
 It only writes files, into a new or empty directory: it installs, commits and sends nothing. For a private canon add
@@ -186,17 +186,17 @@ engine.
 
 Both have one version number and are released together.
 
-| Package                | What it ships                                                                                                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@alxwlw/stack-engine` | the engine of `init`, `sync` and `check` ([commands](docs/cli.md), [rule groups](docs/rules.md)), and the command `stack-engine` that creates and releases [a canon](docs/canon-author.md) |
-| `@alxwlw/repo-rules`   | whole-repository checks with a shrink-only baseline, [on their own](packages/repo-rules/README.md) or in it                                                                                |
+| Package              | What it ships                                                                                                                                                                           |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `keepcanon`          | the engine of `init`, `sync` and `check` ([commands](docs/cli.md), [rule groups](docs/rules.md)), and the command `keepcanon` that creates and releases [a canon](docs/canon-author.md) |
+| `@alxwlw/repo-rules` | whole-repository checks with a shrink-only baseline, [on their own](packages/repo-rules/README.md) or in it                                                                             |
 
 ## The canon of the author
 
-| Repository     | What it is                                                          | Go there to                                                   |
-| -------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `alxwlw/stack` | the tool: the engine, shared workflows and actions                  | fix or learn how sync, check and CI work, make your own canon |
-| `alxwlw/canon` | the content: versions, rules and files of the author's repositories | bump a version, change a rule or a shared file                |
+| Repository         | What it is                                                          | Go there to                                                   |
+| ------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `alxwlw/keepcanon` | the tool: the engine, shared workflows and actions                  | fix or learn how sync, check and CI work, make your own canon |
+| `alxwlw/canon`     | the content: versions, rules and files of the author's repositories | bump a version, change a rule or a shared file                |
 
 `@alxwlw/canon`, with its oxlint and TypeScript presets, is the author's canon. It lives in
 [alxwlw/canon](https://github.com/alxwlw/canon), and its README is the guide for a repository that adopts it.
@@ -208,12 +208,12 @@ Both have one version number and are released together.
 - [Rule groups](docs/rules.md): the extra checks a repository switches on, peer dependencies, repo rules and guardrails.
 - [Workflows and actions](docs/workflows.md): the inputs, secrets and behaviour of the check, the gates, the sync and its
   rollout, Renovate, and the setup and sidecar actions.
-- [Your own canon](docs/canon-author.md): from `stack-engine create` to the first release, rollouts and pinning.
+- [Your own canon](docs/canon-author.md): from `keepcanon create` to the first release, rollouts and pinning.
 - [Releasing the engine](docs/release.md): how the engine is released and what moves with the tag `v1`.
 - [`GLOSSARY.md`](./GLOSSARY.md): the words used here and in the code, such as profile, group, drift and rollout.
 - [`@alxwlw/repo-rules`](packages/repo-rules/README.md): the whole-repository checks on their own.
-- [`@alxwlw/stack-engine`](packages/engine/README.md): the package of the engine and the other commands of
-  `stack-engine`.
+- [`keepcanon`](packages/engine/README.md): the package of the engine and the other commands of
+  `keepcanon`.
 - [Decision records](docs/adr): decisions about the engine and the canon, with their reasons.
 
 ## Contributing and security

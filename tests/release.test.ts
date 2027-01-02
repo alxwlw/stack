@@ -128,11 +128,11 @@ describe('publish.yml and the canon-publish action', () => {
 		expect(publish).toContain('uses: ./.github/workflows/canon-publish.yml');
 	});
 
-	test('one line of the action publishes — stack-engine publish', () => {
+	test('one line of the action publishes — keepcanon publish', () => {
 		expect(lines('run: bun "$ENGINE" publish')).toBe(1);
 	});
 
-	test('the tag is checked in the action through stack-engine check-tag', () => {
+	test('the tag is checked in the action through keepcanon check-tag', () => {
 		expect(lines('run: bun "$ENGINE" check-tag "$GITHUB_REF_NAME"')).toBe(1);
 	});
 
@@ -179,7 +179,7 @@ describe('a release rolls out to nobody', () => {
 		).toStrictEqual([]);
 	});
 
-	test('stack-engine rollout in the repository root refuses before the first request: there is no canon package', () => {
+	test('keepcanon rollout in the repository root refuses before the first request: there is no canon package', () => {
 		// The replaced fetch leaves a trace: a rollout that reached a request is visible even without a network.
 		const dir = repoDir({
 			'fetch.ts': `import { writeFileSync } from 'node:fs';

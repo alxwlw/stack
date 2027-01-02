@@ -1,5 +1,5 @@
 // setVersion and checkTag on a temporary tree of three packages: engine depends on rules, the canon package canon on both.
-// The stack-engine version and sync-version commands run as a process: cwd and exit codes matter to them. The version
+// The keepcanon version and sync-version commands run as a process: cwd and exit codes matter to them. The version
 // in a catalog entry, foreign entries of the same scope and check-tag with its exit codes are also in author.test.ts.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

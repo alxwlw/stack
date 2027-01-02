@@ -1,4 +1,4 @@
-// A release of a canon repository on temporary trees; the command runs through the stack-engine entry.
+// A release of a canon repository on temporary trees; the command runs through the keepcanon entry.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -277,7 +277,7 @@ describe('CLI', () => {
 	test('no arguments give usage and code 2', () => {
 		const r = run();
 		expect(r.exitCode).toBe(2);
-		expect(r.stderr.toString()).toContain('Usage: stack-engine <command>');
+		expect(r.stderr.toString()).toContain('Usage: keepcanon <command>');
 	});
 
 	const noNpmEnv = (): Record<string, string | undefined> => {
@@ -430,7 +430,7 @@ globalThis.fetch = async (url) => {
 	});
 });
 
-// A walk of the static imports from the stack-engine entry: import() is not followed, except that of author-main.ts.
+// A walk of the static imports from the keepcanon entry: import() is not followed, except that of author-main.ts.
 function staticGraph(entry: string): { files: string[]; outside: string[] } {
 	const files = [entry];
 	const outside: string[] = [];
@@ -449,7 +449,7 @@ function staticGraph(entry: string): { files: string[]; outside: string[] } {
 }
 
 // Publication runs without node_modules (docs/release.md, "Why the rollout job skips install").
-test('the stack-engine entry statically imports only node:* and engine files', () => {
+test('the keepcanon entry statically imports only node:* and engine files', () => {
 	const { files, outside } = staticGraph('author-bin.mjs');
 	expect(outside).toStrictEqual([]);
 	expect(files).toStrictEqual([

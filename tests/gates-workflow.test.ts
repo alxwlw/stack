@@ -103,7 +103,7 @@ test('gates.yml: checkout → setup → set of tasks → run → report', () => 
 	const steps = gates().jobs?.gates?.steps ?? [];
 	expect(steps.map((s) => s.uses ?? s.id)).toEqual([
 		'actions/checkout@v7',
-		'alxwlw/stack/.github/actions/setup@v1',
+		'alxwlw/keepcanon/.github/actions/setup@v1',
 		'tasks',
 		'run',
 		'report',

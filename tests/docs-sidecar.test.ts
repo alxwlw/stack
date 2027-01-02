@@ -57,7 +57,7 @@ test('docs/workflows.md: the job example with sidecar works', async () => {
 	const { jobs } = parseYaml(yaml) as { jobs: Record<string, { steps: Step[] }> };
 	const steps = Object.values(jobs).flatMap((job) => job.steps);
 	const calls = steps.filter((step) => step.uses?.includes('sidecar'));
-	expect(calls.map((step) => step.uses)).toStrictEqual([`alxwlw/stack/${SIDECAR}@v1`]);
+	expect(calls.map((step) => step.uses)).toStrictEqual([`alxwlw/keepcanon/${SIDECAR}@v1`]);
 	const { inputs, outputs } = action();
 	const passed = calls[0]?.with ?? {};
 	expect(Object.keys(passed).filter((name) => !Object.hasOwn(inputs, name))).toStrictEqual([]);

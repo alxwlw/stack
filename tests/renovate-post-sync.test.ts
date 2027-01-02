@@ -237,7 +237,7 @@ describe('jobs of the reusable workflow', () => {
 	test('compute: steps in order, the patch leaves as an artifact only when there are changes', () => {
 		expect(compute.steps.map((s) => s.uses ?? s.name)).toStrictEqual([
 			'actions/checkout@v7',
-			'alxwlw/stack/.github/actions/setup@v1',
+			'alxwlw/keepcanon/.github/actions/setup@v1',
 			HOOK_STEP,
 			'collect what the hook changed',
 			'actions/upload-artifact@v7',

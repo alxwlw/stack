@@ -53,7 +53,7 @@ test('README names every package, both repositories and the compared tools, and 
 	const packages = published.map((p) => p.name);
 	expect(tables(withoutLinks(README))).toStrictEqual({
 		Package: quoted(packages),
-		Repository: quoted(['alxwlw/canon', 'alxwlw/stack']),
+		Repository: quoted(['alxwlw/canon', 'alxwlw/keepcanon']),
 		Tool: ['copier', 'projen', 'repo-file-sync-action', 'ruler'],
 	});
 });
@@ -165,7 +165,7 @@ test('README: the section about the canon of the author holds the table of the t
 		['Repository', 'What it is', 'Go there to'],
 		['---', '---', '---'],
 		[
-			'`alxwlw/stack`',
+			'`alxwlw/keepcanon`',
 			'the tool: the engine, shared workflows and actions',
 			'fix or learn how sync, check and CI work, make your own canon',
 		],

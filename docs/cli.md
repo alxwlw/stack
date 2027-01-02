@@ -1,8 +1,8 @@
 # Commands and the config file
 
 A canon is a set of config files and pinned versions that several repositories share. The engine,
-`@alxwlw/stack-engine`, turns it into a command. This document describes that command on the example of the author's
-canon: the command is `stack` and the config file of a repository is .stack.jsonc. A canon made by `stack-engine create`
+`keepcanon`, turns it into a command. This document describes that command on the example of the author's
+canon: the command is `stack` and the config file of a repository is .stack.jsonc. A canon made by `keepcanon create`
 has a command and a config file of its own name: read `stack` and .stack.jsonc as yours. See [Your own
 canon](canon-author.md). Names that are the same for every canon keep `STACK` or `stack`, such as the variables
 `STACK_APP_SLUG` and `STACK_REGISTRY_TOKEN`: read those as they are. The words used here are defined in the
@@ -33,7 +33,7 @@ both node and Bun:
 
 `bunx` needs only Bun when `PATH` has no `node`: it then runs the script with Bun. When `PATH` has a `node`, `bunx` starts
 the script with it, so a `node` that fails, such as a version manager's shim with no version to resolve, fails the
-command before Bun is reached. `stack-engine` starts the same way.
+command before Bun is reached. `keepcanon` starts the same way.
 
 ### Options and exit codes
 
@@ -529,7 +529,7 @@ and [Guardrails](rules.md#guardrails).
 The settings of a canon are the file `packages/canon/canon/settings.json` of its repository (see
 [Canon settings](../GLOSSARY.md#what-the-canon-holds)). Its key `rules` maps the name of each rule that is on to the
 parameters of the rule, `{}` for a rule that takes none, and its key `groups` lists the [rule groups](rules.md) that the
-canon offers: `"groups": ["guardrails"]`. After a change run `pnpm exec stack-engine schema` there, which rewrites the
+canon offers: `"groups": ["guardrails"]`. After a change run `pnpm exec keepcanon schema` there, which rewrites the
 schema of the config file; a repository gets the change with the next release of the canon. A rule is named like the
 code of its findings.
 

@@ -2,6 +2,6 @@
 import { underBun } from './start.mjs';
 
 await underBun(
-	() => 'stack-engine',
+	() => 'keepcanon',
 	async () => (await import('./author-main.ts')).main(),
 );

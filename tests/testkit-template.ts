@@ -1,4 +1,4 @@
-// The repository that `stack-engine create` writes, as the tests of the template read it.
+// The repository that `keepcanon create` writes, as the tests of the template read it.
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
@@ -14,6 +14,7 @@ export const ENGINE_DIR = join(ROOT, 'packages', 'engine');
 export const ENGINE = JSON.parse(readFileSync(join(ENGINE_DIR, 'package.json'), 'utf8')) as {
 	name: string;
 	version: string;
+	dependencies: Record<string, string>;
 };
 export const CANON_FILES = 'packages/canon/canon/files/';
 

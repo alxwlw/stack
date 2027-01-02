@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Report it privately, through GitHub:
-<https://github.com/alxwlw/stack/security/advisories/new>. Do not open a public issue for it.
+<https://github.com/alxwlw/keepcanon/security/advisories/new>. Do not open a public issue for it.
 
 The first answer comes within 7 days.
 
