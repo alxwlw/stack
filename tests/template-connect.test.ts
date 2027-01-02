@@ -104,7 +104,7 @@ describe.each<['public' | 'closed', string | undefined]>([
 		expect(words).toContain('sets `minimumReleaseAge`, or the repository is still on pnpm 10,');
 		// Without the lines the failure shows late, and the young version can be the engine's.
 		expect(words).toContain('the engine it uses can be less than a day old too');
-		expect(words).toContain('it is the `pnpm install` after `sync` that fails');
+		expect(words).toContain('a later `pnpm install` fails, the one after `sync` or the one in CI');
 		expect(words).toContain('**Only select repositories**');
 	});
 

@@ -532,7 +532,8 @@ describe.each<['public' | 'closed', string | undefined]>([
 			const words = after.replaceAll('\n', ' ');
 			expect(words).toContain('less than a day old');
 			expect(words).toContain('`minimumReleaseAgeExclude` in `pnpm-workspace.yaml`');
-			expect(words).toContain('Commit those lines: without them CI refuses the fresh version');
+			expect(words).toContain('`git add .` has taken those lines into the commit');
+			expect(words).toContain('without them CI refuses that version');
 		});
 
 		test.each([

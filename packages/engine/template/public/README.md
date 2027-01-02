@@ -34,8 +34,9 @@ git commit -m 'feat: the first version of the canon'
 gh repo create __REPO__ --public --source . --push
 ```
 
-While a version is less than a day old, `pnpm install` adds it to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`.
-Commit those lines: without them CI refuses the fresh version.
+While a version of a package is less than a day old, a fresh engine for one, `pnpm install` adds it to
+`minimumReleaseAgeExclude` in `pnpm-workspace.yaml`. `git add .` has taken those lines into the commit. Leave them there:
+without them CI refuses that version.
 
 The repository is public because npm records where a package was built only for a public one. Go on when the `ci`
 workflow is green.
@@ -103,8 +104,8 @@ gh secret set __PREFIX___BOT_PRIVATE_KEY --repo __OWNER__/app < bot.pem
 The release is minutes old, and not only your canon: the engine it uses can be less than a day old too. If
 `pnpm-workspace.yaml` of `__OWNER__/app` sets `minimumReleaseAge`, or the repository is still on pnpm 10, first add these
 three packages to `minimumReleaseAgeExclude` in that file: pnpm refuses them otherwise. On pnpm 10 without a delay of its
-own, `pnpm add` still passes, and it is the `pnpm install` after `sync` that fails: `sync` moves the repository to the
-pnpm of the canon, which refuses them.
+own, `pnpm add` still passes, and a later `pnpm install` fails, the one after `sync` or the one in CI: `sync` moves the
+repository to the pnpm of the canon, which refuses them.
 
 ```yaml
 minimumReleaseAgeExclude:

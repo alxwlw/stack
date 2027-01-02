@@ -55,6 +55,7 @@ test('every anchor that is linked from outside is there, once', () => {
 		'moving-your-renovate-presets',
 		'the-linter-of-a-new-canon',
 		'a-canon-created-earlier',
+		'try-the-canon-before-you-publish-it',
 	]) {
 		expect(found).toContain(anchor);
 		// A second heading of the same name gets `-1`.
@@ -111,9 +112,21 @@ test('"Try the canon": the commands run next to a new canon and change what the 
 test('"Try the canon": with proto, the canon gets its tools before its install', () => {
 	const section = docSection(GUIDE, 'Try the canon before you publish it').replaceAll('\n', ' ');
 	// `proto install` with no tool name: the commands for the copy name one each.
-	const tools = section.indexOf('with proto, run `proto install` there before it');
-	expect(tools).toBeGreaterThan(section.indexOf('run `pnpm install`'));
-	expect(tools).toBeLessThan(section.indexOf('Put a copy'));
+	const tools = section.indexOf('run `proto install` if you use proto');
+	const install = section.indexOf('`pnpm install`');
+	expect(tools).toBeGreaterThan(-1);
+	expect(install).toBeGreaterThan(tools);
+	expect(install).toBeLessThan(section.indexOf('Put a copy'));
+});
+
+test('the guide does not tie the delay on fresh versions to the setting of the repository', () => {
+	const section = (title: string) => docSection(GUIDE, title).replaceAll('\n', ' ');
+	const delay = section('Connecting repositories');
+	expect(delay).toContain('has a delay of a day without that setting');
+	expect(delay).toContain('an install from the lockfile refuses the version without it');
+	expect(section('Try the canon before you publish it')).toContain(
+		'the delay that pnpm puts on fresh versions',
+	);
 });
 
 test('"The bot": the App is not needed on the canon repository, where the rollout takes two secrets', () => {

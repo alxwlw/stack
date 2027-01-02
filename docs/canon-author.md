@@ -51,7 +51,7 @@ your formatter.
 ## Try the canon before you publish it
 
 You do not need an npm name, a repository on GitHub or a bot to see what your canon does to a repository. In your
-canon, `acme-canon` here, run `pnpm install`; with proto, run `proto install` there before it. Put a copy of one of your
+canon, `acme-canon` here, run `proto install` if you use proto, and then `pnpm install`. Put a copy of one of your
 repositories next to the canon, a fresh `git clone` for one. You need Node, Bun and pnpm there too. proto picks the
 version of a tool by the directory, so what it installed for your canon does not run in the copy: with proto, first give
 each of the three a version for the whole machine, the one in the `.prototools` of your canon, with
@@ -85,7 +85,7 @@ delete your own work that is not committed.
 
 This way does not show:
 
-- the install of your package from a registry, with a delay on fresh versions if the repository has one;
+- the install of your package from a registry, with the delay that pnpm puts on fresh versions;
 - the workflows on GitHub: the check and the linter on a pull request;
 - the pull request that a release opens in a consumer.
 
@@ -157,9 +157,13 @@ repository. The sync runs it before it commits.
 
 ### A delay on fresh versions
 
-`minimumReleaseAge` in `pnpm-workspace.yaml` makes pnpm refuse versions younger than the given number of minutes.
+pnpm refuses versions that are younger than a delay. `minimumReleaseAge` in `pnpm-workspace.yaml` sets it in minutes, and
+pnpm 12, the pnpm of a new canon, has a delay of a day without that setting. Without the setting `pnpm add` still takes
+a young version and writes it into `minimumReleaseAgeExclude` itself. Commit that line: an install from the lockfile
+refuses the version without it.
+
 `acme sync` keeps your own packages (`@acme/…`) in `minimumReleaseAgeExclude`. It does not list the engine. If the
-release of the engine your canon uses is younger than that delay, either wait, or add these two entries by hand:
+release of the engine your canon uses is younger than the delay, either wait, or add these two entries by hand:
 
 ```yaml
 minimumReleaseAgeExclude:
