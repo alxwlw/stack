@@ -158,12 +158,17 @@ repository. The sync runs it before it commits.
 ### A delay on fresh versions
 
 pnpm refuses versions that are younger than a delay. `minimumReleaseAge` in `pnpm-workspace.yaml` sets it in minutes, and
-pnpm 12, the pnpm of a new canon, has a delay of a day without that setting. Without the setting `pnpm add` still takes
-a young version and writes it into `minimumReleaseAgeExclude` itself. Commit that line: an install from the lockfile
-refuses the version without it.
+pnpm 12, the pnpm of a new canon, has a delay of a day without that setting. Without the setting `pnpm add` of pnpm 12
+still takes a young version and writes it into `minimumReleaseAgeExclude` itself. Commit that line: an install from the
+lockfile refuses the version without it.
 
-`acme sync` keeps your own packages (`@acme/…`) in `minimumReleaseAgeExclude`. It does not list the engine. If the
-release of the engine your canon uses is younger than the delay, either wait, or add these two entries by hand:
+A repository that is still on pnpm 10 and does not set `minimumReleaseAge` gets no line from `pnpm add`. While a release
+is less than a day old, first add the three entries that the README of your canon names, and then the canon.
+
+With `minimumReleaseAge` set, `pnpm add` refuses a young version, so a young canon needs the same three entries before
+you add it. From then on `acme sync` keeps your own packages (`@acme/…`) in `minimumReleaseAgeExclude`. It does not list
+the engine. If the release of the engine your canon uses is younger than the delay you set, either wait, or add these two
+entries by hand:
 
 ```yaml
 minimumReleaseAgeExclude:

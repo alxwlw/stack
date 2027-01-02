@@ -124,6 +124,19 @@ test('the guide does not tie the delay on fresh versions to the setting of the r
 	const delay = section('Connecting repositories');
 	expect(delay).toContain('has a delay of a day without that setting');
 	expect(delay).toContain('an install from the lockfile refuses the version without it');
+	// Each case in a paragraph of its own: `sync` writes the exclude list only where the repository sets the delay.
+	const paragraphs = docSection(GUIDE, 'Connecting repositories')
+		.split('### A delay on fresh versions\n')[1]
+		?.split('\n\n')
+		.map((paragraph) => paragraph.replaceAll('\n', ' '));
+	const holding = (words: string) => paragraphs?.filter((paragraph) => paragraph.includes(words));
+	const [sync = '', ...others] = holding('`acme sync` keeps your own packages') ?? [];
+	expect(others).toStrictEqual([]);
+	expect(sync).toStartWith('With `minimumReleaseAge` set, `pnpm add` refuses a young version');
+	expect(sync).toContain('add these two entries by hand');
+	const [old = ''] = holding('still on pnpm 10') ?? [];
+	expect(old).toContain('does not set `minimumReleaseAge` gets no line from `pnpm add`');
+	expect(old).toContain('first add the three entries');
 	expect(section('Try the canon before you publish it')).toContain(
 		'the delay that pnpm puts on fresh versions',
 	);
