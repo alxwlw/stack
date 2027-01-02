@@ -55,6 +55,13 @@ test('README links to the canon repository twice: on the first screen and in the
 	expect(linking).toStrictEqual(['# stack', 'The canon of the author']);
 });
 
+test('the check job of the site builds the section of this product', () => {
+	const site = parseYaml(read('.github/workflows/site-docs.yml')) as {
+		jobs: { check: { with: { product: string } } };
+	};
+	expect(site.jobs.check.with.product).toBe('keepcanon');
+});
+
 test('`push.paths` of the site names each of its documents and the workflow itself', () => {
 	const workflow = '.github/workflows/site-docs.yml';
 	const { paths } = (parseYaml(read(workflow)) as { on: { push: { paths: string[] } } }).on.push;

@@ -31,7 +31,7 @@ jobs:
     if: github.event_name == 'pull_request'
     uses: alxwlw/alxwlw-com/.github/workflows/docs-check.yml@main
     with:
-      product: stack
+      product: keepcanon
   rebuild:
     if: github.event_name == 'push' && github.repository == 'alxwlw/keepcanon'
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}

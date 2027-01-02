@@ -2,7 +2,7 @@
 	"version": 1,
 	"base": "main",
 	"push": "required",
-	"projects": [{ "name": "stack", "path": "." }],
+	"projects": [{ "name": "keepcanon", "path": "." }],
 	"workspace": [
 		"proto run actionlint -- -color",
 		"~/.claude/skills/review-task/scripts/cite-check \"$(git merge-base HEAD origin/main)\""
