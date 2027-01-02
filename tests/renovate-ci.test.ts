@@ -1,6 +1,6 @@
-// The Renovate presets of this repository against its CI: a step checks every renovate/*.json5 with the validator of the version
-// that renovate.yml runs.
-import { readdirSync, readFileSync } from 'node:fs';
+// The Renovate config of this repository against its CI: a step checks it with the validator of the version that
+// renovate.yml runs.
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
@@ -19,12 +19,8 @@ function validatorStep(): { name?: string; run?: string } | undefined {
 	return ci.jobs.ci.steps.find((s) => s.name === 'Renovate configs are valid');
 }
 
-test('CI: the "Renovate configs are valid" step names every renovate/*.json5', () => {
-	const run = validatorStep()?.run;
-	expect(run).toBeDefined();
-	const files = readdirSync(join(ROOT, 'renovate')).filter((f) => f.endsWith('.json5'));
-	expect(files).toContain('automerge.json5');
-	for (const f of files) expect(run?.split(/\s+/)).toContain(`renovate/${f}`);
+test('CI: the "Renovate configs are valid" step names renovate.json5', () => {
+	expect(validatorStep()?.run?.split(/\s+/)).toContain('renovate.json5');
 });
 
 // The Renovate major is written once — in the input of the action; the CI step takes it from there.

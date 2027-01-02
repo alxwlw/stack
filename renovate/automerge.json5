@@ -1,6 +1,0 @@
-// The former address of this Renovate preset, kept for the repositories that still name it. The preset lives in
-// alxwlw/canon.
-{
-	$schema: 'https://docs.renovatebot.com/renovate-schema.json',
-	extends: ['github>alxwlw/canon//renovate/automerge.json5#v1'],
-}

@@ -29,7 +29,7 @@ jobs:
       - name: Renovate configs are valid
         run: |
           version="$(awk -F"'" '/^ *renovate-version:/ { print $2 }' .github/workflows/renovate.yml)"
-          npx --yes --package "renovate@${version:?no line renovate-version: \'<major>\' in .github/workflows/renovate.yml}" -- renovate-config-validator --strict --no-global renovate.json5 renovate/canon.json5 renovate/automerge.json5 renovate/night.json5
+          npx --yes --package "renovate@${version:?no line renovate-version: \'<major>\' in .github/workflows/renovate.yml}" -- renovate-config-validator --strict --no-global renovate.json5
 
   # What consumers call is the canon at its `v1`; a contract broken here would reach them when `v1` of this repository
   # moves. The canon goes to the root (its checkout cleans the directory, so it is first), this commit to .product.

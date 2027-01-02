@@ -193,9 +193,7 @@ graph closed, and one in `tests/release.test.ts` keeps `rollout.ts` on it.
 The `v1` tag of this repository moves what others take from it: the reusable workflows `check.yml`, `gates.yml`,
 `sync.yml`, `renovate.yml` and `renovate-post-sync.yml` (`@v1`), `canon-publish.yml`, `canon-publish-registry.yml`,
 `canon-rollout.yml` and `canon-github-release.yml` (since 1.30.0), which canon repositories call the same way (each
-takes the engine and its actions from its own commit), the setup action, the sidecar action, and the files in
-`renovate/`, which forward to the presets of `alxwlw/canon` for the repositories that still name the former address. This
-repository calls
+takes the engine and its actions from its own commit), the setup action and the sidecar action. This repository calls
 `canon-publish.yml`, `canon-github-release.yml` and `renovate.yml` by local path, so its own publish, GitHub Release and
 bot do not wait for the tag. After a release within major 1 the tag has to move to it.
 
@@ -247,9 +245,7 @@ with `git grep -n '@v1'`: the template of a canon repository (`packages/engine/t
 the README, `GLOSSARY.md` and this file. Move the literal and the tag in the same release. The canon of the author calls
 `@v1` in its own files; it moves to the new major with a release of its own.
 
-`#v1` in `renovate.json5` and in the files of `renovate/` is a tag of `alxwlw/canon` and does not follow this major. A
-repository that still names the former address of a preset names it at `v1` of this repository, and that tag stays where
-the last release of major 1 left it.
+`#v1` in `renovate.json5` is a tag of `alxwlw/canon` and does not follow this major.
 
 ## After a release
 

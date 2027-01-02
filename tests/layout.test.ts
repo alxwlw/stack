@@ -45,7 +45,7 @@ const canonPackages = (): string[] =>
 const CANON_PATH =
 	/packages\/(?:stack|oxlint-config|tsconfig)(?![\w-])|(['"`])packages\1\s*,\s*(['"`])(?:stack|oxlint-config|tsconfig)\2/g;
 const CANON_IMPORT = /^@alxwlw\/(?:canon|stack|oxlint-config|tsconfig)(?:\/|$)/;
-// Canon fixtures: a read, not a word. The renovate/ directory is our own: it holds the forwards of former preset addresses.
+// Canon fixtures: a read, not a word. renovate/ is not a canon directory: the word stands in branch names.
 const CANON_DIR_READ =
 	/\b(?:join|resolve)\(\s*(?:\w*ROOT\w*|import\.meta\.dir\s*,\s*(['"`])\.\.\1)\s*,\s*(['"`])fixtures(?:\2|\/)[^)]*\)|(['"`])(?:\.\.\/)*fixtures\/[^'"`\n]*\3/g;
 // A canon package name where a package directory is expected.
