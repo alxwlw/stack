@@ -34,6 +34,7 @@ import {
 	permissionRequests,
 	WORKFLOWS,
 } from './testkit-calls.ts';
+import { anchors } from './testkit-docs.ts';
 import {
 	CANON_FILES,
 	createdRepository,
@@ -41,7 +42,6 @@ import {
 	ENGINE_DIR,
 	snapshot,
 } from './testkit-template.ts';
-import { anchors } from './testkit-docs.ts';
 
 const PUBLISH = {
 	public: '.github/workflows/canon-publish.yml',
@@ -520,8 +520,10 @@ describe.each<['public' | 'closed', string | undefined]>([
 
 		test('the library that Node misses on a minimal Linux stands where proto install is first named', () => {
 			const paragraph =
-				readme.split('\n\n').find((part) => part.includes('`proto install`'))?.replaceAll('\n', ' ') ??
-				'';
+				readme
+					.split('\n\n')
+					.find((part) => part.includes('`proto install`'))
+					?.replaceAll('\n', ' ') ?? '';
 			expect(paragraph).toContain('`libatomic.so.1`');
 			expect(paragraph).toContain('on Debian and Ubuntu, install `libatomic1`');
 		});
