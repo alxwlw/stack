@@ -136,7 +136,8 @@ hand before the last `check`. `sync` writes each file of the canon whole, over y
 if you have one (in `AGENTS.md` or `CLAUDE.md` only the block of the canon), and sets a `packageManager` that names
 another pnpm, older or newer, to the pnpm of the canon. `pnpm add` takes the newest `oxlint`: a `catalog-drift` line
 about it means that `sync` sets the version of the canon, even an older one. To keep something of your own, name it with
-a reason in the `exceptions` list of `.__COMMAND__.jsonc`, which `init` wrote empty, before `sync`. For example:
+a reason in the
+`exceptions` list of `.__COMMAND__.jsonc`, which `init` wrote empty, before `sync`. For example:
 
 ```jsonc
 {
