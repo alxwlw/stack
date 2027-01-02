@@ -28,7 +28,7 @@ export type Call = {
 	step: number | null;
 	/** Path from the repo root to the contract file: `.github/workflows/<file>.yml` or `.github/actions/<name>/action.yml`. */
 	target: string;
-	/** `v1` for a call by the stack repo name; `null` for a local `./`. */
+	/** `v1` for a call by the name of this repository; `null` for a local `./`. */
 	ref: string | null;
 	with: string[];
 	secrets: string[] | 'inherit';

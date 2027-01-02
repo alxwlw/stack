@@ -70,7 +70,7 @@ export function fakeBin(scripts: Record<string, string>): { path: string; env: {
 	return { path, env: { PATH: `${path}:${process.env.PATH ?? ''}` } };
 }
 
-/** The root of the repository under test. In the stack repository the engine's sources (`dir`) sit three levels below
+/** The root of the repository under test. In this repository the engine's sources (`dir`) sit three levels below
  *  it. Installed into node_modules they say nothing about the repository, so the root is then the nearest directory
  *  from `cwd` upwards that has a pnpm-workspace.yaml. */
 export function repoRoot(dir: string, cwd: string): string {

@@ -148,7 +148,7 @@ export const keyOf = (c: GuardrailCall): string => rowKey(c.cmd, c.argv);
 
 const ROOT_PROTOTOOLS = readFileSync(join(ROOT, '.prototools'), 'utf8');
 
-// The pins of the root of the stack repository: protoBin finds the binaries by them, and the walk on them expects them.
+// The pins of the root of this repository: protoBin finds the binaries by them, and the walk on them expects them.
 export const ROOT_PINS: Record<string, string> = parsePins(ROOT_PROTOTOOLS);
 
 // protoBin is a proto process per call: the path of a pin is read once per test process.
@@ -172,7 +172,7 @@ export interface RealRun {
 }
 
 // A walk on the real binaries in the repository dir (git, the files are committed): the port is spawnRunner(dir), the
-// pins are the .prototools of the stack root (or o.prototools), the environment is testEnv() + the TMPDIR of a private
+// pins are the .prototools of the root of this repository (or o.prototools), the environment is testEnv() + the TMPDIR of a private
 // root + <NAME>_BIN = protoBin(proto) of every proto entry of the list + o.env on top. A temporary repository does not
 // find the root pins through proto bin (without .prototools proto has no vendored plugins, with a copy of it the
 // plugins are untrusted), so the path comes from a variable, and the version probe is the walk's.

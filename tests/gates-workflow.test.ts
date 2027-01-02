@@ -591,7 +591,7 @@ describe('on the real moon', () => {
 		temp.push(d);
 		return d;
 	};
-	// A repository with the moon pin from the stack root: project `a` and, if `b` is given, a second one.
+	// A repository with the moon pin from the root of this repository: project `a` and, if `b` is given, a second one.
 	const moonRepo = (moonYml: string, b?: string): { dir: string; remote: string } => {
 		const pin = readFileSync(join(ROOT, '.prototools'), 'utf8')
 			.split('\n')
