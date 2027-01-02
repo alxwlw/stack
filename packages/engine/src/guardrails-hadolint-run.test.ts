@@ -497,12 +497,15 @@ describe('real hadolint', () => {
 					/^"?Error parsing your config file in {2}'\.hadolint\.yaml':$/,
 				),
 			});
-			// The exit code of the launch is 0, the message is only in stderr: that is why the parser reads stderr on code 0.
-			expect(runs.map((r) => ({ argv: r.argv, code: r.code }))).toStrictEqual([
-				{ argv: ['ls-files', '-z'], code: 0 },
-				{ argv: ['--version'], code: 0 },
-				{ argv: ['-f', 'json', '--no-fail', '--', 'Dockerfile'], code: 0 },
+			expect(runs.map((r) => r.argv)).toStrictEqual([
+				['ls-files', '-z'],
+				['--version'],
+				['-f', 'json', '--no-fail', '--', 'Dockerfile'],
 			]);
+			// The message is only in stderr. hadolint 2.17.0 exits with 0 here, that is why the parser reads stderr on
+			// code 0; 2.20.0 exits with 1. The result above is the same for both.
+			expect(runs.slice(0, 2).map((r) => r.code)).toStrictEqual([0, 0]);
+			expect(runs.at(-1)?.code).toBeOneOf([0, 1]);
 			expect(runs.at(-1)?.err).toMatch(/^"?Error parsing your config file in /);
 		},
 		TIMEOUT,
