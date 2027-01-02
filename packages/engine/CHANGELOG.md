@@ -1,5 +1,17 @@
 # @alxwlw/stack-engine
 
+## 1.30.0
+
+### Minor Changes
+
+- a989cd9: A new command of a canon author, `stack-engine release-notes <tag>`, prints the text of a GitHub Release: what the changelog of each published package says about that version. The new reusable workflow `canon-github-release.yml` writes the release of a tag with that text. `create` does not add the calling workflow; [GitHub Release](https://github.com/alxwlw/stack/blob/main/docs/workflows.md#github-release) has it.
+- a989cd9: `create` writes a canon that also lints. Its consumers get `.oxlintrc.json`, with the category `correctness` and `typescript/no-explicit-any` as errors, and the workflow `<command>-lint.yml`, which runs `oxlint` on every pull request; the instructions for agents name the rule and the command. The canon repository pins `npm`, so `proto install` brings the version that `npm trust` needs. Its README now says what `sync` changes in a repository before it changes it, and how to hold something back. A canon created earlier does not change: [The linter of a new canon](https://github.com/alxwlw/stack/blob/main/docs/canon-author.md#the-linter-of-a-new-canon) says how to add the linter by hand.
+
+### Patch Changes
+
+- 184a2e6: The README that `create` writes now says, for those who install tools with proto, how to give the repository being connected its tools before the first `sync`: proto picks a version by the directory, so without that `pnpm` may not start there. It also says that `sync` sets `packageManager` to the pnpm of the canon, which can lower a newer one. A canon created earlier keeps its README.
+- @alxwlw/repo-rules@1.30.0
+
 ## 1.29.0
 
 ### Minor Changes
