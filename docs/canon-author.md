@@ -592,6 +592,7 @@ and `alxwlw/stack@v1` stays at 1.30.1. Nothing new is released under the former 
 | `@alxwlw/stack-engine`  | `keepcanon`                 | the package of the engine        |
 | `stack-engine`          | `keepcanon`                 | the command of a canon author    |
 | `alxwlw/stack/.github/` | `alxwlw/keepcanon/.github/` | the shared workflows and actions |
+| `alxwlw/stack/blob/`    | `alxwlw/keepcanon/blob/`    | the links to the documents       |
 
 `create` does not update what it has written, so replace the names in your canon repository yourself:
 
@@ -600,7 +601,8 @@ and `alxwlw/stack@v1` stays at 1.30.1. Nothing new is released under the former 
 - `packages/canon/src/cli.mjs` (`src/cli.mjs` of the canon package), and any other file that imports from the engine;
 - `.github/workflows/`: the `uses:` lines and the commands `stack-engine`;
 - `packages/canon/canon/files/` (`canon/files/` of the canon package): the `uses:` lines that reach your consumers;
-- the README of your canon and `minimumReleaseAgeExclude` of `pnpm-workspace.yaml`, where they name the former package.
+- `README.md` of your canon: the package `@alxwlw/stack-engine`, the command `stack-engine` and the links to `alxwlw/stack/blob/`;
+- `minimumReleaseAgeExclude` of `pnpm-workspace.yaml`, where it names the former package.
 
 This lists the places that are left. The lock file and the changelogs match too: `pnpm install` rewrites the first, and
 the second are history.

@@ -174,7 +174,7 @@ test('call examples in documents meet the contracts of the workflows and actions
 // The command, config file, workflow files and hook of the examples are those of a canon called `acme`. `stack` is the
 // command of the author's canon: in these documents it stands only as the default of a workflow input.
 const FORMER_EXAMPLE =
-	/`stack(?: [^`]*)?`(?! or)|(?:pnpm exec|npx|bunx) stack\b|\bstack (?:init|sync|check|sync-pr|peers-baseline|repo-rules|needs|--help|--version)\b|stack:post-sync|stack-(?:check|sync)\.yml|(?<![\w-])\.stack[.-]|\bstack\/v/;
+	/`stack(?: [^`]*)?`|command: stack(?![\w-])|(?:pnpm exec|npx|bunx) stack\b|\bstack (?:init|sync|check|sync-pr|peers-baseline|repo-rules|needs|--help|--version)\b|stack:post-sync|stack-(?:check|sync)\.yml|(?<![\w-])\.stack[.-]|\bstack\/v/;
 
 const DEFAULT_ROW = /^\| `(?:command|config)` +\|/;
 
@@ -202,6 +202,23 @@ test('the examples call the canon acme', () => {
 			.slice(0, 3)
 			.filter((document) => !/`acme` stands for the command of your\s+canon/.test(read(document))),
 	).toStrictEqual([]);
+});
+
+// A caller without `command` or `config` takes the defaults of the author's canon.
+test('docs/workflows.md: the caller examples pass the command and config file of acme', () => {
+	type Jobs = { jobs?: Record<string, { uses?: string; with?: Record<string, unknown> }> };
+	const passed = yamlBlocks(read('docs/workflows.md')).flatMap((block) =>
+		Object.values((parseYaml(block) as Jobs).jobs ?? {}).flatMap((job) => {
+			const [, workflow] = /\/(check|renovate-post-sync)\.yml@/.exec(job.uses ?? '') ?? [];
+			const { command, config } = job.with ?? {};
+			return workflow === undefined ? [] : [{ workflow, command, config }];
+		}),
+	);
+	expect(passed).toStrictEqual([
+		{ workflow: 'check', command: 'acme', config: '.acme.jsonc' },
+		// This workflow takes no `config`.
+		{ workflow: 'renovate-post-sync', command: 'acme', config: undefined },
+	]);
 });
 
 test('README: the "Docs" section links to every document', () => {

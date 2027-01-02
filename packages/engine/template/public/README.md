@@ -124,8 +124,8 @@ version for the whole machine, the one in the `.prototools` of this repository, 
 `proto pin node <version> --to global` and the same for `bun` and `pnpm`. That changes your settings of proto, not a
 repository. In `__OWNER__/app`, run `proto install node`, `proto install pnpm` and `proto install bun`, in this
 order: they install the versions that a file of that repository asks for, in its `.prototools`, `packageManager` or
-`.nvmrc` for one. Where no file of it names a tool, proto installs the latest version of that tool, and the command
-still runs the version you set for the whole machine. `sync` then pins the version of the canon.
+`.nvmrc` for one. Where no file of it names a tool, proto installs the latest version of that tool, and `node`, `pnpm`
+and `bun` still run the version you set for the whole machine. `sync` then pins the version of the canon.
 
 Then, in the root of `__OWNER__/app`:
 

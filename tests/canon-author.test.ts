@@ -84,6 +84,7 @@ test('the former name names every place to change', () => {
 		[`@alxwlw/stack-${'engine'}`, 'keepcanon'],
 		[`stack-${'engine'}`, 'keepcanon'],
 		[`alxwlw/${'stack'}/.github/`, 'alxwlw/keepcanon/.github/'],
+		[`alxwlw/${'stack'}/blob/`, 'alxwlw/keepcanon/blob/'],
 	]);
 	const places = section.split('\n').filter((line) => line.startsWith('- '));
 	expect(
@@ -94,6 +95,8 @@ test('the former name names every place to change', () => {
 			'`.github/workflows/`',
 			'`canon/files/`',
 			'`minimumReleaseAgeExclude`',
+			// The README that `create` wrote holds the package, the command and links to the documents.
+			`- \`README.md\` of your canon: the package \`@alxwlw/stack-${'engine'}\`, the command \`stack-${'engine'}\` and the links to \`alxwlw/${'stack'}/blob/\`;`,
 			// The version to put there.
 			'version 1.31.0 or later',
 		].filter((place) => !places.join('\n').includes(place)),
