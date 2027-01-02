@@ -13,6 +13,32 @@ checks in [Rule groups](rules.md).
 The references below are at `@v1`, a tag that moves with each release of major 1. To fix what runs, see
 [Pinning a commit instead of `@v1`](canon-author.md#pinning-a-commit-instead-of-v1).
 
+## Reusable workflows
+
+Call them as `alxwlw/stack/.github/workflows/<file>@v1`.
+
+| Workflow                     | What it does                                                             | Guide                                                  |
+| ---------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------ |
+| `check.yml`                  | checks that a repository has not drifted from its canon                  | [Check](#check)                                        |
+| `gates.yml`                  | runs lint, format, typecheck and test through moon                       | [Gates](#gates)                                        |
+| `sync.yml`                   | applies a release of the canon and opens a pull request                  | [Sync and rollout](#sync-and-rollout)                  |
+| `renovate.yml`               | runs Renovate on a repository under a GitHub App                         | [Renovate](#renovate)                                  |
+| `renovate-post-sync.yml`     | runs the post-sync script on Renovate branches and commits the result    | [Post-sync](#post-sync-on-renovate-branches)           |
+| `canon-publish.yml`          | publishes the packages of a canon to npm                                 | [The first release](canon-author.md#the-first-release) |
+| `canon-publish-registry.yml` | publishes the packages of a canon to a private registry                  | [The first release](canon-author.md#the-first-release) |
+| `canon-rollout.yml`          | starts the sync in every repository of a canon, in waves                 | [Rollouts](canon-author.md#rollouts)                   |
+| `canon-github-release.yml`   | writes the GitHub Release of a version from the changelogs, since 1.30.0 | [GitHub Release](#github-release)                      |
+
+## Actions
+
+Use them as `alxwlw/stack/.github/actions/<name>@v1`.
+
+| Action          | What it does                                                       | Guide                                                  |
+| --------------- | ------------------------------------------------------------------ | ------------------------------------------------------ |
+| `setup`         | installs the toolchain of `.prototools` and the dependencies       | [Setup action](#setup-action)                          |
+| `sidecar`       | starts a service container next to a job and removes it afterwards | [Service containers](#service-containers)              |
+| `canon-publish` | the release steps behind the two publish workflows                 | [The first release](canon-author.md#the-first-release) |
+
 ## Another canon
 
 `check.yml`, `sync.yml` and `renovate-post-sync.yml` serve any canon package built on the engine. These inputs name it.

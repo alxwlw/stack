@@ -4,6 +4,7 @@ import { dirname, join, relative } from 'node:path';
 import { expect, test } from 'bun:test';
 
 import { ROOT } from '../packages/engine/src/testkit.ts';
+import { anchors, prose } from './testkit-docs.ts';
 
 // Link guard: a relative link of a repository document leads to an existing file, and its anchor to a heading.
 const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
@@ -23,39 +24,6 @@ const documents = (): string[] => [
 		.map((pkg) => `packages/${pkg}/README.md`)
 		.filter((file) => existsSync(join(ROOT, file))),
 ];
-
-// Lines outside code blocks: a block holds neither headings nor links.
-function prose(text: string): string[] {
-	let fence: string | undefined;
-	return text.split('\n').filter((line) => {
-		const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
-		if (fence === undefined) {
-			fence = mark;
-			return mark === undefined;
-		}
-		if (mark?.startsWith(fence) === true) fence = undefined;
-		return false;
-	});
-}
-
-// The GitHub rule: lower case, spaces → `-`, punctuation but `-` and `_` removed, a repeat gets `-1`, `-2`, …
-function anchors(text: string): Set<string> {
-	const found = new Set<string>();
-	const seen = new Map<string, number>();
-	for (const line of prose(text)) {
-		const heading = /^#{1,6}\s+(.*?)\s*$/.exec(line)?.[1];
-		if (heading === undefined) continue;
-		const slug = heading
-			.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-			.toLowerCase()
-			.replace(/[^\p{L}\p{M}\p{N}_\- ]/gu, '')
-			.replaceAll(' ', '-');
-		const repeat = seen.get(slug) ?? 0;
-		seen.set(slug, repeat + 1);
-		found.add(repeat === 0 ? slug : `${slug}-${repeat}`);
-	}
-	return found;
-}
 
 // Link addresses without a scheme; `[…](…)` inside inline code is not a link. Inline code does not leave its paragraph:
 // a lone backtick would otherwise pair with a later backtick and hide the links between them. A list item is a paragraph
@@ -140,6 +108,8 @@ test('`docs/rules.md` exists and names all sections', () => {
 test('`docs/workflows.md` exists and names all sections', () => {
 	const sections = prose(read('docs/workflows.md')).filter((line) => line.startsWith('## '));
 	expect(sections).toStrictEqual([
+		'## Reusable workflows',
+		'## Actions',
 		'## Another canon',
 		'## Setup action',
 		'## Check',

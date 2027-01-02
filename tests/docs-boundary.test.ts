@@ -43,7 +43,7 @@ test('documents link to neither a section nor a file of the canon repository', (
 	).toStrictEqual([]);
 });
 
-test('README links to the canon repository once — in the section about the canon of the author', () => {
+test('README links to the canon repository twice: on the first screen and in the section about the canon of the author', () => {
 	const linking = read('README.md')
 		.split(/^## /m)
 		.flatMap((section) =>
@@ -51,7 +51,8 @@ test('README links to the canon repository once — in the section about the can
 				() => section.split('\n')[0],
 			),
 		);
-	expect(linking).toStrictEqual(['The canon of the author']);
+	// The text before the first section starts with the title.
+	expect(linking).toStrictEqual(['# stack', 'The canon of the author']);
 });
 
 test('`push.paths` of the site names each of its documents and the workflow itself', () => {
